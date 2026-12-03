@@ -1,6 +1,5 @@
 # Pull-request pipeline (SPEC 11.2 step 1).
-# Back end only for now: the front-end lint/type-check/test job is added with the Vue task,
-# and the image builds with the Nginx and Docker Compose tasks.
+# The image builds are added with the Nginx and Docker Compose tasks.
 name: PR
 
 on:
@@ -63,3 +62,36 @@ jobs:
           name: backend-test-results
           path: backend/TestResults/*.trx
           if-no-files-found: ignore
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # ESLint (Vue, TypeScript, no `any`) and Prettier formatting check.
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Unit tests
+        run: npm run test
+
+      # vite build only: the type check already ran above.
+      - name: Build
+        run: npm run build-only
