@@ -36,6 +36,7 @@ backend/src/FleetCheck.Simulator       vehicle simulator (separate service, call
 backend/tests/*                        Domain.Tests, Architecture.Tests, Integration.Tests
 frontend/src/modules/<feature>/        pages, components, api, store, types, tests per feature
 frontend/src/shared/                   shared components, composables, directives, http client
+.claude/agents/reviewer.md             pre-merge reviewer subagent (How to work on a task, steps 6 to 8)
 docs/agent-log.md                      agent mistakes and the guard added for each
 docs/backend.md                        back-end coding standards
 docs/database.md                       database conventions: names, keys, types, deletes, migrations
@@ -126,7 +127,12 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 2. Write or update the tests first from the SPEC text (rules: from the published rule text; endpoints: including a cross-tenant test).
 3. Make the smallest change that makes the tests pass.
 4. Run back-end lint (`dotnet format backend/FleetCheck.sln --verify-no-changes`) and tests, front-end lint, type check and unit tests, before every push. Fix failures; do not delete, skip or loosen a test to get green.
-5. Summarise: what changed, which requirement IDs, which tests were added, anything left open.
+5. Push and open the PR. Wait for CI to be green.
+6. Run the `reviewer` subagent (`.claude/agents/reviewer.md`) on the PR as a fresh agent, never a fork. Give it only the PR number, the base and head refs, and the task line from `docs/iterations.md`. Do not tell it how the code was written or what you think of it.
+7. Fix every must-fix, push, wait for CI, and run the reviewer again. After 3 rounds, if a must-fix remains, stop and ask me. Fix each should-fix, or say in the PR why not. If you disagree with a must-fix, you may not dismiss it yourself: explain why in a PR comment and stop for me.
+8. When no must-fix remains, post the reviewer's final report on the PR as a comment.
+9. Every real mistake the reviewer finds goes into `docs/agent-log.md`. A real mistake is a defect in the code, tests or docs, not a matter of style.
+10. Summarise: what changed, which requirement IDs, which tests were added, what the reviewer found and how it was fixed, anything left open.
 
 Before a break-and-revert proof (break a check to show its test fails, then restore it), commit the fix, or make the break in a stash or a temporary branch; never break and revert by editing the working tree back and forth.
 
@@ -146,8 +152,19 @@ A task is done only when all of these hold:
 
 ## Merging
 
-- You may merge your own pull request (squash) only when all of these hold: CI is green on the PR; the PR changes only what the current task in `docs/iterations.md` asks for; no test was deleted, skipped or weakened.
-- Do not merge; stop and ask me instead, when the PR changes `SPEC.md` or `CLAUDE.md`, adds or edits a migration, changes authentication, permissions or tenant isolation code, adds a new package, or when CI was red at any point and you are not sure why.
+- You may merge your own pull request (squash) only when all of these hold:
+  - CI is green on the PR's last commit;
+  - the reviewer's last report, on that commit, has no must-fix, and it is posted on the PR;
+  - the PR changes only what the current task in `docs/iterations.md` asks for;
+  - no test was deleted, skipped or weakened.
+
+  This includes PRs that change authentication, permissions or tenant isolation code, and additive migrations (new tables, columns, indexes, constraints or seed rows).
+- Do not merge; stop and ask me instead, when the PR:
+  - changes `CLAUDE.md`, `SPEC.md`, `.claude/agents/`, or the rules in `docs/backend.md`, `docs/frontend.md` or `docs/database.md`. Ticking a task in `docs/iterations.md` and adding to `docs/agent-log.md` are not rule changes;
+  - changes infrastructure or secrets: `infra/`, `.github/workflows/`, Dockerfiles, `compose.yaml`, the Nginx config, or any GitHub or Container Apps secret;
+  - has a migration that drops or renames a column or table;
+  - adds a new package;
+  - or CI was red at any point and you are not sure why.
 - After merging: delete the branch, pull `main`, tick the task in `docs/iterations.md`, then start the next task.
 - At the end of each iteration, stop and wait for my review before starting the next iteration.
 
