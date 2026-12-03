@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 builder.Services.AddControllers();
 
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
@@ -17,6 +18,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
 builder.Services.AddSingleton<IAppVersion, AppVersion>();
 builder.Services.AddScoped<GetHealth>();
 

@@ -1,3 +1,4 @@
+using FleetCheck.Application.Common;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure.Health;
 using FleetCheck.Infrastructure.Persistence;
@@ -15,6 +16,7 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditColumnsInterceptor>();
+        services.AddScoped<TenantOwnershipInterceptor>();
 
         // The connection string is read from configuration (environment variable or Container Apps
         // secret), never from code. It is read when a context is created, not at registration, and
@@ -31,8 +33,11 @@ public static class DependencyInjection
                 : options.UseNpgsql(PostgresConnectionString.ToNpgsql(connectionString));
 
             npgsql.UseSnakeCaseNamingConvention()
-                .AddInterceptors(provider.GetRequiredService<AuditColumnsInterceptor>());
+                .AddInterceptors(
+                    provider.GetRequiredService<TenantOwnershipInterceptor>(),
+                    provider.GetRequiredService<AuditColumnsInterceptor>());
         });
+        services.AddScoped<IPlatformQuery, PlatformQuery>();
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
         return services;
     }

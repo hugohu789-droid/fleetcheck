@@ -1,4 +1,5 @@
 using FleetCheck.Domain.Common;
+using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -21,6 +22,20 @@ public class DatabaseModelTests
     // Columns allowed to be float or double. Money is numeric(12,2), never binary floating point;
     // anything else that needs floating point (e.g. GPS coordinates later) is listed here.
     private static readonly HashSet<string> _floatingPointAllowList = [];
+
+    [Fact]
+    public void EveryTenantOwnedEntityHasTheTenantQueryFilter()
+    {
+        // SPEC 7.1 rule 2. What the filter does is tested against PostgreSQL in
+        // Integration.Tests/TenantIsolation; this checks that no tenant-owned entity is left without it.
+        var violations = EfModel.EntityTypes
+            .Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType))
+            .Where(e => e.FindDeclaredQueryFilter(FleetCheckDbContext.TenantFilter) is null)
+            .Select(e => $"{e.GetTableName()}: no \"{FleetCheckDbContext.TenantFilter}\" query filter")
+            .ToList();
+
+        Assert.True(violations.Count == 0, "Tenant-owned entities (SPEC 7.1 rule 2):\n  " + string.Join("\n  ", violations));
+    }
 
     [Fact]
     public void EveryTenantOwnedTableHasTenantIdWithAForeignKeyAndLeadsEveryIndexWithIt()
