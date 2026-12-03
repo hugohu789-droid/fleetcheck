@@ -7,7 +7,7 @@ Full plan: `SPEC.md` section 13. Mark tasks done only when they meet the definit
 Exit check: the empty app is live at a public URL and CI is green.
 
 - [ ] Repository with `SPEC.md`, `CLAUDE.md`, `docs/agent-log.md`, `.gitignore`, `.editorconfig`
-- [ ] .NET solution with Domain, Application, Infrastructure, Api projects and the three test projects
+- [x] .NET solution with Domain, Application, Infrastructure, Api projects and the three test projects
 - [ ] Architecture tests: layer references; no `DbContext` in controllers; no `IgnoreQueryFilters` outside `PlatformQuery`; no system clock in Domain
 - [ ] `GET /api/health` returning version and database status
 - [ ] Vue 3 + Vite + TypeScript app with Naive UI, router, Pinia, vue-i18n, layout with sidebar, light and dark theme
