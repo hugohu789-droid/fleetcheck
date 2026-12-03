@@ -41,6 +41,8 @@ public sealed class RefreshSession(
             throw Refused();
         }
 
+        // Expired at ExpiresAt itself, the same rule as RefreshTokenBase.IsUsableAt, which RotateAsync checks
+        // again on the stored row.
         if (time.GetUtcNow() >= token.ExpiresAt)
         {
             throw Refused();

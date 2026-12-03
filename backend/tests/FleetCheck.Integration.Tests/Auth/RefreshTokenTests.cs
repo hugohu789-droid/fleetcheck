@@ -5,6 +5,7 @@ using FleetCheck.Application.Common;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -22,8 +23,9 @@ namespace FleetCheck.Integration.Tests.Auth;
 public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime, IDisposable
 {
     // The clock starts now, not at a fixed date, because the bearer handler checks access tokens against
-    // the real clock; only the refresh token's expiry is moved forward.
-    private readonly FakeTimeProvider _clock = new(TimeProvider.System.GetUtcNow());
+    // the real clock; only the refresh token's expiry is moved forward. It starts on a whole second, so the
+    // expiry PostgreSQL stores (microseconds) is exactly the one computed, and the boundary tests are exact.
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.FromUnixTimeSeconds(TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()));
     private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
     private HttpClient _client = null!; // As above.
     private AuthTestData _data = null!; // As above.
@@ -123,7 +125,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
-    public async Task AnExpiredTokenIsRefused()
+    public async Task AtItsExpiryTheTokenIsRefusedAsExpiredNotAsReuse()
     {
         var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
 
@@ -131,14 +133,18 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
 
         await AssertRefusedAsync(response);
+
+        // Refused by the expiry check, not by a failed rotation: a failed rotation is treated as reuse and
+        // would revoke the token.
+        Assert.Null(Assert.Single(await TokensOfAsync(_data.OrgAdminA)).RevokedAt);
     }
 
     [Fact]
-    public async Task OneTickBeforeExpiryTheTokenStillWorks()
+    public async Task OneMicrosecondBeforeExpiryTheTokenStillWorks()
     {
         var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
 
-        _clock.Advance(TimeSpan.FromDays(7) - TimeSpan.FromSeconds(1));
+        _clock.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMicroseconds(1));
         using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -184,6 +190,40 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         using var after = await RefreshCookie.RefreshAsync(_client, next.RefreshToken);
         await AssertRefusedAsync(after);
+    }
+
+    [Fact]
+    public async Task UsingTheSuperAdminsRotatedTokenAgainRevokesTheirWholeFamilyButNotOtherSignIns()
+    {
+        // The platform_refresh_token branch of reuse detection, which is a separate query.
+        var stolen = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        var otherDevice = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        using var rotated = await RefreshCookie.RefreshAsync(_client, stolen.RefreshToken);
+        var current = await RefreshCookie.SessionFromAsync(rotated);
+
+        using var reuse = await RefreshCookie.RefreshAsync(_client, stolen.RefreshToken);
+
+        await AssertRefusedAsync(reuse);
+        var rows = await TokensOfAsync(_data.SuperAdmin);
+        Assert.Equal(3, rows.Count);
+        Assert.NotNull(rows.Single(r => r.Hash == RefreshCookie.Hash(current.RefreshToken)).RevokedAt);
+        Assert.Null(rows.Single(r => r.Hash == RefreshCookie.Hash(otherDevice.RefreshToken)).RevokedAt);
+    }
+
+    [Fact]
+    public async Task ADisabledSuperAdminCannotRefreshAndLosesEveryRefreshToken()
+    {
+        // The platform_refresh_token branch of revoking all of an account's tokens.
+        var first = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        await AuthTestData.DisableAsync(postgres.ConnectionString, _data.SuperAdmin);
+
+        using var response = await RefreshCookie.RefreshAsync(_client, first.RefreshToken);
+
+        await AssertRefusedAsync(response);
+        var rows = await TokensOfAsync(_data.SuperAdmin);
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.NotNull(r.RevokedAt));
     }
 
     [Fact]
@@ -271,6 +311,29 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task ARotationWhoseRowChangesBeforeItSavesReturnsNull()
+    {
+        // RotateAsync's own catch: another request changes the row (and so its xmin) after RotateAsync loaded
+        // it and before it saves. The interceptor makes that happen every time, from a separate connection.
+        var interceptor = new ChangesTheTokenRowBeforeTheSave(postgres.ConnectionString);
+        await using var factory = new ApiFactory(postgres.ConnectionString, services =>
+            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(interceptor)));
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var session = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var refreshTokens = scope.ServiceProvider.GetRequiredService<IRefreshTokens>();
+        var token = await refreshTokens.FindAsync(session.RefreshToken, CancellationToken.None) ?? throw new InvalidOperationException("Token not found.");
+
+        interceptor.Armed = true;
+        var next = await refreshTokens.RotateAsync(token, CancellationToken.None);
+
+        Assert.True(interceptor.Fired);
+        Assert.Null(next);
+        var row = Assert.Single(await TokensOfAsync(_data.OrgAdminA));
+        Assert.Null(row.RevokedAt);
+    }
+
+    [Fact]
     public async Task ARefreshThatLosesTheRotationRaceIsRefusedAndEndsTheFamily()
     {
         await using var factory = new ApiFactory(postgres.ConnectionString, services =>
@@ -336,5 +399,31 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         public Task RevokeAllAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.RevokeAllAsync(userId, tenantId, cancellationToken);
 
         public Task RevokeOwnAsync(string value, Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.RevokeOwnAsync(value, userId, tenantId, cancellationToken);
+    }
+
+    // Before a save that changes a refresh_token row, touches that row from another connection, as a second
+    // refresh saving first would. PostgreSQL gives the row a new xmin, so the save that follows matches no row.
+    private sealed class ChangesTheTokenRowBeforeTheSave(string connectionString) : SaveChangesInterceptor
+    {
+        public bool Armed { get; set; }
+
+        public bool Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var modified = eventData.Context?.ChangeTracker.Entries<RefreshToken>().FirstOrDefault(e => e.State == EntityState.Modified);
+            if (Armed && !Fired && modified is not null)
+            {
+                Fired = true;
+                await using var connection = new NpgsqlConnection(connectionString);
+                await connection.OpenAsync(cancellationToken);
+                await using var command = new NpgsqlCommand("UPDATE refresh_token SET updated_at = updated_at WHERE id = @id", connection);
+                command.Parameters.AddWithValue("id", modified.Entity.Id);
+                Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
+            }
+
+            return result;
+        }
     }
 }

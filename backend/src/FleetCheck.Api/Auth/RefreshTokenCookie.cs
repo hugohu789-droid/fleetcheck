@@ -9,8 +9,8 @@ namespace FleetCheck.Api.Auth;
 /// </summary>
 /// <remarks>
 /// The <c>__Secure-</c> prefix makes browsers refuse the cookie unless it is Secure and set over HTTPS, so
-/// a plain-HTTP page cannot plant one. (<c>__Host-</c> would also need path <c>/</c>.) Browsers treat
-/// http://localhost as secure, so Docker Compose works too.
+/// a plain-HTTP page cannot plant one. (<c>__Host-</c> would also need path <c>/</c>.) Chrome and Firefox
+/// treat http://localhost as secure, so Docker Compose works with them.
 /// </remarks>
 internal static class RefreshTokenCookie
 {

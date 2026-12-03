@@ -17,9 +17,11 @@ namespace FleetCheck.Infrastructure.Auth;
 /// be guessed from the hash.
 /// </summary>
 /// <remarks>
-/// Only <see cref="FindAsync"/> searches every organisation, through <see cref="SignInLookup"/>. Every
-/// change to an organisation user's token runs inside <see cref="TenantScope"/> for the token's own
-/// organisation, with the tenant filter on (SPEC 7.1 rule 2).
+/// Only <see cref="FindAsync"/> searches every organisation, through <see cref="SignInLookup"/>. Issuing,
+/// rotating and revoking for refresh (anonymous requests) run inside <see cref="TenantScope"/> for the
+/// token's own organisation, with the tenant filter on (SPEC 7.1 rule 2). Logout
+/// (<see cref="RevokeOwnAsync"/>) is a signed-in request and opens no scope: the tenant filter comes from
+/// the caller's access token, and the user ID limits it to the caller's own tokens.
 /// </remarks>
 internal sealed partial class RefreshTokens(
     FleetCheckDbContext db,
@@ -41,12 +43,12 @@ internal sealed partial class RefreshTokens(
         RefreshTokenBase? stored = token.TenantId is null
             ? await db.Set<PlatformRefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken)
             : await db.Set<RefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken);
-        if (stored is null || stored.RevokedAt is not null)
+        var now = time.GetUtcNow();
+        if (stored is null || !stored.IsUsableAt(now))
         {
             return null;
         }
 
-        var now = time.GetUtcNow();
         stored.Revoke(now);
         var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now);
         db.Add(next);
@@ -56,7 +58,9 @@ internal sealed partial class RefreshTokens(
         // (FleetCheckDbContext, every entity), so the UPDATE that revokes the token matches only the xmin
         // that was loaded: the first save changes xmin, and the second matches no row and throws
         // DbUpdateConcurrencyException. That request gets null, and RefreshSession treats it as reuse and
-        // revokes the family. Tested: RefreshTokenTests.WhenTwoRefreshesLoadTheTokenBeforeEitherSavesTheSecondSaveFails.
+        // revokes the family. Tested: WhenTwoRefreshesLoadTheTokenBeforeEitherSavesTheSecondSaveFails (the xmin
+        // check itself), ARotationWhoseRowChangesBeforeItSavesReturnsNull (this catch, through RotateAsync)
+        // and ARefreshThatLosesTheRotationRaceIsRefusedAndEndsTheFamily (RefreshSession's answer to null).
         try
         {
             await db.SaveChangesAsync(cancellationToken);
