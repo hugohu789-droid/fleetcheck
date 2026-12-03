@@ -39,6 +39,12 @@ describe('AdminLayout', () => {
     expect(wrapper.text()).toContain('Welcome to FleetCheck')
   })
 
+  it('shows no "Mock data" badge when mock mode is off', async () => {
+    const { wrapper } = await mountApp()
+
+    expect(wrapper.find('[data-test="mock-badge"]').exists()).toBe(false)
+  })
+
   it('replaces the sidebar with a menu button at 360 px (NFR-1)', async () => {
     setViewport(360)
     const { wrapper } = await mountApp()

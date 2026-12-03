@@ -6,7 +6,18 @@ import App from './App.vue'
 import { createAppI18n } from './app/i18n'
 import { createAppRouter } from './app/router'
 
-const pinia = createPinia()
-pinia.use(piniaPluginPersistedstate)
+async function bootstrap() {
+  // The worker must be running before the first API call. The flag is checked here directly (not
+  // through shared/config) so the bundler sees a constant and drops the MSW import in normal builds.
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    const { startMockWorker } = await import('./mocks/browser')
+    await startMockWorker()
+  }
 
-createApp(App).use(pinia).use(createAppRouter()).use(createAppI18n()).mount('#app')
+  const pinia = createPinia()
+  pinia.use(piniaPluginPersistedstate)
+
+  createApp(App).use(pinia).use(createAppRouter()).use(createAppI18n()).mount('#app')
+}
+
+void bootstrap()

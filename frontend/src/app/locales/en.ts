@@ -12,6 +12,7 @@ export default {
     darkMode: 'Dark mode',
     dark: 'Dark',
     light: 'Light',
+    mockData: 'Mock data',
   },
   home: {
     title: 'Welcome to FleetCheck',

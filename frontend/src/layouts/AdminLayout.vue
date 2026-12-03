@@ -10,6 +10,7 @@ import {
   NLayoutSider,
   NMenu,
   NSwitch,
+  NTag,
   type MenuOption,
 } from 'naive-ui'
 import { computed, h, ref } from 'vue'
@@ -17,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import { useThemeStore } from '@/app/theme'
+import { useMock } from '@/shared/config'
 
 const { t } = useI18n()
 const theme = useThemeStore()
@@ -60,6 +62,9 @@ const activeKey = computed(() => String(route.name ?? ''))
         </NButton>
         <span v-if="isMobile" class="brand-inline">{{ t('app.name') }}</span>
         <span class="spacer" />
+        <NTag v-if="useMock" type="warning" size="small" data-test="mock-badge">
+          {{ t('layout.mockData') }}
+        </NTag>
         <NSwitch
           :value="theme.isDark"
           :aria-label="t('layout.darkMode')"
