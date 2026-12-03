@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\FleetCheck.Application\FleetCheck.Application.csproj" />
     <ProjectReference Include="..\FleetCheck.Domain\FleetCheck.Domain.csproj" />
   </ItemGroup>
