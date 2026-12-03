@@ -61,6 +61,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 - Background jobs, imports and the telematics processor must run inside `TenantScope.For(tenantId)`. Code that reads tenant data with no tenant context must throw, not return everything.
 - A record from another tenant returns 404, never 403.
 - Every new endpoint that reads or writes tenant data needs a cross-tenant test in `Integration.Tests/TenantIsolation`.
+- A cross-tenant test forges the strongest request it can: the current tenant's own ID, the other tenant's record ID and that record's real row version, not only the obvious attack.
 
 ### Permissions
 - Every endpoint has `[Authorize(Policy = "<permission>")]` or an explicit `[AllowAnonymous]` with a comment saying why. Hiding a button in the UI is not a permission check.

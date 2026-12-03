@@ -3,8 +3,9 @@ using NetArchTest.Rules;
 namespace FleetCheck.Architecture.Tests;
 
 /// <summary>
-/// docs/backend.md, Raw SQL: ExecuteSql*, SqlQuery* and FromSqlRaw go around the tenant query filter,
-/// TenantOwnershipInterceptor or SQL parameters. BannedApiAnalyzers already fails the build on them
+/// docs/backend.md, Raw SQL: ExecuteSql*, SqlQuery*, FromSqlRaw, ExecuteUpdate/ExecuteDelete and
+/// GetDbConnection go around the tenant query filter, TenantOwnershipInterceptor, the audit columns or
+/// SQL parameters. BannedApiAnalyzers already fails the build on them
 /// (RS0030), but a #pragma can switch an analyzer off on one line; this test cannot be, so an allowed
 /// use needs both the suppression and an entry here that a reviewer sees.
 /// </summary>
@@ -12,6 +13,7 @@ public class RawSqlTests
 {
     private const string _relationalDatabaseFacade = "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions";
     private const string _relationalQueryable = "Microsoft.EntityFrameworkCore.RelationalQueryableExtensions";
+    private const string _queryable = "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions";
 
     // Matches every overload, async ones included.
     private static readonly (string, string)[] _rawSqlMethods =
@@ -25,6 +27,11 @@ public class RawSqlTests
         (_relationalDatabaseFacade, "SqlQuery"),
         (_relationalDatabaseFacade, "SqlQueryRaw"),
         (_relationalQueryable, "FromSqlRaw"),
+        (_queryable, "ExecuteUpdate"),
+        (_queryable, "ExecuteUpdateAsync"),
+        (_queryable, "ExecuteDelete"),
+        (_queryable, "ExecuteDeleteAsync"),
+        (_relationalDatabaseFacade, "GetDbConnection"),
     ];
 
     // Types allowed to call them, by full name, each with the reason. Empty: nothing needs raw SQL yet.
