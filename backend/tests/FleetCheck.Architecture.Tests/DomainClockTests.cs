@@ -8,7 +8,7 @@ namespace FleetCheck.Architecture.Tests;
 /// </summary>
 public class DomainClockTests
 {
-    private static readonly (string, string)[] Banned =
+    private static readonly (string, string)[] _bannedMethods =
     [
         ("System.DateTime", "get_Now"),
         ("System.DateTime", "get_UtcNow"),
@@ -21,7 +21,7 @@ public class DomainClockTests
     [Fact]
     public void DomainDoesNotReadTheSystemClock()
     {
-        var rule = new BannedCallRule(Banned);
+        var rule = new BannedCallRule(_bannedMethods);
         Types.InAssembly(Layers.Domain).Should().MeetCustomRule(rule).GetResult();
 
         Assert.True(rule.Violations.Count == 0,

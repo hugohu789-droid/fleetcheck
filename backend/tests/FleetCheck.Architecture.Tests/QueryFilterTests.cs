@@ -9,7 +9,7 @@ namespace FleetCheck.Architecture.Tests;
 public class QueryFilterTests
 {
     // Matches every overload, including EF Core 10's IgnoreQueryFilters(filterKeys).
-    private static readonly (string, string)[] Banned =
+    private static readonly (string, string)[] _bannedMethods =
     [
         ("Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions", "IgnoreQueryFilters"),
     ];
@@ -20,7 +20,7 @@ public class QueryFilterTests
         var violations = new List<string>();
         foreach (var assembly in Layers.All)
         {
-            var rule = new BannedCallRule(Banned, isAllowedOwner: type => type.Name == "PlatformQuery");
+            var rule = new BannedCallRule(_bannedMethods, isAllowedOwner: type => type.Name == "PlatformQuery");
             Types.InAssembly(assembly).Should().MeetCustomRule(rule).GetResult();
             violations.AddRange(rule.Violations);
         }

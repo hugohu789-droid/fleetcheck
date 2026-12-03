@@ -15,7 +15,7 @@ namespace FleetCheck.Architecture.Tests;
 /// </remarks>
 internal sealed class BannedCallRule : ICustomRule
 {
-    private static readonly HashSet<Code> CallOpCodes = [Code.Call, Code.Callvirt, Code.Newobj, Code.Ldftn, Code.Ldvirtftn];
+    private static readonly HashSet<Code> _callOpCodes = [Code.Call, Code.Callvirt, Code.Newobj, Code.Ldftn, Code.Ldvirtftn];
 
     private readonly HashSet<(string DeclaringType, string Method)> _banned;
     private readonly Func<TypeDefinition, bool> _isAllowedOwner;
@@ -50,7 +50,7 @@ internal sealed class BannedCallRule : ICustomRule
         {
             foreach (var instruction in method.Body.Instructions)
             {
-                if (CallOpCodes.Contains(instruction.OpCode.Code)
+                if (_callOpCodes.Contains(instruction.OpCode.Code)
                     && instruction.Operand is MethodReference called
                     && _banned.Contains((called.DeclaringType.FullName, called.Name)))
                 {
