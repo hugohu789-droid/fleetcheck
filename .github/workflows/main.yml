@@ -69,8 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # No `environment:` here on purpose: it would change the OIDC subject from
-    # repo:<owner>/<repo>:ref:refs/heads/main to ...:environment:<name>, and the federated
-    # credential in Azure trusts only the main branch subject.
+    # repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main to ...:environment:<name>,
+    # and the federated credential in Azure trusts only the main branch subject.
     permissions:
       contents: read
       id-token: write
