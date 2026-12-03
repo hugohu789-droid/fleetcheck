@@ -38,8 +38,9 @@ internal sealed class PlatformUserConfiguration : IEntityTypeConfiguration<Platf
         builder.Property(u => u.Status).HasConversion<string>();
 
         // Email is unique through ux_platform_user_lower_email on lower(email), created with SQL by the
-        // migration (see AppUserConfiguration). A duplicate between platform_user and app_user is checked
-        // by the code that creates users.
+        // migration (see AppUserConfiguration). No index spans platform_user and app_user: the code that
+        // creates users (FR-U1, not built yet) must refuse a duplicate between them, and until then sign-in
+        // refuses an email found in both.
     }
 }
 

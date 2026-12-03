@@ -7,6 +7,14 @@ namespace FleetCheck.Architecture.Tests;
 /// <summary>docs/backend.md, Endpoints and Application layer.</summary>
 public class EndpointTests
 {
+    // Endpoints any signed-in user calls about their own account, where no permission code fits: plain
+    // [Authorize] (a valid token) and nothing more. Each entry is "Controller.Action" with the reason
+    // (docs/backend.md, Endpoints). Keep it short: anything about other records needs a permission.
+    private static readonly Dictionary<string, string> _signedInOnlyAllowList = new()
+    {
+        ["AuthController.Me"] = "Every signed-in user loads their own account and permissions to build the app (I1, login and access token).",
+    };
+
     private static IEnumerable<Type> Controllers =>
         Layers.Api.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ControllerBase).IsAssignableFrom(t));
 
@@ -19,13 +27,29 @@ public class EndpointTests
     public void EveryActionNamesAPermissionPolicyOrIsAnonymous()
     {
         var violations = Actions
-            .Where(a => !HasPolicy(a) && !IsAnonymous(a))
-            .Select(a => $"{a.DeclaringType!.Name}.{a.Name}") // DeclaringType: actions are declared on a controller class.
+            .Where(a => !HasPolicy(a) && !IsAnonymous(a) && !IsAllowListedSignedInOnly(a))
+            .Select(Name)
             .ToList();
 
         Assert.True(violations.Count == 0,
-            "Every action needs [Authorize(Policy = \"<permission>\")] or [AllowAnonymous] with a comment saying why "
-            + "(CLAUDE.md, docs/backend.md):\n  " + string.Join("\n  ", violations));
+            "Every action needs [Authorize(Policy = \"<permission>\")] or [AllowAnonymous] with a comment saying why, "
+            + "or plain [Authorize] and an entry on the signed-in-only allow-list (CLAUDE.md, docs/backend.md):\n  "
+            + string.Join("\n  ", violations));
+    }
+
+    [Fact]
+    public void EverySignedInOnlyAllowListEntryIsAnActionWithPlainAuthorize()
+    {
+        // A stale entry would quietly let a future action of that name through; an entry that is anonymous
+        // or has a policy does not belong on the list.
+        var actions = Actions.ToDictionary(Name);
+        var violations = _signedInOnlyAllowList.Keys
+            .Where(name => !actions.TryGetValue(name, out var action) || IsAnonymous(action) || HasPolicy(action) || !HasAuthorize(action))
+            .ToList();
+
+        Assert.True(violations.Count == 0,
+            "Signed-in-only allow-list entries must name an existing action with [Authorize], no policy and no [AllowAnonymous]:\n  "
+            + string.Join("\n  ", violations));
     }
 
     [Fact]
@@ -51,6 +75,16 @@ public class EndpointTests
     private static bool HasPolicy(MethodInfo action) =>
         action.GetCustomAttributes<AuthorizeAttribute>().Concat(action.DeclaringType!.GetCustomAttributes<AuthorizeAttribute>()) // DeclaringType: see above.
             .Any(a => !string.IsNullOrWhiteSpace(a.Policy));
+
+    private static bool HasAuthorize(MethodInfo action) =>
+        action.GetCustomAttributes<AuthorizeAttribute>().Any()
+        || action.DeclaringType!.GetCustomAttributes<AuthorizeAttribute>().Any(); // DeclaringType: see above.
+
+    private static bool IsAllowListedSignedInOnly(MethodInfo action) =>
+        _signedInOnlyAllowList.ContainsKey(Name(action)) && HasAuthorize(action);
+
+    // DeclaringType: actions are declared on a controller class.
+    private static string Name(MethodInfo action) => $"{action.DeclaringType!.Name}.{action.Name}";
 
     private static bool IsAnonymous(MethodInfo action) =>
         action.GetCustomAttribute<AllowAnonymousAttribute>() is not null

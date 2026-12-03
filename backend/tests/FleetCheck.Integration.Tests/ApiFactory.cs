@@ -7,12 +7,36 @@ namespace FleetCheck.Integration.Tests;
 
 /// <summary>Runs the real API in memory against the given database.</summary>
 /// <param name="configureServices">Optional test replacements, e.g. a fake TimeProvider.</param>
-internal sealed class ApiFactory(string connectionString, Action<IServiceCollection>? configureServices = null)
+/// <param name="signingKey">The access token signing key (Jwt:SigningKey); <see cref="TestSigningKey"/> unless a test needs another or none.</param>
+/// <param name="environment">The host environment; WebApplicationFactory's default is Development.</param>
+internal sealed class ApiFactory(
+    string connectionString,
+    Action<IServiceCollection>? configureServices = null,
+    string? signingKey = ApiFactory.TestSigningKey,
+    string? environment = null)
     : WebApplicationFactory<Program>
 {
+    /// <summary>
+    /// A fixed key for tests only, so a test can build its own tokens (Auth/AccessTokenTests). Base64 of
+    /// "integration-tests-only-signing-key-0123456789-0123456789-abcdefghij" (67 bytes, long enough to forge an HS512 token in tests); never used outside tests.
+    /// </summary>
+    public const string TestSigningKey = "aW50ZWdyYXRpb24tdGVzdHMtb25seS1zaWduaW5nLWtleS0wMTIzNDU2Nzg5LTAxMjM0NTY3ODktYWJjZGVmZ2hpag==";
+
+    public static byte[] TestSigningKeyBytes => Convert.FromBase64String(TestSigningKey);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        if (signingKey is not null)
+        {
+            builder.UseSetting("Jwt:SigningKey", signingKey);
+        }
+
+        if (environment is not null)
+        {
+            builder.UseEnvironment(environment);
+        }
+
         if (configureServices is not null)
         {
             builder.ConfigureTestServices(configureServices);

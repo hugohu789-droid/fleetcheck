@@ -1,4 +1,6 @@
 using FleetCheck.Api;
+using FleetCheck.Api.Auth;
+using FleetCheck.Application;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure;
@@ -8,7 +10,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
-builder.Services.AddControllers();
+// Request validation is FluentValidation only (docs/backend.md, Validation): the filter runs each
+// argument's validator, and non-nullable reference properties are not implicitly [Required], so
+// the validator is the one place a request's rules live.
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<ValidationFilter>();
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
+builder.Services.AddApplication();
+
+// Sign-in and access tokens (FR-A1, FR-A2): JWT bearer authentication with the API's own key.
+builder.Services.AddAccessTokens();
 
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
 // saying why (docs/backend.md). Permission policies on each endpoint come on top of this: one per
@@ -30,6 +43,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

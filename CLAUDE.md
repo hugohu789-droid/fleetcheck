@@ -57,7 +57,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 ### Tenant isolation (SPEC 7.1). Read this before touching any data access.
 - The current tenant comes from `ICurrentTenant`, which reads the token (or, for webhooks, the API key). Never accept `tenantId` from a request body, query string or route. DTOs must not have a `TenantId` property.
 - Every tenant-owned entity implements `ITenantOwned` and gets the global query filter. `TenantId` is set in `SaveChanges` from `ICurrentTenant`, never from input.
-- `IgnoreQueryFilters()` may only be called inside `PlatformQuery` (Super Admin features). Anywhere else fails the architecture test.
+- `IgnoreQueryFilters()` may only be called inside `PlatformQuery` (Super Admin features) and `SignInLookup` (sign-in by email, which returns only ID, organisation, password hash and status). Anywhere else fails the architecture test.
 - When a request refers to another record by ID (vehicle, driver, device, user, class), load it through the filtered context and return 404 if it is not found. Never link by a raw ID without loading it.
 - Background jobs, imports and the telematics processor must run inside `TenantScope.For(tenantId)`. Code that reads tenant data with no tenant context must throw, not return everything.
 - A record from another tenant returns 404, never 403.
@@ -66,6 +66,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 
 ### Permissions
 - Every endpoint has `[Authorize(Policy = "<permission>")]` or an explicit `[AllowAnonymous]` with a comment saying why. Hiding a button in the UI is not a permission check.
+- The one exception: an endpoint that needs only a signed-in user, about their own account (`/api/auth/me`, and later logout and changing one's own password), has plain `[Authorize]` and is listed by name, with its reason, on the signed-in-only allow-list in `Architecture.Tests/EndpointTests`. The test fails any other endpoint with plain `[Authorize]`, and any list entry that is not such an endpoint.
 
 ### Compliance engine
 - Rules are pure functions of (vehicle facts, records, rule version parameters, evaluation date). No `DateTime.Now`, `DateTimeOffset.UtcNow`, clock, database, HTTP or logging calls inside rules.
@@ -171,7 +172,7 @@ A task is done only when all of these hold:
 ## Never do this
 
 - Commit secrets, `.env` files or real customer data.
-- Take `tenantId` from client input, or use `IgnoreQueryFilters()` outside `PlatformQuery`.
+- Take `tenantId` from client input, or use `IgnoreQueryFilters()` outside `PlatformQuery` and `SignInLookup`.
 - Call the system clock inside Domain.
 - Skip, delete or weaken a test, or mark one as flaky, to make CI pass.
 - Edit a merged migration.

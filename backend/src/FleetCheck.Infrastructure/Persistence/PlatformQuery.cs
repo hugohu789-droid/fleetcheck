@@ -6,8 +6,9 @@ using Microsoft.Extensions.Logging;
 namespace FleetCheck.Infrastructure.Persistence;
 
 /// <summary>
-/// The only place the tenant filter may be switched off (SPEC 7.1 rule 2); Architecture.Tests fails if
-/// IgnoreQueryFilters is called anywhere else. Every call is logged with the user and the reason.
+/// One of the two places the tenant filter may be switched off (SPEC 7.1 rule 2), for Super Admin
+/// features. The other is <see cref="SignInLookup"/>, for sign-in by email. Architecture.Tests/QueryFilterTests
+/// fails if IgnoreQueryFilters is called anywhere else. Every call is logged with the user and the reason.
 /// </summary>
 internal sealed partial class PlatformQuery(FleetCheckDbContext db, ICurrentUser currentUser, ILogger<PlatformQuery> logger)
     : IPlatformQuery

@@ -77,6 +77,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Before anything changes: without a usable key the new API would not start (JwtOptions), after the
+      # migration had already run. Checks the same as JwtOptions.Validator: the key is set, decodes from
+      # base64 to at least 32 bytes, and is not one byte repeated. The key itself is never printed.
+      - name: Check the signing key secret
+        env:
+          JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$JWT_SIGNING_KEY" ]; then
+            echo "::error::The JWT_SIGNING_KEY secret is not set. Create it with: openssl rand -base64 48"
+            exit 1
+          fi
+          bytes=$(printf '%s' "$JWT_SIGNING_KEY" | base64 -d 2>/dev/null | wc -c) || bytes=0
+          if [ "$bytes" -lt 32 ]; then
+            echo "::error::JWT_SIGNING_KEY must be base64 that decodes to at least 32 bytes."
+            exit 1
+          fi
+          # A placeholder such as 32 zero bytes is long enough but not secret: refuse a key whose
+          # bytes are all the same value.
+          distinct=$(printf '%s' "$JWT_SIGNING_KEY" | base64 -d | od -An -v -tx1 | tr -s ' \n' '\n\n' | grep -v '^$' | sort -u | wc -l)
+          if [ "$distinct" -le 1 ]; then
+            echo "::error::JWT_SIGNING_KEY decodes to the same byte repeated. Create a random key with: openssl rand -base64 48"
+            exit 1
+          fi
+
       - name: Image names
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
@@ -102,14 +127,15 @@ jobs:
           docker build backend --target migrations --tag fleetcheck-migrations
           docker run --rm -e ConnectionStrings__Default fleetcheck-migrations
 
-      # The connection string reaches Bicep only as a @secure() parameter, which stores it as a
-      # Container Apps secret. It is passed through the environment, never written into the script,
+      # The connection string and the signing key reach Bicep only as @secure() parameters, which store
+      # them as Container Apps secrets. It is passed through the environment, never written into the script,
       # and GitHub masks the secret's value in the log. The Neon URL is passed as is; the API
       # converts it to Npgsql's format (PostgresConnectionString).
       - name: Deploy
         id: deploy
         env:
           DATABASE_CONNECTION_STRING: ${{ secrets.NEON_CONNECTION_STRING }}
+          JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
         run: |
           set -euo pipefail
           fqdn=$(az deployment group create \
@@ -118,6 +144,7 @@ jobs:
             --template-file infra/main.bicep \
             --parameters apiImage="$API_IMAGE" webImage="$WEB_IMAGE" \
                          databaseConnectionString="$DATABASE_CONNECTION_STRING" \
+                         jwtSigningKey="$JWT_SIGNING_KEY" \
             --query properties.outputs.webFqdn.value \
             --output tsv)
           echo "fqdn=$fqdn" >> "$GITHUB_OUTPUT"
