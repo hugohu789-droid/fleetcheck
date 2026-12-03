@@ -12,7 +12,7 @@ Exit check: the empty app is live at a public URL and CI is green.
 - [x] `GET /api/health` returning version and database status
 - [x] Vue 3 + Vite + TypeScript app with Naive UI, router, Pinia, vue-i18n, layout with sidebar, light and dark theme
 - [x] Mock mode with MSW (`npm run dev:mock`) and a "Mock data" badge
-- [ ] Home page that calls `/api/health`
+- [x] Home page that calls `/api/health`
 - [ ] Nginx image: static files, SPA fallback, `/api` and `/api/hubs` proxy, security headers
 - [ ] Docker Compose: postgres, api, nginx
 - [ ] GitHub Actions on pull requests: lint, type check, unit and architecture tests, build both images

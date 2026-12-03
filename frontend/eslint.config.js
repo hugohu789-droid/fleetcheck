@@ -6,7 +6,8 @@ import pluginVue from 'eslint-plugin-vue'
 
 export default defineConfigWithVueTs(
   { name: 'app/files-to-lint', files: ['**/*.{ts,mts,vue}'] },
-  globalIgnores(['**/dist/**', '**/coverage/**']),
+  // schema.d.ts is generated from backend/openapi.json (npm run api:types).
+  globalIgnores(['**/dist/**', '**/coverage/**', 'src/shared/api/schema.d.ts']),
   pluginVue.configs['flat/recommended'],
   // Includes @typescript-eslint/no-explicit-any as an error (CLAUDE.md: no `any` unless commented).
   vueTsConfigs.recommended,

@@ -17,5 +17,16 @@ export default {
   home: {
     title: 'Welcome to FleetCheck',
     intro: 'Fleet compliance, worked out for every vehicle.',
+    health: {
+      title: 'System status',
+      api: 'API',
+      database: 'Database',
+      version: 'Version',
+      ok: 'OK',
+      degraded: 'Degraded',
+      up: 'Up',
+      down: 'Down',
+      unreachable: 'The API could not be reached.',
+    },
   },
 }
