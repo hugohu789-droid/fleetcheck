@@ -1,7 +1,13 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text;
+using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -96,6 +102,42 @@ public sealed class AccessTokenTests(PostgresFixture postgres) : IClassFixture<P
         var forgedPayload = new JsonWebToken(Token(d => d.Subject = Identity(_data.OrgAdminB.Id, _data.TenantB))).EncodedPayload;
 
         await AssertRefusedAsync($"{parts[0]}.{forgedPayload}.{parts[2]}");
+    }
+
+    [Fact]
+    public async Task ARefusedTokenGetsAChallengeWithoutTheReason()
+    {
+        // IncludeErrorDetails = false: the reason (expired, bad signature, wrong issuer) would tell an
+        // attacker which part of a forged token to fix next.
+        var otherKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("another-key-the-api-does-not-know-0123456789"));
+        using var response = await AuthTestData.GetMeAsync(_client, Token(d => d.SigningCredentials = new SigningCredentials(otherKey, SecurityAlgorithms.HmacSha256)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var challenge = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Equal("Bearer", challenge.Scheme);
+        Assert.Null(challenge.Parameter);
+    }
+
+    [Fact]
+    public async Task ATokenFromSignInMeetsExactlyItsUsersPermissionPoliciesThroughTheBearerHandler()
+    {
+        // End to end: the token the API issues, read back by the JWT bearer handler as a real request would
+        // be, meets the permission policies. A change to the claim names, MapInboundClaims or the
+        // authentication type would make every policy refuse real users while hand-built principals pass.
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgUserA);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        http.Request.Headers.Authorization = $"Bearer {token}";
+        var authenticated = await http.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+        Assert.True(authenticated.Succeeded);
+
+        var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
+        foreach (var code in Permissions.All.Select(p => p.Code))
+        {
+            var allowed = (await authorization.AuthorizeAsync(authenticated.Principal, code)).Succeeded;
+            Assert.True(allowed == _data.OrgUserA.Permissions.Contains(code), $"{code}: allowed {allowed}");
+        }
     }
 
     private async Task AssertRefusedAsync(string token)

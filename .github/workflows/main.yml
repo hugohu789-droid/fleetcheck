@@ -78,7 +78,8 @@ jobs:
       - uses: actions/checkout@v7
 
       # Before anything changes: without a usable key the new API would not start (JwtOptions), after the
-      # migration had already run. Checks the length only; the key itself is never printed.
+      # migration had already run. Checks the same as JwtOptions.Validator: the key is set, decodes from
+      # base64 to at least 32 bytes, and is not one byte repeated. The key itself is never printed.
       - name: Check the signing key secret
         env:
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
