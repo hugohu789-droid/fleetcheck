@@ -34,6 +34,7 @@ Finish
 
 ## Open questions
 
+- An absolute session lifetime for refresh tokens (for example 30 days from the family's first sign-in). Today each refresh issues a new 7-day token, so a session that keeps refreshing never ends on its own; SPEC sets no limit. For the next rules PR.
 - A suspended organisation (FR-T1, I2): may its users still sign in, and what happens to tokens already issued? SPEC does not say yet; sign-in does not check the organisation's status today (reviewer note on #26). Settle before FR-T1.
 
 ## Noted for later iterations

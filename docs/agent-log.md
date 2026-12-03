@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 The test client's cookie jar resent the newest refresh token
+- What happened: in the refresh token task (branch `i1/refresh-token`, commit [b1778a4](https://github.com/hugohu789-droid/fleetcheck/commit/b1778a4)), the refresh tests sent the refresh cookie by hand but used the default `WebApplicationFactory` client, which keeps its own cookie jar. With the cookie's Secure flag on, the jar never sends it over the test's plain HTTP, so the tests passed. With the flag off, the jar stored each new token and sent it as well as the one the test chose, so `UsingARotatedTokenAgainRevokesTheWholeFamilyButNotOtherSignIns` sent the current token alongside the stolen one, got 200 and failed; a test checking that an old token is refused could pass for the wrong reason if the jar's token were the refused one.
+- How it was caught: a break-and-revert proof (cookie Secure flag turned off) failed a test it should not have touched; reproduced on the real code before the first push.
+- Fix: commit [2bbe003](https://github.com/hugohu789-droid/fleetcheck/commit/2bbe003): the refresh tests create their clients with `HandleCookies = false` (`RefreshCookie.NoCookieJar`), so each request carries exactly the token the test chose. With the jar off, turning Secure off fails only the cookie-flag test.
+- Guard added: none new; the proof did its job. Proposed `CLAUDE.md` line for Hugo, under "How to work on a task": "A test that sends a cookie, header or token by hand uses a client that adds none of its own (`HandleCookies = false`), so it tests exactly what it sends."
+
 ## 2026-12-04 Login shipped without a cross-tenant test
 - What happened: in PR [#26](https://github.com/hugohu789-droid/fleetcheck/pull/26) (commit [6721eed](https://github.com/hugohu789-droid/fleetcheck/commit/6721eed)), `POST /api/auth/login` reads tenant data (it finds a user across organisations, then reads their roles inside that organisation) but had no test in `Integration.Tests/TenantIsolation`, which `CLAUDE.md` requires for every such endpoint. Every login test signed in organisation A's users or the Super Admin. In the same PR the timing equaliser (the real `PasswordVerifier` hashes even when no account matches) was tested only through a stand-in verifier, so removing it from the real one would have passed.
 - How it was caught: the reviewer subagent, round 3 on #26 (must-fix for the cross-tenant test; should-fix for the verifier).
