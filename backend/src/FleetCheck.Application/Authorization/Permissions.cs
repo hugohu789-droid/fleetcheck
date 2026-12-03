@@ -10,9 +10,25 @@ public sealed record PermissionDefinition(string Code, string Description);
 /// migration; a new code needs a migration and a seed ID (Infrastructure/Persistence/Seed/RbacSeed.cs).
 /// </summary>
 /// <remarks>
-/// Limits within a code are applied by the feature, not by more codes: an Org User's
-/// <see cref="VehicleRecordWrite"/> covers only the vehicles assigned to them (FR-U3), and "my
-/// dashboard" versus "organisation dashboard" is the same <see cref="DashboardRead"/>.
+/// <para>
+/// Limits within a code are applied by the feature, not by more codes. The Org User holds several of
+/// the same codes as the Org Admin, with these limits from SPEC 3.3 (and FR-U3):
+/// </para>
+/// <list type="bullet">
+/// <item><see cref="VehicleRecordWrite"/>: records and odometer readings only on vehicles assigned to
+/// them. Other vehicles are read-only, and vehicle facts are never editable (no <see cref="VehicleWrite"/>).</item>
+/// <item><see cref="MaintenanceWrite"/>, <see cref="CostWrite"/> and <see cref="UsageWrite"/>: only on
+/// vehicles assigned to them, and only their own entries. They add entries and edit the ones they
+/// created, never another user's.</item>
+/// <item><see cref="TodoRead"/> and <see cref="TodoWrite"/>: their own to-dos, not all the
+/// organisation's.</item>
+/// <item><see cref="DashboardRead"/>: "my dashboard", not the organisation dashboard.</item>
+/// </list>
+/// <para>
+/// The policy only checks that the user holds the code. Each feature that uses one of these codes must
+/// apply the limit itself and test it: an Org User is refused on an unassigned vehicle and on another
+/// user's entry.
+/// </para>
 /// </remarks>
 public static class Permissions
 {

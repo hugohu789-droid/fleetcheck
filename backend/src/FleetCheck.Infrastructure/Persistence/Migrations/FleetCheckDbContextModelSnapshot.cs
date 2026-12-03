@@ -1068,10 +1068,6 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_platform_user");
 
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("ux_platform_user_email");
-
                     b.ToTable("platform_user", null, t =>
                         {
                             t.HasCheckConstraint("ck_platform_user_status", "status IN ('Active', 'Disabled')");

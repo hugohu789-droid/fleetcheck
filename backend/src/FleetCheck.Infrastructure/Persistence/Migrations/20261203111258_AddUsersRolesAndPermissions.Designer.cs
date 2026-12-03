@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace FleetCheck.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(FleetCheckDbContext))]
-    [Migration("20261203110250_AddUsersRolesAndPermissions")]
+    [Migration("20261203111258_AddUsersRolesAndPermissions")]
     partial class AddUsersRolesAndPermissions
     {
         /// <inheritdoc />
@@ -1070,10 +1070,6 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_platform_user");
-
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("ux_platform_user_email");
 
                     b.ToTable("platform_user", null, t =>
                         {

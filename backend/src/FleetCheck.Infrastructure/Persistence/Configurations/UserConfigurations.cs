@@ -16,7 +16,9 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.PasswordHash).IsRequired();
         builder.Property(u => u.Status).HasConversion<string>();
 
-        // Unique within the organisation; Domain lower-cases the address, so case does not matter.
+        // Lists an organisation's users by email. Email is also unique across all organisations, through
+        // ux_app_user_lower_email on lower(email): login is by email alone (FR-A1). EF Core cannot model
+        // an index on an expression, so the migration creates it with SQL (docs/database.md, exceptions).
         builder.HasIndex(u => new { u.TenantId, u.Email }).IsUnique();
 
         // (tenant_id, id) is the target of user_role's foreign key, so the database itself refuses a
@@ -34,7 +36,10 @@ internal sealed class PlatformUserConfiguration : IEntityTypeConfiguration<Platf
         builder.Property(u => u.DisplayName).IsRequired();
         builder.Property(u => u.PasswordHash).IsRequired();
         builder.Property(u => u.Status).HasConversion<string>();
-        builder.HasIndex(u => u.Email).IsUnique();
+
+        // Email is unique through ux_platform_user_lower_email on lower(email), created with SQL by the
+        // migration (see AppUserConfiguration). A duplicate between platform_user and app_user is checked
+        // by the code that creates users.
     }
 }
 

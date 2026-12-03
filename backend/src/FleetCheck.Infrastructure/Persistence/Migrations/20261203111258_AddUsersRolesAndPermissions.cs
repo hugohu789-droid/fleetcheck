@@ -326,12 +326,6 @@ public partial class AddUsersRolesAndPermissions : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "ux_platform_user_email",
-            table: "platform_user",
-            column: "email",
-            unique: true);
-
-        migrationBuilder.CreateIndex(
             name: "ix_platform_user_role_role_id",
             table: "platform_user_role",
             column: "role_id");
@@ -369,6 +363,12 @@ public partial class AddUsersRolesAndPermissions : Migration
             table: "user_role",
             columns: new[] { "tenant_id", "app_user_id", "role_id" },
             unique: true);
+
+        // Written by hand: email is unique across all organisations, and case does not matter, because
+        // login is by email alone (FR-A1). EF Core cannot model an index on an expression, so these are not
+        // in the model; the exception is recorded in docs/database.md. Dropped with their tables in Down.
+        migrationBuilder.Sql("CREATE UNIQUE INDEX ux_app_user_lower_email ON app_user (lower(email));");
+        migrationBuilder.Sql("CREATE UNIQUE INDEX ux_platform_user_lower_email ON platform_user (lower(email));");
     }
 
     /// <inheritdoc />
