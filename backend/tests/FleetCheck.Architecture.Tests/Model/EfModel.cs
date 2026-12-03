@@ -36,6 +36,7 @@ internal static class EfModel
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new EmptyConfiguration());
         services.AddScoped<ICurrentUser, NoUser>();
+        services.AddScoped<ICurrentTenant, NoTenant>();
         services.AddInfrastructure();
 
         using var provider = services.BuildServiceProvider();
@@ -47,6 +48,11 @@ internal static class EfModel
     private sealed class NoUser : ICurrentUser
     {
         public Guid? UserId => null;
+    }
+
+    private sealed class NoTenant : ICurrentTenant
+    {
+        public Guid? TenantId => null;
     }
 
     // No connection string: the model is built without connecting to a database.
