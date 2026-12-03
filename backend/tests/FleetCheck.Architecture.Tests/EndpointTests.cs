@@ -12,7 +12,7 @@ public class EndpointTests
     // (docs/backend.md, Endpoints). Keep it short: anything about other records needs a permission.
     private static readonly Dictionary<string, string> _signedInOnlyAllowList = new()
     {
-        ["AuthController.Me"] = "Every signed-in user loads their own account and permissions to build the app (task 4).",
+        ["AuthController.Me"] = "Every signed-in user loads their own account and permissions to build the app (I1, login and access token).",
     };
 
     private static IEnumerable<Type> Controllers =>

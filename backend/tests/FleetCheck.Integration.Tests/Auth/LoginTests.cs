@@ -3,6 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.Users;
+using FleetCheck.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -118,6 +122,56 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task AnEmailFoundInBothAnOrganisationAndThePlatformIsRefused()
+    {
+        // No index spans app_user and platform_user, and nothing creates users yet to stop this, so the
+        // same email can be in both. Sign-in must refuse it rather than pick one: picking could hand an
+        // organisation user's password a Super Admin token, or the reverse.
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+            db.Add(new PlatformUser(_data.OrgAdminA.Email, "Same email", AuthTestData.Hash(AuthTestData.Password)));
+            await db.SaveChangesAsync();
+        }
+
+        using var response = await _client.PostAsJsonAsync(_login, new { email = _data.OrgAdminA.Email, password = AuthTestData.Password });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains(AuthenticationFailedException.SignInFailed, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ThePasswordIsCheckedEvenWhenNoAccountMatchesOrTheAccountIsDisabled()
+    {
+        // The responses are the same (test above); this checks the work is the same too, so the response
+        // time does not tell an unknown email or a disabled account from a wrong password.
+        var verifier = new RecordingPasswordVerifier();
+        await using var factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<IPasswordVerifier>(verifier));
+        using var client = factory.CreateClient();
+
+        using (await client.PostAsJsonAsync(_login, new { email = $"nobody-{Guid.CreateVersion7()}@example.com", password = AuthTestData.Password }))
+        {
+        }
+
+        using (await client.PostAsJsonAsync(_login, new { email = _data.DisabledA.Email, password = AuthTestData.Password }))
+        {
+        }
+
+        Assert.Equal(2, verifier.Hashes.Count);
+        Assert.Null(verifier.Hashes[0]);
+        Assert.NotNull(verifier.Hashes[1]);
+    }
+
+    [Fact]
+    public void WithNoAccountThePasswordVerifierRefusesWhateverThePassword()
+    {
+        var verifier = _factory.Services.GetRequiredService<IPasswordVerifier>();
+
+        Assert.False(verifier.Verify(null, AuthTestData.Password));
+        Assert.False(verifier.Verify(null, ""));
+    }
+
+    [Fact]
     public async Task AMissingEmailAndPasswordAre400ListingBothFields()
     {
         using var response = await _client.PostAsJsonAsync(_login, new { });
@@ -143,6 +197,21 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return [.. json.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name)];
+    }
+
+    // Records each hash it is asked to check, and checks it like the real one.
+    private sealed class RecordingPasswordVerifier : IPasswordVerifier
+    {
+        private static readonly PasswordHasher<object> _hasher = new();
+
+        public List<string?> Hashes { get; } = [];
+
+        public bool Verify(string? passwordHash, string password)
+        {
+            Hashes.Add(passwordHash);
+            return passwordHash is not null
+                && _hasher.VerifyHashedPassword(new object(), passwordHash, password) != PasswordVerificationResult.Failed;
+        }
     }
 
     // Problem details carry a per-request trace ID; everything else must match.

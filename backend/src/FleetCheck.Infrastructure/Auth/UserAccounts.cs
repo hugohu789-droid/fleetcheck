@@ -35,8 +35,9 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, IPlatformQuer
             .ToListAsync(cancellationToken);
 #pragma warning restore CA1304, CA1311, CA1862
 
-        // Each table is unique on lower(email), but no index spans both. The same email in both tables is
-        // refused by the code that creates users; if it ever happens anyway, sign-in refuses rather than guess.
+        // Each table is unique on lower(email), but no index spans both. Nothing creates users yet; the code
+        // that will (FR-U1, the demo accounts) must refuse an email the other table already has. Until then,
+        // and if it ever happens anyway, sign-in refuses an email found in both rather than guess.
         var matches = appUsers.Concat(platformUsers).ToList();
         if (matches.Count > 1)
         {

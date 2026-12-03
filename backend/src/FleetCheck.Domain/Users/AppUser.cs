@@ -8,8 +8,9 @@ namespace FleetCheck.Domain.Users;
 /// </summary>
 /// <remarks>
 /// Sign-in is by email alone (FR-A1), so the email is unique across all organisations: the database
-/// has a unique index on lower(email) (docs/database.md). The same email as a platform user is refused
-/// by the code that creates users, because no single index covers two tables.
+/// has a unique index on lower(email) (docs/database.md). No index covers app_user and platform_user
+/// together, so the code that creates users (FR-U1, not built yet) must refuse an email a platform user
+/// already has. Until then, sign-in refuses an email found in both tables.
 /// </remarks>
 public sealed class AppUser : Entity, ITenantOwned, IUserAccount
 {

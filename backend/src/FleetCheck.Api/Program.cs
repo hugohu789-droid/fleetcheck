@@ -11,10 +11,12 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 builder.Services.AddControllers();
 
+// Sign-in and access tokens (FR-A1, FR-A2): JWT bearer authentication with the API's own key.
+builder.Services.AddAccessTokens();
+
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
 // saying why (docs/backend.md). Permission policies on each endpoint come on top of this: one per
 // permission code (SPEC 3.2).
-builder.Services.AddAccessTokens();
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();

@@ -135,7 +135,8 @@ jobs:
             --name "fleetcheck-${GITHUB_SHA::7}" \
             --template-file infra/main.bicep \
             --parameters apiImage="$API_IMAGE" webImage="$WEB_IMAGE" \
-                         databaseConnectionString="$DATABASE_CONNECTION_STRING"                          jwtSigningKey="$JWT_SIGNING_KEY" \
+                         databaseConnectionString="$DATABASE_CONNECTION_STRING" \
+                         jwtSigningKey="$JWT_SIGNING_KEY" \
             --query properties.outputs.webFqdn.value \
             --output tsv)
           echo "fqdn=$fqdn" >> "$GITHUB_OUTPUT"

@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
 namespace FleetCheck.Api.Auth;
@@ -18,14 +17,13 @@ internal sealed class JwtOptions
 
     public const string Audience = "fleetcheck-api";
 
-    /// <summary>FR-A2: a short-lived access token; the refresh token (7 days) renews it.</summary>
+    /// <summary>FR-A2: a short-lived access token. Renewing it with a refresh token is a later I1 task.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
     /// <summary>HS256 needs a key of at least 256 bits (RFC 7518, section 3.2).</summary>
     public const int MinimumKeyBytes = 32;
 
-    /// <summary>The HMAC key, base64. Generate one with <c>openssl rand -base64 48</c>.</summary>
-    [Required]
+    /// <summary>The HMAC key, base64. Generate one with <c>openssl rand -base64 48</c>. Checked by <see cref="Validator"/>.</summary>
     public string SigningKey { get; set; } = string.Empty;
 
     /// <summary>The decoded key. Only called after <see cref="Validator"/> has passed at start-up.</summary>
