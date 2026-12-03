@@ -25,7 +25,10 @@ public class ValidationTests
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ControllerBase).IsAssignableFrom(t))
             .SelectMany(c => c.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(m => !m.IsSpecialName && m.GetCustomAttribute<NonActionAttribute>() is null)
-            .SelectMany(m => m.GetParameters().Select(p => (Action: $"{m.DeclaringType!.Name}.{m.Name}", p.ParameterType)))
+            // [FromServices] parameters are handlers taken from DI, not request data.
+            .SelectMany(m => m.GetParameters()
+                .Where(p => p.GetCustomAttribute<FromServicesAttribute>() is null)
+                .Select(p => (Action: $"{m.DeclaringType!.Name}.{m.Name}", p.ParameterType)))
             // Request bodies are Application DTOs; IDs, cancellation tokens and the like are not.
             .Where(p => p.ParameterType.Namespace?.StartsWith(Layers.ApplicationNamespace, StringComparison.Ordinal) == true)
             .Where(p => !validated.Contains(p.ParameterType))
