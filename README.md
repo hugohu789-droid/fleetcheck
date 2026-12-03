@@ -6,7 +6,7 @@ It is an independent portfolio project, built to show how I work with AI coding 
 
 **Status:** iteration I0, the walking skeleton. The app shell, the health endpoint, CI and the container setup are in place; compliance features start in I1. See [`docs/iterations.md`](docs/iterations.md).
 
-**Live demo:** not deployed yet. The URL will be added here once the Azure deployment task in I0 is done.
+**Live demo:** the URL will be added here after the first deployment from `main`.
 
 ## Stack
 
@@ -76,7 +76,7 @@ npm run lint && npm run type-check
 npm run test
 ```
 
-The pull-request pipeline ([`.github/workflows/pr.yml`](.github/workflows/pr.yml)) has three jobs: `backend` (lint, build, tests), `frontend` (lint, API types, type check, tests, build) and `images` (builds both images, starts the stack and smoke-tests it through Nginx).
+The pull-request pipeline ([`.github/workflows/pr.yml`](.github/workflows/pr.yml)) has four jobs: `backend` (lint, build, tests), `frontend` (lint, API types, type check, tests, build), `images` (builds both images, starts the stack and smoke-tests it through Nginx) and `infra` (compiles the Bicep).
 
 ### API contract
 
@@ -89,6 +89,21 @@ cd frontend && npm run api:types
 
 Commit both files. CI fails if either is out of date.
 
+## Deployment
+
+Every merge to `main` runs [`.github/workflows/main.yml`](.github/workflows/main.yml):
+
+1. **checks**: the whole pull-request pipeline again, on the merged commit.
+2. **publish**: builds both images and pushes them to `ghcr.io/<owner>/fleetcheck-api` and `fleetcheck-web`, tagged with the commit SHA.
+3. **deploy**: signs in to Azure with OpenID Connect and deploys [`infra/main.bicep`](infra/main.bicep) to the resource group `rg-fleetcheck`: a Container Apps environment (consumption plan), `fleetcheck-web` (Nginx, public HTTPS) and `fleetcheck-api` (internal ingress only, reachable only from Nginx). Both scale to zero.
+4. **smoke test**: calls `https://<web app>/api/health` until it returns 200 with the database up and this commit's version, for up to 5 minutes.
+
+Secrets are GitHub Actions secrets and never in the repository: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for the OIDC sign-in (a federated credential for the `main` branch, Contributor on the resource group), and `NEON_CONNECTION_STRING`. The connection string goes only into a Container Apps secret; the API accepts Neon's `postgresql://` URL as is.
+
+The images are public packages on ghcr.io, so Container Apps pulls them without registry credentials. New packages are private: after the first run pushes them, set each to public (package page, **Package settings**, **Change visibility**), then re-run the failed `deploy` job.
+
+The first request after a quiet period is slow: both Container Apps and Neon start from zero.
+
 ## Repository
 
 | Path | What |
@@ -96,6 +111,7 @@ Commit both files. CI fails if either is out of date.
 | `backend/` | .NET solution: Domain, Application, Infrastructure, Api, and the test projects |
 | `frontend/` | Vue app, its Nginx image and config |
 | `compose.yaml` | Local stack |
+| `infra/` | Azure infrastructure (Bicep) |
 | [`SPEC.md`](SPEC.md) | What to build: requirements, rules, design |
 | [`CLAUDE.md`](CLAUDE.md) | How the AI agents work in this repository |
 | [`docs/iterations.md`](docs/iterations.md) | Current iteration and its tasks |

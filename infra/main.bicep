@@ -1,0 +1,146 @@
+// FleetCheck hosting (SPEC 11, 11.1): one Container Apps environment on the consumption plan with
+//   - fleetcheck-web: Nginx with the Vue app, public HTTPS ingress, forwards /api to the API;
+//   - fleetcheck-api: the ASP.NET Core API, internal ingress only (not reachable from the internet).
+// Both scale to zero. Deployed into an existing resource group by .github/workflows/main.yml:
+//   az deployment group create -g rg-fleetcheck -f infra/main.bicep -p apiImage=... webImage=... databaseConnectionString=...
+
+@description('Region. Defaults to the resource group\'s.')
+param location string = resourceGroup().location
+
+@description('API image, e.g. ghcr.io/<owner>/fleetcheck-api:<commit sha>.')
+param apiImage string
+
+@description('Web (Nginx) image, e.g. ghcr.io/<owner>/fleetcheck-web:<commit sha>.')
+param webImage string
+
+@description('PostgreSQL connection string (Neon\'s postgresql:// URL or Npgsql keyword format). Stored only as a Container Apps secret.')
+@secure()
+param databaseConnectionString string
+
+param environmentName string = 'fleetcheck-env'
+param logAnalyticsName string = 'fleetcheck-logs'
+param apiAppName string = 'fleetcheck-api'
+param webAppName string = 'fleetcheck-web'
+
+// Container logs (SPEC FR-L4: structured logs, searchable in Azure). The daily cap keeps ingestion
+// inside the monthly free allowance (0.15 GB a day is about 4.5 GB a month).
+resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+  name: logAnalyticsName
+  location: location
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: 30
+    workspaceCapping: {
+      dailyQuotaGb: json('0.15')
+    }
+  }
+}
+
+// No workload profiles: a consumption-only environment, billed per use, with scale to zero.
+resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
+  name: environmentName
+  location: location
+  properties: {
+    appLogsConfiguration: {
+      destination: 'log-analytics'
+      logAnalyticsConfiguration: {
+        customerId: logs.properties.customerId
+        sharedKey: logs.listKeys().primarySharedKey
+      }
+    }
+  }
+}
+
+resource api 'Microsoft.App/containerApps@2024-03-01' = {
+  name: apiAppName
+  location: location
+  properties: {
+    managedEnvironmentId: environment.id
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        // Internal only: reachable from apps in this environment, not from the internet (SPEC 11.1).
+        external: false
+        targetPort: 8080
+        transport: 'http'
+        // Nginx calls http://fleetcheck-api inside the environment; that traffic never leaves it.
+        allowInsecure: true
+      }
+      secrets: [
+        {
+          name: 'db-connection'
+          value: databaseConnectionString
+        }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'api'
+          image: apiImage
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+          env: [
+            {
+              // Read by EF Core as ConnectionStrings:Default; the value comes from the secret above.
+              name: 'ConnectionStrings__Default'
+              secretRef: 'db-connection'
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+      }
+    }
+  }
+}
+
+resource web 'Microsoft.App/containerApps@2024-03-01' = {
+  name: webAppName
+  location: location
+  properties: {
+    managedEnvironmentId: environment.id
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: true
+        targetPort: 8080
+        transport: 'http'
+        // Plain HTTP requests are redirected to HTTPS.
+        allowInsecure: false
+      }
+    }
+    template: {
+      containers: [
+        {
+          name: 'web'
+          image: webImage
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+          env: [
+            {
+              // Apps in one environment reach each other by app name (frontend/nginx/default.conf.template).
+              name: 'API_UPSTREAM'
+              value: 'http://${api.name}'
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+      }
+    }
+  }
+}
+
+@description('Public host name of the app, e.g. fleetcheck-web.<id>.australiaeast.azurecontainerapps.io.')
+output webFqdn string = web.properties.configuration.ingress.fqdn

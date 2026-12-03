@@ -1,0 +1,140 @@
+# Main pipeline (SPEC 11.2 step 2): on every merge to main, run all PR checks, push both images to
+# ghcr.io tagged with the commit SHA, deploy infra/main.bicep to Azure Container Apps, and smoke-test
+# the live URL. EF Core migrations are added here with the first migration (none exist yet).
+name: Main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancelled half-way: a newer push waits for the running one.
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-fleetcheck
+
+jobs:
+  checks:
+    name: checks
+    uses: ./.github/workflows/pr.yml
+
+  publish:
+    name: publish
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # ghcr.io image names must be lower case.
+      - name: Image names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "API_IMAGE=ghcr.io/$owner/fleetcheck-api:$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=ghcr.io/$owner/fleetcheck-web:$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      # The workflow's own token, valid for this run only; no stored registry password.
+      - name: Log in to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # The source label links each package to this repository on GitHub. SOURCE_REVISION puts the
+      # commit in the version /api/health reports, which the smoke test below checks.
+      - name: Build images
+        run: |
+          docker build backend --tag "$API_IMAGE" \
+            --build-arg SOURCE_REVISION="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          docker build frontend --tag "$WEB_IMAGE" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+      - name: Push images
+        run: |
+          docker push "$API_IMAGE"
+          docker push "$WEB_IMAGE"
+
+  deploy:
+    name: deploy
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # No `environment:` here on purpose: it would change the OIDC subject from
+    # repo:<owner>/<repo>:ref:refs/heads/main to ...:environment:<name>, and the federated
+    # credential in Azure trusts only the main branch subject.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Image names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "API_IMAGE=ghcr.io/$owner/fleetcheck-api:$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=ghcr.io/$owner/fleetcheck-web:$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      # OpenID Connect: no Azure password is stored in GitHub (SPEC 11).
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The connection string reaches Bicep only as a @secure() parameter, which stores it as a
+      # Container Apps secret. It is passed through the environment, never written into the script,
+      # and GitHub masks the secret's value in the log. The Neon URL is passed as is; the API
+      # converts it to Npgsql's format (PostgresConnectionString).
+      - name: Deploy
+        id: deploy
+        env:
+          DATABASE_CONNECTION_STRING: ${{ secrets.NEON_CONNECTION_STRING }}
+        run: |
+          set -euo pipefail
+          fqdn=$(az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "fleetcheck-${GITHUB_SHA::7}" \
+            --template-file infra/main.bicep \
+            --parameters apiImage="$API_IMAGE" webImage="$WEB_IMAGE" \
+                         databaseConnectionString="$DATABASE_CONNECTION_STRING" \
+            --query properties.outputs.webFqdn.value \
+            --output tsv)
+          echo "fqdn=$fqdn" >> "$GITHUB_OUTPUT"
+          echo "Deployed: https://$fqdn" >> "$GITHUB_STEP_SUMMARY"
+
+      # Passes only when the public /api/health answers 200 through Nginx, the database is "up"
+      # (health answers 200 even when it is down), and the version is this commit (not the old
+      # revision still answering). Retries for 5 minutes: after scale to zero both Container Apps
+      # and Neon need time to start.
+      - name: Smoke test
+        env:
+          FQDN: ${{ steps.deploy.outputs.fqdn }}
+        run: |
+          set -uo pipefail
+          url="https://$FQDN/api/health"
+          deadline=$((SECONDS + 300))
+          while true; do
+            code=$(curl -sS -o health.json -w '%{http_code}' --max-time 30 "$url") || code=000
+            if [ "$code" = 200 ] && jq -e --arg sha "$GITHUB_SHA" \
+                '.database == "up" and (.version | endswith("+" + $sha))' health.json > /dev/null; then
+              echo "Healthy: $(cat health.json)"
+              exit 0
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::$url did not report this commit with the database up within 5 minutes (last HTTP $code)."
+              cat health.json 2>/dev/null || true
+              exit 1
+            fi
+            echo "Not ready yet (HTTP $code), retrying in 10 s"
+            sleep 10
+          done

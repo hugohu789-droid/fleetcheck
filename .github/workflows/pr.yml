@@ -1,16 +1,21 @@
-# Pull-request pipeline (SPEC 11.2 step 1): back end, front end, and both images.
+# Pull-request pipeline (SPEC 11.2 step 1): back end, front end, both images, and the Bicep.
+# Also run by the main pipeline (main.yml) before it publishes and deploys, so main gets the same
+# checks (SPEC 11.2 step 2: "all of the above").
 name: PR
 
 on:
   pull_request:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 # One run per PR: a new push cancels the run still going for the previous commit.
+# Called from main.yml there is no pull request, so the group is the commit instead; otherwise every
+# main run would share the group "pr-" and cancel the checks of another.
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -109,7 +114,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GIT_SHA: ${{ github.event.pull_request.head.sha }}
+      # The commit the API image is built from; on main (workflow_call) there is no pull request.
+      GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v7
 
@@ -140,3 +146,15 @@ jobs:
       - name: Stop stack
         if: always()
         run: docker compose down -v
+
+  # Compiles infra/main.bicep, so a Bicep error shows on the PR instead of in the deploy after merge.
+  # The Azure CLI is preinstalled on ubuntu-latest; it fetches the Bicep CLI on first use.
+  infra:
+    name: infra
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bicep build
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
