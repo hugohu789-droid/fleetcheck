@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FleetCheck.Domain\FleetCheck.Domain.csproj" />
+    <ProjectReference Include="..\..\src\FleetCheck.Application\FleetCheck.Application.csproj" />
+    <ProjectReference Include="..\..\src\FleetCheck.Infrastructure\FleetCheck.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\FleetCheck.Api\FleetCheck.Api.csproj" />
+  </ItemGroup>
+
+</Project>
