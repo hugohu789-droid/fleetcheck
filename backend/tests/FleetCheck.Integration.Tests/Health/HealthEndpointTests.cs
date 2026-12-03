@@ -29,6 +29,7 @@ public class HealthEndpointTests(PostgresFixture postgres) : IClassFixture<Postg
     {
         // Production gets Neon's postgresql:// URL as is; the API converts it (PostgresConnectionString).
         var keywords = new NpgsqlConnectionStringBuilder(postgres.ConnectionString);
+        // Username!, Password!, Database!: Testcontainers' connection string always sets all three.
         var url = $"postgresql://{Uri.EscapeDataString(keywords.Username!)}:{Uri.EscapeDataString(keywords.Password!)}"
             + $"@{keywords.Host}:{keywords.Port}/{Uri.EscapeDataString(keywords.Database!)}?sslmode=disable";
         await using var factory = new ApiFactory(url);

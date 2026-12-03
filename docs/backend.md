@@ -1,0 +1,62 @@
+# Back-end coding standards
+
+How back-end code is written. `CLAUDE.md` says what must never happen (tenant isolation, layers, dates); this file says how ordinary code looks. Rules marked **Checked** fail the build or a test when broken; the others are checked in review.
+
+## Endpoints
+
+- **Authorization by default.** A fallback policy requires an authenticated user on every endpoint. An endpoint that must be open has `[AllowAnonymous]` with a comment saying why. Every other endpoint has `[Authorize(Policy = "<permission>")]`. **Checked**: `Integration.Tests/Architecture/AuthorizationTests` (the fallback policy is set) and `Architecture.Tests/EndpointTests` (every action has one of the two attributes).
+- **Controllers, not minimal APIs.** The API already uses controllers. They keep each resource's routes, attributes and `[ProducesResponseType]` (which feeds the OpenAPI contract and the generated front-end types) in one class, and the architecture tests can find every endpoint by scanning controller actions. One style only.
+- **Routes** are `/api/<plural-resource>`, e.g. `/api/vehicles`, `/api/vehicles/{id}`.
+- **Status codes:**
+
+  | Case | Response |
+  |---|---|
+  | Create | 201 with a `Location` header |
+  | Delete | 204 |
+  | Record not found, or another organisation's record | 404 (never 403; SPEC 7.1 rule 7) |
+  | Concurrency conflict (row version, `xmin`) | 409 |
+  | Validation error | 400 with problem details listing the fields |
+
+- **Lists are paged.** Every list endpoint takes `page` and `pageSize` (at most 100) and returns `{ items, total, page, pageSize }`.
+- **Thin controllers**: validate, call one handler, return (`CLAUDE.md`).
+
+## Application layer
+
+- **DTOs are records.** Endpoints never return entities. **Checked**: `Architecture.Tests/EndpointTests` (no Domain type in an action's return type or in a DTO it returns).
+- **Map by hand**, in the handler or a small static method next to the DTO. No AutoMapper.
+- **One handler class per use case** (e.g. `GetHealth`, `UpdateUser`), called directly from the controller. No MediatR.
+- **Why not AutoMapper and MediatR** (checked 2026-12-03): since 2025 both are commercial products of Lucky Penny Software, AutoMapper from version 15 and MediatR from version 13. They are free only under a Community licence (organisations under USD 5 million annual revenue) or under the copyleft Reciprocal Public License 1.5. The older free versions get no updates. Hand mapping and plain handler classes need no licence, keep every call visible in the code, and are little extra work at this size. Sources: [launch post](https://www.jimmybogard.com/automapper-and-mediatr-commercial-editions-launch-today/), [licensing update](https://www.jimmybogard.com/automapper-and-mediatr-licensing-update/).
+- **Configuration through options**: a class bound to a configuration section with `ValidateOnStart()`, so a missing or wrong setting stops the app at start-up instead of failing on first use. Handlers never take `IConfiguration`.
+
+## Async and data access
+
+- **Async all the way.** Pass the `CancellationToken` down to every EF Core call. Never `.Result`, `.Wait()`, `.GetAwaiter().GetResult()` or `async void`. **Checked**: banned APIs (below).
+- **Reads**: `AsNoTracking()` and a `Select` projection straight to the DTO. No lazy loading (no proxies, no navigation loaded on access).
+- **Raw SQL** only through `FromSql` / `ExecuteSql` with interpolated parameters, which EF Core turns into SQL parameters. Never build SQL from strings.
+- Database rules (names, types, keys, migrations): `docs/database.md`.
+
+## Domain
+
+- **Entities have private setters** and change state through methods that keep their rules (e.g. `vehicle.SetOperationalStatus(...)`). **Checked**: `Architecture.Tests/DomainEntityTests` (no public or `init` setter on a Domain entity).
+- **Business errors are typed exceptions** from Domain or Application (e.g. a rule broken, a record not found, a conflict). One exception handler maps each type to problem details with the status code above. No `catch (Exception)` that swallows an error; catch only what you can handle, and log what you catch. (The health check catches every database error on purpose, logs it and reports `down`; that is the one exception, and it says so in a comment.)
+
+## Logging
+
+- **Structured templates**: `logger.LogInformation("Vehicle {VehicleId} archived", id)`, never string interpolation or concatenation in a log call. **Checked**: CA2254 is an error.
+- **Never log** passwords, tokens, API keys, connection strings, full webhook bodies or personal data (names, emails, phone numbers). Log IDs instead.
+- Use `[LoggerMessage]` source-generated methods for messages logged often.
+
+## Time
+
+- Never read the system clock directly. Inject `TimeProvider` for event times; "today" comes from `IBusinessDate` (`CLAUDE.md`). **Checked**: banned APIs.
+
+## Nullability
+
+- Nullable reference types are on, and warnings are errors.
+- No null-forgiving operator (`!`) without a comment on the same or the line above saying why the value cannot be null there.
+
+## Banned APIs
+
+`backend/BannedSymbols.txt`, enforced in every back-end project by `Microsoft.CodeAnalysis.BannedApiAnalyzers` (error RS0030). It bans blocking on tasks (`Task.Result`, `Task.Wait`, `WaitAll`, `WaitAny`, `GetAwaiter().GetResult()`), reading the clock (`DateTime.Now`, `UtcNow`, `Today`, `DateTimeOffset.Now`, `UtcNow`), console output (`Console.Write`, `WriteLine`) and `Thread.Sleep`. Each entry says what to use instead.
+
+To allow a banned call in one place, suppress RS0030 on that line with a comment saying why. Do not remove entries to make code pass.
