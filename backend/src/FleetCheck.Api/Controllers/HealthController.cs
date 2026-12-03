@@ -6,6 +6,7 @@ namespace FleetCheck.Api.Controllers;
 
 [ApiController]
 [Route("api/health")]
+[Produces("application/json")]
 public sealed class HealthController(GetHealth getHealth) : ControllerBase
 {
     // Anonymous on purpose: container probes and the home page call it before anyone signs in,
