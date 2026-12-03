@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Auth;
 
@@ -94,13 +93,18 @@ public sealed class SignedInUserTests(PostgresFixture postgres) : IClassFixture<
     public async Task AUserDisabledAfterSigningInGets401()
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgUserA);
-        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var command = new NpgsqlCommand("UPDATE app_user SET status = 'Disabled' WHERE id = @id", connection);
-            command.Parameters.AddWithValue("id", _data.OrgUserA.Id);
-            await command.ExecuteNonQueryAsync();
-        }
+        await AuthTestData.DisableAsync(postgres.ConnectionString, _data.OrgUserA);
+
+        using var response = await AuthTestData.GetMeAsync(_client, token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ASuperAdminDisabledAfterSigningInGets401()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);
+        await AuthTestData.DisableAsync(postgres.ConnectionString, _data.SuperAdmin);
 
         using var response = await AuthTestData.GetMeAsync(_client, token);
 

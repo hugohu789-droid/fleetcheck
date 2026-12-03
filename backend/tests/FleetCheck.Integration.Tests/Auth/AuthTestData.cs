@@ -58,13 +58,22 @@ internal sealed class AuthTestData
         data.OrgAdminB = await AddAppUserAsync(factory, data.TenantB, $"admin-b-{run}@example.com", SystemRoles.OrgAdmin);
         data.SuperAdmin = await AddPlatformUserAsync(factory, $"super-{run}@example.com");
 
-        // Domain has no way to disable a user yet (FR-U1 comes later), so the status is set in the table.
+        await DisableAsync(connectionString, data.DisabledA);
+        return data;
+    }
+
+    /// <summary>
+    /// Sets the account's status to Disabled. Domain has no way to disable a user yet (FR-U1 comes later),
+    /// so the status is set in the table.
+    /// </summary>
+    public static async Task DisableAsync(string connectionString, TestAccount account)
+    {
+        var table = account.TenantId is null ? "platform_user" : "app_user";
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("UPDATE app_user SET status = 'Disabled' WHERE id = @id", connection);
-        command.Parameters.AddWithValue("id", data.DisabledA.Id);
-        await command.ExecuteNonQueryAsync();
-        return data;
+        await using var command = new NpgsqlCommand($"UPDATE {table} SET status = 'Disabled' WHERE id = @id", connection);
+        command.Parameters.AddWithValue("id", account.Id);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
     }
 
     public static string Hash(string password) => _hasher.HashPassword(new object(), password);

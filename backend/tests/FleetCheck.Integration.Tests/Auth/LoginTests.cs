@@ -122,6 +122,16 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task ADisabledSuperAdminCannotSignIn()
+    {
+        await AuthTestData.DisableAsync(postgres.ConnectionString, _data.SuperAdmin);
+
+        using var response = await _client.PostAsJsonAsync(_login, new { email = _data.SuperAdmin.Email, password = AuthTestData.Password });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task AnEmailFoundInBothAnOrganisationAndThePlatformIsRefused()
     {
         // No index spans app_user and platform_user, and nothing creates users yet to stop this, so the
