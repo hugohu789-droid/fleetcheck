@@ -1,0 +1,65 @@
+# Pull-request pipeline (SPEC 11.2 step 1).
+# Back end only for now: the front-end lint/type-check/test job is added with the Vue task,
+# and the image builds with the Nginx and Docker Compose tasks.
+name: PR
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run per PR: a new push cancels the run still going for the previous commit.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore FleetCheck.sln
+
+      # Code style from .editorconfig. Fails on any difference; fix the code, do not loosen the rule.
+      - name: Lint (dotnet format)
+        run: dotnet format FleetCheck.sln --verify-no-changes --no-restore
+
+      # TreatWarningsAsErrors is set in Directory.Build.props, so analyzer warnings fail here.
+      - name: Build
+        run: dotnet build FleetCheck.sln -c Release --no-restore
+
+      # Unit, architecture and integration tests. Integration tests use Testcontainers,
+      # which needs Docker; it is preinstalled on ubuntu-latest runners.
+      - name: Test
+        run: dotnet test FleetCheck.sln -c Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/TestResults/*.trx
+          if-no-files-found: ignore
