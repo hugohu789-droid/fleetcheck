@@ -93,6 +93,13 @@ jobs:
             echo "::error::JWT_SIGNING_KEY must be base64 that decodes to at least 32 bytes."
             exit 1
           fi
+          # A placeholder such as 32 zero bytes is long enough but not secret: refuse a key whose
+          # bytes are all the same value.
+          distinct=$(printf '%s' "$JWT_SIGNING_KEY" | base64 -d | od -An -v -tx1 | tr -s ' \n' '\n\n' | grep -v '^$' | sort -u | wc -l)
+          if [ "$distinct" -le 1 ]; then
+            echo "::error::JWT_SIGNING_KEY decodes to the same byte repeated. Create a random key with: openssl rand -base64 48"
+            exit 1
+          fi
 
       - name: Image names
         run: |

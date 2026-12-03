@@ -9,36 +9,18 @@ using Microsoft.Extensions.Logging;
 namespace FleetCheck.Infrastructure.Auth;
 
 /// <summary>Organisation users (<c>app_user</c>) and platform users (<c>platform_user</c>) for sign-in and the session.</summary>
-internal sealed partial class UserAccounts(FleetCheckDbContext db, IPlatformQuery platformQuery, ILogger<UserAccounts> logger)
+internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup signInLookup, ILogger<UserAccounts> logger)
     : IUserAccounts
 {
     public async Task<SignInAccount?> FindForSignInAsync(string normalisedEmail, CancellationToken cancellationToken)
     {
-        // Sign-in comes before anyone knows the organisation (FR-A1), so this is the one place an
-        // organisation user is looked up across all organisations, through PlatformQuery (SPEC 7.1 rule 2).
-        // It returns only what sign-in needs. ToLower() becomes lower(email), which the unique indexes
-        // ux_app_user_lower_email and ux_platform_user_lower_email cover (docs/database.md).
-        // These queries run in PostgreSQL, not .NET, so the culture rules do not apply. Npgsql translates
-        // ToLower() to lower(email), which the indexes need; ToLowerInvariant(), ToLower(culture) and
-        // string.Equals with a StringComparison, which CA1304, CA1311 and CA1862 ask for, are not translated.
-#pragma warning disable CA1304, CA1311, CA1862
-        var appUsers = await platformQuery.AllTenants<AppUser>("sign-in: find the account by email")
-            .AsNoTracking()
-            .Where(u => u.Email.ToLower() == normalisedEmail)
-            .Select(u => new SignInAccount(u.Id, u.TenantId, u.PasswordHash, u.Status == UserStatus.Active))
-            .ToListAsync(cancellationToken);
-
-        var platformUsers = await db.Set<PlatformUser>()
-            .AsNoTracking()
-            .Where(u => u.Email.ToLower() == normalisedEmail)
-            .Select(u => new SignInAccount(u.Id, null, u.PasswordHash, u.Status == UserStatus.Active))
-            .ToListAsync(cancellationToken);
-#pragma warning restore CA1304, CA1311, CA1862
+        // Across every organisation and the platform users: the user names no organisation at sign-in.
+        // SignInLookup is the one place allowed to do that for sign-in (SPEC 7.1 rule 2).
+        var matches = await signInLookup.FindByEmailAsync(normalisedEmail, cancellationToken);
 
         // Each table is unique on lower(email), but no index spans both. Nothing creates users yet; the code
         // that will (FR-U1, the demo accounts) must refuse an email the other table already has. Until then,
         // and if it ever happens anyway, sign-in refuses an email found in both rather than guess.
-        var matches = appUsers.Concat(platformUsers).ToList();
         if (matches.Count > 1)
         {
             LogAmbiguousEmail(logger, matches.Count);

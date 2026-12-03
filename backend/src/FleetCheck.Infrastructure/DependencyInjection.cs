@@ -41,6 +41,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IPlatformQuery, PlatformQuery>();
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
+        services.AddScoped<SignInLookup>();
         services.AddScoped<IUserAccounts, UserAccounts>();
         return services;
     }

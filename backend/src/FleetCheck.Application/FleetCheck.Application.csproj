@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <!-- AddValidatorsFromAssembly: every validator in this project is registered, so a new one cannot
+         be forgotten in DI. -->
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\FleetCheck.Domain\FleetCheck.Domain.csproj" />
   </ItemGroup>
 

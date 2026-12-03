@@ -1,0 +1,15 @@
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FleetCheck.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers Application services. Called only from Api's Program.cs.</summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        // Every request validator in this project (docs/backend.md, Validation).
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
+        return services;
+    }
+}
