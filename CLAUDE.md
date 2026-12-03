@@ -39,6 +39,7 @@ frontend/src/shared/                   shared components, composables, directive
 docs/agent-log.md                      agent mistakes and the guard added for each
 docs/backend.md                        back-end coding standards
 docs/database.md                       database conventions: names, keys, types, deletes, migrations
+docs/frontend.md                       front-end coding standards
 docs/iterations.md                     current iteration and its task list
 ```
 
@@ -98,6 +99,8 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 - Use Serilog structured logging with the correlation ID. Never log tokens, passwords, API keys or full request bodies from webhooks.
 
 ## Front-end rules
+
+Read `docs/frontend.md` (coding standards: list pages, page states, forms, data fetching, dates, statuses, accessibility, tests) before writing front-end code.
 
 - Vue 3 `<script setup lang="ts">`, Composition API, strict TypeScript. No `any` unless commented why.
 - Each feature lives in `src/modules/<feature>`. A module may import from `shared/` but not from another module's internals.
