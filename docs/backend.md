@@ -32,7 +32,10 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
 
 - **Async all the way.** Pass the `CancellationToken` down to every EF Core call. Never `.Result`, `.Wait()`, `.GetAwaiter().GetResult()` or `async void`. **Checked**: banned APIs (below).
 - **Reads**: `AsNoTracking()` and a `Select` projection straight to the DTO. No lazy loading (no proxies, no navigation loaded on access).
-- **Raw SQL** only through `FromSql` / `ExecuteSql` with interpolated parameters, which EF Core turns into SQL parameters. Never build SQL from strings.
+- **Raw SQL**: read with `FromSql` on a `DbSet`, with interpolated parameters. EF Core turns them into SQL parameters and still applies the tenant query filter. Never build SQL from strings. Change data through the `DbContext`, so the tenant filter, the ownership check and the audit columns apply.
+  - `ExecuteSql`, `ExecuteSqlInterpolated`, `ExecuteSqlRaw`, `SqlQuery`, `SqlQueryRaw` (and their async forms) skip the tenant filter and `TenantOwnershipInterceptor`, so they could read or change another organisation's rows. `FromSqlRaw` builds SQL from a string. All are banned (**Checked**: `BannedSymbols.txt`, RS0030).
+  - `ExecuteUpdate` and `ExecuteDelete` (and their async forms) keep the tenant filter but skip `TenantOwnershipInterceptor` and the audit columns; business data is archived, not deleted (`docs/database.md`). `GetDbConnection()` hands out the connection, and SQL run on it skips everything. Both are banned the same way.
+  - They are allowed only in migrations (`FleetCheck.Infrastructure.Persistence.Migrations`) and in types on the allow-list in `Architecture.Tests/RawSqlTests`, which is empty today. An allowed use needs both: RS0030 suppressed on the line with a comment saying why, and the type added to the allow-list with its reason, so the exception is visible in review. **Checked**: `RawSqlTests` reads the compiled code, so a `#pragma` alone does not pass it.
 - Database rules (names, types, keys, migrations): `docs/database.md`.
 
 ## Domain
@@ -57,6 +60,6 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
 
 ## Banned APIs
 
-`backend/BannedSymbols.txt`, enforced in every back-end project by `Microsoft.CodeAnalysis.BannedApiAnalyzers` (error RS0030). It bans blocking on tasks (`Task.Result`, `Task.Wait`, `WaitAll`, `WaitAny`, `GetAwaiter().GetResult()`), reading the clock (`DateTime.Now`, `UtcNow`, `Today`, `DateTimeOffset.Now`, `UtcNow`), console output (`Console.Write`, `WriteLine`) and `Thread.Sleep`. Each entry says what to use instead.
+`backend/BannedSymbols.txt`, enforced in every back-end project by `Microsoft.CodeAnalysis.BannedApiAnalyzers` (error RS0030). It bans blocking on tasks (`Task.Result`, `Task.Wait`, `WaitAll`, `WaitAny`, `GetAwaiter().GetResult()`), reading the clock (`DateTime.Now`, `UtcNow`, `Today`, `DateTimeOffset.Now`, `UtcNow`), console output (`Console.Write`, `WriteLine`), `Thread.Sleep`, and raw SQL, bulk updates and the raw connection, which skip the tenant filter or the ownership check (see Raw SQL above). Each entry says what to use instead.
 
 To allow a banned call in one place, suppress RS0030 on that line with a comment saying why. Do not remove entries to make code pass.

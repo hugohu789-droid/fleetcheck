@@ -61,6 +61,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 - Background jobs, imports and the telematics processor must run inside `TenantScope.For(tenantId)`. Code that reads tenant data with no tenant context must throw, not return everything.
 - A record from another tenant returns 404, never 403.
 - Every new endpoint that reads or writes tenant data needs a cross-tenant test in `Integration.Tests/TenantIsolation`.
+- A cross-tenant test forges the strongest request it can: the current tenant's own ID, the other tenant's record ID and that record's real row version, not only the obvious attack.
 
 ### Permissions
 - Every endpoint has `[Authorize(Policy = "<permission>")]` or an explicit `[AllowAnonymous]` with a comment saying why. Hiding a button in the UI is not a permission check.
@@ -126,6 +127,8 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 3. Make the smallest change that makes the tests pass.
 4. Run back-end lint (`dotnet format backend/FleetCheck.sln --verify-no-changes`) and tests, front-end lint, type check and unit tests, before every push. Fix failures; do not delete, skip or loosen a test to get green.
 5. Summarise: what changed, which requirement IDs, which tests were added, anything left open.
+
+Before a break-and-revert proof (break a check to show its test fails, then restore it), commit the fix, or make the break in a stash or a temporary branch; never break and revert by editing the working tree back and forth.
 
 A test that waits for a service waits for a readiness check (a healthcheck, `--wait`, a retry on every error), never for a fixed sleep or for the container merely having started.
 

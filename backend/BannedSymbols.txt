@@ -43,3 +43,29 @@ P:System.DateTimeOffset.UtcNow;Inject TimeProvider and use GetUtcNow()
 
 # Console I/O bypasses structured logging and the correlation ID. Use ILogger.
 T:System.Console;Use ILogger with a structured template
+
+# Raw SQL that writes or reads around the model. ExecuteSql* and SqlQuery* skip the tenant query
+# filter, TenantOwnershipInterceptor and the audit columns, so they can read or change another
+# organisation's rows. FromSqlRaw builds SQL from a string. Allowed only in migrations and on the
+# allow-list in Architecture.Tests/RawSqlTests, with RS0030 suppressed on the line and a comment
+# saying why (docs/backend.md, "Raw SQL"). The async overloads are banned with the others.
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSql(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString);Skips the tenant filter and ownership check; change data through the DbContext (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString,System.Threading.CancellationToken);Skips the tenant filter and ownership check; change data through the DbContext (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolated(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString);Skips the tenant filter and ownership check; change data through the DbContext (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolatedAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString,System.Threading.CancellationToken);Skips the tenant filter and ownership check; change data through the DbContext (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Skips the tenant filter and ownership check, and builds SQL from a string (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object});Skips the tenant filter and ownership check, and builds SQL from a string (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Skips the tenant filter and ownership check, and builds SQL from a string (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Skips the tenant filter and ownership check, and builds SQL from a string (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Skips the tenant filter and ownership check, and builds SQL from a string (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQuery``1(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.FormattableString);Skips the tenant filter; query a DbSet, or FromSql on one (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw``1(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Skips the tenant filter and builds SQL from a string; query a DbSet, or FromSql on one (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Builds SQL from a string; use FromSql with interpolated parameters (docs/backend.md, Raw SQL)
+# Bulk updates and deletes still apply the tenant query filter, but skip TenantOwnershipInterceptor
+# and the audit columns. A connection taken from the context runs SQL that skips everything. Same rule
+# as above: migrations and the RawSqlTests allow-list only.
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdate``1(System.Linq.IQueryable{``0},System.Action{Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder{``0}});Skips the ownership check and audit columns; load the entities and change them through the DbContext (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync``1(System.Linq.IQueryable{``0},System.Action{Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder{``0}},System.Threading.CancellationToken);Skips the ownership check and audit columns; load the entities and change them through the DbContext (docs/backend.md, Raw SQL)
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteDelete``1(System.Linq.IQueryable{``0});Skips the ownership check; business data is archived, not deleted (docs/database.md)
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteDeleteAsync``1(System.Linq.IQueryable{``0},System.Threading.CancellationToken);Skips the ownership check; business data is archived, not deleted (docs/database.md)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade);SQL on the raw connection skips the tenant filter and ownership check; use the DbContext (docs/backend.md, Raw SQL)

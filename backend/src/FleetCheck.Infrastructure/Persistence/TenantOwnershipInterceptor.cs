@@ -11,9 +11,11 @@ namespace FleetCheck.Infrastructure.Persistence;
 /// </summary>
 /// <remarks>
 /// The query filter already hides other organisations' rows from reads, but an update does not read:
-/// an entity built from another organisation's ID and attached as modified would be written by its key
-/// alone. Checking the row's original tenant here stops that. It also stops a row being moved to
-/// another organisation by changing its TenantId.
+/// an entity attached as modified is written by its key. This checks what the entity in memory says:
+/// its original and current TenantId must both be the current tenant's, so a row cannot be moved to
+/// another organisation. It cannot see the stored row, so an entity carrying the current tenant's ID
+/// and another organisation's row ID would pass here; the database refuses that one, because
+/// tenant_id is a concurrency token and every UPDATE and DELETE matches it (FleetCheckDbContext).
 /// </remarks>
 internal sealed class TenantOwnershipInterceptor(ICurrentTenant currentTenant) : SaveChangesInterceptor
 {

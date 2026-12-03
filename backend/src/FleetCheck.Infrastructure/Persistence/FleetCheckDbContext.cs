@@ -54,6 +54,13 @@ public sealed class FleetCheckDbContext(DbContextOptions<FleetCheckDbContext> op
             if (typeof(ITenantOwned).IsAssignableFrom(entityType.ClrType))
             {
                 _applyTenantFilter.MakeGenericMethod(entityType.ClrType).Invoke(this, [modelBuilder]);
+
+                // Every UPDATE and DELETE then also matches tenant_id (WHERE id = @id AND tenant_id = @tenant),
+                // so the database itself refuses a row of another organisation, whatever the entity in memory
+                // claims. TenantOwnershipInterceptor checks the entity; this checks the stored row. Without
+                // it, an entity built from another organisation's row ID, carrying the current tenant's ID and
+                // that row's xmin, was written (docs/agent-log.md, 2026-12-03).
+                entity.Property(nameof(ITenantOwned.TenantId)).IsConcurrencyToken();
             }
         }
 
