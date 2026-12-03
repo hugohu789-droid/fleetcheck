@@ -1,5 +1,7 @@
+using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Health;
+using FleetCheck.Infrastructure.Auth;
 using FleetCheck.Infrastructure.Health;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +41,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IPlatformQuery, PlatformQuery>();
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
+        services.AddScoped<IUserAccounts, UserAccounts>();
         return services;
     }
 }

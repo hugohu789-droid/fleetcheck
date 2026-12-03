@@ -7,9 +7,9 @@ namespace FleetCheck.Domain.Users;
 /// organisation and are <see cref="PlatformUser"/>s instead.
 /// </summary>
 /// <remarks>
-/// The email is unique within the organisation in the database. Sign-in is by email alone (FR-A1), so
-/// it must also be unique across organisations and platform users; that is checked by the code that
-/// creates users, because no single index covers two tables.
+/// Sign-in is by email alone (FR-A1), so the email is unique across all organisations: the database
+/// has a unique index on lower(email) (docs/database.md). The same email as a platform user is refused
+/// by the code that creates users, because no single index covers two tables.
 /// </remarks>
 public sealed class AppUser : Entity, ITenantOwned, IUserAccount
 {

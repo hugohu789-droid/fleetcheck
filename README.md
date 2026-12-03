@@ -55,6 +55,8 @@ ConnectionStrings__Default="Host=localhost;Port=5432;Database=fleetcheck;Usernam
 
 In PowerShell, set the variable first: `$env:ConnectionStrings__Default = "Host=localhost;..."`.
 
+Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so tokens stop working when it restarts. In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
+
 Then the front end, whose dev server forwards `/api` to the API:
 
 ```bash
@@ -98,7 +100,9 @@ Every merge to `main` runs [`.github/workflows/main.yml`](.github/workflows/main
 3. **deploy**: signs in to Azure with OpenID Connect and deploys [`infra/main.bicep`](infra/main.bicep) to the resource group `rg-fleetcheck`: a Container Apps environment (consumption plan), `fleetcheck-web` (Nginx, public HTTPS) and `fleetcheck-api` (internal ingress only, reachable only from Nginx). Both scale to zero.
 4. **smoke test**: calls `https://<web app>/api/health` until it returns 200 with the database up and this commit's version, for up to 5 minutes.
 
-Secrets are GitHub Actions secrets and never in the repository: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for the OIDC sign-in (a federated credential for the `main` branch, Contributor on the resource group; GitHub's subject includes the account and repository IDs: `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`), and `NEON_CONNECTION_STRING`. The connection string goes only into a Container Apps secret; the API accepts Neon's `postgresql://` URL as is.
+Secrets are GitHub Actions secrets and never in the repository: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for the OIDC sign-in (a federated credential for the `main` branch, Contributor on the resource group; GitHub's subject includes the account and repository IDs: `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`), `NEON_CONNECTION_STRING` and `JWT_SIGNING_KEY`. The connection string goes only into a Container Apps secret; the API accepts Neon's `postgresql://` URL as is.
+
+`JWT_SIGNING_KEY` signs the access tokens (FR-A2). Anyone who has it can sign a token for any user, Super Admin included, so it exists only as this GitHub secret and as a Container Apps secret, read by the API as `Jwt__SigningKey`. Make it with `openssl rand -base64 48` (it must decode to at least 32 bytes). Changing it signs everyone out. The deploy fails early if it is missing.
 
 The images are public packages on ghcr.io, so Container Apps pulls them without registry credentials. New packages are private: after the first run pushes them, set each to public (package page, **Package settings**, **Change visibility**), then re-run the failed `deploy` job.
 

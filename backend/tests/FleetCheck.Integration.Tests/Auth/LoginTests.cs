@@ -1,0 +1,156 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FleetCheck.Application.Auth;
+using FleetCheck.Application.Common;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace FleetCheck.Integration.Tests.Auth;
+
+/// <summary>
+/// FR-A1 and FR-A2: <c>POST /api/auth/login</c> takes an email and password and returns a signed access
+/// token that lasts 15 minutes and carries the user's organisation and permissions.
+/// </summary>
+public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime, IDisposable
+{
+    private static readonly Uri _login = new("/api/auth/login", UriKind.Relative);
+    private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
+    private HttpClient _client = null!; // As above.
+    private AuthTestData _data = null!; // As above.
+
+    public async Task InitializeAsync()
+    {
+        _factory = new ApiFactory(postgres.ConnectionString);
+        _client = _factory.CreateClient();
+        _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+
+    [Fact]
+    public async Task AnOrgAdminGetsA15MinuteTokenForTheirOrganisationWithTheirPermissions()
+    {
+        using var response = await _client.PostAsJsonAsync(_login, new { email = _data.OrgAdminA.Email, password = AuthTestData.Password });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<AccessTokenResponse>();
+        Assert.NotNull(body);
+        Assert.Equal("Bearer", body.TokenType);
+
+        var token = new JsonWebToken(body.AccessToken);
+        Assert.Equal(SecurityAlgorithms.HmacSha256, token.Alg);
+        Assert.Equal("fleetcheck", token.Issuer);
+        Assert.Equal(["fleetcheck-api"], token.Audiences);
+        Assert.Equal(_data.OrgAdminA.Id.ToString(), token.Subject);
+        Assert.Equal(_data.TenantA.ToString(), token.GetClaim(ClaimNames.TenantId).Value);
+        Assert.Equal(
+            _data.OrgAdminA.Permissions.Order(StringComparer.Ordinal),
+            token.Claims.Where(c => c.Type == ClaimNames.Permission).Select(c => c.Value).Order(StringComparer.Ordinal));
+
+        // FR-A2: 15 minutes from issue, and the response says when.
+        Assert.Equal(TimeSpan.FromMinutes(15), token.ValidTo - token.IssuedAt);
+        Assert.Equal(token.ValidTo, body.ExpiresAt.UtcDateTime);
+
+        // A token must not be kept by a browser or proxy cache.
+        Assert.True(response.Headers.CacheControl?.NoStore, "Cache-Control: no-store");
+    }
+
+    [Fact]
+    public async Task AnOrgUserGetsTheOrgUserPermissions()
+    {
+        var token = new JsonWebToken(await AuthTestData.SignInAsync(_client, _data.OrgUserA));
+
+        Assert.Equal(_data.TenantA.ToString(), token.GetClaim(ClaimNames.TenantId).Value);
+        Assert.Equal(
+            _data.OrgUserA.Permissions.Order(StringComparer.Ordinal),
+            token.Claims.Where(c => c.Type == ClaimNames.Permission).Select(c => c.Value).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ASuperAdminsTokenHasNoOrganisation()
+    {
+        var token = new JsonWebToken(await AuthTestData.SignInAsync(_client, _data.SuperAdmin));
+
+        Assert.Equal(_data.SuperAdmin.Id.ToString(), token.Subject);
+        Assert.False(token.TryGetClaim(ClaimNames.TenantId, out _), "A platform user's token must not carry a tenant");
+        Assert.Equal(
+            _data.SuperAdmin.Permissions.Order(StringComparer.Ordinal),
+            token.Claims.Where(c => c.Type == ClaimNames.Permission).Select(c => c.Value).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheEmailMatchesWhateverItsCaseAndSurroundingSpaces()
+    {
+        using var response = await _client.PostAsJsonAsync(_login, new { email = $"  {_data.OrgAdminA.Email.ToUpperInvariant()} ", password = AuthTestData.Password });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AWrongPasswordAnUnknownEmailAndADisabledAccountGetTheSame401()
+    {
+        // The disabled account is sent with its correct password: only its status is wrong.
+        var attempts = new[]
+        {
+            new { email = _data.OrgAdminA.Email, password = "Wrong-password-1" },
+            new { email = $"nobody-{Guid.CreateVersion7()}@example.com", password = AuthTestData.Password },
+            new { email = _data.DisabledA.Email, password = AuthTestData.Password },
+        };
+
+        var bodies = new List<string>();
+        foreach (var attempt in attempts)
+        {
+            using var response = await _client.PostAsJsonAsync(_login, attempt);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            bodies.Add(WithoutTraceId(await response.Content.ReadAsStringAsync()));
+        }
+
+        Assert.Contains(AuthenticationFailedException.SignInFailed, bodies[0], StringComparison.Ordinal);
+        Assert.All(bodies, b => Assert.Equal(bodies[0], b));
+    }
+
+    [Fact]
+    public async Task AMissingEmailAndPasswordAre400ListingBothFields()
+    {
+        using var response = await _client.PostAsJsonAsync(_login, new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = await ValidationErrorsAsync(response);
+        Assert.Contains("Email", errors);
+        Assert.Contains("Password", errors);
+    }
+
+    [Fact]
+    public async Task APasswordLongerThanTheLimitIs400()
+    {
+        var tooLong = new string('x', LoginRequest.PasswordMaxLength + 1);
+
+        using var response = await _client.PostAsJsonAsync(_login, new { email = _data.OrgAdminA.Email, password = tooLong });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["Password"], await ValidationErrorsAsync(response));
+    }
+
+    private static async Task<List<string>> ValidationErrorsAsync(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return [.. json.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name)];
+    }
+
+    // Problem details carry a per-request trace ID; everything else must match.
+    private static string WithoutTraceId(string problemJson)
+    {
+        using var json = JsonDocument.Parse(problemJson);
+        return JsonSerializer.Serialize(json.RootElement.EnumerateObject()
+            .Where(p => p.Name != "traceId")
+            .ToDictionary(p => p.Name, p => p.Value.ToString()));
+    }
+}

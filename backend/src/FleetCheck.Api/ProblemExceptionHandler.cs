@@ -1,3 +1,4 @@
+using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,15 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Status = StatusCodes.Status404NotFound,
                 Title = "Not found",
                 Detail = notFound.Message,
+            },
+
+            // One message whatever went wrong (unknown email, wrong password, disabled account), so the
+            // response does not say which (Application/Auth/AuthenticationFailedException).
+            AuthenticationFailedException failed => new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "Unauthorized",
+                Detail = failed.Message,
             },
             _ => null,
         };

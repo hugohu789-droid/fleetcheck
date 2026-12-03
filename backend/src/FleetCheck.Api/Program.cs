@@ -1,4 +1,5 @@
 using FleetCheck.Api;
+using FleetCheck.Api.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure;
@@ -13,6 +14,7 @@ builder.Services.AddControllers();
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
 // saying why (docs/backend.md). Permission policies on each endpoint come on top of this: one per
 // permission code (SPEC 3.2).
+builder.Services.AddAccessTokens();
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
@@ -30,6 +32,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
