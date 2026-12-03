@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseStatus, DatabaseStatus>();
         services.AddScoped<SignInLookup>();
         services.AddScoped<IUserAccounts, UserAccounts>();
+        services.AddScoped<IRefreshTokens, RefreshTokens>();
         return services;
     }
 }

@@ -21,6 +21,8 @@ internal static class AccessTokenSetup
         services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
         services.AddScoped<Login>();
+        services.AddScoped<RefreshSession>();
+        services.AddScoped<Logout>();
         services.AddScoped<GetSignedInUser>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -61,8 +63,8 @@ internal static class AccessTokenSetup
 
     /// <summary>
     /// In Development only, when no key is configured: a random key for the life of the process, so that
-    /// <c>docker compose up</c> and <c>dotnet run</c> work without a key written in any file. Tokens then
-    /// stop working when the API restarts. Every other environment must configure a key (<see cref="JwtOptions.Validator"/>).
+    /// <c>docker compose up</c> and <c>dotnet run</c> work without a key written in any file. Access tokens
+    /// then stop working when the API restarts; a refresh token (stored in the database) gets a new one. Every other environment must configure a key (<see cref="JwtOptions.Validator"/>).
     /// </summary>
     private sealed class DevelopmentSigningKey(IHostEnvironment environment) : IPostConfigureOptions<JwtOptions>
     {

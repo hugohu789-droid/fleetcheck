@@ -1,10 +1,10 @@
 namespace FleetCheck.Application.Auth;
 
-/// <summary>Use case for <c>POST /api/auth/login</c>: email and password for an access token (FR-A1, FR-A2).</summary>
-public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, IAccessTokenIssuer tokens)
+/// <summary>Use case for <c>POST /api/auth/login</c>: email and password for an access token and a refresh token (FR-A1, FR-A2).</summary>
+public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, IAccessTokenIssuer tokens, IRefreshTokens refreshTokens)
 {
     /// <exception cref="AuthenticationFailedException">No such account, a wrong password, or a disabled account.</exception>
-    public async Task<AccessTokenResponse> ExecuteAsync(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<AuthSession> ExecuteAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         // Stored emails are trimmed and lower case (UserFields.Email), and the unique indexes are on
         // lower(email), so the address matches however it is typed.
@@ -20,6 +20,11 @@ public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, I
         }
 
         var grants = await accounts.GetGrantsAsync(account.UserId, account.TenantId, cancellationToken);
-        return tokens.Issue(account.UserId, account.TenantId, grants.Permissions);
+        var accessToken = tokens.Issue(account.UserId, account.TenantId, grants.Permissions);
+
+        // Each sign-in starts a new refresh token family, so reuse detected in one session (one device)
+        // does not end the others.
+        var refreshToken = await refreshTokens.IssueAsync(account.UserId, account.TenantId, cancellationToken);
+        return new AuthSession(accessToken, refreshToken);
     }
 }

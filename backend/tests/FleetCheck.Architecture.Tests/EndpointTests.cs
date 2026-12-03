@@ -13,6 +13,7 @@ public class EndpointTests
     private static readonly Dictionary<string, string> _signedInOnlyAllowList = new()
     {
         ["AuthController.Me"] = "Every signed-in user loads their own account and permissions to build the app (I1, login and access token).",
+        ["AuthController.Logout"] = "Every signed-in user ends their own session; it revokes only their own refresh token (FR-A3).",
     };
 
     private static IEnumerable<Type> Controllers =>

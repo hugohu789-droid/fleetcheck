@@ -1016,6 +1016,72 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Users.PlatformRefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("family_id");
+
+                    b.Property<Guid>("PlatformUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platform_user_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_refresh_token");
+
+                    b.HasIndex("FamilyId")
+                        .HasDatabaseName("ix_platform_refresh_token_family_id");
+
+                    b.HasIndex("PlatformUserId")
+                        .HasDatabaseName("ix_platform_refresh_token_platform_user_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_platform_refresh_token_token_hash");
+
+                    b.ToTable("platform_refresh_token", (string)null);
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Users.PlatformUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1124,6 +1190,77 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.ToTable("platform_user_role", (string)null);
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Users.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("family_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_refresh_token");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_refresh_token_token_hash");
+
+                    b.HasIndex("TenantId", "AppUserId")
+                        .HasDatabaseName("ix_refresh_token_tenant_id_app_user_id");
+
+                    b.HasIndex("TenantId", "FamilyId")
+                        .HasDatabaseName("ix_refresh_token_tenant_id_family_id");
+
+                    b.ToTable("refresh_token", (string)null);
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Users.UserRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1206,6 +1343,16 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_app_user_tenant_tenant_id");
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Users.PlatformRefreshToken", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Users.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_refresh_token_platform_user_platform_user_id");
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Users.PlatformUserRole", b =>
                 {
                     b.HasOne("FleetCheck.Domain.Users.PlatformUser", null)
@@ -1221,6 +1368,24 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_platform_user_role_role_role_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Users.RefreshToken", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_token_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Users.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AppUserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_token_app_user_tenant_id_app_user_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Users.UserRole", b =>

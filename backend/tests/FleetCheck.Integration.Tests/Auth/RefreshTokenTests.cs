@@ -1,0 +1,256 @@
+using System.Net;
+using System.Net.Http.Json;
+using FleetCheck.Application.Auth;
+using FleetCheck.Application.Common;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.Net.Http.Headers;
+using Npgsql;
+
+namespace FleetCheck.Integration.Tests.Auth;
+
+/// <summary>
+/// FR-A2 and FR-A3, SPEC 6.3: sign-in also sets a 7-day refresh token in an HttpOnly, Secure,
+/// SameSite=Strict cookie for /api/auth; refresh rotates it; a rotated token used again revokes its whole
+/// family; logout revokes it; a disabled account cannot refresh. Only a hash of each token is stored.
+/// </summary>
+public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime, IDisposable
+{
+    // The clock starts now, not at a fixed date, because the bearer handler checks access tokens against
+    // the real clock; only the refresh token's expiry is moved forward.
+    private readonly FakeTimeProvider _clock = new(TimeProvider.System.GetUtcNow());
+    private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
+    private HttpClient _client = null!; // As above.
+    private AuthTestData _data = null!; // As above.
+
+    public async Task InitializeAsync()
+    {
+        _factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<TimeProvider>(_clock));
+        _client = _factory.CreateClient();
+        _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+
+    [Fact]
+    public async Task SignInSetsAHttpOnlySecureStrictCookieForAuthOnlyThatLastsSevenDays()
+    {
+        using var response = await _client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email = _data.OrgAdminA.Email, password = AuthTestData.Password });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var cookie = RefreshCookie.From(response);
+        Assert.NotNull(cookie);
+        Assert.True(cookie.HttpOnly);
+        Assert.True(cookie.Secure);
+        Assert.Equal(SameSiteMode.Strict, cookie.SameSite);
+        Assert.Equal("/api/auth", cookie.Path.ToString());
+        Assert.Equal(_clock.GetUtcNow().AddDays(7).ToUnixTimeSeconds(), cookie.Expires?.ToUnixTimeSeconds());
+
+        // 32 random bytes, base64url: long enough that it cannot be guessed.
+        Assert.Equal(43, cookie.Value.Length);
+    }
+
+    [Fact]
+    public async Task OnlyAHashOfTheTokenIsStored()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        var rows = await TokensOfAsync(_data.OrgAdminA);
+
+        var row = Assert.Single(rows);
+        Assert.Equal(RefreshCookie.Hash(session.RefreshToken), row.Hash);
+        Assert.NotEqual(session.RefreshToken, row.Hash);
+        Assert.Equal(_data.TenantA, row.TenantId);
+        Assert.Null(row.RevokedAt);
+    }
+
+    [Fact]
+    public async Task RefreshGivesAWorkingAccessTokenAndRotatesTheRefreshToken()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore, "Cache-Control: no-store");
+        var next = await RefreshCookie.SessionFromAsync(response);
+        Assert.NotEqual(session.RefreshToken, next.RefreshToken);
+
+        var token = new JsonWebToken(next.AccessToken);
+        Assert.Equal(_data.OrgAdminA.Id.ToString(), token.Subject);
+        Assert.Equal(_data.TenantA.ToString(), token.GetClaim(ClaimNames.TenantId).Value);
+        Assert.Equal(
+            _data.OrgAdminA.Permissions.Order(StringComparer.Ordinal),
+            token.Claims.Where(c => c.Type == ClaimNames.Permission).Select(c => c.Value).Order(StringComparer.Ordinal));
+        using var me = await AuthTestData.GetMeAsync(_client, next.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+
+        // The old token is revoked; the new one is in the same family.
+        var rows = await TokensOfAsync(_data.OrgAdminA);
+        var old = rows.Single(r => r.Hash == RefreshCookie.Hash(session.RefreshToken));
+        var current = rows.Single(r => r.Hash == RefreshCookie.Hash(next.RefreshToken));
+        Assert.NotNull(old.RevokedAt);
+        Assert.Null(current.RevokedAt);
+        Assert.Equal(old.FamilyId, current.FamilyId);
+    }
+
+    [Fact]
+    public async Task UsingARotatedTokenAgainRevokesTheWholeFamilyButNotOtherSignIns()
+    {
+        var stolen = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        var otherDevice = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        using var rotated = await RefreshCookie.RefreshAsync(_client, stolen.RefreshToken);
+        var current = await RefreshCookie.SessionFromAsync(rotated);
+
+        using var reuse = await RefreshCookie.RefreshAsync(_client, stolen.RefreshToken);
+
+        await AssertRefusedAsync(reuse);
+        using var afterReuse = await RefreshCookie.RefreshAsync(_client, current.RefreshToken);
+        await AssertRefusedAsync(afterReuse);
+        using var other = await RefreshCookie.RefreshAsync(_client, otherDevice.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnExpiredTokenIsRefused()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        _clock.Advance(TimeSpan.FromDays(7));
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        await AssertRefusedAsync(response);
+    }
+
+    [Fact]
+    public async Task OneTickBeforeExpiryTheTokenStillWorks()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        _clock.Advance(TimeSpan.FromDays(7) - TimeSpan.FromSeconds(1));
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-token-the-api-issued-0123456789abcdef")]
+    public async Task NoCookieOrAnUnknownTokenIsRefused(string? refreshToken)
+    {
+        using var response = await RefreshCookie.RefreshAsync(_client, refreshToken);
+
+        await AssertRefusedAsync(response);
+    }
+
+    [Fact]
+    public async Task ADisabledAccountCannotRefreshAndLosesEveryRefreshToken()
+    {
+        var first = await RefreshCookie.SignInAsync(_client, _data.OrgUserA);
+        await RefreshCookie.SignInAsync(_client, _data.OrgUserA);
+        await AuthTestData.DisableAsync(postgres.ConnectionString, _data.OrgUserA);
+
+        using var response = await RefreshCookie.RefreshAsync(_client, first.RefreshToken);
+
+        await AssertRefusedAsync(response);
+        var rows = await TokensOfAsync(_data.OrgUserA);
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.NotNull(r.RevokedAt));
+    }
+
+    [Fact]
+    public async Task TheSuperAdminCanRefreshAndLogOut()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+
+        using var refreshed = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        var next = await RefreshCookie.SessionFromAsync(refreshed);
+        Assert.False(new JsonWebToken(next.AccessToken).TryGetClaim(ClaimNames.TenantId, out _));
+
+        using var logout = await RefreshCookie.LogoutAsync(_client, next.AccessToken, next.RefreshToken);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        using var after = await RefreshCookie.RefreshAsync(_client, next.RefreshToken);
+        await AssertRefusedAsync(after);
+    }
+
+    [Fact]
+    public async Task LogoutRevokesTheTokenAndClearsTheCookie()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        using var logout = await RefreshCookie.LogoutAsync(_client, session.AccessToken, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        var cleared = RefreshCookie.From(logout);
+        Assert.NotNull(cleared);
+        Assert.Equal("/api/auth", cleared.Path.ToString());
+        Assert.True(cleared.Expires < _clock.GetUtcNow());
+        using var after = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        await AssertRefusedAsync(after);
+    }
+
+    [Fact]
+    public async Task LogoutNeedsAnAccessToken()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        using var logout = await RefreshCookie.LogoutAsync(_client, accessToken: null, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, logout.StatusCode);
+        using var refresh = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+    }
+
+    [Fact]
+    public async Task LogoutWithoutACookieStillSucceeds()
+    {
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+
+        using var logout = await RefreshCookie.LogoutAsync(_client, session.AccessToken, refreshToken: null);
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+    }
+
+    private static async Task AssertRefusedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains(AuthenticationFailedException.SessionInvalid, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // No new token: the next sign-in replaces the dead cookie.
+        Assert.Null(RefreshCookie.From(response));
+    }
+
+    private async Task<List<TokenRow>> TokensOfAsync(TestAccount account)
+    {
+        var (table, column) = account.TenantId is null ? ("platform_refresh_token", "platform_user_id") : ("refresh_token", "app_user_id");
+        var tenant = account.TenantId is null ? "null::uuid" : "tenant_id";
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            $"SELECT token_hash, family_id, revoked_at, {tenant} FROM {table} WHERE {column} = @user", connection);
+        command.Parameters.AddWithValue("user", account.Id);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<TokenRow>();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new TokenRow(
+                reader.GetString(0),
+                reader.GetGuid(1),
+                reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                reader.IsDBNull(3) ? null : reader.GetGuid(3)));
+        }
+
+        return rows;
+    }
+
+    private sealed record TokenRow(string Hash, Guid FamilyId, DateTimeOffset? RevokedAt, Guid? TenantId);
+}

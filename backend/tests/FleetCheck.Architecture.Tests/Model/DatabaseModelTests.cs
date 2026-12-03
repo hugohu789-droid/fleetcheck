@@ -23,6 +23,13 @@ public class DatabaseModelTests
     // anything else that needs floating point (e.g. GPS coordinates later) is listed here.
     private static readonly HashSet<string> _floatingPointAllowList = [];
 
+    // Indexes on a tenant-owned table that may start with another column than tenant_id, each one an
+    // exception recorded in docs/database.md. Entries are the index's database name, with the reason.
+    private static readonly Dictionary<string, string> _notLedByTenantIdAllowList = new()
+    {
+        ["ux_refresh_token_token_hash"] = "Refresh finds a token by its hash before the organisation is known (SPEC 7.1 rule 2, SignInLookup).",
+    };
+
     [Fact]
     public void ForeignKeysAreNamedAfterTheirTablesAndColumns()
     {
@@ -91,7 +98,7 @@ public class DatabaseModelTests
                 violations.Add($"{table}: needs an index that starts with tenant_id");
             }
 
-            foreach (var index in entity.GetIndexes().Where(i => i.Properties[0] != tenantId))
+            foreach (var index in entity.GetIndexes().Where(i => i.Properties[0] != tenantId && !_notLedByTenantIdAllowList.ContainsKey(i.GetDatabaseName()!)))
             {
                 violations.Add($"{table}: index {index.GetDatabaseName()} must start with tenant_id");
             }
@@ -103,6 +110,20 @@ public class DatabaseModelTests
         }
 
         Assert.True(violations.Count == 0, "Tenant-owned tables (docs/database.md):\n  " + string.Join("\n  ", violations));
+    }
+
+    [Fact]
+    public void EveryIndexOnTheNotLedByTenantIdAllowListExistsOnATenantOwnedTable()
+    {
+        // A stale entry would quietly let a future index of that name through.
+        var indexes = EfModel.EntityTypes
+            .Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType))
+            .SelectMany(e => e.GetIndexes())
+            .Select(i => i.GetDatabaseName())
+            .ToHashSet(StringComparer.Ordinal);
+        var missing = _notLedByTenantIdAllowList.Keys.Where(name => !indexes.Contains(name)).ToList();
+
+        Assert.True(missing.Count == 0, "Allow-list entries with no such index on a tenant-owned table:\n  " + string.Join("\n  ", missing));
     }
 
     [Fact]

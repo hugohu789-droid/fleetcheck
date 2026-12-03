@@ -1,0 +1,71 @@
+using FleetCheck.Application.Common;
+
+namespace FleetCheck.Application.Auth;
+
+/// <summary>
+/// Use case for <c>POST /api/auth/refresh</c> (FR-A2): a refresh token for a new access token and the
+/// token's successor (rotation). Every refusal is the same 401, whatever the reason.
+/// </summary>
+public sealed class RefreshSession(
+    IRefreshTokens refreshTokens,
+    IUserAccounts accounts,
+    IAccessTokenIssuer tokens,
+    ICurrentUser currentUser,
+    TimeProvider time)
+{
+    /// <param name="refreshToken">The value from the refresh cookie; null when there is no cookie.</param>
+    /// <exception cref="AuthenticationFailedException">The token is missing, unknown, revoked or expired, belongs to someone other than a signed-in caller, or its account is disabled.</exception>
+    public async Task<AuthSession> ExecuteAsync(string? refreshToken, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            throw Refused();
+        }
+
+        // Found in any organisation by its hash (SPEC 7.1 rule 2). The organisation used from here on is the
+        // token's own, never anything in the request.
+        var token = await refreshTokens.FindAsync(refreshToken, cancellationToken) ?? throw Refused();
+
+        // A caller signed in as someone else is refused without touching the token: a refresh must not run
+        // under another user's access token, and the token's owner keeps their session.
+        if (currentUser.UserId is { } signedIn && signedIn != token.UserId)
+        {
+            throw Refused();
+        }
+
+        // A revoked token presented again was copied: whoever holds the newest token in the family may be
+        // the thief or the user, so the whole family is revoked and both must sign in again.
+        if (token.IsRevoked)
+        {
+            await refreshTokens.RevokeFamilyAsync(token, cancellationToken);
+            throw Refused();
+        }
+
+        if (time.GetUtcNow() >= token.ExpiresAt)
+        {
+            throw Refused();
+        }
+
+        // A disabled account loses every refresh token, not only this one (reviewer note on #26).
+        var account = await accounts.FindAsync(token.UserId, token.TenantId, cancellationToken);
+        if (account is null || !account.IsActive)
+        {
+            await refreshTokens.RevokeAllAsync(token.UserId, token.TenantId, cancellationToken);
+            throw Refused();
+        }
+
+        // Null when another refresh with the same token won the race: one of the two was a copy.
+        var next = await refreshTokens.RotateAsync(token, cancellationToken);
+        if (next is null)
+        {
+            await refreshTokens.RevokeFamilyAsync(token, cancellationToken);
+            throw Refused();
+        }
+
+        // Permissions are read again, so role changes since sign-in reach the new access token.
+        var grants = await accounts.GetGrantsAsync(token.UserId, token.TenantId, cancellationToken);
+        return new AuthSession(tokens.Issue(token.UserId, token.TenantId, grants.Permissions), next);
+    }
+
+    private static AuthenticationFailedException Refused() => new(AuthenticationFailedException.SessionInvalid);
+}
