@@ -166,6 +166,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     {
         var first = await RefreshCookie.SignInAsync(_client, _data.OrgUserA);
         await RefreshCookie.SignInAsync(_client, _data.OrgUserA);
+        var colleague = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
         await AuthTestData.DisableAsync(postgres.ConnectionString, _data.OrgUserA);
 
         using var response = await RefreshCookie.RefreshAsync(_client, first.RefreshToken);
@@ -174,6 +175,11 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         var rows = await TokensOfAsync(_data.OrgUserA);
         Assert.Equal(2, rows.Count);
         Assert.All(rows, r => Assert.NotNull(r.RevokedAt));
+
+        // Only the disabled user's tokens: a colleague in the same organisation keeps their session.
+        Assert.All(await TokensOfAsync(_data.OrgAdminA), r => Assert.Null(r.RevokedAt));
+        using var other = await RefreshCookie.RefreshAsync(_client, colleague.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
     }
 
     [Fact]
@@ -216,6 +222,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         // The platform_refresh_token branch of revoking all of an account's tokens.
         var first = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
         await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        var otherSuperAdmin = await RefreshCookie.SignInAsync(_client, _data.OtherSuperAdmin);
         await AuthTestData.DisableAsync(postgres.ConnectionString, _data.SuperAdmin);
 
         using var response = await RefreshCookie.RefreshAsync(_client, first.RefreshToken);
@@ -224,6 +231,11 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         var rows = await TokensOfAsync(_data.SuperAdmin);
         Assert.Equal(2, rows.Count);
         Assert.All(rows, r => Assert.NotNull(r.RevokedAt));
+
+        // Only the disabled Super Admin's tokens: another platform user keeps their session.
+        Assert.All(await TokensOfAsync(_data.OtherSuperAdmin), r => Assert.Null(r.RevokedAt));
+        using var other = await RefreshCookie.RefreshAsync(_client, otherSuperAdmin.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
     }
 
     [Fact]
@@ -241,6 +253,14 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         using var after = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
         await AssertRefusedAsync(after);
     }
+
+    [Fact]
+    public Task LogoutRevokesOnlyThePresentedTokenOfAnOrganisationUserSignedInTwice() =>
+        LogoutRevokesOnlyThePresentedTokenAsync(_data.OrgAdminA);
+
+    [Fact]
+    public Task LogoutRevokesOnlyThePresentedTokenOfTheSuperAdminSignedInTwice() =>
+        LogoutRevokesOnlyThePresentedTokenAsync(_data.SuperAdmin);
 
     [Fact]
     public async Task LogoutNeedsAnAccessToken()
@@ -334,13 +354,44 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task AReuseThatRacesARotationStillRevokesTheWholeFamily()
+    {
+        // The thief rotates the stolen family while the user's reuse of an old token is revoking it: the
+        // rotation commits after RevokeFamilyAsync loaded the family and before it saves, so the save
+        // conflicts and the rotation's new successor was not in the first load. Every row must still end up
+        // revoked, and the reuse must get the ordinary 401, not a 500.
+        var interceptor = new RotatesBeforeTheSave();
+        await using var factory = new ApiFactory(postgres.ConnectionString, services =>
+            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(interceptor)));
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var stolen = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        using var rotated = await RefreshCookie.RefreshAsync(client, stolen.RefreshToken);
+        var thief = await RefreshCookie.SessionFromAsync(rotated);
+        interceptor.Rotate = async () =>
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var refreshTokens = scope.ServiceProvider.GetRequiredService<IRefreshTokens>();
+            var token = await refreshTokens.FindAsync(thief.RefreshToken, CancellationToken.None) ?? throw new InvalidOperationException("Token not found.");
+            Assert.NotNull(await refreshTokens.RotateAsync(token, CancellationToken.None));
+        };
+
+        using var reuse = await RefreshCookie.RefreshAsync(client, stolen.RefreshToken);
+
+        Assert.True(interceptor.Fired);
+        await AssertRefusedAsync(reuse);
+        var rows = await TokensOfAsync(_data.OrgAdminA);
+        Assert.Equal(3, rows.Count);
+        Assert.All(rows, r => Assert.NotNull(r.RevokedAt));
+    }
+
+    [Fact]
     public async Task ARefreshThatLosesTheRotationRaceIsRefusedAndEndsTheFamily()
     {
         await using var factory = new ApiFactory(postgres.ConnectionString, services =>
         {
             var real = services.Single(d => d.ServiceType == typeof(IRefreshTokens));
             services.Replace(ServiceDescriptor.Scoped<IRefreshTokens>(sp =>
-                new LosesRotationRace((IRefreshTokens)ActivatorUtilities.CreateInstance(sp, real.ImplementationType!))));
+                new LosesRotationRace((IRefreshTokens)ActivatorUtilities.CreateInstance(sp, real.ImplementationType!)))); // Registered by type (AddScoped<IRefreshTokens, RefreshTokens>), so it has one.
         });
         using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
         var session = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
@@ -349,6 +400,25 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
 
         await AssertRefusedAsync(response);
         Assert.All(await TokensOfAsync(_data.OrgAdminA), r => Assert.NotNull(r.RevokedAt));
+    }
+
+    // The same user on two devices: logout with one device's cookie ends that sign-in only. With one token
+    // per user, a query on the user alone would find the same row, so the hash condition needs two.
+    private async Task LogoutRevokesOnlyThePresentedTokenAsync(TestAccount account)
+    {
+        var laptop = await RefreshCookie.SignInAsync(_client, account);
+        var phone = await RefreshCookie.SignInAsync(_client, account);
+
+        using var logout = await RefreshCookie.LogoutAsync(_client, laptop.AccessToken, laptop.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        var rows = await TokensOfAsync(account);
+        Assert.NotNull(rows.Single(r => r.Hash == RefreshCookie.Hash(laptop.RefreshToken)).RevokedAt);
+        Assert.Null(rows.Single(r => r.Hash == RefreshCookie.Hash(phone.RefreshToken)).RevokedAt);
+        using var afterLaptop = await RefreshCookie.RefreshAsync(_client, laptop.RefreshToken);
+        await AssertRefusedAsync(afterLaptop);
+        using var afterPhone = await RefreshCookie.RefreshAsync(_client, phone.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, afterPhone.StatusCode);
     }
 
     private static async Task AssertRefusedAsync(HttpResponseMessage response)
@@ -399,6 +469,30 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         public Task RevokeAllAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.RevokeAllAsync(userId, tenantId, cancellationToken);
 
         public Task RevokeOwnAsync(string value, Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.RevokeOwnAsync(value, userId, tenantId, cancellationToken);
+    }
+
+    // The first time a save is about to revoke refresh_token rows, runs Rotate to completion first, on its own
+    // scope and connection, as a concurrent refresh committing in that moment would.
+    private sealed class RotatesBeforeTheSave : SaveChangesInterceptor
+    {
+        public Func<Task>? Rotate { get; set; }
+
+        public bool Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var revoking = eventData.Context?.ChangeTracker.Entries<RefreshToken>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.RevokedAt is not null) == true;
+            if (Rotate is { } rotate && !Fired && revoking)
+            {
+                // Set first: the rotation's own save passes through this interceptor too.
+                Fired = true;
+                await rotate();
+            }
+
+            return result;
+        }
     }
 
     // Before a save that changes a refresh_token row, touches that row from another connection, as a second

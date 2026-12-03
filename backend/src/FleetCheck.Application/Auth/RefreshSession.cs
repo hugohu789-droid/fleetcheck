@@ -56,7 +56,8 @@ public sealed class RefreshSession(
             throw Refused();
         }
 
-        // Null when another refresh with the same token won the race: one of the two was a copy.
+        // Null when the rotation could not complete (IRefreshTokens.RotateAsync): usually another refresh with
+        // the same token won the race, so one of the two was a copy; the family is ended either way.
         var next = await refreshTokens.RotateAsync(token, cancellationToken);
         if (next is null)
         {

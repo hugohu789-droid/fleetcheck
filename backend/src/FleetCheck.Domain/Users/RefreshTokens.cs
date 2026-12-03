@@ -32,7 +32,7 @@ public abstract class RefreshTokenBase : Entity
     // For EF Core, which sets the stored values.
     protected RefreshTokenBase()
     {
-        TokenHash = null!;
+        TokenHash = null!; // EF Core sets it from the non-null column right after construction.
     }
 
     /// <summary>Every token rotated from one sign-in shares its family.</summary>

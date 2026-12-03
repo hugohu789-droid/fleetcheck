@@ -98,7 +98,7 @@ public class DatabaseModelTests
                 violations.Add($"{table}: needs an index that starts with tenant_id");
             }
 
-            foreach (var index in entity.GetIndexes().Where(i => i.Properties[0] != tenantId && !_notLedByTenantIdAllowList.ContainsKey(i.GetDatabaseName()!)))
+            foreach (var index in entity.GetIndexes().Where(i => i.Properties[0] != tenantId && !_notLedByTenantIdAllowList.ContainsKey(i.GetDatabaseName()!))) // A relational model names every index.
             {
                 violations.Add($"{table}: index {index.GetDatabaseName()} must start with tenant_id");
             }

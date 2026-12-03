@@ -19,12 +19,13 @@ public interface IRefreshTokens
     Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Revokes <paramref name="token"/> and issues its successor in the same family. Null when the token was
-    /// revoked in the meantime (another refresh with the same token won), which the caller treats as reuse.
+    /// Revokes <paramref name="token"/> and issues its successor in the same family. Null when the rotation
+    /// cannot complete: the stored token was revoked after it was found (another refresh with the same token
+    /// won, or the family was revoked), expired in between, or is gone. The caller treats null as reuse.
     /// </summary>
     Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
 
-    /// <summary>Revokes every token of the family (reuse detection).</summary>
+    /// <summary>Revokes every token of the family (reuse detection), including a successor issued by a rotation running at the same time.</summary>
     Task RevokeFamilyAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
 
     /// <summary>Revokes every token of the user, in their organisation or among platform users.</summary>

@@ -31,6 +31,10 @@ internal sealed partial class RefreshTokens(
 {
     private const int _tokenBytes = 32;
 
+    // How many times a revocation is tried again after a concurrent rotation changed one of its rows. Each
+    // retry needs another rotation to commit inside the few milliseconds between the load and the save.
+    private const int _revokeAttempts = 10;
+
     public Task<IssuedRefreshToken> IssueAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) =>
         AddAsync(userId, tenantId, familyId: Guid.CreateVersion7(), cancellationToken);
 
@@ -44,6 +48,7 @@ internal sealed partial class RefreshTokens(
             ? await db.Set<PlatformRefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken)
             : await db.Set<RefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken);
         var now = time.GetUtcNow();
+        // Null if the row is gone, was revoked after RefreshSession found it, or expired in between.
         if (stored is null || !stored.IsUsableAt(now))
         {
             return null;
@@ -79,19 +84,28 @@ internal sealed partial class RefreshTokens(
     {
         LogFamilyRevoked(logger, token.FamilyId, token.UserId);
         using var _ = Scope(token.TenantId);
-        IEnumerable<RefreshTokenBase> family = token.TenantId is null
-            ? await db.Set<PlatformRefreshToken>().Where(t => t.FamilyId == token.FamilyId && t.RevokedAt == null).ToListAsync(cancellationToken)
-            : await db.Set<RefreshToken>().Where(t => t.FamilyId == token.FamilyId && t.RevokedAt == null).ToListAsync(cancellationToken);
-        await RevokeAsync(family, cancellationToken);
+        // Two calls, not a conditional: the two tables are different entity types.
+        if (token.TenantId is null)
+        {
+            await RevokeUnrevokedAsync(db.Set<PlatformRefreshToken>().Where(t => t.FamilyId == token.FamilyId && t.RevokedAt == null), cancellationToken);
+        }
+        else
+        {
+            await RevokeUnrevokedAsync(db.Set<RefreshToken>().Where(t => t.FamilyId == token.FamilyId && t.RevokedAt == null), cancellationToken);
+        }
     }
 
     public async Task RevokeAllAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
     {
         using var _ = Scope(tenantId);
-        IEnumerable<RefreshTokenBase> tokens = tenantId is null
-            ? await db.Set<PlatformRefreshToken>().Where(t => t.PlatformUserId == userId && t.RevokedAt == null).ToListAsync(cancellationToken)
-            : await db.Set<RefreshToken>().Where(t => t.AppUserId == userId && t.RevokedAt == null).ToListAsync(cancellationToken);
-        await RevokeAsync(tokens, cancellationToken);
+        if (tenantId is null)
+        {
+            await RevokeUnrevokedAsync(db.Set<PlatformRefreshToken>().Where(t => t.PlatformUserId == userId && t.RevokedAt == null), cancellationToken);
+        }
+        else
+        {
+            await RevokeUnrevokedAsync(db.Set<RefreshToken>().Where(t => t.AppUserId == userId && t.RevokedAt == null), cancellationToken);
+        }
     }
 
     public async Task RevokeOwnAsync(string value, Guid userId, Guid? tenantId, CancellationToken cancellationToken)
@@ -100,12 +114,13 @@ internal sealed partial class RefreshTokens(
 
         // Logout is a signed-in request, so the tenant filter already limits refresh_token to the user's
         // organisation; the user ID limits it to the user's own tokens.
-        RefreshTokenBase? token = tenantId is null
-            ? await db.Set<PlatformRefreshToken>().SingleOrDefaultAsync(t => t.TokenHash == hash && t.PlatformUserId == userId, cancellationToken)
-            : await db.Set<RefreshToken>().SingleOrDefaultAsync(t => t.TokenHash == hash && t.AppUserId == userId, cancellationToken);
-        if (token is not null)
+        if (tenantId is null)
         {
-            await RevokeAsync([token], cancellationToken);
+            await RevokeUnrevokedAsync(db.Set<PlatformRefreshToken>().Where(t => t.TokenHash == hash && t.PlatformUserId == userId && t.RevokedAt == null), cancellationToken);
+        }
+        else
+        {
+            await RevokeUnrevokedAsync(db.Set<RefreshToken>().Where(t => t.TokenHash == hash && t.AppUserId == userId && t.RevokedAt == null), cancellationToken);
         }
     }
 
@@ -121,15 +136,44 @@ internal sealed partial class RefreshTokens(
         return new IssuedRefreshToken(value, token.ExpiresAt);
     }
 
-    private async Task RevokeAsync(IEnumerable<RefreshTokenBase> tokens, CancellationToken cancellationToken)
+    /// <summary>Revokes every token the query finds, even while the same tokens are being rotated.</summary>
+    /// <remarks>
+    /// The rows are loaded with their xmin, so a rotation that commits between the load and the save makes the
+    /// save fail (DbUpdateConcurrencyException) and nothing is revoked. That rotation also issued a successor
+    /// the first load did not see. So the query is run again, which finds the successor, and the save is tried
+    /// again. Once a save succeeds, every row it revoked has a new xmin, so a rotation of any of them that
+    /// loaded earlier fails in RotateAsync, and no new successor can appear. Without the retry, a thief
+    /// rotating the stolen family in a loop could make reuse detection fail with a 500 and keep the session.
+    /// Tested: AReuseThatRacesARotationStillRevokesTheWholeFamily.
+    /// </remarks>
+    private async Task RevokeUnrevokedAsync<T>(IQueryable<T> query, CancellationToken cancellationToken)
+        where T : RefreshTokenBase
     {
-        var now = time.GetUtcNow();
-        foreach (var token in tokens)
+        for (var attempt = 1; ; attempt++)
         {
-            token.Revoke(now);
-        }
+            var tokens = await query.ToListAsync(cancellationToken);
+            if (tokens.Count == 0)
+            {
+                return;
+            }
 
-        await db.SaveChangesAsync(cancellationToken);
+            var now = time.GetUtcNow();
+            foreach (var token in tokens)
+            {
+                token.Revoke(now);
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < _revokeAttempts)
+            {
+                LogRevokeRace(logger, attempt);
+                db.ChangeTracker.Clear();
+            }
+        }
     }
 
     private static (RefreshTokenBase Token, string Value) New(Guid userId, Guid? tenantId, Guid familyId, DateTimeOffset now)
@@ -145,9 +189,12 @@ internal sealed partial class RefreshTokens(
     // needs no scope.
     private static IDisposable? Scope(Guid? tenantId) => tenantId is null ? null : TenantScope.For(tenantId.Value);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token family {FamilyId} of user {UserId} revoked: a revoked token was used again")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token family {FamilyId} of user {UserId} revoked: a revoked token was used again, or a rotation could not complete")]
     private static partial void LogFamilyRevoked(ILogger logger, Guid familyId, Guid userId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token {TokenId} was rotated by two requests at once; the later one is treated as reuse")]
     private static partial void LogRotationRace(ILogger logger, Guid tokenId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh token revocation attempt {Attempt} lost a race with a rotation; trying again")]
+    private static partial void LogRevokeRace(ILogger logger, int attempt);
 }
