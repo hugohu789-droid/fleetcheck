@@ -4,7 +4,7 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
 
 ## Endpoints
 
-- **Authorization by default.** A fallback policy requires an authenticated user on every endpoint. An endpoint that must be open has `[AllowAnonymous]` with a comment saying why. Every other endpoint has `[Authorize(Policy = "<permission>")]`. **Checked**: `Integration.Tests/Architecture/AuthorizationTests` (the fallback policy is set) and `Architecture.Tests/EndpointTests` (every action has one of the two attributes).
+- **Authorization by default.** A fallback policy requires an authenticated user on every endpoint. An endpoint that must be open has `[AllowAnonymous]` with a comment saying why. Every other endpoint has `[Authorize(Policy = Permissions.<Code>)]`: one policy per permission code in `Application/Authorization/Permissions.cs` (SPEC 3.2), met by a signed-in user whose token carries a `permission` claim with that code. A policy name that is not a code fails `Architecture.Tests/PermissionPolicyNameTests`. **Checked**: `Integration.Tests/Architecture/AuthorizationTests` (the fallback policy is set) and `Architecture.Tests/EndpointTests` (every action has one of the two attributes).
 - **Controllers, not minimal APIs.** The API already uses controllers. They keep each resource's routes, attributes and `[ProducesResponseType]` (which feeds the OpenAPI contract and the generated front-end types) in one class, and the architecture tests can find every endpoint by scanning controller actions. One style only.
 - **Routes** are `/api/<plural-resource>`, e.g. `/api/vehicles`, `/api/vehicles/{id}`.
 - **Status codes:**

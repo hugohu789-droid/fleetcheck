@@ -11,9 +11,13 @@ builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 builder.Services.AddControllers();
 
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
-// saying why (docs/backend.md). Permission policies on each endpoint come on top of this.
+// saying why (docs/backend.md). Permission policies on each endpoint come on top of this: one per
+// permission code (SPEC 3.2).
 builder.Services.AddAuthorization(options =>
-    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    options.AddPermissionPolicies();
+});
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure();
 builder.Services.AddHttpContextAccessor();

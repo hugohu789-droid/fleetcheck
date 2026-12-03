@@ -5,6 +5,7 @@ using FleetCheck.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace FleetCheck.Infrastructure.Persistence;
 
@@ -30,6 +31,15 @@ public sealed class FleetCheckDbContext(DbContextOptions<FleetCheckDbContext> op
     // throws, so a query on tenant data with no tenant fails instead of returning every organisation's
     // rows (SPEC 7.1 rule 4).
     private Guid CurrentTenantId => currentTenant.TenantId ?? throw new TenantContextMissingException();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // EF Core adds an index on every foreign key that no index starts with. On a tenant-owned table
+        // that index would lead with the foreign key instead of tenant_id (docs/database.md), so every
+        // index is declared in the entity's configuration instead; Architecture.Tests fails any foreign
+        // key left without one.
+        configurationBuilder.Conventions.Remove<ForeignKeyIndexConvention>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -75,6 +85,15 @@ public sealed class FleetCheckDbContext(DbContextOptions<FleetCheckDbContext> op
                 foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
             }
 
+            // The naming convention fixes a foreign key's name when the relationship is configured, from
+            // the referenced table's name at that moment, so it depends on the order the configurations
+            // run in (app_user's ran before tenant's table name was set, giving fk_app_user_tenants_...).
+            // Named again here, once every table name is final.
+            foreach (var foreignKey in entityType.GetForeignKeys())
+            {
+                foreignKey.SetConstraintName(ForeignKeyName(foreignKey));
+            }
+
             // ix_ for indexes and ux_ for unique ones (docs/database.md); the snake_case naming
             // convention already names them ix_<table>_<columns>.
             foreach (var index in entityType.GetIndexes().Where(i => i.IsUnique))
@@ -90,4 +109,14 @@ public sealed class FleetCheckDbContext(DbContextOptions<FleetCheckDbContext> op
 
     private void ApplyTenantFilter<T>(ModelBuilder modelBuilder) where T : class, ITenantOwned =>
         modelBuilder.Entity<T>().HasQueryFilter(TenantFilter, e => e.TenantId == CurrentTenantId);
+
+    /// <summary><c>fk_&lt;table&gt;_&lt;referenced table&gt;_&lt;columns&gt;</c> (docs/database.md).</summary>
+    public static string ForeignKeyName(IReadOnlyForeignKey foreignKey)
+    {
+        // GetTableName()!: every entity in this model is mapped to a table (no views, no owned-only types).
+        var table = foreignKey.DeclaringEntityType.GetTableName()!;
+        var store = StoreObjectIdentifier.Table(table, foreignKey.DeclaringEntityType.GetSchema());
+        var columns = foreignKey.Properties.Select(p => p.GetColumnName(store));
+        return $"fk_{table}_{foreignKey.PrincipalEntityType.GetTableName()}_{string.Join("_", columns)}";
+    }
 }

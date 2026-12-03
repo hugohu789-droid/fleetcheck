@@ -65,6 +65,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 
 - Permissions are fine-grained codes, e.g. `vehicle:read`, `vehicle:write`, `tenant:manage`, `class:customise`, `report:generate`.
 - Roles are sets of permissions. The three roles above are seeded as system roles; the model allows more roles later without code changes.
+- Organisation users are stored in `app_user` (tenant-owned), with their roles in `user_role`. Super Admins and other platform users are stored in `platform_user`, with their roles in `platform_user_role`. Each role has a scope, platform or organisation, and can only be given to a user of the same kind, so nobody in an organisation can be made Super Admin (FR-U2). Email is unique across both tables, because login is by email alone (FR-A1).
 - Menus are stored in the database and linked to a permission. After login, the back end returns the user's permissions and the menu tree they are allowed to see.
 - The front end builds the sidebar and adds routes from that menu tree. A `v-permission` directive hides buttons the user cannot use.
 - **The back end is the real gate.** Every API endpoint checks the permission with a policy (`[Authorize(Policy = "vehicle:write")]`). Hiding a menu is only for usability.
@@ -382,7 +383,7 @@ PostgreSQL on Neon. Conventions:
 | Area | Tables |
 |---|---|
 | Platform | `tenant`, `subscription_plan`, `subscription`, `subscription_payment` |
-| Identity and RBAC | `app_user`, `role`, `permission`, `role_permission`, `user_role`, `menu`, `refresh_token` |
+| Identity and RBAC | `app_user`, `platform_user`, `role`, `permission`, `role_permission`, `user_role`, `platform_user_role`, `menu`, `refresh_token` |
 | Reference data | `jurisdiction` (tree), `dict_type`, `dict_item`, `system_parameter`, `tenant_setting` |
 | Vehicle classes | `vehicle_class_default` (per jurisdiction), `vehicle_class` (per tenant, with `source_default_id` and `is_customised`) |
 | Rules | `obligation_type`, `rule_pack` (per jurisdiction), `rule_version` (effective dates, parameters as `jsonb`), `rule_relation` (replaces, exclusive group) |

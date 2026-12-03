@@ -24,6 +24,21 @@ public class DatabaseModelTests
     private static readonly HashSet<string> _floatingPointAllowList = [];
 
     [Fact]
+    public void ForeignKeysAreNamedAfterTheirTablesAndColumns()
+    {
+        // fk_<table>_<referenced table>_<columns> (docs/database.md), whatever order the entity
+        // configurations ran in.
+        var violations = EfModel.EntityTypes
+            .SelectMany(e => e.GetForeignKeys())
+            .Select(fk => (Actual: fk.GetConstraintName(), Expected: FleetCheckDbContext.ForeignKeyName(fk)))
+            .Where(n => n.Actual != n.Expected)
+            .Select(n => $"{n.Actual} should be {n.Expected}")
+            .ToList();
+
+        Assert.True(violations.Count == 0, "Foreign key names (docs/database.md):\n  " + string.Join("\n  ", violations));
+    }
+
+    [Fact]
     public void EveryTenantOwnedEntityHasTheTenantQueryFilter()
     {
         // SPEC 7.1 rule 2. What the filter does is tested against PostgreSQL in
