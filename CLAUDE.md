@@ -12,6 +12,7 @@ FleetCheck is a multi-tenant fleet compliance web app: it works out which rules 
 docker compose up                      # whole stack: postgres, api, nginx (http://localhost:8080)
 dotnet build backend/FleetCheck.sln
 dotnet test backend/FleetCheck.sln     # unit, architecture and integration tests (needs Docker for Testcontainers)
+dotnet format backend/FleetCheck.sln --verify-no-changes   # back-end lint (.editorconfig); run before every push
 cd frontend && npm ci
 npm run dev                            # Vite dev server, proxies /api to the local API
 npm run dev:mock                       # front end alone with MSW mock data (VITE_USE_MOCK=true)
@@ -114,7 +115,7 @@ docs/iterations.md                     current iteration and its task list
 1. Read the task, the SPEC requirement IDs it names, and the relevant code. If the requirement is unclear or seems wrong, ask before writing code.
 2. Write or update the tests first from the SPEC text (rules: from the published rule text; endpoints: including a cross-tenant test).
 3. Make the smallest change that makes the tests pass.
-4. Run back-end tests, front-end lint, type check and unit tests. Fix failures; do not delete, skip or loosen a test to get green.
+4. Run back-end lint (`dotnet format backend/FleetCheck.sln --verify-no-changes`) and tests, front-end lint, type check and unit tests, before every push. Fix failures; do not delete, skip or loosen a test to get green.
 5. Summarise: what changed, which requirement IDs, which tests were added, anything left open.
 
 Work in small slices: one requirement or a part of one per pull request.
