@@ -46,6 +46,7 @@ public class OpenApiSnapshotTests
     // Same JSON, same text: indented, LF line endings, trailing newline.
     private static string Normalise(string json)
     {
+        // Parse!: returns null only for the JSON literal "null", never for an OpenAPI document.
         return JsonNode.Parse(json)!.ToJsonString(_writeOptions).ReplaceLineEndings("\n") + "\n";
     }
 

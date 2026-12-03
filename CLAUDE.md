@@ -36,10 +36,13 @@ backend/tests/*                        Domain.Tests, Architecture.Tests, Integra
 frontend/src/modules/<feature>/        pages, components, api, store, types, tests per feature
 frontend/src/shared/                   shared components, composables, directives, http client
 docs/agent-log.md                      agent mistakes and the guard added for each
+docs/backend.md                        back-end coding standards
 docs/iterations.md                     current iteration and its task list
 ```
 
 ## Back-end rules
+
+Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logging, banned APIs) before writing back-end code.
 
 ### Layers
 - Domain references nothing. Application references Domain. Infrastructure references Application and Domain. Api references Application (and Infrastructure only in `Program.cs` for registration).

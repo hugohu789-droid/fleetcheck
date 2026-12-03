@@ -1,11 +1,17 @@
 using FleetCheck.Api;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
+
+// Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
+// saying why (docs/backend.md). Permission policies on each endpoint come on top of this.
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure();
 builder.Services.AddSingleton<IAppVersion, AppVersion>();
@@ -15,13 +21,15 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthorization();
 app.MapControllers();
 
 // The OpenAPI document is the contract the front end's TypeScript types are generated from
 // (backend/openapi.json). Served only in Development; it is not needed in production.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    // Anonymous: the document describes the API's shape, not data, and is served in Development only.
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.Run();

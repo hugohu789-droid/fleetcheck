@@ -5,7 +5,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore first, from the project files only, so the package layer is cached between code changes.
-COPY Directory.Build.props Directory.Packages.props ./
+COPY Directory.Build.props Directory.Packages.props BannedSymbols.txt ./
 COPY src/FleetCheck.Domain/FleetCheck.Domain.csproj src/FleetCheck.Domain/
 COPY src/FleetCheck.Application/FleetCheck.Application.csproj src/FleetCheck.Application/
 COPY src/FleetCheck.Infrastructure/FleetCheck.Infrastructure.csproj src/FleetCheck.Infrastructure/

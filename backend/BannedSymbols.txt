@@ -1,0 +1,45 @@
+# Banned APIs for every back-end project (docs/backend.md, "Banned APIs"). Enforced by
+# Microsoft.CodeAnalysis.BannedApiAnalyzers as error RS0030. Format: documentation ID;message.
+# A method ID bans only the overload it names (no parameter list = the parameterless overload),
+# so each overload is listed. T: bans a whole type.
+
+# Blocking on async code: deadlocks and starved threads. Use await.
+P:System.Threading.Tasks.Task`1.Result;Blocks the thread; use await
+M:System.Threading.Tasks.Task.Wait;Blocks the thread; use await
+M:System.Threading.Tasks.Task.Wait(System.Int32);Blocks the thread; use await
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Blocks the thread; use await
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Blocks the thread; use await
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);Blocks the thread; use await
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);Blocks the thread; use await
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAll(System.ReadOnlySpan{System.Threading.Tasks.Task});Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAll(System.Collections.Generic.IEnumerable{System.Threading.Tasks.Task},System.Threading.CancellationToken);Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32);Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.TimeSpan);Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Blocks the thread; use await Task.WhenAll
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[]);Blocks the thread; use await Task.WhenAny
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32);Blocks the thread; use await Task.WhenAny
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.TimeSpan);Blocks the thread; use await Task.WhenAny
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Blocks the thread; use await Task.WhenAny
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Blocks the thread; use await Task.WhenAny
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult;Blocks the thread; use await
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult;Blocks the thread; use await
+M:System.Threading.Thread.Sleep(System.Int32);Blocks the thread; use await Task.Delay, or in tests wait for a readiness check (CLAUDE.md)
+M:System.Threading.Thread.Sleep(System.TimeSpan);Blocks the thread; use await Task.Delay, or in tests wait for a readiness check (CLAUDE.md)
+
+# The system clock: untestable and time-zone dependent. Inject TimeProvider; "today" comes from IBusinessDate.
+P:System.DateTime.Now;Inject TimeProvider (events) or IBusinessDate (today)
+P:System.DateTime.UtcNow;Inject TimeProvider (events) or IBusinessDate (today)
+P:System.DateTime.Today;Use IBusinessDate: today in the organisation's time zone
+P:System.DateTimeOffset.Now;Inject TimeProvider and use GetUtcNow()
+P:System.DateTimeOffset.UtcNow;Inject TimeProvider and use GetUtcNow()
+
+# Console I/O bypasses structured logging and the correlation ID. Use ILogger.
+T:System.Console;Use ILogger with a structured template

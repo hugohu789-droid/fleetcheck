@@ -57,6 +57,7 @@ public class LayerDependencyTests
     public void ProjectReferencesOnlyAllowedLayers(string projectPath, string[] allowed)
     {
         var project = XDocument.Load(Path.Combine(FindBackendRoot(), projectPath));
+        // Include!: MSBuild requires the Include attribute on every ProjectReference.
         var referenced = project.Descendants("ProjectReference")
             .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value.Replace('\\', '/')))
             .ToList();
