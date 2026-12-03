@@ -159,6 +159,51 @@ public sealed class TenantFilterTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task AForgedUpdateCarryingTheCurrentTenantsIdFailsAndLeavesTheRowUnchanged()
+    {
+        using (TenantScope.For(_tenantA))
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+            // B's row ID with A's TenantId, so the entity looks like A's own row to anything that
+            // only reads the entity.
+            var forged = new Widget("Overwritten by A");
+            db.Entry(forged).Property(w => w.Id).CurrentValue = _widgetB;
+            db.Entry(forged).Property(w => w.TenantId).CurrentValue = _tenantA;
+            db.Update(forged);
+
+            await AssertSaveIsRefusedAsync(db);
+        }
+
+        Assert.Equal("B's widget", await StoredNameOfAsync(_widgetB));
+        Assert.Equal(_tenantB, await StoredTenantOfAsync(_widgetB));
+    }
+
+    [Fact]
+    public async Task AForgedUpdateWithTheRowsCurrentRowVersionFailsAndLeavesTheRowUnchanged()
+    {
+        // As above, but the forged entity also carries B's current xmin, as an update request that
+        // sends the row version back for optimistic concurrency could. xmin values are transaction
+        // IDs, which can be guessed, so the row version alone must not be what protects B's row.
+        var rowVersion = await StoredRowVersionOfAsync(_widgetB);
+        using (TenantScope.For(_tenantA))
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+            var forged = new Widget("Overwritten by A");
+            db.Entry(forged).Property(w => w.Id).CurrentValue = _widgetB;
+            db.Entry(forged).Property(w => w.TenantId).CurrentValue = _tenantA;
+            db.Update(forged);
+            db.Entry(forged).Property<uint>("RowVersion").OriginalValue = rowVersion;
+
+            await AssertSaveIsRefusedAsync(db);
+        }
+
+        Assert.Equal("B's widget", await StoredNameOfAsync(_widgetB));
+        Assert.Equal(_tenantB, await StoredTenantOfAsync(_widgetB));
+    }
+
+    [Fact]
     public async Task MovingARowToAnotherTenantFails()
     {
         using (TenantScope.For(_tenantA))
@@ -231,6 +276,24 @@ public sealed class TenantFilterTests(PostgresFixture postgres) : IClassFixture<
         await using var scope = _factory.Services.CreateAsyncScope();
         var platform = scope.ServiceProvider.GetRequiredService<IPlatformQuery>();
         return await platform.AllTenants<Widget>("Test: check stored tenant").Where(w => w.Id == widgetId).Select(w => w.TenantId).SingleAsync();
+    }
+
+    // The save must be refused by the ownership interceptor (InvalidOperationException) or by the
+    // database matching no row (DbUpdateConcurrencyException); any other error, or none, fails.
+    private static async Task AssertSaveIsRefusedAsync(FleetCheckDbContext db)
+    {
+        var error = await Record.ExceptionAsync(() => db.SaveChangesAsync());
+
+        Assert.NotNull(error);
+        Assert.True(error is InvalidOperationException or DbUpdateConcurrencyException,
+            $"Expected the save to be refused, but it failed with {error.GetType().Name}: {error.Message}");
+    }
+
+    private async Task<uint> StoredRowVersionOfAsync(Guid widgetId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var platform = scope.ServiceProvider.GetRequiredService<IPlatformQuery>();
+        return await platform.AllTenants<Widget>("Test: read stored row version").Where(w => w.Id == widgetId).Select(w => EF.Property<uint>(w, "RowVersion")).SingleAsync();
     }
 
     private async Task<string> StoredNameOfAsync(Guid widgetId)

@@ -38,6 +38,21 @@ public class DatabaseModelTests
     }
 
     [Fact]
+    public void EveryTenantOwnedEntityMatchesTenantIdOnUpdateAndDelete()
+    {
+        // tenant_id as a concurrency token puts it in the WHERE clause of every UPDATE and DELETE, so
+        // a row of another organisation is never written. Tested against PostgreSQL in
+        // Integration.Tests/TenantIsolation (forged updates).
+        var violations = EfModel.EntityTypes
+            .Where(e => typeof(ITenantOwned).IsAssignableFrom(e.ClrType))
+            .Where(e => e.FindProperty(nameof(ITenantOwned.TenantId))?.IsConcurrencyToken != true)
+            .Select(e => $"{e.GetTableName()}: tenant_id is not a concurrency token")
+            .ToList();
+
+        Assert.True(violations.Count == 0, "Tenant-owned entities (SPEC 7.1 rule 3):\n  " + string.Join("\n  ", violations));
+    }
+
+    [Fact]
     public void EveryTenantOwnedTableHasTenantIdWithAForeignKeyAndLeadsEveryIndexWithIt()
     {
         var violations = new List<string>();

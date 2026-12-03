@@ -18,7 +18,7 @@ How tables, columns, keys and migrations look. PostgreSQL (Neon in production), 
 - An entity that implements `ITenantOwned` has `tenant_id uuid NOT NULL` with a foreign key to `tenant`. **Checked.**
 - `tenant_id` is the first column of every index and unique constraint on the table, because every query on it is filtered by tenant. **Checked.**
 - `FleetCheckDbContext` gives every tenant-owned entity the `Tenant` query filter, limiting every query to the current tenant (`ICurrentTenant`). **Checked.** A query with no current tenant throws instead of returning every organisation's rows. Only `PlatformQuery` (Super Admin features) switches the filter off, and it logs each use.
-- `tenant_id` is set on save from the current tenant by `TenantOwnershipInterceptor`, never from input. Changing or deleting a row that does not belong to the current tenant, or changing its `tenant_id`, fails. The behaviour is tested against PostgreSQL in `Integration.Tests/TenantIsolation`.
+- `tenant_id` is set on save from the current tenant by `TenantOwnershipInterceptor`, never from input. Changing or deleting a row that does not belong to the current tenant, or changing its `tenant_id`, fails. `tenant_id` is also a concurrency token, so every UPDATE and DELETE includes `tenant_id = <current tenant>` and the database refuses another organisation's row, whatever the entity in memory claims. **Checked.** The behaviour is tested against PostgreSQL in `Integration.Tests/TenantIsolation`.
 
 ## Audit columns and row version
 
