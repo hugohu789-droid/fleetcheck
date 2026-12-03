@@ -129,6 +129,13 @@ A task is done only when all of these hold:
 - No secrets, connection strings or keys in the code or config files committed to the repository.
 - README or docs are updated if commands, configuration or behaviour changed.
 
+## Merging
+
+- You may merge your own pull request (squash) only when all of these hold: CI is green on the PR; the PR changes only what the current task in `docs/iterations.md` asks for; no test was deleted, skipped or weakened.
+- Do not merge; stop and ask me instead, when the PR changes `SPEC.md` or `CLAUDE.md`, adds or edits a migration, changes authentication, permissions or tenant isolation code, adds a new package, or when CI was red at any point and you are not sure why.
+- After merging: delete the branch, pull `main`, tick the task in `docs/iterations.md`, then start the next task.
+- At the end of each iteration, stop and wait for my review before starting the next iteration.
+
 ## Never do this
 
 - Commit secrets, `.env` files or real customer data.
@@ -137,7 +144,7 @@ A task is done only when all of these hold:
 - Skip, delete or weaken a test, or mark one as flaky, to make CI pass.
 - Edit a merged migration.
 - Change `SPEC.md` or this file without being asked. Propose the change instead.
-- Push to `main` directly or merge your own pull request.
+- Push to `main` directly.
 
 ## Agent log
 
