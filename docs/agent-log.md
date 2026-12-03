@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Anonymous sign-in used the Super Admin cross-tenant query
+- What happened: in PR [#26](https://github.com/hugohu789-droid/fleetcheck/pull/26) (commit [6721eed](https://github.com/hugohu789-droid/fleetcheck/commit/6721eed)), `UserAccounts` found accounts for sign-in through `IPlatformQuery`, whose contract (SPEC 7.1 rule 2, its own doc comment) limits it to Super Admin features behind a Super Admin policy. The login endpoint is anonymous. A comment cited SPEC 7.1 rule 2 as if it allowed this. The architecture test passed because it only checked where `IgnoreQueryFilters()` is called, not who calls `PlatformQuery`.
+- How it was caught: the reviewer subagent, round 2 on #26 (must-fix).
+- Fix: commit [834a04b](https://github.com/hugohu789-droid/fleetcheck/commit/834a04b): a separate `SignInLookup` that returns only ID, organisation, password hash and status; SPEC 7.1 rule 2, `CLAUDE.md` and `docs/database.md` name it as the second place allowed to switch off the tenant filter (Hugo's decision).
+- Guard added: `Architecture.Tests/QueryFilterTests` names both allowed types by full name and fails a stale entry; `CLAUDE.md` names what each may do.
+
 ## 2026-12-04 Comments claimed checks that do not exist
 - What happened: comments and docs said that an email used in both `app_user` and `platform_user` "is refused by the code that creates users". No code creates users yet. The claim first appeared in `docs/database.md` and the `PlatformUser` configuration in PR [#24](https://github.com/hugohu789-droid/fleetcheck/pull/24), and was repeated in `AppUser` and `UserAccounts` in PR [#26](https://github.com/hugohu789-droid/fleetcheck/pull/26) (commit [6721eed](https://github.com/hugohu789-droid/fleetcheck/commit/6721eed)). In the same commit, `JwtOptions` said the refresh token renews the access token; the refresh token is a later task. The branch that refuses sign-in for an email found in both tables, the only real guard, had no test. Neither did the rule that the password is hashed even when no account matches (the timing equaliser).
 - How it was caught: the reviewer subagent, round 1 on #26 (must-fix: claims in comments that the code does not back; should-fix: the two untested branches).
