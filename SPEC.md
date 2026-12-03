@@ -1,0 +1,639 @@
+# FleetCheck: System Specification
+
+Version 0.8 (December 2026). Draft for review before implementation with Claude Code.
+
+FleetCheck is a multi-tenant fleet compliance platform. It works out which compliance rules apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due. It is an independent portfolio project modelled on the problem BONNET describes, built on .NET, Vue 3 and PostgreSQL to show how I work with AI coding agents. It is not a commercial fleet system and is not presented as one.
+
+This document is the full roadmap. The first goal is a much smaller **demo release** (section 2.1): one complete, deployed story that can be shown in a few minutes, plus real evidence of how the AI agents were checked and corrected. Everything else is built after that, in the order of section 13.
+
+---
+
+## 1. Business problem
+
+- Customers (construction, trades, logistics, rental fleets, enterprises) run fleets of vehicles, plant and drivers, from a handful to large fleets.
+- They need to know what is due before a missed date turns into a fine or a vehicle off the road.
+- Compliance is more than Rego, WoF and CoF. Every country, and often every state, has its own vehicle classes and rules, and they overlap.
+- Where a vehicle is registered, what class it is and a few other facts decide which rules apply. The platform works this out for every vehicle.
+- The platform is sold to organisations on a subscription and run by a platform operator.
+
+## 2. Scope and phases
+
+| Stage | Content | Purpose |
+|---|---|---|
+| Demo release (iterations I0 to I6) | See 2.1 | A deployed, complete story for the BONNET application |
+| Release 2 (I7 to I9) | Maintenance, costs and usage; CSV import; announcements; log screens; full NSW rule pack; driver licence check | Broader fleet features |
+| Release 3 (I10 to I12) | Subscriptions and payments; Super Admin dashboard; database-driven menus and role editor; data dictionary UI; default class sync; PWA; i18n; map extras; large-fleet performance | Platform and polish |
+| Later | Adapters for real GPS providers, reminder emails, more jurisdictions, odometer replacement events, map for Org Users, geofences, report generation | Extensions |
+
+### 2.1 Demo release scope
+
+The demo release is judged on one story working end to end, not on the number of pages.
+
+| Must be in the demo release | Later |
+|---|---|
+| Two organisations, each with an Org Admin and an Org User; a Super Admin | Subscriptions, payments, plan limits |
+| Vehicle list and detail, three status dimensions (FR-V9) | Full drivers, maintenance, costs and usage modules |
+| A small set of verified NZ rules, plus NSW registration and safety check to show a state-level pack | Full NSW pack, more jurisdictions |
+| Due, overdue, missing data and unknown, each with a plain-language reason | Announcements, data dictionary screens |
+| Adding a compliance record updates the due item and closes the to-do | Database-driven menus, default class sync |
+| Rule conflict review (FR-C6) | |
+| Simulator to webhook to database to live map, with replay and duplicate protection | Several cities, trails, clustering, reverse geocoding |
+| Tenant isolation tests (section 7.1), CI, deployment, agent log | PWA, charts beyond the basic cards, reports placeholder |
+
+Rule versioning and the jurisdiction tree are built in the demo release, because they shape the data model, but only a few rules are filled in.
+
+### 2.2 The demo story (about five minutes)
+
+1. Sign in as the Org Admin of organisation A. One vehicle is due soon and one is overdue; each shows why (rule, dates, source).
+2. Add a new WoF record to the overdue vehicle. The due item turns OK and its to-do closes.
+3. One vehicle shows Needs review in red. Open it, see the two competing rules, choose one with a reason, and see it in the audit log.
+4. Start the simulator. Vehicles move on the map in real time and the odometer and RUC due item update.
+5. Show the test run where organisation A uses organisation B's vehicle IDs to read, change and link records, and every attempt fails.
+6. Open `docs/agent-log.md` and walk through one real agent mistake: the commit, the failing test that caught it, and the rule or test added so it cannot come back.
+
+## 3. Roles and permissions (RBAC)
+
+### 3.1 Roles
+
+| Role | Scope | Summary |
+|---|---|---|
+| Super Admin | Whole platform | Manages organisations, subscriptions, system defaults (jurisdictions, default vehicle classes, rule packs, data dictionary, system settings) and platform users |
+| Organisation Admin | One organisation | Adds and manages the organisation's users and assigns vehicles to them; manages vehicles, drivers, telematics devices, its own vehicle classes (copied from defaults and adjusted) and reminder settings; sees all of the organisation's data and logs |
+| Organisation User | One organisation | Works with the vehicles assigned to them: updates odometer readings, adds inspection, maintenance, cost and usage records, handles to-do items; cannot edit vehicle facts; read-only for everything else in the organisation |
+
+### 3.2 Model
+
+- Permissions are fine-grained codes, e.g. `vehicle:read`, `vehicle:write`, `tenant:manage`, `class:customise`, `report:generate`.
+- Roles are sets of permissions. The three roles above are seeded as system roles; the model allows more roles later without code changes.
+- Menus are stored in the database and linked to a permission. After login, the back end returns the user's permissions and the menu tree they are allowed to see.
+- The front end builds the sidebar and adds routes from that menu tree. A `v-permission` directive hides buttons the user cannot use.
+- **The back end is the real gate.** Every API endpoint checks the permission with a policy (`[Authorize(Policy = "vehicle:write")]`). Hiding a menu is only for usability.
+- Organisation users can only reach data in their own organisation (tenant isolation, see section 7.1).
+- In the demo release, the three roles, their permissions and the menu per role are seeded and fixed. The role editor and database-driven menus come in Release 3; the permission checks on the back end are the same in both.
+
+### 3.3 Menu per role (Releases 1 to 3)
+
+| Menu | Super Admin | Org Admin | Org User |
+|---|---|---|---|
+| Dashboard | Platform dashboard | Organisation dashboard | My dashboard |
+| To-do | Platform to-dos (e.g. subscriptions expiring) | All organisation to-dos | My to-dos |
+| Organisations and subscriptions | Yes | No | No |
+| Vehicles | No | All, edit vehicle facts and records | Assigned: add records only; others: read |
+| Drivers | No | Read/write | Read |
+| Maintenance, costs, usage | No | All vehicles, read/write | Assigned vehicles: add and edit own entries |
+| Telematics devices | Providers and integration settings | Organisation devices, link to vehicles | No |
+| System logs | All logs | Own organisation's logs | No |
+| Vehicle classes | System defaults | Organisation classes (customise) | Read |
+| Compliance rules | Rule packs (read/write) | Read | Read |
+| Announcements | Manage (create, publish, archive) | Read | Read |
+| Reports | Yes (Coming soon) | Yes (Coming soon) | Yes (Coming soon) |
+| Users and roles | Platform users | Organisation users | No |
+| System settings | Data dictionary, system parameters | Organisation settings | No |
+| Profile | Yes | Yes | Yes |
+
+## 4. Functional requirements
+
+### 4.1 Authentication
+- FR-A1 Login with email and password; passwords hashed with ASP.NET Core Identity's hasher.
+- FR-A2 Short-lived JWT access token (15 minutes) plus a refresh token (7 days). See section 6.3 for storage.
+- FR-A3 Logout revokes the refresh token. Change password from the profile page.
+- FR-A4 Seeded demo accounts for each role in two demo organisations, shown on the login page in demo mode.
+
+### 4.2 Organisations and subscriptions (Super Admin)
+- FR-T1 Create, edit, suspend and reactivate organisations: name, legal name, country and state, contact person, email, phone, address, time zone, status.
+- FR-T2 Manage subscriptions per organisation: plan, start date, end date, fee, currency, billing cycle (monthly, yearly, one-off), maximum vehicles, maximum users, status (trial, active, expired, cancelled), notes.
+- FR-T3 Record payments against a subscription: date, amount, method, reference, notes. No real payment processing.
+- FR-T4 When a subscription expires, the organisation becomes read-only. A to-do is created for the Super Admin 30 days before expiry.
+- FR-T5 Creating an organisation also creates its first Organisation Admin user and copies the default vehicle classes for its jurisdiction.
+
+### 4.3 Users (Super Admin, Org Admin)
+- FR-U1 Create, edit, disable users; assign roles; reset password (shows a one-time temporary password in the demo).
+- FR-U2 An Org Admin can only manage users in their own organisation and cannot grant Super Admin.
+- FR-U3 Org Admins add Org Users to their own organisation (within the subscription's user limit) and assign vehicles to them. A vehicle can have one or more assigned users; assignments have start and end dates, and the history is kept.
+
+### 4.4 Jurisdictions and vehicle classes
+- FR-J1 Jurisdictions form a tree: country, then state or region (e.g. `NZ`, `AU`, `AU-QLD`). Rules and classes can be set at either level. A state inherits its country's rules. A state rule replaces a country rule only when it says so explicitly (see FR-C6); being at a lower level is not enough.
+- FR-J2 The Super Admin maintains **default vehicle classes** per jurisdiction: code, name, description, GVM range, number of axles, attributes that apply (e.g. seats, towing capacity) and default obligation settings.
+- FR-J3 When an organisation is created, the defaults for its jurisdiction are **copied** into the organisation's own classes, keeping a link to the default they came from.
+- FR-J4 An Org Admin can rename, adjust reminder thresholds, hide classes, or add their own classes. Changes affect only their organisation.
+- FR-J5 When the Super Admin updates a default class, organisations that have not changed that class get the update; those that have are flagged "default changed" and can review the difference and accept or keep their version.
+
+### 4.5 Vehicles and drivers
+- FR-V0 **Asset types**: every asset is a `vehicle` (road vehicle), `trailer` or `plant` (non-road equipment such as excavators, forklifts, generators). Plant is tracked mainly by engine hours rather than kilometres; its obligations (servicing, equipment certificates) can be hours-based or date-based. The asset type decides which fields and rules apply.
+- FR-V1 Create, edit, archive vehicles: plate, VIN, make, model, year, jurisdiction, organisation vehicle class, use (private, rental, commercial), GVM, fuel type, first registered in NZ, first registered anywhere, assigned user, assigned driver, photo (optional), extra attributes defined by the class (stored as JSON, see section 8.4).
+- FR-V2 Record compliance records: obligation, date met, expiry date or end odometer, certificate number, notes, attachment (optional).
+- FR-V3 Record odometer readings by hand, or receive them automatically from telematics (see 4.10). Each value records its source.
+- FR-V3a **Odometer model.** Three things are kept apart:
+  - the **meter reading** shown on the dashboard of the vehicle (`odometer_reading`);
+  - the **distance used** for RUC, service intervals and cost per km, which only ever increases;
+  - **meter change events** (meter replaced or corrected: last reading of the old meter, first reading of the new one, date, reason).
+  In the demo release meter changes are not supported. A reading lower than the last one is rejected, logged, and creates a to-do saying the case needs manual handling. Meter change events come later (see section 2).
+- FR-V4 Drivers: name, licence number, licence class, licence expiry (a licence expiry is also an obligation and produces due items).
+- FR-V5 The vehicle list respects subscription limits (maximum vehicles).
+- FR-V6 **Bulk import** of vehicles and drivers from CSV, so a large fleet can be set up quickly: download a template, upload, preview with row-level validation errors, then confirm. Imported values record their source as `import`.
+- FR-V9 **Vehicle status has three separate dimensions**, because a vehicle can be in the workshop, have a rule conflict and an expired WoF at the same time, and one status value would lose information.
+
+  | Dimension | Values | Set by |
+  |---|---|---|
+  | Operational status | `in_service`, `off_road`, `archived` | Org Admin |
+  | Compliance status | `ok`, `due_soon`, `overdue`, `unknown` (missing data) | Calculated from due items: the worst one wins |
+  | Review status | `clear`, `needs_review` | Calculated by the engine (FR-C6); cleared only by an Org Admin decision |
+
+  - **The blocked action is returning a vehicle to service.** A vehicle cannot be moved to `in_service` (including when it is created) while its review status is `needs_review` or a critical obligation is overdue (FR-V7). The back end rejects the change with a validation error; the front end disables the option and says why.
+  - If a conflict or an overdue item appears on a vehicle that is already in service, the system does not take it off the road by itself, because that is the customer's operational decision. It shows the vehicle in red and creates a high-priority to-do.
+  - Lists and the map can filter on each dimension separately.
+- FR-V7 **Not road legal** is derived, not stored: a vehicle is not road legal when a critical obligation (registration, WoF, CoF) is overdue. It shows in red on lists, the vehicle page and the map, and a high-priority to-do is created.
+- FR-V8 **Driver and vehicle check**: each vehicle class has the licence classes allowed to drive it. Assigning a driver whose licence class does not cover the vehicle, or whose licence has expired, shows a warning and creates a to-do.
+
+### 4.6 Compliance engine
+- FR-C1 For each vehicle, pick the rule pack for its jurisdiction (state first, then country) and evaluate each rule that is in effect on the evaluation date.
+- FR-C2 A rule returns: applies or not, next due date and/or due odometer, and a plain-language reason with the rule's source.
+- FR-C3 Status: `overdue`, `due_soon` (within the organisation's threshold, default 30 days or 1,000 km), `ok`, `not_applicable`, `missing_data` (e.g. no first registration date). `missing_data` names the fact that is missing, so the user knows what to enter.
+- FR-C3a **A due item can have more than one limit**: a date, a distance and engine hours (for example "12 months or 10,000 km"). Each limit is kept and shown separately; the item becomes due when **any** of them is reached. Dates, kilometres and hours are never compared with each other.
+- FR-C4 Rules are versioned with effective-from and effective-to dates, so a rule change applies from the right date.
+- FR-C4a **Rule changes do not rewrite existing certificates.** When a compliance record holds the expiry date printed on the certificate or label, that date is the due date until a new record replaces it. A new rule interval applies from the next inspection on or after the rule's effective date. The engine calculates a due date from rules only when no record gives one.
+- FR-C5 Due items are recalculated when vehicle data or records change, and by a daily job. Recalculation may change calculated due dates; it never changes dates stored on compliance records (FR-C4a). A test checks that a WoF issued in October 2026 keeps its printed expiry after the 1 November 2026 rule change.
+- FR-C6 **Overlapping rules.** When more than one rule applies to the same obligation, the relationship between them is declared in the rule pack, not guessed from the jurisdiction level:
+
+  | Relationship | Meaning | Engine behaviour |
+  |---|---|---|
+  | `replaces` | One rule explicitly replaces another (e.g. a state rule that replaces the country rule, or a rental rule that replaces the general WoF rule) | Only the replacing rule is used; the reason shows which rule it replaced |
+  | Cumulative (the default) | Both requirements must be met | Both produce due items |
+  | Exclusive group | Only one rule in the group should ever apply | If more than one matches, the facts or the rule pack are wrong: this is a **conflict** |
+
+  A conflict is also raised when the vehicle's facts match more than one vehicle class. Only conflicts go to a person; the other cases are handled automatically, so customers are not asked to interpret regulations.
+
+  When there is a conflict:
+  - The engine does not pick a rule silently. The vehicle's review status becomes **Needs review**, and the matching rules are shown side by side with their reasons and due dates.
+  - It is shown **in red** everywhere the vehicle appears: vehicle list, vehicle page, dashboard and map marker, with a banner on the vehicle page explaining the conflict.
+  - A high-priority to-do is created for the Org Admins of the organisation.
+  - Until it is resolved, the due item is **provisional** and uses the strictest result **for each kind of limit separately**: the earliest date, the lowest distance and the lowest engine hours from the matching rules (FR-C3a). It becomes due when any of these is reached.
+  - **Only an Org Admin can resolve it**, by choosing the vehicle class or the rule that applies and entering a reason. The decision, who made it and when are saved and written to the audit log.
+  - **The vehicle cannot be returned to service while it is under review** (FR-V9).
+  - The decision is re-checked when the vehicle's facts, its class or the rule pack change. If the conflict is no longer the same, the vehicle returns to Needs review.
+  - Tests cover: replaces, cumulative and exclusive cases; conflict detected; red status; return to service blocked; provisional limits per kind; resolution by Org Admin only; Org User cannot resolve; re-opening after a fact change.
+- FR-C7 Units and formats follow the jurisdiction (km in NZ and Australia; miles possible for future jurisdictions).
+- FR-C8 The Super Admin can view rule packs and their versions. Rule logic lives in code (with parameters in the database), not in user-written scripts.
+
+### 4.7 Dashboards
+Each role has its own dashboard with cards, charts and lists.
+
+| Role | Content |
+|---|---|
+| Super Admin | Organisations by status; active subscriptions; subscriptions expiring in 30 and 90 days; subscription revenue by month; vehicles across the platform; recent sign-ins; platform to-dos |
+| Org Admin | Vehicles needing review (red, at the top); vehicles by status (ok, due soon, overdue); costs this month by category; vehicles not reporting telematics; due items by obligation type; vehicles by class; next 30 days calendar of due items; to-dos and recently done; subscription status and limits used |
+| Org User | My assigned vehicles and their status; my to-dos and recently done; upcoming items for my vehicles |
+
+**Live fleet map (Org Admin dashboard)**
+- FR-D1 A map shows every vehicle in the organisation at its latest position, updated in real time without refreshing the page.
+- FR-D2 Marker colour shows the vehicle's state: moving, idle (ignition on, not moving), parked (ignition off), offline (no data for more than 10 minutes, configurable). A compliance warning badge is added if the vehicle has overdue items.
+- FR-D3 Clicking a marker opens a panel with live information: plate, make and model, assigned user or driver, speed, heading, ignition, odometer, engine hours, fuel or battery level, last update time and source, address (reverse geocoded, cached), and compliance status. Links go to the vehicle page and its usage history.
+- FR-D4 Map tools: marker clustering when zoomed out, filter by state and vehicle class, a vehicle list beside the map (a bottom sheet on phones) that highlights the vehicle on the map, "follow this vehicle", and the trail of the last 30 minutes.
+- FR-D5 Summary counts above the map (moving, idle, parked, offline) update live.
+- FR-D6 The map follows the light and dark theme.
+
+All three dashboards show an **Announcements** card at the top (see 4.12).
+
+### 4.8 To-dos and reminders
+- FR-R1 To-dos are created automatically from due items (`due_soon`, `overdue`) and from platform events (subscription expiring), and can also be created by hand.
+- FR-R2 A to-do has: title, link to the vehicle or organisation, due date, priority, assignee, status (open, done, dismissed), completed by and at.
+- FR-R3 Recording a compliance record that meets an obligation closes its to-do automatically.
+- FR-R4 In-app notifications with an unread count in the header. Email reminders later.
+
+### 4.9 Maintenance, costs and usage history
+Org Admins can manage these for all vehicles; Org Users for their assigned vehicles (they can edit and delete only their own entries, within 7 days).
+
+- FR-M1 **Maintenance records**: date, odometer, type (from the data dictionary: scheduled service, repair, tyres, battery, inspection), description, workshop, parts, labour, cost, next service due by date and/or km, attachments (invoice, photos).
+- FR-M2 **Service schedules**: each vehicle can have a service interval (e.g. every 10,000 km or 12 months, whichever comes first). The next service is a due item like any compliance obligation, so it appears in to-dos and dashboards.
+- FR-M3 **Costs**: date, category (fuel, charging, road user charges, tolls, parking, insurance, registration, repairs, other), amount, GST, supplier, payment method, receipt attachment, optional fuel litres or kWh and odometer. Maintenance costs are linked to their maintenance record, not entered twice.
+- FR-M4 **Usage history**: who used the vehicle and when: user or driver, start and end time, start and end odometer, purpose (business, private, travel to work), notes. Entered by hand or created from telematics trips.
+- FR-M5 Cost reports on the dashboard: cost per vehicle, per category and per month; cost per km where odometer data allows.
+
+### 4.10 Telematics (GPS) integration and data sources
+Vehicle data can be updated by hand or automatically from GPS and telematics devices.
+
+- FR-G1 **Devices**: Org Admins register devices (provider, device ID, SIM or serial, status) and link each device to one vehicle at a time, with link history.
+- FR-G2 **Ingestion**: a provider-neutral endpoint receives readings by webhook (`POST /api/telematics/{provider}/events`, authenticated with a per-organisation API key and HMAC signature). Polling providers are supported by a background job. Each provider has an adapter that maps its format to the internal model, so adding a provider does not change the core. The organisation is taken from the API key, never from the message body, and the device must belong to that organisation.
+- FR-G2a **Replay protection.** The HMAC proves who sent a message, not that it is new. The signature also covers a timestamp header; requests more than 5 minutes old (configurable) are rejected. Every event has an ID (from the provider, or a hash of device, time and content when the provider sends none), and an ID already seen is ignored.
+- FR-G2b **Delivery problems** and the expected behaviour:
+
+  | Case | Expected behaviour |
+  |---|---|
+  | The same event is sent twice | Stored once; no second usage record or extra distance (unique key on provider, device and event ID) |
+  | An older event arrives late | Kept in the history, but does not overwrite a newer live state (compare event time with the live state's time) |
+  | Same time, different sources (e.g. manual and telematics odometer) | Both kept; the source priority set per organisation decides the current value (default: telematics). If they differ by more than a threshold, a to-do asks for review |
+  | A signed request is replayed | Rejected by the timestamp window and the event ID check (FR-G2a) |
+  | Position jumps (implied speed above 250 km/h, configurable) | The point is stored and marked as an anomaly; it is not used for distance or trips, and the map does not jump to it |
+  | Odometer goes down | Rejected and logged (FR-V3a) |
+- FR-G3 **Data received**: position (latitude, longitude, speed, heading), odometer, engine hours, ignition on and off, trip start and end, fuel level or battery charge where available.
+- FR-G4 **Automatic updates**: new readings update the vehicle's current odometer, engine hours and last known position, recalculate km-based due items (RUC, services), and create usage records from trips.
+- FR-G5 **Manual and automatic data together**: every updatable fact stores its value, source (`manual`, `telematics`, `import`), who or which device set it, and when.
+  - The reading with the newest **event time** (not arrival time) wins, subject to the rules in FR-G2b.
+  - An odometer reading lower than the previous one is rejected and logged (FR-V3a).
+  - A manual value can be marked as an override; it stays until a newer telematics reading arrives or the override is removed.
+  - The vehicle page shows the source and time next to each value.
+- FR-G6 Raw telematics messages are stored for 90 days for troubleshooting; processed readings are kept long term in time-series tables.
+- FR-G7 **Vehicle simulator**: generates live vehicle data so the demo works without real hardware.
+  - Each simulated vehicle follows a route stored in the repository (GeoJSON road routes in Auckland, Tauranga and Sydney), with realistic speed, stops, ignition on and off, and parking periods.
+  - It produces position every 5 seconds while moving (configurable), and odometer, engine hours and fuel or battery level that change consistently with the distance driven.
+  - **It sends its data through the same webhook endpoint, adapter and HMAC signing as a real provider.** The rest of the system cannot tell the difference, so the demo exercises the real ingestion path.
+  - Runs as a separate background service. Controls: the Super Admin starts or stops it globally and sets the speed factor (e.g. 10x); an Org Admin switches it on for their organisation and chooses which vehicles are simulated.
+  - Simulation is reproducible from a seed, so tests can replay the same trips.
+  - To stay within free hosting limits it runs only while at least one dashboard map is open (or on a schedule), and stops when idle.
+- FR-G9 **Real-time push**: after a reading is processed, the server pushes the update to connected browsers with SignalR (WebSockets, with fallback). Each organisation is a SignalR group. **The server adds a connection to its group from the signed-in user's token**; the client cannot choose or name a group. Messages are throttled to at most one per vehicle per second.
+- FR-G10 **Storage**: the latest state of each vehicle is kept in `vehicle_live_state` (one row per vehicle, updated in place). Position history is stored sampled (at most one point every 30 seconds while moving, plus every trip start and end) to keep the free database small.
+- FR-G8 Integration status page: last message per device, error count, and the latest errors.
+
+### 4.11 System logs
+- FR-L1 **Audit log**: every create, update and delete on business data records who, when, which entity, and the changed fields with old and new values. Written automatically by an EF Core interceptor, not by hand in each feature.
+- FR-L2 **Security log**: sign-ins (success and failure), sign-outs, password changes, role and permission changes, with IP address and user agent.
+- FR-L3 **Integration log**: telematics messages received, processed, rejected, with reasons.
+- FR-L4 **Application log**: structured logs with Serilog, with a correlation ID per request; sent to the console (collected by Azure Container Apps) and searchable there.
+- FR-L5 Log screens: the Super Admin sees all logs; Org Admins see their own organisation's audit, security and integration logs. Filters by date, user, entity and action; export to CSV.
+- FR-L6 Logs are append-only. Retention: audit and security logs 1 year, integration logs 90 days (configurable as system parameters).
+
+### 4.12 Announcements
+Platform-wide notices from the Super Admin, for example a new NZTA rule on warrant of fitness frequency.
+
+- FR-N1 The Super Admin has an Announcements module: create, edit, preview, publish, unpublish and archive announcements.
+- FR-N2 Fields: title, summary (one line), body (Markdown, rendered safely), category (from the data dictionary, e.g. Regulation change, System update, Maintenance), importance (normal, important), related jurisdictions (optional, e.g. `NZ`, `AU-NSW`), external link (optional, e.g. the NZTA page), attachments (optional), publish at, expire at, pinned.
+- FR-N3 Status: draft, scheduled (publish at is in the future), published, expired, archived. Scheduled and expired states change automatically.
+- FR-N4 Audience: all users by default. Optional filters by role and by jurisdiction, so an NSW-only rule change can be shown only to organisations in NSW.
+- FR-N5 Every dashboard shows an Announcements card with the **latest three** published announcements: pinned first, then newest. Each line shows the category tag, title and date, with a dot for unread. An important unread announcement is also shown as a one-line banner above the card until it is read.
+- FR-N6 Clicking a title opens a dialog with the full announcement (Markdown body, link, attachments). Opening it marks it as read for that user.
+- FR-N7 A "View all" link opens an announcement list page with search and category filter, available to every role.
+- FR-N8 The header notification bell includes unread announcements.
+- FR-N9 Seed data includes one example: the NZ light vehicle inspection changes from 1 November 2026.
+- (Later) Org Admins may publish announcements to their own organisation only.
+
+### 4.13 Reports (placeholder)
+- FR-P1 A Reports menu and page exist for every role, listing planned reports (fleet compliance summary, overdue list, subscription summary).
+- FR-P2 The Generate button shows "Coming soon". The `report_job` table is created now so the feature can be added later.
+
+### 4.14 System settings
+- FR-S1 Data dictionary management (Super Admin), see section 8.3.
+- FR-S2 System parameters (Super Admin) and organisation settings (Org Admin), see section 8.3.
+
+## 5. Non-functional requirements
+
+- NFR-1 Responsive: usable on a phone (360 px wide), tablet and desktop. Sidebar collapses to a drawer on small screens; tables switch to card lists on phones.
+- NFR-2 Light and dark themes, following the system setting by default, with a switch in the header; the choice is remembered.
+- NFR-3 Consistent look across all pages: shared layout, page header, list, form and detail components.
+- NFR-4 Accessibility basics: keyboard navigation, labels on form fields, enough colour contrast in both themes.
+- NFR-5 Security: tenant isolation as in section 7.1; permission checks on every endpoint; input validation on both sides; no secrets in the repository.
+- NFR-6 Code is simple and readable. Complex logic (the compliance engine, date calculations, tenant filtering, menu building) carries comments that explain the reasoning, not just what the line does.
+- NFR-7 Every rule has unit tests built from the published rule text, including edge cases.
+- NFR-8 **Large fleets**: lists use server-side paging, sorting and filtering. Target: dashboard and vehicle list respond within 2 seconds for an organisation with 10,000 vehicles (seed script provided for load testing). Due items are calculated incrementally, not for the whole fleet on every request.
+- NFR-9 **Ready for other countries**: all UI text goes through vue-i18n (English only at first); dates, numbers and currency are formatted by locale; each organisation has a time zone and currency.
+- NFR-9a **Dates and times are two different things.**
+  - Calendar dates (certificate expiry, first registration, rule effective dates, licence expiry) are stored as `date`, with no time and no time zone.
+  - Events (telematics readings, sign-ins, audit entries) are stored as UTC timestamps (`timestamptz`).
+  - "Today" for due dates is the current date in the organisation's time zone, worked out once and passed to the engine as the evaluation date. A test covers the hours around midnight in Auckland and Sydney.
+- NFR-10 **Mobile**: the web app is a Progressive Web App (installable on a phone home screen, app icon, splash screen, offline page). Field users can add odometer readings and costs from a phone, with a photo of the receipt from the camera.
+- NFR-11 The whole stack runs locally with one command (`docker compose up`), and the front end can also run alone against mock data.
+
+## 6. Front end
+
+### 6.1 Stack
+
+| Area | Choice | Why |
+|---|---|---|
+| Framework | Vue 3, Composition API, `<script setup>`, TypeScript | Required; typed and concise |
+| Build | Vite | Fast dev server and builds |
+| UI library | Naive UI | Written in TypeScript, built-in light and dark themes with theme overrides, full set of admin components, tree-shakable |
+| Router | Vue Router 4 | Route guards, dynamic routes from the menu tree |
+| State | Pinia (+ pinia-plugin-persistedstate for theme and settings) | Simple typed stores |
+| HTTP | Axios with interceptors | Token refresh, error handling in one place |
+| Charts | ECharts via vue-echarts | Works with both themes |
+| Maps | Leaflet via vue-leaflet, with marker clustering | Free, light, works on phones; light and dark map tiles |
+| Real time | @microsoft/signalr client | Matches the ASP.NET Core SignalR hub; automatic reconnect |
+| Mock data | Mock Service Worker (MSW) | Mocks at the network level, so components and services do not change between mock and real mode |
+| Utilities | VueUse (breakpoints, dark mode, storage) | Ready-made composables |
+| Unit tests | Vitest + Vue Test Utils | Native to Vite |
+| E2E tests | Playwright | Runs in CI against the built app |
+| Lint and format | ESLint + Prettier | Consistent style |
+
+(Alternative: Element Plus is more common in admin templates but weaker on phones. Naive UI is chosen for theming and TypeScript support.)
+
+### 6.2 Structure (feature modules)
+
+```
+src/
+  app/            app setup, router, plugins, global styles
+  layouts/        AdminLayout (sidebar, header, breadcrumbs), BlankLayout (login)
+  modules/        one folder per feature, each with its own pages, components, api, store, types, tests
+    auth/  dashboard/  todos/  tenants/  users/  vehicles/  drivers/  maintenance/  costs/  usage/  telematics/  logs/
+    classes/  rules/  announcements/  reports/  settings/  profile/
+  shared/
+    components/   PageHeader, DataTable (table on desktop, cards on phone), FormDrawer,
+                  ConfirmButton, StatusTag, EmptyState, ChartCard, DictSelect
+    composables/  useTable (paging, sorting, filters), useForm, usePermission, useDict, useBreakpoint
+    directives/   v-permission
+    api/          http client, error handling, typed endpoints
+    utils/        dates (time zones), formatters
+  mocks/          MSW handlers and seed data per module
+```
+
+### 6.3 Key behaviours
+- **Routing**: static routes for login and errors; protected routes added at login from the menu tree returned by the back end. A route guard checks login and permission, and sends users to `/403` if not allowed.
+- **Tokens**: the access token is kept in memory (Pinia) and sent in the `Authorization` header. The refresh token is set by the back end as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie, so JavaScript cannot read it. On a 401 the Axios interceptor calls `/auth/refresh` once, queues other requests while it refreshes, then retries them. This avoids storing tokens in `localStorage`, where any injected script could read them. It works because the front end and the API are served from the same origin (see section 11).
+- **Mock switch**: `VITE_USE_MOCK=true` starts MSW and serves mock data; `false` calls the real API at `VITE_API_BASE_URL`. A small badge shows "Mock data" when mock mode is on. Mock handlers use the same TypeScript types as the real API.
+- **Theme**: Naive UI theme provider driven by a Pinia store; follows `prefers-color-scheme` until the user picks a theme; ECharts theme follows it.
+- **Responsive**: breakpoints from VueUse; `DataTable` renders a table on desktop and a card list on phones; forms open in a drawer that is full width on phones.
+
+## 7. Back end
+
+- ASP.NET Core Web API (.NET 10 LTS), EF Core with Npgsql.
+- Layers: `Domain` (entities, compliance engine, rule packs; no references), `Application` (use cases, DTOs, validation with FluentValidation), `Infrastructure` (EF Core, migrations, jobs), `Api` (controllers, auth, OpenAPI).
+- **Tenant isolation**: see 7.1.
+- **Compliance engine**: pure functions of vehicle facts, records, rule pack and the evaluation date. No clock or database calls inside rules.
+- Background jobs: daily recalculation of due items and to-dos, subscription expiry checks (a hosted service).
+- API documented with OpenAPI; the front end's TypeScript types are generated from it.
+- Errors returned as RFC 7807 problem details.
+- SignalR hub `/api/hubs/fleet` for live vehicle updates, authorised with the same access token; one group per organisation.
+- The vehicle simulator runs as a separate hosted service (its own container in production) that calls the public webhook like an external provider.
+
+### 7.1 Tenant isolation
+
+A query filter alone is not enough. The rules:
+
+1. **Where the tenant comes from.** The current tenant is read from the signed-in user's token (or, for webhooks, from the API key). A `tenantId` in a request body, query string or route is never trusted; DTOs do not carry it.
+2. **Reads.** Every tenant-owned entity has `TenantId`, and an EF Core global query filter limits every query to the current tenant. Only platform features used by the Super Admin may switch the filter off, through one named method that is logged; an architecture test fails if `IgnoreQueryFilters` is used anywhere else.
+3. **Writes and links.** When a request refers to other records (vehicle, driver, device, user, class), the back end loads each one through the filtered context and rejects the request if any is not found. This stops an organisation linking its record to another organisation's vehicle by ID. `TenantId` is set on save from the current tenant, not copied from input.
+4. **Everything that runs outside a web request.** Background jobs, the daily recalculation, CSV import and the telematics processor run with an explicit tenant context for each organisation they process. A job with no tenant context fails instead of reading everything.
+5. **Files.** Attachment downloads check that the attachment belongs to the current tenant; storage paths include the tenant ID, and links are short-lived.
+6. **Real time.** SignalR groups are assigned by the server from the token (FR-G9).
+7. **Errors.** A record from another organisation returns 404, the same as a record that does not exist, so IDs cannot be probed.
+
+**Acceptance tests (integration, against real PostgreSQL):** with organisation A signed in and using organisation B's IDs, each of the following fails and B's data is unchanged: read a vehicle; update a vehicle; add a compliance record to B's vehicle; assign B's driver or device to A's vehicle; download B's attachment; join B's SignalR group; send a webhook with A's key for B's device. A background job run for A does not touch B's rows.
+
+## 8. Database design
+
+PostgreSQL on Neon. Conventions:
+- Primary keys are UUIDs; tables and columns in `snake_case`.
+- Every table has `created_at`, `created_by`, `updated_at`, `updated_by`; important tables use soft delete (`deleted_at`).
+- Tenant-owned tables have `tenant_id` with an index.
+- Optimistic concurrency with a row version column.
+- Extensible attributes in `jsonb` columns, validated against a schema stored with the vehicle class.
+
+### 8.1 Main tables
+
+| Area | Tables |
+|---|---|
+| Platform | `tenant`, `subscription_plan`, `subscription`, `subscription_payment` |
+| Identity and RBAC | `app_user`, `role`, `permission`, `role_permission`, `user_role`, `menu`, `refresh_token` |
+| Reference data | `jurisdiction` (tree), `dict_type`, `dict_item`, `system_parameter`, `tenant_setting` |
+| Vehicle classes | `vehicle_class_default` (per jurisdiction), `vehicle_class` (per tenant, with `source_default_id` and `is_customised`) |
+| Rules | `obligation_type`, `rule_pack` (per jurisdiction), `rule_version` (effective dates, parameters as `jsonb`), `rule_relation` (replaces, exclusive group) |
+| Fleet | `vehicle` (with `operational_status`; compliance and review status are calculated), `driver`, `vehicle_assignment`, `compliance_record`, `odometer_reading`, `attachment`, `rule_review` (conflict, decision, reason, decided by and at), later `meter_change_event` |
+| Results and work | `due_item`, `todo`, `notification` |
+| Maintenance, costs, usage | `service_schedule`, `maintenance_record`, `cost_entry`, `usage_record` |
+| Telematics | `telematics_provider`, `telematics_device`, `device_vehicle_link`, `telematics_raw_message` (unique on provider, device and event ID), `vehicle_live_state` (latest state per vehicle), `vehicle_position` (sampled time series), `vehicle_reading` (odometer, engine hours; time series), `trip`, `geocode_cache` |
+| Simulator | `sim_route` (GeoJSON), `sim_vehicle` (vehicle, route, seed, enabled) |
+| Logs | `audit_log`, `security_log`, `integration_log` |
+| Announcements | `announcement`, `announcement_audience` (role and jurisdiction filters), `announcement_read` (user, read at) |
+| Later | `report_job` |
+
+### 8.2 Vehicle classes: defaults plus organisation copies
+This is the "default parameters that each organisation adjusts" requirement.
+1. `vehicle_class_default` holds the platform's classes per jurisdiction.
+2. When an organisation is created, each default for its jurisdiction is copied into `vehicle_class` with `source_default_id`.
+3. An organisation edits only its own copy; `is_customised` turns true.
+4. When a default changes, uncustomised copies are updated automatically; customised copies are flagged so the Org Admin can compare and decide.
+This keeps each organisation's data independent, makes queries simple (no merging at read time), and still lets the platform roll out improvements.
+
+### 8.3 Data dictionary or something better?
+A single data dictionary for everything is simple but loses type safety and relationships. The design uses three tools, each for what it does best:
+
+| Kind of data | Where | Examples |
+|---|---|---|
+| Simple lists of values shown in drop-downs | Data dictionary: `dict_type` + `dict_item` (code, label, sort order, active, optional `jsonb` extra) | Fuel types, vehicle use, payment methods, licence classes, to-do priorities |
+| Settings with one value | `system_parameter` (key, typed value as `jsonb`, description) and `tenant_setting` (per organisation override) | Reminder thresholds, token lifetimes, default page size, demo mode |
+| Business data with rules and relationships | Proper tables | Jurisdictions, vehicle classes, obligation types, rule versions, subscription plans |
+
+The front end loads dictionaries once through `useDict` and caches them; `DictSelect` renders a drop-down from a dictionary type code. Codes, not labels, are stored in business tables.
+
+### 8.4 Extra vehicle attributes
+Different classes need different fields (seats for a bus, lift capacity for a forklift). Each vehicle class stores a small JSON schema for its extra attributes; `vehicle.extra_attributes` (`jsonb`) is validated against it on the back end, and the front end renders the extra fields from the same schema. This avoids an entity-attribute-value table and keeps queries simple.
+
+## 9. Rule packs
+
+### 9.0 New Zealand
+
+Based on the light vehicle inspection changes that took effect from 1 November 2026. Each rule cites its source in code comments and tests, and must be checked against NZTA before real use.
+
+Transition: the new intervals apply from the first inspection on or after 1 November 2026 (or 1 November 2027 for phase 2). A WoF issued before the change keeps the expiry date on its label (FR-C4a).
+
+| Rule | Applies to | Calculation |
+|---|---|---|
+| WoF, new vehicle | Light vehicle first registered on or after 1 Nov 2026 | Second WoF due 4 years after first registration |
+| WoF, 4 to 14 years, phase 1 | Light vehicle aged 4 to 14, registered on or after 1 Nov 2019 | Every 2 years from 1 Nov 2026 |
+| WoF, 4 to 14 years, phase 2 | Light vehicle aged 4 to 14, registered on or after 1 Nov 2013 | Annual until 1 Nov 2027, then every 2 years |
+| WoF, over 14 years | Light vehicle older than 14 years | Annual |
+| WoF, pre-2000 | Light vehicle first registered before 1 Jan 2000 | Annual |
+| CoF A, rental | Light rental vehicle | Annual |
+| Rego | All registered vehicles | Licence expiry date entered by the user |
+| RUC | Diesel vehicles and EVs | Due when the odometer reaches the RUC licence end reading |
+| CoF, heavy | GVM over 3,500 kg | Interval is a rule parameter (to be confirmed against NZTA) |
+| Driver licence | Drivers | Licence expiry date |
+
+### 9.1 Australia, New South Wales rule pack
+
+Included to show that rules differ by state and that a state inherits from its country. Simplified for the demo; each rule must be checked against Transport for NSW and the National Heavy Vehicle Regulator before real use.
+
+| Rule | Applies to | Calculation |
+|---|---|---|
+| Registration | All registered vehicles | Registration expiry date entered by the user (3, 6 or 12 month terms) |
+| Safety check (eSafety check, formerly pink slip) | Light vehicles more than 5 years old, except public passenger vehicles | A safety inspection report is needed to renew registration. It is valid for 6 months from issue and must be used to renew within that time. Due date = registration expiry; the check counts as met if a report was issued in the 6 months before the renewal. Whether a check is needed is confirmed by the renewal notice, so the user can mark it as not required |
+| Heavy vehicle inspection | Heavy vehicles (GVM over 4.5 t) | Interval as a rule parameter (to be confirmed) |
+| Driver licence | Drivers | Licence expiry date |
+
+The product reminds users 6 weeks before registration expiry to book the safety check. That 6 weeks is a reminder setting of the product (organisation setting), not a legal rule, and is kept separate from the 6-month validity in the rule.
+
+The AU country level holds shared defaults (vehicle classes based on national categories); NSW overrides what is different. Adding another state means adding a rule pack and, if needed, class overrides.
+
+Edge cases to test: exactly 4 or 14 years old; missing first registration date; imported vehicle with an earlier overseas registration; record entered before a rule change (expiry kept, FR-C4a); RUC vehicle with no odometer readings; time zones around midnight; NSW safety report older than 6 months at renewal; public passenger vehicle excluded.
+
+## 10. Testing
+
+| Level | Tools | What |
+|---|---|---|
+| Back-end unit | xUnit, FluentAssertions | Rule engine and every rule, validation, permission mapping, telematics adapters, odometer conflict rules (newer wins, lower rejected, manual override), simulator (same seed gives the same trip; odometer only increases), vehicle state (moving, idle, parked, offline) |
+| Architecture | NetArchTest | Layer dependencies; rules only in Domain; controllers do not use DbContext directly |
+| Back-end integration | xUnit, WebApplicationFactory, Testcontainers (PostgreSQL) | API endpoints, auth, tenant isolation acceptance tests (7.1), migrations, webhook signature, timestamp window, duplicate and late events (FR-G2b), SignalR: a user receives only their own organisation's vehicles |
+| Front-end unit | Vitest, Vue Test Utils | Shared components, composables, stores, permission directive, router guard |
+| End to end (system) | Playwright | Login per role, menus per role, announcement dialog, add a vehicle and see its due items, close a to-do, theme switch, phone viewport |
+
+Coverage target: 80% for the Domain project; key paths covered elsewhere.
+
+## 11. Deployment and CI/CD
+
+| Part | Service |
+|---|---|
+| Database | Neon PostgreSQL, free plan. Separate branches for `main` and pull-request previews |
+| Back end | Azure Container Apps (consumption plan, monthly free grant, scale to zero) |
+| Front end | Azure Container Apps, Nginx container that serves the built Vue app and forwards `/api/*` to the back end (see 11.1) |
+| Images | GitHub Container Registry (`ghcr.io`), public images built from the public repository |
+| Secrets | GitHub Actions secrets and Azure Container Apps secrets; never in the repository |
+| Azure login from CI | OpenID Connect (federated credentials), so no Azure password is stored in GitHub |
+
+### 11.1 How the front end talks to the back end
+
+The Vue app is a static site. It is served by an **Nginx container** that also acts as a reverse proxy:
+
+```
+Browser --https--> Nginx container (public ingress)
+                     /          -> static files (index.html, js, css), SPA fallback to index.html
+                     /api/*     -> back-end container (internal ingress only, not reachable from the internet)
+                     /api/hubs/* -> back-end SignalR hub (WebSocket upgrade passed through)
+```
+
+Nginx must pass WebSocket upgrades for `/api/hubs/` (`proxy_http_version 1.1`, `Upgrade` and `Connection` headers, longer read timeout). The webhook path `/api/telematics/` is the only API path meant for external systems.
+
+Why this design:
+- **Same origin.** The browser sees one domain for the app and the API, so the `HttpOnly` refresh-token cookie with `SameSite=Strict` works, and no CORS setup is needed.
+- **The API is not exposed.** The back end uses internal ingress in the Container Apps environment; only Nginx can reach it.
+- **One place for web settings**: gzip, long cache headers for hashed assets, no cache for `index.html`, security headers (Content-Security-Policy, X-Frame-Options, Referrer-Policy).
+
+Why not Azure Static Web Apps: on the free plan the static site and the API would be on different domains. A refresh-token cookie would then be a third-party cookie, which browsers increasingly block, and the API would have to be public with CORS. Linking a back end to Static Web Apps needs the paid plan.
+
+In local development, Vite's dev server proxies `/api` to the local back end in the same way, and Docker Compose runs the same Nginx image.
+
+### 11.2 Pipelines (GitHub Actions)
+1. **Pull request**: lint, type check, unit tests (back end and front end), architecture tests, integration tests with Testcontainers, build both images. Results shown on the PR.
+2. **Merge to main**: all of the above, push images to `ghcr.io` tagged with the commit SHA, run EF Core migrations against Neon (migration bundle), deploy to Azure Container Apps, then run Playwright smoke tests against the live URL.
+3. **Nightly**: full Playwright suite against the live demo.
+
+Notes: map tiles come from a free tile provider with attribution shown (OpenStreetMap-based tiles; the public OpenStreetMap tile servers are only for light use, so a free-tier tile provider key may be needed). Reverse geocoding results are cached. With scale to zero, the first request after idle is slow (both Container Apps and Neon wake up). The demo login page should say so. Check the current free limits of Neon and Azure before going live.
+
+## 12. How the agents are kept on track
+
+1. This `SPEC.md` and `CLAUDE.md` (conventions, layer rules, testing rules, definition of done) are written before any code.
+2. Work is split into small slices (one requirement at a time). Each slice starts with tests from the spec.
+3. Architecture tests, tenant-isolation tests and lint rules fail the build if an agent breaks a convention.
+4. Every change is reviewed and run before it is merged.
+5. When an agent mistake gets through, I fix the code and add a test or a rule so it cannot happen again, and log it in `docs/agent-log.md`.
+
+This section is the plan. The evidence is what gets shown: each `agent-log.md` entry links to the commit with the mistake, the test or rule that now catches it, and the fix. By the end of the demo release the log should hold at least a few real entries, and the README points to the best one.
+
+## 13. Iteration plan
+
+Each iteration is about one week of part-time work and ends with something that runs on the live URL. An iteration is done when: its features work on the deployed site; its tests pass in CI; the README is updated; and any agent mistake found is in the agent log. If an iteration runs long, cut features from it rather than move its exit check.
+
+### Demo release
+
+**I0 Walking skeleton**
+- Repository, `CLAUDE.md`, `docs/agent-log.md`, this spec.
+- .NET solution with the four layers; architecture tests (layer rules, no `IgnoreQueryFilters` outside the platform method).
+- Vue 3 app: Naive UI, layout with sidebar, router, light and dark theme, mock mode switch, a "hello" page calling `/api/health`.
+- Docker Compose: PostgreSQL, API, Nginx.
+- CI on pull requests (lint, type check, unit and architecture tests); deployment of both containers to Azure Container Apps with Neon.
+- Exit: the empty app is live at a public URL and CI is green.
+
+**I1 Sign-in, roles and tenant isolation**
+- FR-A1 to FR-A4: login, access token in memory, refresh token cookie, logout.
+- Three seeded roles with fixed permissions and menus; `v-permission` and route guard; back-end policies.
+- Two seeded organisations with an Org Admin and an Org User each; a Super Admin.
+- Tenant isolation rules 1, 2, 3 and 7 from section 7.1, with the first acceptance tests (read and update another organisation's record).
+- Security log (FR-L2) and audit log interceptor (FR-L1), no screens yet.
+- Exit: each role signs in and sees its own menu; isolation tests pass in CI.
+
+**I2 Vehicles and records**
+- Vehicle list (server-side paging and filters) and detail page; create and edit by Org Admin (FR-V1).
+- Three status dimensions (FR-V9); operational status set by Org Admin.
+- Assign vehicles to Org Users (FR-U3); an Org User sees and adds records only for assigned vehicles.
+- Compliance records (FR-V2) and manual odometer readings with the meter model (FR-V3, FR-V3a: lower readings rejected).
+- Drivers, basic (FR-V4).
+- Super Admin: organisation list and create (FR-T1, FR-T5, without subscriptions).
+- Isolation tests for links between records (rule 3).
+- Exit: an Org Admin adds a vehicle and a WoF record; the Org User can add a record to an assigned vehicle only.
+
+**I3 Compliance engine**
+- Rule model: rule packs, versions with effective dates, `replaces`, cumulative and exclusive relationships (FR-C1 to FR-C4a).
+- Due items with more than one limit (FR-C3a); statuses with plain-language reasons; `missing_data` naming the missing fact.
+- NZ rules: WoF (new vehicle, 4 to 14 years in both phases, over 14, pre-2000), CoF A rental, Rego, RUC, driver licence. Unit tests from the NZTA text, including the transition (FR-C4a).
+- NSW: registration and safety check (section 9.1), to show a state-level pack.
+- Date handling (NFR-9a); recalculation on change and daily job with tenant context (rule 4).
+- Exit: the vehicle page shows each due item with its reason, and a WoF issued in October 2026 keeps its printed expiry.
+
+**I4 To-dos, conflict review and dashboards**
+- To-dos from due items, auto-close when a record meets the obligation (FR-R1 to FR-R3); unread count in the header.
+- Conflict review (FR-C6): Needs review in red, provisional limits, resolution by Org Admin with reason, audit entry, return to service blocked (FR-V9), re-opening on fact change.
+- Org Admin dashboard: needs review first, counts by compliance status, next 30 days of due items, to-dos and recently done.
+- Org User dashboard: my vehicles, my to-dos, upcoming items.
+- Exit: story steps 1 to 3 of section 2.2 work on the live site.
+
+**I5 Telematics and live map**
+- Webhook with HMAC, timestamp window and event IDs (FR-G2, FR-G2a); raw message inbox; one adapter.
+- Delivery cases from FR-G2b: duplicates, late events, source priority, position jumps.
+- Live state and sampled history (FR-G10); readings update distance and RUC due items (FR-G4).
+- Simulator through the real webhook, one Auckland route set, seeded and reproducible (FR-G7).
+- SignalR with server-assigned groups (FR-G9); integration log (FR-L3).
+- Live map on the Org Admin dashboard: markers by state, click panel (FR-D1 to FR-D3, FR-D5).
+- Remaining isolation tests: webhook with another organisation's device, SignalR group.
+- Exit: story step 4 works on the live site; duplicate and replay tests pass.
+
+**I6 Demo release**
+- Playwright tests for the whole demo story; phone viewport check.
+- Seed data that sets up the story (one due soon, one overdue, one conflict).
+- README: what it is, architecture diagram, how to run it, screenshots, live link, test overview, the best agent-log entry.
+- A short video of the story.
+- Exit: the demo story runs end to end in under five minutes; this is the version linked in applications.
+
+### Release 2
+
+- **I7** Maintenance records and service schedules (FR-M1, FR-M2); costs (FR-M3); usage history from trips and by hand (FR-M4).
+- **I8** CSV import with preview (FR-V6); full NSW pack with heavy vehicles; driver licence class check (FR-V8); plant and engine-hours obligations (FR-V0).
+- **I9** Announcements (FR-N1 to FR-N9); log screens and CSV export (FR-L5); cost charts on the dashboard (FR-M5).
+
+### Release 3
+
+- **I10** Subscriptions, payments and limits (FR-T2 to FR-T4); Super Admin dashboard.
+- **I11** Database-driven menus and role editor; data dictionary and system parameter screens (FR-S1, FR-S2); default class sync (FR-J5).
+- **I12** PWA (NFR-10); vue-i18n (NFR-9); map extras (clustering, filters, trails, follow, reverse geocoding: FR-D4); large-fleet seed and performance target (NFR-8); reports placeholder (FR-P1, FR-P2).
+
+## 14. Decisions made
+
+1. Product name: FleetCheck.
+2. The roadmap includes New Zealand and one Australian state (New South Wales); the demo release has NSW registration and safety check only.
+3. Front end: static Vue build served by Nginx in Azure Container Apps, which also proxies `/api` to an internal-only back end.
+4. Org Admins edit vehicle facts; Org Users only add records to their assigned vehicles.
+5. Announcements: managed by the Super Admin; latest three on every dashboard, full text in a dialog.
+6. Org Admins add their own users and assign vehicles; Org Users maintain odometer, maintenance, costs and usage for assigned vehicles.
+7. Vehicle data can be updated by hand or from telematics; every value keeps its source, and a simulator provides demo data.
+8. Audit, security, integration and application logs are recorded from the demo release; log screens come in Release 2.
+9. The Org Admin dashboard has a live map of all vehicles; clicking a vehicle shows its live information.
+10. A vehicle simulator generates live data and sends it through the real ingestion path; updates reach the dashboard in real time with SignalR.
+11. Overlapping rules are declared as `replaces`, cumulative or exclusive. Only true conflicts (exclusive rules both matching, or more than one class matching) go to a person: the vehicle shows Needs review in red, uses the strictest limit of each kind provisionally, and cannot be returned to service until an Org Admin chooses the rule or class with a reason.
+12. Vehicle status is split into operational, compliance and review status.
+13. The first goal is the demo release in section 2.1; the rest follows the iteration plan.
+14. Calendar dates are stored as dates; events as UTC timestamps; "today" uses the organisation's time zone.
+15. Printed certificate expiry dates are never changed by a rule change.
+16. Odometer readings, distance used and meter changes are kept apart; meter replacement is not supported in the demo release.
+
+## 15. Coverage of the BONNET job ad
+
+| What the ad describes | Where it is covered |
+|---|---|
+| Fleet management platform with built-in telematics | 4.5 Vehicles, 4.10 Telematics, live map in 4.7 |
+| Manage vehicles, plant and drivers | 4.5 (asset types vehicle, trailer, plant; drivers; licence check) |
+| Tell customers what is due before a missed date becomes a fine or a vehicle off the road | 4.6 Compliance engine, 4.8 To-dos and reminders, road-legal status (FR-V7) |
+| Compliance is more than Rego, WoF and CoF | Obligation types: registration, WoF, CoF, RUC, NSW eSafety check, services, equipment certificates, driver licences |
+| Every country and often every state has its own classes and rules, and they overlap | 4.4 Jurisdiction tree and vehicle classes, 4.6 rule packs per jurisdiction; overlaps declared as replaces, cumulative or exclusive, and true conflicts reviewed by an Org Admin (FR-C6); section 9 NZ and NSW |
+| Where a vehicle is registered, its class and a few other facts decide which rules apply | Rules evaluate jurisdiction, class, use, GVM, fuel, registration dates (4.6) |
+| Customers from a handful of vehicles to large, complex fleets | Multi-tenant model, CSV import (FR-V6), large fleet targets (large fleet targets in section 5) |
+| Construction, trades, logistics, rental fleets, enterprises | Plant and hours-based obligations, rental CoF A, heavy vehicle CoF, organisation-level settings |
+| A platform that is the base for a bigger roadmap | Rule packs, provider adapters, data dictionary, JSON attributes, Releases 2 and 3 and later work (section 2) |
+| Going global | Jurisdiction tree, i18n-ready UI, locale formats, time zones and currency (section 5) |
+| Stack: .NET, C#, Vue, PostgreSQL, Azure | Sections 6, 7, 8, 11 |
+| Work across API, database, UI and infra | Full stack plus Docker, Nginx, CI/CD and Azure deployment |
+| Bonus: multi-tenant B2B SaaS | Tenants, subscriptions, tenant isolation tests (sections 3, 4.2, 7) |
+| Bonus: telematics, GPS, vehicle data, IoT | 4.10 ingestion, adapters, simulator, live map |
+| Bonus: time-series data | Odometer, engine hours and position history (8.1, FR-G10) |
+| Bonus: mobile development | Partly: responsive layout and PWA (section 5) show a usable phone experience; this is not native mobile development |
+| Specs, conventions, architecture tests and automated checks written for agents as well as people | SPEC.md, CLAUDE.md, architecture and tenant tests, CI (sections 10, 12) |
+| When a mistake gets through, fix the code and change the system so it cannot happen again | Agent log and rule updates (section 12) |
+| Move fast, break nothing | Small slices, tests first, CI gates on every pull request |
+| An 80% solution in 20% of the time | The demo release (2.1) cuts the scope to one complete story; the rest is planned but not built first (section 13) |
+
+When this project is used in an application, it is described as an independent portfolio project that shows these skills, not as experience delivering a commercial fleet system.

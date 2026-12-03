@@ -1,0 +1,154 @@
+# CLAUDE.md
+
+Instructions for AI coding agents working on FleetCheck. Read this file and `SPEC.md` before any change. `SPEC.md` says what to build; this file says how. If they disagree, stop and ask.
+
+## Project in one paragraph
+
+FleetCheck is a multi-tenant fleet compliance web app: it works out which rules (WoF, CoF, Rego, RUC, NSW safety check, licences) apply to each vehicle and warns before anything falls due. Back end: ASP.NET Core (.NET 10 LTS), EF Core, PostgreSQL. Front end: Vue 3, TypeScript, Vite, Naive UI. Hosting: Nginx and API containers on Azure Container Apps, Neon PostgreSQL. The current target is the demo release (SPEC 2.1); the current iteration is listed in `docs/iterations.md`.
+
+## Commands
+
+```bash
+docker compose up                      # whole stack: postgres, api, nginx (http://localhost:8080)
+dotnet build backend/FleetCheck.sln
+dotnet test backend/FleetCheck.sln     # unit, architecture and integration tests (needs Docker for Testcontainers)
+cd frontend && npm ci
+npm run dev                            # Vite dev server, proxies /api to the local API
+npm run dev:mock                       # front end alone with MSW mock data (VITE_USE_MOCK=true)
+npm run lint && npm run type-check
+npm run test                           # Vitest
+npm run test:e2e                       # Playwright
+dotnet ef migrations add <Name> -p backend/src/FleetCheck.Infrastructure -s backend/src/FleetCheck.Api
+```
+
+Run the relevant tests before saying a task is finished. Never say tests pass without running them.
+
+## Repository layout
+
+```
+backend/src/FleetCheck.Domain          entities, value objects, compliance engine, rule packs; no project references
+backend/src/FleetCheck.Application     use cases, DTOs, FluentValidation validators, interfaces
+backend/src/FleetCheck.Infrastructure  EF Core DbContext, migrations, repositories, jobs, telematics adapters
+backend/src/FleetCheck.Api             controllers, auth, policies, SignalR hub, webhook endpoint
+backend/src/FleetCheck.Simulator       vehicle simulator (separate service, calls the public webhook)
+backend/tests/*                        Domain.Tests, Architecture.Tests, Integration.Tests
+frontend/src/modules/<feature>/        pages, components, api, store, types, tests per feature
+frontend/src/shared/                   shared components, composables, directives, http client
+docs/agent-log.md                      agent mistakes and the guard added for each
+docs/iterations.md                     current iteration and its task list
+```
+
+## Back-end rules
+
+### Layers
+- Domain references nothing. Application references Domain. Infrastructure references Application and Domain. Api references Application (and Infrastructure only in `Program.cs` for registration).
+- Controllers are thin: validate, call one use case, return. No `DbContext` in controllers.
+- Business rules live in Domain, not in controllers, EF configurations or the front end.
+- These rules are enforced by `Architecture.Tests`. Do not weaken or skip an architecture test to make a build pass; fix the code.
+
+### Tenant isolation (SPEC 7.1). Read this before touching any data access.
+- The current tenant comes from `ICurrentTenant`, which reads the token (or, for webhooks, the API key). Never accept `tenantId` from a request body, query string or route. DTOs must not have a `TenantId` property.
+- Every tenant-owned entity implements `ITenantOwned` and gets the global query filter. `TenantId` is set in `SaveChanges` from `ICurrentTenant`, never from input.
+- `IgnoreQueryFilters()` may only be called inside `PlatformQuery` (Super Admin features). Anywhere else fails the architecture test.
+- When a request refers to another record by ID (vehicle, driver, device, user, class), load it through the filtered context and return 404 if it is not found. Never link by a raw ID without loading it.
+- Background jobs, imports and the telematics processor must run inside `TenantScope.For(tenantId)`. Code that reads tenant data with no tenant context must throw, not return everything.
+- A record from another tenant returns 404, never 403.
+- Every new endpoint that reads or writes tenant data needs a cross-tenant test in `Integration.Tests/TenantIsolation`.
+
+### Permissions
+- Every endpoint has `[Authorize(Policy = "<permission>")]` or an explicit `[AllowAnonymous]` with a comment saying why. Hiding a button in the UI is not a permission check.
+
+### Compliance engine
+- Rules are pure functions of (vehicle facts, records, rule version parameters, evaluation date). No `DateTime.Now`, `DateTimeOffset.UtcNow`, clock, database, HTTP or logging calls inside rules.
+- Every rule cites its source (URL and date checked) in a comment and in its tests.
+- Rule relationships are declared (`replaces`, cumulative, exclusive group), never inferred from the jurisdiction level. Only exclusive conflicts and multiple class matches raise Needs review (SPEC FR-C6).
+- A due item can have date, distance and hours limits. Keep them separate; never compare a date with kilometres.
+- A date stored on a compliance record (printed expiry) is never changed by recalculation (FR-C4a).
+- Do not invent regulation. If a rule detail is not in SPEC section 9 or a cited source, stop and ask.
+
+### Dates and times
+- Calendar dates (expiry, first registration, effective dates): `DateOnly` in C#, `date` in PostgreSQL.
+- Events (readings, sign-ins, audit): `DateTimeOffset` in UTC, `timestamptz` in PostgreSQL.
+- "Today" is calculated once, from the organisation's time zone, through `IBusinessDate`, and passed in. Do not call the system clock anywhere else.
+
+### Vehicle status
+- Three fields: operational status (stored), compliance status and review status (calculated). Do not merge them into one enum.
+- Moving a vehicle to `in_service` must fail while it is under review or a critical obligation is overdue. Enforce this in Domain, not only in the UI.
+
+### Telematics
+- Webhook: verify HMAC over body and timestamp; reject if older than the window; ignore event IDs already seen (unique index). Organisation comes from the API key; the device must belong to it.
+- A late event never overwrites a newer live state. A lower odometer is rejected and logged. Points with implied speed above the limit are marked as anomalies and not used for distance.
+- The simulator must send data through the real webhook with real signing. Never write simulated data straight into the database.
+- SignalR groups are assigned by the server from the token. Clients never send a group name.
+
+### Data and migrations
+- `snake_case` tables and columns, UUID keys, audit columns, row version on tenant-owned tables.
+- One migration per change, with a clear name. Never edit a migration that has been merged; add a new one.
+- Use `jsonb` only where SPEC says so (extra attributes, rule parameters, settings).
+
+### Errors and logging
+- Return RFC 7807 problem details. Validation errors list the fields.
+- Use Serilog structured logging with the correlation ID. Never log tokens, passwords, API keys or full request bodies from webhooks.
+
+## Front-end rules
+
+- Vue 3 `<script setup lang="ts">`, Composition API, strict TypeScript. No `any` unless commented why.
+- Each feature lives in `src/modules/<feature>`. A module may import from `shared/` but not from another module's internals.
+- API calls go through the typed client in `shared/api`. Types are generated from the OpenAPI document; do not hand-write duplicate DTO types.
+- Every new API call needs an MSW handler in `src/mocks` using the same types, so mock mode keeps working.
+- The access token is kept in memory only. Never store tokens in `localStorage` or `sessionStorage`.
+- Use Naive UI components and the shared components (`DataTable`, `PageHeader`, `FormDrawer`, `StatusTag`) before writing new ones. Colours come from the theme, so light and dark both work.
+- All UI text goes through vue-i18n keys from the start, even though only English exists.
+- Use `v-permission` for buttons and the route guard for pages, but remember the back end is the real check.
+- Pages must work at 360 px wide.
+
+## Code style
+
+- Write code comments, commit messages and docs in English.
+- Comment the reasoning on non-obvious logic (rules, date maths, tenant handling, conflict resolution), not what each line does.
+- Keep it simple. No new library, pattern or abstraction unless the task needs it; if you think one is needed, say so and ask first.
+- Do not add features the task did not ask for.
+
+## How to work on a task
+
+1. Read the task, the SPEC requirement IDs it names, and the relevant code. If the requirement is unclear or seems wrong, ask before writing code.
+2. Write or update the tests first from the SPEC text (rules: from the published rule text; endpoints: including a cross-tenant test).
+3. Make the smallest change that makes the tests pass.
+4. Run back-end tests, front-end lint, type check and unit tests. Fix failures; do not delete, skip or loosen a test to get green.
+5. Summarise: what changed, which requirement IDs, which tests were added, anything left open.
+
+Work in small slices: one requirement or a part of one per pull request.
+
+## Definition of done
+
+A task is done only when all of these hold:
+- It meets the SPEC requirement IDs named in the task, and nothing beyond them.
+- New logic has tests; tenant data access has a cross-tenant test; rules have tests from the rule text, including edge cases.
+- All tests, lint, type check and architecture tests pass locally and in CI.
+- Mock mode still works for any new front-end screen.
+- No secrets, connection strings or keys in the code or config files committed to the repository.
+- README or docs are updated if commands, configuration or behaviour changed.
+
+## Never do this
+
+- Commit secrets, `.env` files or real customer data.
+- Take `tenantId` from client input, or use `IgnoreQueryFilters()` outside `PlatformQuery`.
+- Call the system clock inside Domain.
+- Skip, delete or weaken a test, or mark one as flaky, to make CI pass.
+- Edit a merged migration.
+- Change `SPEC.md` or this file without being asked. Propose the change instead.
+- Push to `main` directly or merge your own pull request.
+
+## Agent log
+
+When a mistake made by an agent is found (by a test, by CI, or in review), add an entry to `docs/agent-log.md`:
+
+```
+## YYYY-MM-DD Short title
+- What happened: the mistake, and the commit or PR where it appeared.
+- How it was caught: test, CI step or review.
+- Fix: commit link.
+- Guard added: the test, architecture rule, lint rule or CLAUDE.md line that now prevents it.
+```
+
+If a guard belongs in this file, propose the exact line to add.
