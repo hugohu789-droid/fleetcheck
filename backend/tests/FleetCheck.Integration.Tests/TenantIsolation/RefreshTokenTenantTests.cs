@@ -20,7 +20,7 @@ public sealed class RefreshTokenTenantTests(PostgresFixture postgres) : IClassFi
     public async Task InitializeAsync()
     {
         _factory = new ApiFactory(postgres.ConnectionString);
-        _client = _factory.CreateClient();
+        _client = _factory.CreateClient(RefreshCookie.NoCookieJar);
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
     }
 

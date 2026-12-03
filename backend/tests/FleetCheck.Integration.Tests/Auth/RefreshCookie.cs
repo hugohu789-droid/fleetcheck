@@ -3,18 +3,25 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using FleetCheck.Application.Auth;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Net.Http.Headers;
 
 namespace FleetCheck.Integration.Tests.Auth;
 
 /// <summary>
-/// The refresh-token cookie as the browser handles it (SPEC 6.3). The test client talks plain HTTP, where
-/// a cookie container would never send a Secure cookie back, so the tests read Set-Cookie and send the
-/// Cookie header themselves.
+/// The refresh-token cookie as the browser handles it (SPEC 6.3). The tests read Set-Cookie and send the
+/// Cookie header themselves, so each request carries exactly the token the test chose.
 /// </summary>
 internal static class RefreshCookie
 {
     public const string Name = "__Secure-fleetcheck-refresh";
+
+    /// <summary>
+    /// Client options without the test client's own cookie jar. With a jar, a cookie that lost its Secure
+    /// flag would be stored and sent back as well, so a test meant to send an old token would send the
+    /// newest one too and pass for the wrong reason.
+    /// </summary>
+    public static WebApplicationFactoryClientOptions NoCookieJar => new() { HandleCookies = false };
 
     private static readonly Uri _login = new("/api/auth/login", UriKind.Relative);
     private static readonly Uri _refresh = new("/api/auth/refresh", UriKind.Relative);

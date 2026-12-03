@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.Net.Http.Headers;
@@ -27,7 +28,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     public async Task InitializeAsync()
     {
         _factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<TimeProvider>(_clock));
-        _client = _factory.CreateClient();
+        _client = _factory.CreateClient(RefreshCookie.NoCookieJar);
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
     }
 
@@ -220,6 +221,47 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
     }
 
+    [Fact]
+    public async Task OfSeveralRotationsOfOneTokenAtOnceExactlyOneSucceeds()
+    {
+        // Two tabs refreshing at the same moment with the same cookie: one may rotate the token, the
+        // others must not, whichever way the requests interleave (revoked check, or the row version when
+        // both loaded it before either saved).
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        RefreshTokenMatch token;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            token = await scope.ServiceProvider.GetRequiredService<IRefreshTokens>().FindAsync(session.RefreshToken, CancellationToken.None)
+                ?? throw new InvalidOperationException("Token not found.");
+        }
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(async _ =>
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<IRefreshTokens>().RotateAsync(token, CancellationToken.None);
+        }));
+
+        Assert.Single(results, r => r is not null);
+    }
+
+    [Fact]
+    public async Task ARefreshThatLosesTheRotationRaceIsRefusedAndEndsTheFamily()
+    {
+        await using var factory = new ApiFactory(postgres.ConnectionString, services =>
+        {
+            var real = services.Single(d => d.ServiceType == typeof(IRefreshTokens));
+            services.Replace(ServiceDescriptor.Scoped<IRefreshTokens>(sp =>
+                new LosesRotationRace((IRefreshTokens)ActivatorUtilities.CreateInstance(sp, real.ImplementationType!))));
+        });
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var session = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+
+        using var response = await RefreshCookie.RefreshAsync(client, session.RefreshToken);
+
+        await AssertRefusedAsync(response);
+        Assert.All(await TokensOfAsync(_data.OrgAdminA), r => Assert.NotNull(r.RevokedAt));
+    }
+
     private static async Task AssertRefusedAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -253,4 +295,20 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     private sealed record TokenRow(string Hash, Guid FamilyId, DateTimeOffset? RevokedAt, Guid? TenantId);
+
+    // The real store, except that every rotation reports that another request rotated the token first.
+    private sealed class LosesRotationRace(IRefreshTokens inner) : IRefreshTokens
+    {
+        public Task<IssuedRefreshToken> IssueAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.IssueAsync(userId, tenantId, cancellationToken);
+
+        public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) => inner.FindAsync(value, cancellationToken);
+
+        public Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken) => Task.FromResult<IssuedRefreshToken?>(null);
+
+        public Task RevokeFamilyAsync(RefreshTokenMatch token, CancellationToken cancellationToken) => inner.RevokeFamilyAsync(token, cancellationToken);
+
+        public Task RevokeAllAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.RevokeAllAsync(userId, tenantId, cancellationToken);
+
+        public Task RevokeOwnAsync(string value, Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.RevokeOwnAsync(value, userId, tenantId, cancellationToken);
+    }
 }
