@@ -182,6 +182,21 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task WithNoAccountTheRealVerifierStillChecksThePasswordAgainstAHash()
+    {
+        // The timing equaliser lives in PasswordVerifier itself: with no hash it must still run the hasher
+        // once, against a hash, like a real check. A recording hasher shows the work is done.
+        var hasher = new RecordingPasswordHasher();
+        await using var factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<IPasswordHasher<object>>(hasher));
+        var verifier = factory.Services.GetRequiredService<IPasswordVerifier>();
+
+        Assert.False(verifier.Verify(null, AuthTestData.Password));
+
+        var checkedAgainst = Assert.Single(hasher.VerifiedHashes);
+        Assert.False(string.IsNullOrEmpty(checkedAgainst));
+    }
+
+    [Fact]
     public async Task AMissingEmailAndPasswordAre400ListingBothFields()
     {
         using var response = await _client.PostAsJsonAsync(_login, new { });
@@ -210,6 +225,21 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     // Records each hash it is asked to check, and checks it like the real one.
+    private sealed class RecordingPasswordHasher : IPasswordHasher<object>
+    {
+        private readonly PasswordHasher<object> _inner = new();
+
+        public List<string> VerifiedHashes { get; } = [];
+
+        public string HashPassword(object user, string password) => _inner.HashPassword(user, password);
+
+        public PasswordVerificationResult VerifyHashedPassword(object user, string hashedPassword, string providedPassword)
+        {
+            VerifiedHashes.Add(hashedPassword);
+            return _inner.VerifyHashedPassword(user, hashedPassword, providedPassword);
+        }
+    }
+
     private sealed class RecordingPasswordVerifier : IPasswordVerifier
     {
         private static readonly PasswordHasher<object> _hasher = new();

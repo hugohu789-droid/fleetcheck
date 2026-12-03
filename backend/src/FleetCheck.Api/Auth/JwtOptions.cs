@@ -29,7 +29,7 @@ internal sealed class JwtOptions
     /// <summary>The decoded key. Only called after <see cref="Validator"/> has passed at start-up.</summary>
     public byte[] SigningKeyBytes() => Convert.FromBase64String(SigningKey);
 
-    /// <summary>Stops the app at start-up when the key is missing, not base64, or too short.</summary>
+    /// <summary>Stops the app at start-up when the key is missing, not base64, too short, or one byte repeated.</summary>
     internal sealed class Validator : IValidateOptions<JwtOptions>
     {
         public ValidateOptionsResult Validate(string? name, JwtOptions options)
@@ -47,8 +47,16 @@ internal sealed class JwtOptions
                 return ValidateOptionsResult.Fail($"{setting} is not base64.");
             }
 
-            return length < MinimumKeyBytes
-                ? ValidateOptionsResult.Fail($"{setting} must decode to at least {MinimumKeyBytes} bytes.")
+            if (length < MinimumKeyBytes)
+            {
+                return ValidateOptionsResult.Fail($"{setting} must decode to at least {MinimumKeyBytes} bytes.");
+            }
+
+            // A placeholder such as 32 zero bytes is long enough but not secret. The deploy step refuses the
+            // same keys, but a key set another way (by hand in Container Apps) only meets this check.
+            var key = bytes.AsSpan(0, length);
+            return !key.ContainsAnyExcept(key[0])
+                ? ValidateOptionsResult.Fail($"{setting} decodes to the same byte repeated; use a random key.")
                 : ValidateOptionsResult.Success;
         }
     }

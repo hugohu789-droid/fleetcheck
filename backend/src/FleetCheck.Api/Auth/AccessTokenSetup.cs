@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -17,6 +18,7 @@ internal static class AccessTokenSetup
         services.AddSingleton<IPostConfigureOptions<JwtOptions>, DevelopmentSigningKey>();
 
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
+        services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
         services.AddScoped<Login>();
         services.AddScoped<GetSignedInUser>();

@@ -20,8 +20,11 @@ public class SigningKeyTests(PostgresFixture postgres) : IClassFixture<PostgresF
         null,
         "",
         "not base64 at all!",
-        // 31 bytes: one short of the 256 bits HS256 needs.
-        Convert.ToBase64String(new byte[31]),
+        // 31 different bytes: one short of the 256 bits HS256 needs.
+        Convert.ToBase64String([.. Enumerable.Range(1, 31).Select(i => (byte)i)]),
+        // Long enough, but one byte repeated: a placeholder, not a secret.
+        Convert.ToBase64String(new byte[32]),
+        Convert.ToBase64String(Enumerable.Repeat((byte)0xFF, 48).ToArray()),
     };
 
     [Theory]
