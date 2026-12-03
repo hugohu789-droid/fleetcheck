@@ -57,7 +57,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 ### Tenant isolation (SPEC 7.1). Read this before touching any data access.
 - The current tenant comes from `ICurrentTenant`, which reads the token (or, for webhooks, the API key). Never accept `tenantId` from a request body, query string or route. DTOs must not have a `TenantId` property.
 - Every tenant-owned entity implements `ITenantOwned` and gets the global query filter. `TenantId` is set in `SaveChanges` from `ICurrentTenant`, never from input.
-- `IgnoreQueryFilters()` may only be called inside `PlatformQuery` (Super Admin features) and `SignInLookup` (sign-in by email, which returns only ID, organisation, password hash and status). Anywhere else fails the architecture test.
+- `IgnoreQueryFilters()` may only be called inside `PlatformQuery` (Super Admin features) and `SignInLookup` (sign-in: by email, returning only ID, organisation, password hash and status; by refresh-token hash, returning only token ID, user, organisation, family, expiry and revoked state). Anything done with what it finds runs inside `TenantScope.For` that organisation. Anywhere else fails the architecture test.
 - When a request refers to another record by ID (vehicle, driver, device, user, class), load it through the filtered context and return 404 if it is not found. Never link by a raw ID without loading it.
 - Background jobs, imports and the telematics processor must run inside `TenantScope.For(tenantId)`. Code that reads tenant data with no tenant context must throw, not return everything.
 - A record from another tenant returns 404, never 403.

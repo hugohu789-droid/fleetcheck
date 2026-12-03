@@ -359,7 +359,7 @@ src/
 A query filter alone is not enough. The rules:
 
 1. **Where the tenant comes from.** The current tenant is read from the signed-in user's token (or, for webhooks, from the API key). A `tenantId` in a request body, query string or route is never trusted; DTOs do not carry it.
-2. **Reads.** Every tenant-owned entity has `TenantId`, and an EF Core global query filter limits every query to the current tenant. The filter is switched off in two named places only, and an architecture test fails if `IgnoreQueryFilters` is used anywhere else: platform features used by the Super Admin, through one named method that is logged; and the sign-in lookup by email (FR-A1), which must search every organisation because the user names none, and returns only the account's ID, organisation, password hash and status.
+2. **Reads.** Every tenant-owned entity has `TenantId`, and an EF Core global query filter limits every query to the current tenant. The filter is switched off in two named places only, and an architecture test fails if `IgnoreQueryFilters` is used anywhere else: platform features used by the Super Admin, through one named method that is logged; and the sign-in lookup, which must search every organisation because the user names none: by email (FR-A1), returning only the account's ID, organisation, password hash and status; and by refresh-token hash (FR-A2), returning only the token's ID, user, organisation, family, expiry and whether it is revoked. Everything after the lookup (reading roles, rotating or revoking tokens) runs inside that organisation's tenant scope, with the filter on.
 3. **Writes and links.** When a request refers to other records (vehicle, driver, device, user, class), the back end loads each one through the filtered context and rejects the request if any is not found. This stops an organisation linking its record to another organisation's vehicle by ID. `TenantId` is set on save from the current tenant, not copied from input.
 4. **Everything that runs outside a web request.** Background jobs, the daily recalculation, CSV import and the telematics processor run with an explicit tenant context for each organisation they process. A job with no tenant context fails instead of reading everything.
 5. **Files.** Attachment downloads check that the attachment belongs to the current tenant; storage paths include the tenant ID, and links are short-lived.
@@ -383,7 +383,7 @@ PostgreSQL on Neon. Conventions:
 | Area | Tables |
 |---|---|
 | Platform | `tenant`, `subscription_plan`, `subscription`, `subscription_payment` |
-| Identity and RBAC | `app_user`, `platform_user`, `role`, `permission`, `role_permission`, `user_role`, `platform_user_role`, `menu`, `refresh_token` |
+| Identity and RBAC | `app_user`, `platform_user`, `role`, `permission`, `role_permission`, `user_role`, `platform_user_role`, `menu`, `refresh_token`, `platform_refresh_token` |
 | Reference data | `jurisdiction` (tree), `dict_type`, `dict_item`, `system_parameter`, `tenant_setting` |
 | Vehicle classes | `vehicle_class_default` (per jurisdiction), `vehicle_class` (per tenant, with `source_default_id` and `is_customised`) |
 | Rules | `obligation_type`, `rule_pack` (per jurisdiction), `rule_version` (effective dates, parameters as `jsonb`), `rule_relation` (replaces, exclusive group) |
