@@ -1,6 +1,6 @@
 # Main pipeline (SPEC 11.2 step 2): on every merge to main, run all PR checks, push both images to
-# ghcr.io tagged with the commit SHA, deploy infra/main.bicep to Azure Container Apps, and smoke-test
-# the live URL. EF Core migrations are added here with the first migration (none exist yet).
+# ghcr.io tagged with the commit SHA, apply the EF Core migrations to Neon, deploy infra/main.bicep to
+# Azure Container Apps, and smoke-test the live URL.
 name: Main
 
 on:
@@ -90,6 +90,17 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Migrations run before the new image is deployed, so for a few minutes the old app runs on the
+      # new schema; migrations must therefore be backward compatible (docs/database.md, expand then
+      # contract). The bundle reads the connection string from the environment, like the API; docker
+      # run -e with a name only passes the value without putting it on the command line.
+      - name: Migrate database
+        env:
+          ConnectionStrings__Default: ${{ secrets.NEON_CONNECTION_STRING }}
+        run: |
+          docker build backend --target migrations --tag fleetcheck-migrations
+          docker run --rm -e ConnectionStrings__Default fleetcheck-migrations
 
       # The connection string reaches Bicep only as a @secure() parameter, which stores it as a
       # Container Apps secret. It is passed through the environment, never written into the script,

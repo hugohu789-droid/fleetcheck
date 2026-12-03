@@ -19,7 +19,21 @@ ARG SOURCE_REVISION=local
 RUN dotnet publish src/FleetCheck.Api/FleetCheck.Api.csproj -c Release -o /app --no-restore \
     -p:SourceRevisionId=${SOURCE_REVISION}
 
-# ---- runtime ----
+# ---- migrations (docker build --target migrations) ----
+# An EF Core migration bundle: one executable that applies the pending migrations and exits. It reads
+# ConnectionStrings__Default the same way the API does (a Neon postgresql:// URL works too). Run by
+# Docker Compose before the API starts, and by the main pipeline before each deploy.
+FROM build AS migrations-build
+COPY dotnet-tools.json ./
+RUN dotnet tool restore
+RUN dotnet ef migrations bundle --project src/FleetCheck.Infrastructure --startup-project src/FleetCheck.Api     --configuration Release --output /bundle/efbundle
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS migrations
+WORKDIR /app
+COPY --from=migrations-build /bundle/efbundle .
+ENTRYPOINT ["./efbundle"]
+
+# ---- runtime (default target: the last stage) ----
 # Chiseled: no shell or package manager, runs as a non-root user, listens on 8080.
 # "-extra" adds ICU and tzdata, needed for culture formatting and organisation time zones.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra

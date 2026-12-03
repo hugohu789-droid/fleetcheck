@@ -21,6 +21,17 @@ services:
       timeout: 3s
       retries: 30
 
+  # Applies the EF Core migrations (a migration bundle, docs/database.md) and exits; the API starts after it.
+  migrate:
+    build:
+      context: ./backend
+      target: migrations
+    environment:
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=fleetcheck;Username=fleetcheck;Password=${POSTGRES_PASSWORD:-local-dev-only}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # No healthcheck of its own: the API image is chiseled (no shell, curl or wget), so Docker cannot
   # probe inside it. The web healthcheck below calls /api/health through Nginx, which covers the API.
   api:
@@ -32,8 +43,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fleetcheck;Username=fleetcheck;Password=${POSTGRES_PASSWORD:-local-dev-only}
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build: ./frontend
