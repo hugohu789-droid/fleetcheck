@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.Users;
+using FleetCheck.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -242,6 +245,29 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         }));
 
         Assert.Single(results, r => r is not null);
+    }
+
+    [Fact]
+    public async Task WhenTwoRefreshesLoadTheTokenBeforeEitherSavesTheSecondSaveFails()
+    {
+        // The interleaving the concurrent test above cannot force: both requests read the token while it is
+        // still unrevoked. The xmin row version on refresh_token makes the second UPDATE match no row, so
+        // RefreshTokens.RotateAsync gets a concurrency error and the refresh is treated as reuse.
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        var hash = RefreshCookie.Hash(session.RefreshToken);
+        using var _ = TenantScope.For(_data.TenantA);
+        await using var first = _factory.Services.CreateAsyncScope();
+        await using var second = _factory.Services.CreateAsyncScope();
+        var firstDb = first.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+        var secondDb = second.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+        var firstCopy = await firstDb.Set<RefreshToken>().SingleAsync(t => t.TokenHash == hash);
+        var secondCopy = await secondDb.Set<RefreshToken>().SingleAsync(t => t.TokenHash == hash);
+
+        firstCopy.Revoke(_clock.GetUtcNow());
+        await firstDb.SaveChangesAsync();
+        secondCopy.Revoke(_clock.GetUtcNow());
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondDb.SaveChangesAsync());
     }
 
     [Fact]

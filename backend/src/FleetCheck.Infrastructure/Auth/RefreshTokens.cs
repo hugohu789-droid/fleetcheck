@@ -51,8 +51,12 @@ internal sealed partial class RefreshTokens(
         var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now);
         db.Add(next);
 
-        // The row version (xmin) makes a second refresh with the same token, saved at the same moment,
-        // fail here instead of rotating the token twice.
+        // Two refreshes with the same token can both pass the RevokedAt check above if both load the row
+        // before either saves. refresh_token and platform_refresh_token have the xmin row version
+        // (FleetCheckDbContext, every entity), so the UPDATE that revokes the token matches only the xmin
+        // that was loaded: the first save changes xmin, and the second matches no row and throws
+        // DbUpdateConcurrencyException. That request gets null, and RefreshSession treats it as reuse and
+        // revokes the family. Tested: RefreshTokenTests.WhenTwoRefreshesLoadTheTokenBeforeEitherSavesTheSecondSaveFails.
         try
         {
             await db.SaveChangesAsync(cancellationToken);
