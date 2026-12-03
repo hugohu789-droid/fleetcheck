@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\FleetCheck.Application\FleetCheck.Application.csproj" />
+    <ProjectReference Include="..\FleetCheck.Domain\FleetCheck.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

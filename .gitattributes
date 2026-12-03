@@ -1,0 +1,17 @@
+# Normalise all text files to LF in the repository and in working copies.
+* text=auto eol=lf
+
+# Binary files: no line-ending conversion and no text diff.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.otf binary
+*.zip binary
