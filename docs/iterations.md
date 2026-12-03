@@ -10,7 +10,7 @@ Exit check: the empty app is live at a public URL and CI is green.
 - [x] .NET solution with Domain, Application, Infrastructure, Api projects and the three test projects
 - [x] Architecture tests: layer references; no `DbContext` in controllers; no `IgnoreQueryFilters` outside `PlatformQuery`; no system clock in Domain
 - [x] `GET /api/health` returning version and database status
-- [ ] Vue 3 + Vite + TypeScript app with Naive UI, router, Pinia, vue-i18n, layout with sidebar, light and dark theme
+- [x] Vue 3 + Vite + TypeScript app with Naive UI, router, Pinia, vue-i18n, layout with sidebar, light and dark theme
 - [ ] Mock mode with MSW (`npm run dev:mock`) and a "Mock data" badge
 - [ ] Home page that calls `/api/health`
 - [ ] Nginx image: static files, SPA fallback, `/api` and `/api/hubs` proxy, security headers

@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.app.json",
+  "include": [
+    "src/**/*.spec.ts",
+    "src/shared/testing/**/*",
+    "src/env.d.ts",
+    "src/**/*",
+    "src/**/*.vue"
+  ],
+  "exclude": [],
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo",
+    "lib": [],
+    "types": ["node"]
+  }
+}
