@@ -458,11 +458,13 @@ Edge cases to test: exactly 4 or 14 years old; missing first registration date; 
 
 | Level | Tools | What |
 |---|---|---|
-| Back-end unit | xUnit, FluentAssertions | Rule engine and every rule, validation, permission mapping, telematics adapters, odometer conflict rules (newer wins, lower rejected, manual override), simulator (same seed gives the same trip; odometer only increases), vehicle state (moving, idle, parked, offline) |
+| Back-end unit | xUnit (its built-in asserts) | Rule engine and every rule, validation, permission mapping, telematics adapters, odometer conflict rules (newer wins, lower rejected, manual override), simulator (same seed gives the same trip; odometer only increases), vehicle state (moving, idle, parked, offline) |
 | Architecture | NetArchTest | Layer dependencies; rules only in Domain; controllers do not use DbContext directly |
 | Back-end integration | xUnit, WebApplicationFactory, Testcontainers (PostgreSQL) | API endpoints, auth, tenant isolation acceptance tests (7.1), migrations, webhook signature, timestamp window, duplicate and late events (FR-G2b), SignalR: a user receives only their own organisation's vehicles |
 | Front-end unit | Vitest, Vue Test Utils | Shared components, composables, stores, permission directive, router guard |
 | End to end (system) | Playwright | Login per role, menus per role, announcement dialog, add a vehicle and see its due items, close a to-do, theme switch, phone viewport |
+
+xUnit's built-in asserts are used instead of FluentAssertions: from version 8, FluentAssertions needs a paid licence for commercial use.
 
 Coverage target: 80% for the Domain project; key paths covered elsewhere.
 
@@ -576,6 +578,7 @@ Each iteration is about one week of part-time work and ends with something that 
 **I6 Demo release**
 - Playwright tests for the whole demo story; phone viewport check.
 - Seed data that sets up the story (one due soon, one overdue, one conflict).
+- Daily reset of the demo data: the demo accounts' credentials are public, so anyone can change the demo organisations' data.
 - README: what it is, architecture diagram, how to run it, screenshots, live link, test overview, the best agent-log entry.
 - A short video of the story.
 - Exit: the demo story runs end to end in under five minutes; this is the version linked in applications.
