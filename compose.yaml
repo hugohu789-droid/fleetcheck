@@ -21,6 +21,8 @@ services:
       timeout: 3s
       retries: 30
 
+  # No healthcheck of its own: the API image is chiseled (no shell, curl or wget), so Docker cannot
+  # probe inside it. The web healthcheck below calls /api/health through Nginx, which covers the API.
   api:
     build:
       context: ./backend
@@ -41,6 +43,14 @@ services:
       - "8080:8080"
     depends_on:
       - api
+    # Healthy only when Nginx answers and can reach the API, so `docker compose up --wait` returns
+    # once a request through the whole stack works. Without it --wait only waits for "started",
+    # and a request can arrive while Nginx is still writing its config from the template.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
 volumes:
   pgdata:

@@ -128,7 +128,8 @@ jobs:
       - name: Smoke test through Nginx
         run: |
           set -euo pipefail
-          health=$(curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8080/api/health)
+          # --retry-all-errors as well: a reset connection (curl 56) is not retried by --retry-connrefused.
+          health=$(curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://localhost:8080/api/health)
           echo "$health"
           echo "$health" | grep -q '"database":"up"'
           echo "$health" | grep -q "$GIT_SHA"
