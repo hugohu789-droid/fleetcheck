@@ -31,7 +31,7 @@ docker compose up --build
 
 Open http://localhost:8080. The home page shows the API version and whether the database is up.
 
-This starts PostgreSQL, the API and Nginx. Only Nginx is published (port 8080), as in production; PostgreSQL is also on `127.0.0.1:5432` for local tools. The database password is a local-only default; set `POSTGRES_PASSWORD` in a `.env` file (git-ignored) to change it.
+This starts PostgreSQL, applies the database migrations (the one-shot `migrate` service), then starts the API and Nginx. Only Nginx is published (port 8080), as in production; PostgreSQL is also on `127.0.0.1:5432` for local tools. The database password is a local-only default; set `POSTGRES_PASSWORD` in a `.env` file (git-ignored) to change it.
 
 ### Front end alone, on mock data
 
@@ -48,7 +48,7 @@ Open http://localhost:5173. API calls are answered by [MSW](https://mswjs.io) ha
 Start the database, then the API (it listens on http://localhost:5089):
 
 ```bash
-docker compose up -d postgres
+docker compose run --rm migrate   # starts PostgreSQL and applies the migrations
 ConnectionStrings__Default="Host=localhost;Port=5432;Database=fleetcheck;Username=fleetcheck;Password=local-dev-only" \
   dotnet run --project backend/src/FleetCheck.Api
 ```

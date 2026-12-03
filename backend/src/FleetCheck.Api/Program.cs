@@ -1,4 +1,5 @@
 using FleetCheck.Api;
+using FleetCheck.Application.Common;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +15,8 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddSingleton<IAppVersion, AppVersion>();
 builder.Services.AddScoped<GetHealth>();
 

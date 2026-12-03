@@ -19,7 +19,8 @@ npm run dev:mock                       # front end alone with MSW mock data (VIT
 npm run lint && npm run type-check
 npm run test                           # Vitest
 npm run test:e2e                       # Playwright
-dotnet ef migrations add <Name> -p backend/src/FleetCheck.Infrastructure -s backend/src/FleetCheck.Api
+dotnet tool restore --tool-manifest backend/dotnet-tools.json   # once: installs dotnet-ef
+dotnet ef migrations add <Name> -p backend/src/FleetCheck.Infrastructure -s backend/src/FleetCheck.Api   # then dotnet format; see docs/database.md
 ```
 
 Run the relevant tests before saying a task is finished. Never say tests pass without running them.
@@ -37,6 +38,7 @@ frontend/src/modules/<feature>/        pages, components, api, store, types, tes
 frontend/src/shared/                   shared components, composables, directives, http client
 docs/agent-log.md                      agent mistakes and the guard added for each
 docs/backend.md                        back-end coding standards
+docs/database.md                       database conventions: names, keys, types, deletes, migrations
 docs/iterations.md                     current iteration and its task list
 ```
 
@@ -86,6 +88,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 - SignalR groups are assigned by the server from the token. Clients never send a group name.
 
 ### Data and migrations
+- Follow `docs/database.md` (names, keys, types, foreign keys, migrations, seed data).
 - `snake_case` tables and columns, UUID keys, audit columns, row version on tenant-owned tables.
 - One migration per change, with a clear name. Never edit a migration that has been merged; add a new one.
 - Use `jsonb` only where SPEC says so (extra attributes, rule parameters, settings).
