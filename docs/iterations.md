@@ -16,7 +16,7 @@ Exit check: the empty app is live at a public URL and CI is green.
 - [x] Nginx image: static files, SPA fallback, `/api` and `/api/hubs` proxy, security headers
 - [x] Docker Compose: postgres, api, nginx
 - [x] GitHub Actions on pull requests: lint, type check, unit and architecture tests, build both images
-- [ ] GitHub Actions on main: push images to ghcr.io, deploy to Azure Container Apps (OIDC), Neon connection from secrets
+- [x] GitHub Actions on main: push images to ghcr.io, deploy to Azure Container Apps (OIDC), Neon connection from secrets
 - [ ] README: what this is, how to run it, live URL
 
 ## Next: I1 Sign-in, roles and tenant isolation

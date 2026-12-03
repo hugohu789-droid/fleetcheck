@@ -1,6 +1,10 @@
 # Front-end server and reverse proxy (SPEC 11.1).
 # ${API_UPSTREAM} is filled in at container start (see Dockerfile); other $variables are Nginx's.
 
+# Host sent to the API is the upstream's own name ($proxy_host), not the browser's: Azure Container
+# Apps routes traffic inside the environment by Host, so the browser's host would send the request
+# back to this app instead of the API. The original host goes in X-Forwarded-Host.
+
 # For WebSocket upgrades on /api/hubs: pass "Connection: upgrade" only when the client asked for it.
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -23,7 +27,8 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
-        proxy_set_header Host $host;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 1h;
@@ -34,7 +39,8 @@ server {
     location /api/ {
         proxy_pass ${API_UPSTREAM};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         include /etc/nginx/snippets/security-headers.conf;
