@@ -14,8 +14,8 @@ Exit check: the empty app is live at a public URL and CI is green.
 - [x] Mock mode with MSW (`npm run dev:mock`) and a "Mock data" badge
 - [x] Home page that calls `/api/health`
 - [x] Nginx image: static files, SPA fallback, `/api` and `/api/hubs` proxy, security headers
-- [ ] Docker Compose: postgres, api, nginx
-- [ ] GitHub Actions on pull requests: lint, type check, unit and architecture tests, build both images
+- [x] Docker Compose: postgres, api, nginx
+- [x] GitHub Actions on pull requests: lint, type check, unit and architecture tests, build both images
 - [ ] GitHub Actions on main: push images to ghcr.io, deploy to Azure Container Apps (OIDC), Neon connection from secrets
 - [ ] README: what this is, how to run it, live URL
 

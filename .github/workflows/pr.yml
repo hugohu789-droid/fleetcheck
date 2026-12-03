@@ -1,5 +1,4 @@
-# Pull-request pipeline (SPEC 11.2 step 1).
-# The image builds are added with the Nginx and Docker Compose tasks.
+# Pull-request pipeline (SPEC 11.2 step 1): back end, front end, and both images.
 name: PR
 
 on:
@@ -102,3 +101,42 @@ jobs:
       # vite build only: the type check already ran above.
       - name: Build
         run: npm run build-only
+
+  # Builds both images (api, web) and smoke-tests the whole stack through Nginx, the way it runs
+  # in production: browser -> Nginx -> API -> PostgreSQL.
+  images:
+    name: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIT_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start stack
+        run: docker compose up -d --wait --wait-timeout 120
+
+      - name: Smoke test through Nginx
+        run: |
+          set -euo pipefail
+          health=$(curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8080/api/health)
+          echo "$health"
+          echo "$health" | grep -q '"database":"up"'
+          echo "$health" | grep -q "$GIT_SHA"
+          curl -fsS http://localhost:8080/ | grep -q '<div id="app">'
+          curl -fsS http://localhost:8080/vehicles/123 | grep -q '<div id="app">'
+          headers=$(curl -fsSI http://localhost:8080/)
+          echo "$headers" | grep -qi '^content-security-policy:'
+          echo "$headers" | grep -qi '^x-frame-options: DENY'
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff'
+
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
