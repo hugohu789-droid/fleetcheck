@@ -1,5 +1,6 @@
 import type { HttpHandler } from 'msw'
 
+import { authHandlers } from './auth'
 import { healthHandlers } from './health'
 
 /**
@@ -7,4 +8,4 @@ import { healthHandlers } from './health'
  * (from a file per module in src/mocks), typed with the same generated API types, so mock mode
  * keeps working.
  */
-export const handlers: HttpHandler[] = [...healthHandlers]
+export const handlers: HttpHandler[] = [...healthHandlers, ...authHandlers]

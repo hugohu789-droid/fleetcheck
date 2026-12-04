@@ -1,8 +1,20 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
+import BlankLayout from '@/layouts/BlankLayout.vue'
 
 export const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    component: BlankLayout,
+    children: [
+      {
+        path: '',
+        name: 'login',
+        component: () => import('@/modules/auth/pages/LoginPage.vue'),
+      },
+    ],
+  },
   {
     path: '/',
     component: AdminLayout,

@@ -13,6 +13,35 @@ export default {
     dark: 'Dark',
     light: 'Light',
     mockData: 'Mock data',
+    signIn: 'Sign in',
+    signOut: 'Sign out',
+    signOutFailed:
+      'Sign-out could not reach FleetCheck, so you are still signed in. Please try again.',
+  },
+  auth: {
+    login: {
+      title: 'Sign in to FleetCheck',
+      email: 'Email',
+      password: 'Password',
+      signIn: 'Sign in',
+      emailRequired: 'Enter your email.',
+      passwordRequired: 'Enter your password.',
+      tooLong: 'At most {max} characters.',
+      wakeUp:
+        'This demo sleeps when nobody is using it. The first request may take up to 20 seconds while it wakes up.',
+      wrongCredentials: 'The email or password is not correct.',
+      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+    },
+    demo: {
+      title: 'Demo accounts',
+      loading: 'Loading the demo accounts…',
+      failed: 'The demo accounts could not be loaded.',
+      retry: 'Try again',
+      selected: 'Selected',
+      platform: 'All organisations',
+      signIn: 'Sign in',
+      signInAs: 'Sign in as {name}',
+    },
   },
   home: {
     title: 'Welcome to FleetCheck',

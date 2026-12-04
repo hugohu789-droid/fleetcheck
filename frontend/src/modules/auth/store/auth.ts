@@ -1,0 +1,116 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+
+import { errorStatus } from '@/shared/api/errors'
+import { refreshOnce } from '@/shared/api/http'
+
+import * as api from '../api/auth'
+import type { LoginRequest, SignedInUser } from '../api/auth'
+
+/**
+ * The signed-in user and the access token (SPEC 6.3). The token lives in memory only, never in web
+ * storage, so an injected script cannot read it from there; after a reload the session is restored
+ * from the HttpOnly refresh-token cookie (restoreSession).
+ */
+export const useAuthStore = defineStore('auth', () => {
+  const accessToken = ref<string | null>(null)
+  const user = ref<SignedInUser | null>(null)
+  // The session restore started at page load, while it runs (see login).
+  let restoring: Promise<boolean> | null = null
+
+  const isSignedIn = computed(() => user.value !== null)
+  const permissions = computed(() => new Set(user.value?.permissions ?? []))
+
+  function hasPermission(code: string) {
+    return permissions.value.has(code)
+  }
+
+  function clear() {
+    accessToken.value = null
+    user.value = null
+  }
+
+  /** Signs in; throws the API error (401 wrong credentials, 400 invalid input) for the page to show. */
+  async function login(request: LoginRequest) {
+    // A restore still running (the API can take 20 seconds to wake) would finish after this sign-in and
+    // replace it: its 401 would sign the visitor out, or its token, for the cookie's earlier account,
+    // would replace this one. So the sign-in waits for it, then replaces whatever it found.
+    await restoring?.catch(() => false)
+    const token = await api.login(request)
+    accessToken.value = token.accessToken
+    try {
+      user.value = await api.getMe()
+    } catch (error) {
+      clear()
+      throw error
+    }
+  }
+
+  /** A new access token from the cookie; false when the session has ended (no cookie, expired, revoked). */
+  async function refresh() {
+    try {
+      accessToken.value = (await api.refresh()).accessToken
+      return true
+    } catch (error) {
+      if (errorStatus(error) === 401) {
+        clear()
+        return false
+      }
+      throw error
+    }
+  }
+
+  /** After a reload: signs back in from the refresh-token cookie if there is a session; false if not. */
+  function restoreSession() {
+    restoring ??= (async () => {
+      // Through refreshOnce, so a 401 elsewhere while this runs joins it instead of reusing the cookie.
+      if (!(await refreshOnce(refresh))) {
+        return false
+      }
+      // As in login: a token without its user would show the visitor as signed out while every request
+      // still carries the token.
+      try {
+        user.value = await api.getMe()
+      } catch (error) {
+        clear()
+        throw error
+      }
+      return true
+    })().finally(() => {
+      restoring = null
+    })
+    return restoring
+  }
+
+  /**
+   * Signs out at the server, which revokes the refresh token (FR-A3), then here. If the server cannot be
+   * told, the session is kept and the error thrown: the cookie would still sign this browser back in on
+   * the next visit, so the user must know and can try again.
+   *
+   * A 401 has already been through the client's refresh. If that refresh was refused, the session had
+   * ended (the store was cleared) and signing out is done. If it succeeded, the cookie is valid and the
+   * retried call was still refused: the server did not sign out, so that is a failure like any other.
+   */
+  async function logout() {
+    try {
+      await api.logout()
+    } catch (error) {
+      if (errorStatus(error) !== 401 || accessToken.value !== null) {
+        throw error
+      }
+    }
+    clear()
+  }
+
+  return {
+    accessToken,
+    user,
+    isSignedIn,
+    hasPermission,
+    login,
+    refresh,
+    restoreSession,
+    logout,
+    clear,
+  }
+})

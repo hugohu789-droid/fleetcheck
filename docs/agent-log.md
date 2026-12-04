@@ -4,6 +4,80 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login page: a failed refresh treated as refused, a test that did not test its name, a mock comment that overclaimed
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit b3b2a68):
+  - requests held during a refresh that failed on the network were marked as if the session had ended. They went out with the old token, and their 401s could neither refresh nor end the session;
+  - "a 401 while another refresh runs joins it" never produced a 401, so it passed with the join removed;
+  - the mock role permissions were a small subset of SystemRoles, while the comment said they were "enough for the menu".
+- How it was caught: review, reviewer round 4 on PR #41 (three should-fix, no must-fix).
+- Fix: commit 3a346fc in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41):
+  - only a refused refresh stops held requests from refreshing;
+  - the join test now has its 401 arrive during the restore;
+  - the mock copies each role's full list from SystemRoles.
+- Guard added: a test with a refresh that fails on the network, and the rewritten join test. Each was shown to fail with its fix removed.
+
+## 2026-12-05 Login page: a restore left a token without a user, a sign-out 401 was trusted, no mock badge on the login page
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 58a7fc9):
+  - if the session restore got a token but could not load the user, the token stayed: the header showed "Sign in" while requests were still signed;
+  - a 401 on sign-out was taken to mean the session had ended, even after the client had refreshed successfully, so the session could be cleared here while the server still held a valid refresh token. The test for it had a live session, so its name said the opposite of its setup;
+  - the "Mock data" badge (SPEC 6.3) was only in AdminLayout, not on the login page;
+  - the wake-up note test checked before the demo list had loaded, and nothing tested that a typed email survives a slow demo list.
+- How it was caught: review, reviewer round 3 on PR #41 (five should-fix, no must-fix).
+- Fix: commit 97b814b in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41).
+- Guard added: tests for each, each shown to fail with its fix removed:
+  - a restore whose user fails leaves no token;
+  - sign-out 401 with a refused refresh signs out, and with a successful refresh it keeps the session;
+  - the badge shows on the login page in mock mode;
+  - the wake-up note is checked after the list loads;
+  - a typed email is kept.
+
+## 2026-12-05 Login page: a failed sign-out was hidden, and the session restore refreshed on its own
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit f5704f8):
+  - when the sign-out call failed, the page cleared the session anyway. The server had not revoked the refresh token, so the next visit signed the visitor straight back in, and nothing said so;
+  - the session restore at page load refreshed outside the shared refresh, so a 401 during it could use the cookie a second time;
+  - requests held during a refused refresh went out with no token and could start another refresh.
+- How it was caught: review, reviewer round 2 on PR #41 (one must-fix, two should-fix). While fixing the third, the login page tests caught a regression: cancelling held requests also cancelled the anonymous demo list at page load.
+- Fix: commit 991c379 in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41):
+  - a failed sign-out keeps the session and shows an error; a 401 means it had already ended;
+  - the restore goes through `refreshOnce`;
+  - held requests after a refused refresh go out without a token and do not refresh again.
+- Guard added: tests for each, each shown to fail with its fix removed:
+  - sign-out with a server or network failure keeps the session (store and page);
+  - a request during the restore causes one refresh;
+  - a refused refresh with waiting requests: one refresh, one session end.
+
+## 2026-12-04 Login page: no client rules, a test weaker than its name, a sign-in race, a header too wide
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 1ea1cc6):
+  - the login form had no client rules (docs/frontend.md, Forms), so an empty form was sent;
+  - "shows the server field errors under their inputs" only checked the page text, so it passed with the errors at the top of the form;
+  - the page fetched the demo list itself instead of through a composable;
+  - the session restore at page load could finish after a sign-in and undo it (its 401 signed the visitor out);
+  - requests started during a refresh still went out with the old token;
+  - at 360 px the signed-in header was wider than the screen.
+- How it was caught: review, reviewer round 1 on PR #41 (three must-fix, six should-fix). The header width was confirmed in a browser at 360 px.
+- Fix: PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41):
+  - form rules that mirror `LoginRequestValidator`;
+  - the shared `useForm` and `useDemoAccounts` composables;
+  - sign-in waits for a running restore;
+  - new requests wait for a running refresh, and a 401 sent with a replaced token is retried without another refresh;
+  - on a phone the header shows the name instead of the brand, and only the name shrinks.
+- Guard added: tests for each:
+  - an empty or too-long form sends nothing;
+  - the field error is inside the email item and not in the top alert;
+  - a slow restore does not undo a sign-in;
+  - a request started during a refresh waits for it;
+  - unreachable server;
+  - the session ending opens the login page;
+  - sign-out ends the server session.
+
+  Each fails with its fix removed. The header width is checked by hand at 360 px; no automated layout test exists yet (Playwright is not set up).
+
+## 2026-12-04 Login page test asserted before the response it was about had arrived
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 1ea1cc6), the test "outside demo mode shows neither the demo accounts nor the wake-up note" checked the page right after mounting. The wake-up note shows while the demo list loads, so the test passed only when the mocked 404 arrived before the check. It passed locally and failed in CI. "Offers a retry when the demo accounts cannot be loaded" had the same race.
+- How it was caught: CI, the frontend job on #41.
+- Fix: PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41): both tests wait with `vi.waitFor` for the state they check.
+- Guard added: none automatic. CLAUDE.md already says a test waits for a readiness check, not a fixed time; this was the opposite mistake: not waiting at all for an asynchronous result.
+
 ## 2026-12-04 Demo delete rule claimed to be inherited, but nothing enforced it
 - What happened: in PR [#37](https://github.com/hugohu789-droid/fleetcheck/pull/37) (commit 13553d1), the task asked that demo accounts be unable to delete organisations or users, "enforced in Domain, so the delete endpoints added later inherit it". The change added `DemoAccountRules.EnsureMayDelete`, but nothing called it, and its comment and the README said later delete operations would inherit the rule. A delete written later that forgot the call would have let anyone with the public demo password empty the demo. In the same commit, `DemoSeeder` used the null-forgiving operator with no comment (docs/backend.md, Nullability), and `ASecondStartWritesNothingMore` passed with the "already seeded" check removed, because a failed second seed rolls back to the same counts.
 - How it was caught: review, reviewer round 1 on PR #37 (two must-fix, one should-fix).
