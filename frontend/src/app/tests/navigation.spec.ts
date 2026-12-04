@@ -4,12 +4,14 @@ import { setupServer } from 'msw/node'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import App from '@/App.vue'
 import { setupAuth } from '@/app/auth'
 import { appDirectives } from '@/app/directives'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
+import { palettes, useThemeStore } from '@/app/theme'
 import { mockDemoAccounts, resetMockSession } from '@/mocks/auth'
 import { handlers } from '@/mocks/handlers'
 import { useAuthStore } from '@/modules/auth'
@@ -20,10 +22,15 @@ const server = setupServer(...handlers)
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => resetMockSession())
+// Each test's app is unmounted, and what it set on <html> and <body> cleared, so no test sees another's.
+const mounted: { unmount(): void }[] = []
 afterEach(() => {
+  mounted.splice(0).forEach((wrapper) => wrapper.unmount())
   server.resetHandlers()
   uninstallAuth()
   document.body.innerHTML = ''
+  document.documentElement.removeAttribute('style')
+  document.body.removeAttribute('style')
 })
 afterAll(() => server.close())
 
@@ -38,7 +45,8 @@ async function openApp(path: string) {
     global: { plugins: [pinia, router, createAppI18n(), appDirectives(pinia)] },
     attachTo: document.body,
   })
-  return { wrapper, router, auth: useAuthStore(pinia) }
+  mounted.push(wrapper)
+  return { wrapper, router, pinia, auth: useAuthStore(pinia) }
 }
 
 async function signInAs(wrapper: Awaited<ReturnType<typeof openApp>>['wrapper'], role: string) {
@@ -104,5 +112,53 @@ describe('navigation', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     await flushPromises()
     expect(wrapper.find('[data-test="starting"]').exists()).toBe(false)
+  })
+})
+
+describe('theme on the document root', () => {
+  it('sets the palette as CSS custom properties and switches them with the theme', async () => {
+    const { pinia } = await openApp('/login')
+    const root = document.documentElement.style
+    const theme = useThemeStore(pinia)
+
+    theme.setDark(false)
+    await nextTick()
+    expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.light.error.bg)
+    expect(root.getPropertyValue('--fc-page')).toBe(palettes.light.page)
+    expect(root.colorScheme).toBe('light')
+
+    theme.setDark(true)
+    await nextTick()
+    expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.dark.error.bg)
+    expect(root.getPropertyValue('--fc-page')).toBe(palettes.dark.page)
+    expect(root.colorScheme).toBe('dark')
+
+    // And back: the light values are written again, not left over from an earlier app.
+    theme.setDark(false)
+    await nextTick()
+    expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.light.error.bg)
+    expect(root.colorScheme).toBe('light')
+  })
+
+  it('passes the palette and fonts to Naive UI, whose global style paints the body', async () => {
+    const { pinia } = await openApp('/login')
+    const theme = useThemeStore(pinia)
+    const body = document.body.style
+    // jsdom reports colours as rgb(); convert the palette's hex to compare.
+    const rgb = (hex: string) =>
+      `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+
+    theme.setDark(false)
+    await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.light.page)))
+    expect(body.color).toBe(rgb(palettes.light.text))
+    expect(body.fontFamily).toMatch(/^"Inter Variable", Inter,/)
+    expect(body.fontSize).toBe('14px')
+
+    theme.setDark(true)
+    await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.dark.page)))
+    expect(body.color).toBe(rgb(palettes.dark.text))
+
+    theme.setDark(false)
+    await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.light.page)))
   })
 })

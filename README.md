@@ -59,6 +59,8 @@ npm run dev:mock
 
 Open http://localhost:5173 and sign in with a demo account. API calls are answered by [MSW](https://mswjs.io) handlers in `frontend/src/mocks`, and a "Mock data" badge shows on every page. The mock session lives in the page's memory, so a reload signs you out.
 
+`npm run screenshots` takes the screenshots for a front-end pull request (`docs/design-system.md`, section 8): it starts mock mode on port 5175, signs in, and saves light and dark shots at 1440 px and 360 px to `frontend/screenshots/out/` (git-ignored). The first time, install its browser with `npx playwright install chromium`.
+
 ### Back end and front end in development
 
 Start the database, then the API (it listens on http://localhost:5089):

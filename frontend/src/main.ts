@@ -1,3 +1,8 @@
+// Fonts are bundled with the app, not loaded from a font CDN (docs/design-system.md, section 3).
+import '@fontsource-variable/inter'
+import '@fontsource/jetbrains-mono'
+import './app/theme.css'
+
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { createApp } from 'vue'

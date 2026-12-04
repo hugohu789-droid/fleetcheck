@@ -4,6 +4,44 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Status tags below 4.5:1 once the theme owned their colours; a proof run on uncommitted work
+- What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47):
+  - from commit 9c4839b, the palette's status colours became Naive UI's status colours, but Naive UI's tags kept drawing them on a translucent tint of themselves. Light warning and success tags came to about 4.2 to 4.3:1 (the Mock data tag and the dashboard's API tag). The contrast test checked only the design system's soft pairs, which no tag used;
+  - most theme overrides (`tableHeaderColor`, `hoverColor`, `textColor2` and others) had no test, so dropping one left every test green;
+  - while fixing these, the agent ran a break-and-revert proof at the same time as the commit chain. The type check failed, so the chain did not commit, and the proof branch's `commit -a` took the uncommitted fix with it. The work was recovered from the reflog, then committed before the proof was run again.
+- How it was caught: review, reviewer round 3 on PR #47 (two should-fixes). The proof slip was noticed by the agent from the empty `git status` afterwards.
+- Fix: commit 8d51b5f:
+  - `Tag` overrides draw status tags in the soft pairs, which the contrast test checks;
+  - a test renders an `NTag` and reads its colours;
+  - `themeOverrides` and `themeCssVars` are compared key by key for both palettes.
+- Guard added:
+  - the tests; both failed on a temporary branch with `tableHeaderColor` and the Tag overrides removed;
+  - for the proof order, no new rule: CLAUDE.md already says to commit before a proof. The agent now runs the commit and the proof in one sequential command, never in parallel calls.
+
+## 2026-12-05 Contrast test comments that claimed more than the test checks
+- What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47):
+  - commit 79691a1 added contrast pairs for "a solid status button or badge" with black text in the dark theme. That holds for `NButton`, but `NBadge` hard-codes white in both themes, and white is below 4.5:1 on the dark status colours. So the test passed for a badge it did not describe. The agent checked Naive UI's base colour, but not the badge's own style;
+  - commit 9c4839b said the contrast test covers "every text colour on every background it is drawn on". It left out the raised surface (table headers, row hover, dark popovers) for links and statuses;
+  - `theme.ts` said the soft status backgrounds are drawn by tags and alerts, which Naive UI does not do with these overrides.
+  - Also, no test tied the palette values to the design-system table, so a typo in a token passed.
+- How it was caught: review, reviewer round 2 on PR #47 (two must-fixes, one should-fix).
+- Fix: commit 6047c2c:
+  - the pairs now cover each text colour on page, surface and raised surface, and solid buttons only;
+  - the comments name `NBadge`'s white text as a problem for the I2 badge, and say the soft backgrounds are for `StatusTag` (I2);
+  - a test compares both palettes with the design-system table.
+- Guard added: the tests. A darker light raised surface failed three new pairs, and a one-digit typo in a dark token failed the table test (both on a temporary branch). Proposed for the next rules PR: a line in `docs/frontend.md` (Tests) saying that a comment on what a test covers names the components it was checked against.
+
+## 2026-12-05 Theme tests that leftovers could pass, and font loading with no test
+- What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47) (commits 9c4839b and 9049a08):
+  - the test for the root CSS variables checked light, then dark. Apps mounted by earlier tests in `navigation.spec.ts` were never unmounted and left the light values on `<html>`, so a theme that never switched back to light would still pass. The body-style test worked around the same leaked apps by removing Naive UI's `n-styled` mark;
+  - nothing failed if `main.ts` stopped importing the bundled fonts or `theme.css`, because Vitest mounts `App.vue` without `main.ts`;
+  - while fixing that, the agent first used `document.fonts.check()`, which is also true when no such font exists; caught before commit.
+- How it was caught: review, reviewer round 1 on PR #47 (two should-fixes).
+- Fix: commit 79691a1:
+  - each test's app is unmounted and the `<html>` and `<body>` styles cleared after every test, and the theme tests switch light, dark and back;
+  - `screens.spec.ts` checks that a loaded font face exists for Inter Variable and JetBrains Mono, and the computed `.num`, `.caption` and `h1` styles.
+- Guard added: the tests themselves. Each failed on a temporary branch: root variables set only in dark mode; the font and `theme.css` imports removed from `main.ts`. The Playwright check runs with `npm run screenshots` for every front-end PR, not in CI, until E2E tests arrive in I6.
+
 ## 2026-12-05 Race-fix test covered one of the two outcomes its comment names
 - What happened: in PR [#44](https://github.com/hugohu789-droid/fleetcheck/pull/44) (commit 7ed1744), the comment on `login()` says a stale refresh ends in "a cleared session or the old account's token", but the test covered only the refused refresh (the cleared session).
 - How it was caught: review, reviewer round 1 on PR #44 (should-fix).
