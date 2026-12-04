@@ -18,7 +18,7 @@ FleetCheck is used by fleet managers in logistics, construction, trades and rent
 
 ### 2.1 Where colours live
 
-All colours are defined in one place, `src/app/theme.ts`, as Naive UI `GlobalThemeOverrides` for light and dark, plus a small set of extra tokens that Naive UI has no slot for (status backgrounds, map markers). Components read them through Naive UI component types (`type="error"`), `useThemeVars()`, or the CSS custom properties the theme sets on the app root. **No hex values, colour names or `rgb()` anywhere else** (`frontend.md`, Statuses and colours).
+All colours are defined in one place, `src/app/theme.ts`, as Naive UI `GlobalThemeOverrides` for light and dark, plus a small set of extra tokens that Naive UI has no slot for (status backgrounds now; map markers with their task, I5). Components read them through Naive UI component types (`type="error"`), `useThemeVars()`, or the CSS custom properties the theme sets on the app root. **No hex values, colour names or `rgb()` anywhere else** (`frontend.md`, Statuses and colours).
 
 The theme store in `src/app/theme.ts` already follows the system setting until the user picks one, and remembers the pick with `pinia-plugin-persistedstate` (it is on the allow-list in `eslint.config.js`). The overrides are added next to it; the store does not change.
 
@@ -79,7 +79,7 @@ Rules from SPEC that the look must keep: `needs_review` is red on the vehicle li
     1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Demo" tag when the signed-in account is a demo account (`isDemo` on the signed-in user).
     2. Theme menu: Light, Dark, System (the store already supports all three; the current two-way switch is replaced).
     3. Notification bell: **with its task** (to-dos, I4). Not in the design PRs.
-    4. User menu: name and role (role code translated through i18n), opening a dropdown with Profile and Sign out. Change password is on the profile page, not in this menu, and is not offered to demo accounts (FR-A3; **with its task**, I1).
+    4. User menu: name and role (role code translated through i18n), opening a dropdown with Profile and Sign out. Change password is on the profile page, not in this menu, and is not offered to demo accounts (profile page: FR-A3; demo accounts: FR-A4; **with its task**, I1).
 - **Content**: centred, at most 1440 px wide (the live map dashboard may use the full width, I5); padding 24 px on desktop, 12 px on a phone.
 
 The context pill and the demo check need two fields the signed-in user response does not have yet: the organisation name and whether the account is a demo account. They are added to `GET /api/auth/me` in their own small back-end PR before the layout PR (section 9), with tests.
@@ -88,7 +88,7 @@ The context pill and the demo check need two fields the signed-in user response 
 
 From `@vueuse/core` `useBreakpoints` with the Tailwind breakpoints, as now; the sidebar threshold moves from `md` (768 px) to `lg` (1024 px).
 
-| Width | Sidebar | Lists (`DataTable`, with its task) | Forms (`FormDrawer`, with its task) | Live map (I5) |
+| Width | Sidebar | Lists (`DataTable`, with its task) | Forms (`FormDrawer`, with its task) | Live map (I5; the list beside the map is FR-D4, I12) |
 |---|---|---|---|---|
 | 1024 px and up | Fixed, collapsible | Table with a filter bar | Right drawer, 560 px | Map 70%, list 30% |
 | 768 to 1023 px | Drawer | Table, scrolls sideways | Right drawer, 80% | Map above list |
@@ -158,10 +158,10 @@ Top to bottom: needs-review bar in red (when any vehicle needs review, linking t
 ## 8. Checks for every design change
 
 - Light and dark both look right; no colour outside `src/app/theme.ts`.
-- No sideways scrolling at 360 px; sidebar and drawer switch at 1024 px.
+- No sideways scrolling at 360 px; from the layout PR (section 9, item 4), sidebar and drawer switch at 1024 px.
 - Every icon-only button has an i18n `aria-label`; all text through i18n (`src/app/locales/en.ts`).
 - Unit and component tests updated (menu groups per role, header order, user menu, login grouping); lint, type check and tests pass.
-- Screenshots in the PR description: light and dark, at 1440 px and 360 px, of each changed screen.
+- Screenshots in every front-end PR description: light and dark, at 1440 px and 360 px, of each changed screen (with Playwright from the theme PR, section 9, item 3).
 
 ## 9. Delivery plan
 

@@ -27,7 +27,7 @@ Next, in this order, so a visitor can sign in on the live site as soon as possib
 - [x] Menu, routes and permissions: the menu per role from SPEC 3.3 defined in code and filtered by the user's permissions; route guard (signed in and permission, otherwise `/403`); `v-permission`; a "Coming soon" page for menu entries whose feature is not built yet; a not-found page.
 - [x] README "Try it": a section at the top with the live URL, the five demo accounts and their password, and the wake-up note.
 
-Design system (`docs/design-system.md`, section 9), in this order, before the remaining tasks below. Build only what the file marks "now". Every front-end PR description has light and dark screenshots at 1440 px and 360 px.
+Design system (`docs/design-system.md`, section 9), in this order, before the remaining tasks below. Build only what the file marks "now". Every front-end PR description has the screenshots `docs/design-system.md` section 8 asks for.
 - [ ] Rules PR: `docs/design-system.md`, linked from `CLAUDE.md` and `docs/frontend.md`; the sidebar breakpoint change noted in `frontend.md`. Hugo merges (rules)
 - [ ] `organisationName` (null for the Super Admin) and `isDemo` on `GET /api/auth/me`, with tests and regenerated API types.
 - [ ] Theme and type: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; Playwright for the screenshots. Hugo merges (new packages: `@fontsource-variable/inter`, `@fontsource/jetbrains-mono`, `@playwright/test`)
