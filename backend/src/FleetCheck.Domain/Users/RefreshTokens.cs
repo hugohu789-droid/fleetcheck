@@ -21,7 +21,7 @@ public abstract class RefreshTokenBase : Entity
     /// <summary>How long a family lasts from its first sign-in, however often it is refreshed (FR-A2).</summary>
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(30);
 
-    /// <param name="familyStartedAt">When the family's sign-in happened: <paramref name="issuedAt"/> for a sign-in, the predecessor's <see cref="FamilyStart"/> for a rotation.</param>
+    /// <param name="familyStartedAt">When the family's sign-in happened: <paramref name="issuedAt"/> for a sign-in, the family's start for a rotation.</param>
     protected RefreshTokenBase(Guid familyId, string tokenHash, DateTimeOffset issuedAt, DateTimeOffset familyStartedAt)
     {
         if (familyId == Guid.Empty)
@@ -57,16 +57,11 @@ public abstract class RefreshTokenBase : Entity
     public string TokenHash { get; private set; }
 
     /// <summary>
-    /// When the family's sign-in happened. Null only on a token the previous version wrote while a deploy
-    /// was running (the column is nullable so that version keeps working); use <see cref="FamilyStart"/>.
+    /// When the family's sign-in happened. Null only on a token the previous version wrote while the deploy
+    /// that added the column was running; rotation then takes the start from the rest of the family
+    /// (Infrastructure, RefreshTokens).
     /// </summary>
     public DateTimeOffset? FamilyStartedAt { get; private set; }
-
-    /// <summary>
-    /// When the family's sign-in happened. For a token with no stored family start, its own issue time: that
-    /// version gave every token exactly <see cref="Lifetime"/>, so the issue time is its expiry minus that.
-    /// </summary>
-    public DateTimeOffset FamilyStart => FamilyStartedAt ?? ExpiresAt - Lifetime;
 
     /// <summary>Issue time plus <see cref="Lifetime"/>, or the end of the session if that comes first.</summary>
     public DateTimeOffset ExpiresAt { get; private set; }

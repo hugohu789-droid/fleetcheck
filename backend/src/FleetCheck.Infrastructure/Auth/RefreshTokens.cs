@@ -55,8 +55,12 @@ internal sealed partial class RefreshTokens(
         }
 
         stored.Revoke(now);
-        // The successor keeps the family's start, so the session still ends 30 days after its sign-in.
-        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now, stored.FamilyStart);
+
+        // The successor keeps the family's start, so the session still ends 30 days after its sign-in. Not
+        // later than now: with more than one replica, a clock a few milliseconds behind the one that issued
+        // the token must not make the start look like it is in the future.
+        var familyStart = stored.FamilyStartedAt ?? await FamilyStartFromSiblingsAsync(token, cancellationToken);
+        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now, familyStart < now ? familyStart : now);
         db.Add(next);
 
         // Two refreshes with the same token can both pass the RevokedAt check above if both load the row
@@ -79,6 +83,29 @@ internal sealed partial class RefreshTokens(
         }
 
         return new IssuedRefreshToken(value, next.ExpiresAt);
+    }
+
+    /// <summary>
+    /// The family's start for a token stored without one: written by the previous version while the deploy
+    /// that added family_started_at was running (the column is nullable for that; docs/database.md, expand
+    /// first). That token may itself be a rotation, so its own issue time is not the family's sign-in. The
+    /// family's earliest stored start is (the migration filled it for every token before the deploy), or
+    /// failing that the family's first token's creation time, the same rule as the migration.
+    /// </summary>
+    private async Task<DateTimeOffset> FamilyStartFromSiblingsAsync(RefreshTokenMatch token, CancellationToken cancellationToken)
+    {
+        if (token.TenantId is null)
+        {
+            var family = db.Set<PlatformRefreshToken>().Where(t => t.FamilyId == token.FamilyId);
+            return await family.MinAsync(t => t.FamilyStartedAt, cancellationToken)
+                ?? await family.MinAsync(t => EF.Property<DateTimeOffset>(t, AuditColumns.CreatedAt), cancellationToken);
+        }
+        else
+        {
+            var family = db.Set<RefreshToken>().Where(t => t.FamilyId == token.FamilyId);
+            return await family.MinAsync(t => t.FamilyStartedAt, cancellationToken)
+                ?? await family.MinAsync(t => EF.Property<DateTimeOffset>(t, AuditColumns.CreatedAt), cancellationToken);
+        }
     }
 
     public async Task RevokeFamilyAsync(RefreshTokenMatch token, CancellationToken cancellationToken)

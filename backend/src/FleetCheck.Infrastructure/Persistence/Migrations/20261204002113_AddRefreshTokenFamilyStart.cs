@@ -25,7 +25,12 @@ public partial class AddRefreshTokenFamilyStart : Migration
 
         // Tokens issued before this column existed: their family started when its first token was
         // created. Tokens the previous version writes after this runs, during the deploy, stay null and
-        // count from their own issue time (RefreshTokenBase.FamilyStart).
+        // get their start from the rest of the family when rotated (RefreshTokens.FamilyStartFromSiblingsAsync).
+        //
+        // The UPDATEs change every row's xmin. A refresh by the previous version that loaded its token just
+        // before them fails its save as a lost race, which is treated as reuse: that sign-in ends.
+        // Only a refresh in flight at that instant is affected, and the cost is one sign-in, so this is
+        // accepted rather than limiting the UPDATE (a live token is exactly the row such a refresh would hold).
         migrationBuilder.Sql(
             """
             UPDATE refresh_token AS t

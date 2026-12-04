@@ -174,27 +174,45 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
-    public async Task ATokenStoredWithoutAFamilyStartCountsTheSessionFromItsOwnIssueTime()
+    public async Task ARotatedTokenStoredWithoutAFamilyStartStillCountsFromTheSignIn()
     {
-        // A token written by the previous version during a deploy has no family_started_at (the column is
-        // nullable so that version keeps working; docs/database.md, expand first). Its family is counted from
-        // the token's own issue time, its expiry minus the 7-day lifetime.
+        // The previous version rotated the token during the deploy that added family_started_at, so the token
+        // has none, though its family's sign-in token does (the migration filled it). Its own issue time (day 6)
+        // is not the family's start; the sign-in (day 0) is.
         var signedInAt = _clock.GetUtcNow();
         var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
-        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var command = new NpgsqlCommand("UPDATE refresh_token SET family_started_at = NULL WHERE token_hash = @hash", connection);
-            command.Parameters.AddWithValue("hash", RefreshCookie.Hash(session.RefreshToken));
-            Assert.Equal(1, await command.ExecuteNonQueryAsync());
-        }
-
         _clock.SetUtcNow(signedInAt.AddDays(6));
-        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        using var rotated = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        var day6 = await RefreshCookie.SessionFromAsync(rotated);
+        await ClearFamilyStartAsync("token_hash = @hash", RefreshCookie.Hash(day6.RefreshToken));
+
+        _clock.SetUtcNow(signedInAt.AddDays(12));
+        using var response = await RefreshCookie.RefreshAsync(_client, day6.RefreshToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var next = await RefreshCookie.SessionFromAsync(response);
         var row = (await TokensOfAsync(_data.OrgAdminA)).Single(r => r.Hash == RefreshCookie.Hash(next.RefreshToken));
+        Assert.Equal(signedInAt, row.FamilyStartedAt);
+    }
+
+    [Fact]
+    public async Task AFamilyWithNoStoredStartCountsFromItsFirstTokensCreation()
+    {
+        // Every token of the family lacks a start (the whole family began during that deploy): the first
+        // token's creation time is the sign-in, the same rule the migration used.
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        _clock.SetUtcNow(signedInAt.AddDays(6));
+        using var rotated = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        var day6 = await RefreshCookie.SessionFromAsync(rotated);
+        await ClearFamilyStartAsync("platform_user_id = @user", _data.SuperAdmin.Id, table: "platform_refresh_token");
+
+        _clock.SetUtcNow(signedInAt.AddDays(12));
+        using var response = await RefreshCookie.RefreshAsync(_client, day6.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var next = await RefreshCookie.SessionFromAsync(response);
+        var row = (await TokensOfAsync(_data.SuperAdmin)).Single(r => r.Hash == RefreshCookie.Hash(next.RefreshToken));
         Assert.Equal(signedInAt, row.FamilyStartedAt);
     }
 
@@ -506,6 +524,17 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         var rows = await TokensOfAsync(account);
         Assert.Equal(5, rows.Count);
         Assert.Null(rows.Single(r => r.Hash == RefreshCookie.Hash(session.RefreshToken)).RevokedAt);
+    }
+
+    // Sets family_started_at to NULL on the matching rows, as the previous version would have left them.
+    private async Task ClearFamilyStartAsync(string where, object value, string table = "refresh_token")
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        var parameter = where.Contains("@hash", StringComparison.Ordinal) ? "hash" : "user";
+        await using var command = new NpgsqlCommand($"UPDATE {table} SET family_started_at = NULL WHERE {where}", connection);
+        command.Parameters.AddWithValue(parameter, value);
+        Assert.True(await command.ExecuteNonQueryAsync() > 0);
     }
 
     private static async Task AssertRefusedAsync(HttpResponseMessage response)
