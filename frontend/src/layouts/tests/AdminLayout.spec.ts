@@ -7,11 +7,15 @@ import App from '@/App.vue'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
 import { useThemeStore } from '@/app/theme'
+import { mockDemoAccounts, mockUser } from '@/mocks/auth'
+import { useAuthStore } from '@/modules/auth'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
 async function mountApp() {
   const pinia = createPinia()
   pinia.use(piniaPluginPersistedstate)
+  // The layout is only shown to a signed-in user (the route guard); here the Org Admin of Kauri Freight.
+  useAuthStore(pinia).user = mockUser(mockDemoAccounts[0]!)
   const router = createAppRouter()
   router.push('/')
   await router.isReady()
@@ -29,13 +33,13 @@ describe('AdminLayout', () => {
     document.body.innerHTML = ''
   })
 
-  it('shows the sidebar with the Home menu item on desktop', async () => {
+  it('shows the sidebar with the menu on desktop', async () => {
     setViewport(1280)
     const { wrapper } = await mountApp()
 
     expect(wrapper.find('[data-test="sidebar"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="open-menu"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Home')
+    expect(wrapper.find('[data-test="sidebar"]').text()).toContain('Dashboard')
     expect(wrapper.text()).toContain('Welcome to FleetCheck')
   })
 

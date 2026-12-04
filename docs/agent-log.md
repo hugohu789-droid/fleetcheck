@@ -4,6 +4,29 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Menu PR: comments naming code that does not exist or does not do it
+- What happened: in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42):
+  - after the directive registration moved to `appDirectives`, the `v-permission` comment still said `main.ts` gives the check (commit d31cfee);
+  - the menu comment named `menuRoutes`, which does not exist; the router uses `menuLeaves` (commit 61a1c79);
+  - an empty `v-permission` list hid the element, while an empty list in the menu and the guard means "no permission needed".
+- How it was caught: review, reviewer rounds 2 and 3 on PR #42 (one should-fix each; the empty list was a note).
+- Fix: commits 62f00e4 and 7f030eb in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42).
+- Guard added:
+  - a test that an empty `v-permission` list shows the element, shown to fail without the fix;
+  - for comments, none beyond review. Proposed for the next rules PR: "When code moves or is renamed, search the comments for the old name."
+
+## 2026-12-05 Menu PR: a fix from another task bundled in, and an untested directive registration
+- What happened: in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42) (commit 61a1c79):
+  - the sign-in refresh-race fix left open on #41 was added to the menu PR, outside its task line (CLAUDE.md: one requirement per PR; a PR changes only what its task asks for);
+  - `main.ts` registered `v-permission` with no test, while a test comment said it built the app "as main.ts builds it";
+  - the open-redirect tests had no encoded forms.
+- How it was caught: review, reviewer round 1 on PR #42 (one must-fix, two should-fix).
+- Fix: commit d31cfee in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42):
+  - the race fix moves to its own PR;
+  - the directive is registered by an `appDirectives` plugin that `main.ts` and the tests both use;
+  - encoded cases are added.
+- Guard added: a test that `appDirectives` registers `v-permission` against the auth store, shown to fail when the directive is registered under another name; encoded redirect cases in `redirect.spec.ts`.
+
 ## 2026-12-05 Login page: a failed refresh treated as refused, a test that did not test its name, a mock comment that overclaimed
 - What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit b3b2a68):
   - requests held during a refresh that failed on the network were marked as if the session had ended. They went out with the old token, and their 401s could neither refresh nor end the session;

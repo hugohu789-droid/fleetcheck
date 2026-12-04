@@ -83,14 +83,14 @@ describe('LoginPage', () => {
     expect(inputValue(wrapper, 'email')).toBe('typed@example.com')
   })
 
-  it('signs in with one click on a demo account and opens the home page', async () => {
+  it('signs in with one click on a demo account and opens the dashboard', async () => {
     const { wrapper, router, auth } = await openLoginPage()
     const ben = mockDemoAccounts[3]!
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
 
     await wrapper.findAll('[data-test="demo-sign-in"]')[3]!.trigger('click')
 
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
     expect(auth.user?.email).toBe(ben.email)
     await flushPromises()
     expect(wrapper.find('[data-test="user-name"]').text()).toBe(ben.displayName)
@@ -102,7 +102,7 @@ describe('LoginPage', () => {
 
     await wrapper.find('form').trigger('submit')
 
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
     expect(auth.user?.email).toBe(mockDemoAccounts[0]!.email)
   })
 
@@ -212,14 +212,15 @@ describe('LoginPage', () => {
     const { wrapper, router, auth } = await openLoginPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
     await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
     // The access token has expired and the refresh token is gone (revoked elsewhere).
     server.use(
       http.get('/api/health', () => HttpResponse.json({ status: 401 }, { status: 401 })),
       http.post('/api/auth/refresh', () => HttpResponse.json({ status: 401 }, { status: 401 })),
     )
 
-    await router.push('/login')
+    // Away and back, so the dashboard loads again and makes the call that gets the 401.
+    await router.push('/profile')
     await router.push('/')
 
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
@@ -290,7 +291,7 @@ describe('Sign out', () => {
     await wrapper.find('[data-test="sign-out"]').trigger('click')
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('you are still signed in'))
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('dashboard')
     expect(auth.isSignedIn).toBe(true)
   })
 

@@ -4,10 +4,12 @@ import type { Router } from 'vue-router'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth } from '@/shared/api/http'
 
+import { installRouteGuard } from './guard'
+
 /**
  * Connects the HTTP client to the auth store: the token on every request, one refresh on a 401, and the
- * login page when the session has ended. Then restores a session from the refresh-token cookie, in the
- * background, so the first page is not held up while the API wakes.
+ * login page when the session has ended. Then restores a session from the refresh-token cookie, and
+ * installs the route guard, which waits for that restore before deciding about a page behind sign-in.
  */
 export function setupAuth(pinia: Pinia, router: Router) {
   const auth = useAuthStore(pinia)
@@ -20,5 +22,10 @@ export function setupAuth(pinia: Pinia, router: Router) {
     },
   })
   // No session (a first visit) is not an error; an unreachable API shows on the page that needs it.
-  void auth.restoreSession().catch(() => false)
+  const restored = auth.restoreSession().catch(() => false)
+  installRouteGuard(router, {
+    restored: () => restored,
+    isSignedIn: () => auth.isSignedIn,
+    hasPermission: (code) => auth.hasPermission(code),
+  })
 }

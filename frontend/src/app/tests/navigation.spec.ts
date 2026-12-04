@@ -1,0 +1,108 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { delay, http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { createPinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import App from '@/App.vue'
+import { setupAuth } from '@/app/auth'
+import { appDirectives } from '@/app/directives'
+import { createAppI18n } from '@/app/i18n'
+import { createAppRouter } from '@/app/router'
+import { mockDemoAccounts, resetMockSession } from '@/mocks/auth'
+import { handlers } from '@/mocks/handlers'
+import { useAuthStore } from '@/modules/auth'
+import { uninstallAuth } from '@/shared/api/http'
+
+// The whole app as main.ts builds it, against the mock-mode handlers.
+const server = setupServer(...handlers)
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => resetMockSession())
+afterEach(() => {
+  server.resetHandlers()
+  uninstallAuth()
+  document.body.innerHTML = ''
+})
+afterAll(() => server.close())
+
+async function openApp(path: string) {
+  const pinia = createPinia()
+  pinia.use(piniaPluginPersistedstate)
+  // As a page load: the address first, then the router's own first navigation when the app mounts.
+  window.history.replaceState(null, '', path)
+  const router = createAppRouter()
+  setupAuth(pinia, router)
+  const wrapper = mount(App, {
+    global: { plugins: [pinia, router, createAppI18n(), appDirectives(pinia)] },
+    attachTo: document.body,
+  })
+  return { wrapper, router, auth: useAuthStore(pinia) }
+}
+
+async function signInAs(wrapper: Awaited<ReturnType<typeof openApp>>['wrapper'], role: string) {
+  const index = mockDemoAccounts.findIndex((a) => a.role === role)
+  await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-sign-in"]')).toHaveLength(5))
+  await wrapper.findAll('[data-test="demo-sign-in"]')[index]!.trigger('click')
+}
+
+describe('navigation', () => {
+  it('a visitor opening a page signs in and lands on that page, with their own menu', async () => {
+    const { wrapper, router } = await openApp('/vehicles')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+
+    await signInAs(wrapper, 'Organisation User')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('vehicles'))
+    await flushPromises()
+    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Vehicles')
+    expect(wrapper.find('[data-test="coming-soon"]').text()).toContain('Coming soon')
+    const menu = wrapper.find('[data-test="sidebar"]').text()
+    expect(menu).toContain('Vehicles')
+    expect(menu).not.toContain('Users and roles')
+  })
+
+  it('a redirect to another site is ignored: the dashboard opens instead', async () => {
+    const { wrapper, router } = await openApp('/login?redirect=//evil.example/')
+
+    await signInAs(wrapper, 'Organisation Admin')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
+  })
+
+  it('a page the role does not include shows the 403 page', async () => {
+    const { wrapper, router } = await openApp('/login')
+    await signInAs(wrapper, 'Organisation User')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
+
+    await router.push('/users')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('forbidden')
+    expect(wrapper.find('[data-test="forbidden"]').text()).toContain('No access')
+  })
+
+  it('an unknown address shows the not-found page', async () => {
+    const { wrapper } = await openApp('/no/such/page')
+
+    await vi.waitFor(() => expect(wrapper.find('[data-test="not-found"]').exists()).toBe(true))
+    expect(wrapper.text()).toContain('Page not found')
+  })
+
+  it('says the demo is waking up while the session restore holds the first page', async () => {
+    server.use(
+      http.post('/api/auth/refresh', async () => {
+        await delay(300)
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+    const { wrapper, router } = await openApp('/')
+
+    expect(wrapper.find('[data-test="starting"]').text()).toContain('20 seconds')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+    await flushPromises()
+    expect(wrapper.find('[data-test="starting"]').exists()).toBe(false)
+  })
+})

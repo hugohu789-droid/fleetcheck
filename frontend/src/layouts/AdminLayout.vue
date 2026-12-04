@@ -18,6 +18,7 @@ import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import { visibleMenu, type MenuEntry } from '@/app/menu'
 import { useThemeStore } from '@/app/theme'
 import { useAuthStore } from '@/modules/auth'
 import { useMock } from '@/shared/config'
@@ -48,22 +49,31 @@ async function signOut() {
 const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
 const drawerOpen = ref(false)
 
-const menuOptions = computed<MenuOption[]>(() => [
-  {
-    key: 'home',
-    label: () => h(RouterLink, { to: { name: 'home' } }, { default: () => t('menu.home') }),
-  },
-])
+// SPEC 3.3: only the entries the user's permissions allow (app/menu.ts).
+function toOption(entry: MenuEntry): MenuOption {
+  if (entry.children) {
+    return {
+      key: entry.key,
+      label: () => t(entry.labelKey),
+      children: entry.children.map(toOption),
+    }
+  }
+  return {
+    key: entry.key,
+    label: () => h(RouterLink, { to: { name: entry.key } }, { default: () => t(entry.labelKey) }),
+  }
+}
+const menuOptions = computed(() => visibleMenu((code) => auth.hasPermission(code)).map(toOption))
 const activeKey = computed(() => String(route.name ?? ''))
 </script>
 
 <template>
   <NLayout has-sider position="absolute">
-    <NLayoutSider v-if="!isMobile" bordered :width="220" data-test="sidebar">
+    <NLayoutSider v-if="!isMobile" bordered :width="260" data-test="sidebar">
       <div class="brand">{{ t('app.name') }}</div>
       <NMenu :options="menuOptions" :value="activeKey" />
     </NLayoutSider>
-    <NDrawer v-else v-model:show="drawerOpen" placement="left" :width="240">
+    <NDrawer v-else v-model:show="drawerOpen" placement="left" :width="280">
       <NDrawerContent :title="t('app.name')">
         <NMenu :options="menuOptions" :value="activeKey" @update:value="drawerOpen = false" />
       </NDrawerContent>
@@ -80,9 +90,8 @@ const activeKey = computed(() => String(route.name ?? ''))
         >
           ☰
         </NButton>
-        <!-- NFR-1, 360 px: on a phone the signed-in user's name takes the brand's place (the brand is in
-             the drawer), and only the name shrinks, so the buttons and the switch always fit. -->
-        <span v-if="isMobile && !auth.user" class="brand-inline">{{ t('app.name') }}</span>
+        <!-- NFR-1, 360 px: the brand is in the sidebar or the drawer, and only the user's name shrinks, so
+             the buttons and the switch always fit. The route guard lets only signed-in users here. -->
         <span v-if="auth.user" class="user" :title="auth.user.displayName" data-test="user-name">{{
           auth.user.displayName
         }}</span>
@@ -90,25 +99,15 @@ const activeKey = computed(() => String(route.name ?? ''))
         <NTag v-if="useMock" type="warning" size="small" class="fixed" data-test="mock-badge">
           {{ t('layout.mockData') }}
         </NTag>
-        <template v-if="auth.user">
-          <NButton
-            size="small"
-            class="fixed"
-            :loading="signingOut"
-            data-test="sign-out"
-            @click="signOut"
-          >
-            {{ t('layout.signOut') }}
-          </NButton>
-        </template>
         <NButton
-          v-else
+          v-if="auth.user"
           size="small"
           class="fixed"
-          data-test="sign-in-link"
-          @click="router.push({ name: 'login' })"
+          :loading="signingOut"
+          data-test="sign-out"
+          @click="signOut"
         >
-          {{ t('layout.signIn') }}
+          {{ t('layout.signOut') }}
         </NButton>
         <NSwitch
           class="fixed"
@@ -132,10 +131,6 @@ const activeKey = computed(() => String(route.name ?? ''))
 .brand {
   padding: 16px 20px;
   font-size: 18px;
-  font-weight: 600;
-}
-
-.brand-inline {
   font-weight: 600;
 }
 
