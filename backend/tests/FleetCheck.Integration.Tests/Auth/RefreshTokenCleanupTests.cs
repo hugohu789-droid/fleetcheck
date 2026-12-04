@@ -85,30 +85,48 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
     public async Task TheJobRunsOnceADayWhenJobsAreEnabled()
     {
         // The real hosted service, with jobs switched on (ApiFactory switches them off, so other tests are
-        // not changed underneath). Its first run may meet an empty database; the run a day later must clean.
+        // not changed underneath). The run at start-up may come before or after the rows below are written,
+        // so the rows are chosen to give the same result either way: the "due" rows are not yet due at
+        // start-up and become due within a day, so only a daily run can delete them; the kept rows stay
+        // short of 30 days for longer than the clock is advanced here. The exact 30-day line is tested above.
         var clock = new FakeTimeProvider(_clock.GetUtcNow());
         await using var factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<TimeProvider>(clock), jobsEnabled: true);
         _ = factory.Services;
-        var a = await SeedAsync(_data.OrgAdminA, clock.GetUtcNow());
-        var platform = await SeedAsync(_data.SuperAdmin, clock.GetUtcNow());
-
-        // Advanced in small steps until the old rows are gone: each step lets the job's daily timer fire,
-        // and the job runs on its own thread, so the test waits for the result, not for a fixed time.
-        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
-        while (!(await TokenIdsAsync(_data.OrgAdminA)).Order().SequenceEqual(a.Kept.Order())
-            || !(await TokenIdsAsync(_data.SuperAdmin)).Order().SequenceEqual(platform.Kept.Order()))
+        var now = clock.GetUtcNow();
+        var orgDue = await InsertAsync(_data.OrgAdminA, expiresAt: now.AddDays(-29.5), revokedAt: null);
+        var orgKept = new[]
         {
-            Assert.True(TimeProvider.System.GetUtcNow() < deadline, "The job did not delete the old rows within 30 seconds.");
-            clock.Advance(TimeSpan.FromDays(1));
+            await InsertAsync(_data.OrgAdminA, expiresAt: now.AddDays(-20), revokedAt: null),
+            await InsertAsync(_data.OrgAdminA, expiresAt: now.AddDays(5), revokedAt: null),
+        };
+        var platformDue = await InsertAsync(_data.SuperAdmin, expiresAt: now.AddDays(3), revokedAt: now.AddDays(-29.5));
+        var platformKept = await InsertAsync(_data.SuperAdmin, expiresAt: now.AddDays(3), revokedAt: now.AddDays(-20));
+
+        // The clock moves a day at a time, at most 5 days, so the kept rows stay short of 30 days; the job
+        // runs on its own thread, so the test polls for the result (bounded by wall time), not a fixed sleep.
+        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
+        var advancedDays = 0;
+        while ((await TokenIdsAsync(_data.OrgAdminA)).Contains(orgDue) || (await TokenIdsAsync(_data.SuperAdmin)).Contains(platformDue))
+        {
+            Assert.True(TimeProvider.System.GetUtcNow() < deadline, "The job did not delete the due rows within 30 seconds.");
+            if (advancedDays < 5)
+            {
+                clock.Advance(TimeSpan.FromDays(1));
+                advancedDays++;
+            }
+
             await Task.Delay(100);
         }
+
+        Assert.Equal(orgKept.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
+        Assert.Equal([platformKept], await TokenIdsAsync(_data.SuperAdmin));
     }
 
     // For one user: tokens on both sides of the 30-day line, by expiry and by revocation. The run happens at
     // "now"; a row is deleted from exactly 30 days after its expiry or revocation, whichever came first.
-    private async Task<Seeded> SeedAsync(TestAccount account, DateTimeOffset? at = null)
+    private async Task<Seeded> SeedAsync(TestAccount account)
     {
-        var now = at ?? _clock.GetUtcNow();
+        var now = _clock.GetUtcNow();
         var deleted = new List<Guid>
         {
             await InsertAsync(account, expiresAt: now.AddDays(-31), revokedAt: null),

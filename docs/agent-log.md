@@ -7,7 +7,7 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 ## 2026-12-04 New type inserted between another type's XML doc and its declaration
 - What happened: in PR [#33](https://github.com/hugohu789-droid/fleetcheck/pull/33), `RotationResult` was inserted between `RefreshTokenMatch`'s `<summary>`/`<param>` and the `RefreshTokenMatch` record. `RotationResult` carried two summaries and a param it does not have, and `RefreshTokenMatch` lost its SPEC 7.1 rule 2 note. The compiler did not catch it because documentation files are not generated.
 - How it was caught: review, reviewer round 1 on PR #33 (must-fix).
-- Fix: commit [765954f](https://github.com/hugohu789-droid/fleetcheck/commit/765954f).
+- Fix: squash commit [37e051c](https://github.com/hugohu789-droid/fleetcheck/commit/37e051c).
 - Guard added: none automatic. Turning on `GenerateDocumentationFile` would make the compiler flag a misplaced or mismatched `<param>` (CS1572), but it also needs docs on every public member or suppressing CS1591; proposed as a separate change for Hugo rather than made here.
 
 ## 2026-12-04 Session lifetime enforced only through the expiry of tokens this version issues
