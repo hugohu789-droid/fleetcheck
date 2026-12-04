@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Job test depended on when the hosted service's first run happened
+- What happened: on the branch of PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34), before it was opened, `TheJobRunsOnceADayWhenJobsAreEnabled` started the hosted job, wrote rows relative to "now", then advanced the fake clock a day at a time until the rows were cleaned. The job runs on its own thread, so its start-up run could come before or after the rows were written, or after the clock had moved. The test passed alone and failed in the full suite. The first rewrite passed with the daily timer broken, because a late start-up run looked like a daily one.
+- How it was caught: the full local test run, then a break-and-revert proof of the rewrite.
+- Fix: PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34): the job test counts runs with a stand-in cleanup and waits for each run before advancing the clock; what a run deletes is tested by calling the cleanup directly.
+- Guard added: the test now fails with the job running only at start, hourly, or without the start-up run. Proposed `CLAUDE.md` line, under How to work on a task: "A test of a background job waits for each run to finish before moving a fake clock on, and is proved against a job that runs too rarely, too often and not at start."
+
 ## 2026-12-04 New type inserted between another type's XML doc and its declaration
 - What happened: in PR [#33](https://github.com/hugohu789-droid/fleetcheck/pull/33), `RotationResult` was inserted between `RefreshTokenMatch`'s `<summary>`/`<param>` and the `RefreshTokenMatch` record. `RotationResult` carried two summaries and a param it does not have, and `RefreshTokenMatch` lost its SPEC 7.1 rule 2 note. The compiler did not catch it because documentation files are not generated.
 - How it was caught: review, reviewer round 1 on PR #33 (must-fix).
