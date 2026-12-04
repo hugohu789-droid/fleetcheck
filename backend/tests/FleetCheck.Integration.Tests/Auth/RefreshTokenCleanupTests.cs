@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
@@ -137,6 +138,33 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
     }
 
     [Fact]
+    public async Task AnOrganisationWhoseRowsKeepChangingIsGivenUpAfterTenTriesAndTheRunGoesOn()
+    {
+        // A row that loses to another writer on every save must not hold the run on one organisation.
+        var a = await SeedAsync(_data.OrgAdminA);
+        var b = await SeedAsync(_data.OrgAdminB);
+        var platform = await SeedAsync(_data.SuperAdmin);
+        var touch = new TouchARowBeforeTheFirstSave(postgres.ConnectionString, _data.TenantA, everySave: true);
+        await using var factory = new ApiFactory(
+            postgres.ConnectionString,
+            services =>
+            {
+                services.AddSingleton<TimeProvider>(_clock);
+                services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(touch));
+            });
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IRefreshTokenCleanup>().RunAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(10, touch.Touches);
+        Assert.Equal(a.All.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
+        Assert.Equal(b.Kept.Order(), (await TokenIdsAsync(_data.OrgAdminB)).Order());
+        Assert.Equal(platform.Kept.Order(), (await TokenIdsAsync(_data.SuperAdmin)).Order());
+    }
+
+    [Fact]
     public async Task ARunOnADatabaseWithNoTablesYetReturnsWithoutThrowing()
     {
         // The API can start before the migration bundle has run in a new environment.
@@ -149,6 +177,19 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         }
 
         await using var factory = new ApiFactory(empty.ConnectionString);
+        await using var scope = factory.Services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<IRefreshTokenCleanup>().RunAsync(CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("Host=127.0.0.1;Port=1;Database=fleetcheck;Username=fleetcheck;Timeout=2")] // Nothing listening.
+    [InlineData("")] // No connection string: the context is still created (DependencyInjection), queries fail.
+    public async Task ARunWithTheDatabaseUnreachableReturnsWithoutThrowing(string connectionString)
+    {
+        // The job runs at every start; an error escaping it would stop the API, which must stay up and
+        // report the database as down on /health instead.
+        await using var factory = new ApiFactory(connectionString);
         await using var scope = factory.Services.CreateAsyncScope();
 
         await scope.ServiceProvider.GetRequiredService<IRefreshTokenCleanup>().RunAsync(CancellationToken.None);
@@ -187,6 +228,34 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         await WaitForRunsAsync(runs, 2);
         clock.Advance(TimeSpan.FromDays(1));
         await WaitForRunsAsync(runs, 3);
+    }
+
+    [Fact]
+    public async Task TheJobDoesNotRunWhenJobsAreDisabled()
+    {
+        // ApiFactory switches jobs off so the job cannot change other tests' rows. The job's ExecuteAsync
+        // returning is the readiness signal: once it has, no timer exists, so moving the clock cannot run it.
+        var clock = new FakeTimeProvider(_clock.GetUtcNow());
+        var runs = new CountingCleanup();
+        await using var factory = new ApiFactory(
+            postgres.ConnectionString,
+            services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton<IRefreshTokenCleanup>(runs);
+            });
+        var job = factory.Services.GetServices<IHostedService>().OfType<BackgroundService>()
+            .Single(s => s.GetType().Name == "RefreshTokenCleanupJob");
+
+        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
+        while (job.ExecuteTask is not { IsCompleted: true })
+        {
+            Assert.True(TimeProvider.System.GetUtcNow() < deadline, "The disabled job did not return within 30 seconds.");
+            await Task.Delay(50);
+        }
+
+        clock.Advance(TimeSpan.FromDays(2));
+        Assert.Equal(0, runs.Count);
     }
 
     // Polls until the job has run the given number of times, bounded by wall time, not a fixed sleep.
@@ -299,16 +368,19 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
     // Before the first save that deletes the given organisation's refresh tokens, updates one of them on
     // another connection, which changes its row version, as another writer would. Limited to one
     // organisation, because the class's database also holds other tests' organisations and rows.
-    private sealed class TouchARowBeforeTheFirstSave(string connectionString, Guid tenantId) : SaveChangesInterceptor
+    // With everySave, does so before every such save, as a writer that always wins would.
+    private sealed class TouchARowBeforeTheFirstSave(string connectionString, Guid tenantId, bool everySave = false) : SaveChangesInterceptor
     {
-        public bool Touched { get; private set; }
+        public bool Touched => Touches > 0;
+
+        public int Touches { get; private set; }
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             var deleted = eventData.Context!.ChangeTracker.Entries<RefreshToken>().FirstOrDefault(e => e.State == EntityState.Deleted && e.Entity.TenantId == tenantId);
-            if (!Touched && deleted is not null)
+            if ((everySave || !Touched) && deleted is not null)
             {
-                Touched = true;
+                Touches++;
                 await using var connection = new NpgsqlConnection(connectionString);
                 await connection.OpenAsync(cancellationToken);
                 await using var command = new NpgsqlCommand("UPDATE refresh_token SET updated_at = updated_at WHERE id = @id", connection);

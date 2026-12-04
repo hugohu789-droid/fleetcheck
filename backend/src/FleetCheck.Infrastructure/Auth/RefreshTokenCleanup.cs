@@ -22,6 +22,10 @@ internal sealed partial class RefreshTokenCleanup(
 {
     private const int _batchSize = 500;
 
+    // Saves in a row that may lose to another writer before the step gives up (as RefreshTokens does for
+    // revoking); the step's error is then logged and the run goes on. The next run tries again.
+    private const int _raceAttempts = 10;
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         // A database error is logged here and the run goes on with the next step, so one organisation's
@@ -29,6 +33,14 @@ internal sealed partial class RefreshTokenCleanup(
         // keeps running when the database is down or not migrated yet (the API can start before the
         // migration bundle has run in a new environment). Rows left behind are deleted by the next run.
         // Any other exception is a defect and is not caught.
+        if (string.IsNullOrWhiteSpace(db.Database.GetConnectionString()))
+        {
+            // The context is still created with no connection string (DependencyInjection), but every query
+            // would throw; the health check reports the database as down.
+            LogNoConnectionString(logger);
+            return;
+        }
+
         List<Guid> tenantIds;
         try
         {
@@ -36,7 +48,7 @@ internal sealed partial class RefreshTokenCleanup(
             // tokens are then deleted inside its own scope.
             tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
         }
-        catch (DbException exception)
+        catch (Exception exception) when (IsDatabaseError(exception))
         {
             LogListFailed(logger, exception);
             return;
@@ -51,7 +63,7 @@ internal sealed partial class RefreshTokenCleanup(
                     var deleted = await DeleteOrganisationTokensAsync(cancellationToken);
                     LogOrganisationCleaned(logger, tenantId, deleted);
                 }
-                catch (Exception exception) when (exception is DbException or DbUpdateException)
+                catch (Exception exception) when (IsDatabaseError(exception))
                 {
                     LogOrganisationFailed(logger, tenantId, exception);
                     db.ChangeTracker.Clear();
@@ -65,12 +77,18 @@ internal sealed partial class RefreshTokenCleanup(
             var platformDeleted = await DeleteAsync(db.Set<PlatformRefreshToken>(), cancellationToken);
             LogPlatformCleaned(logger, platformDeleted);
         }
-        catch (Exception exception) when (exception is DbException or DbUpdateException)
+        catch (Exception exception) when (IsDatabaseError(exception))
         {
             LogPlatformFailed(logger, exception);
             db.ChangeTracker.Clear();
         }
     }
+
+    // A database error, as opposed to a defect: what the database returned or a failed save, and a connection
+    // failure, which Npgsql's execution strategy wraps in an InvalidOperationException around the
+    // NpgsqlException ("likely due to a transient failure").
+    private static bool IsDatabaseError(Exception exception) =>
+        exception is DbException or DbUpdateException || exception is InvalidOperationException { InnerException: DbException };
 
     public Task<int> DeleteOrganisationTokensAsync(CancellationToken cancellationToken) =>
 
@@ -84,6 +102,7 @@ internal sealed partial class RefreshTokenCleanup(
         // after that. Deleted from exactly 30 days, as a token expires at exactly its expiry.
         var cutoff = time.GetUtcNow() - RefreshTokenBase.KeptAfterEnd;
         var deleted = 0;
+        var racesInARow = 0;
         while (true)
         {
             var batch = await tokens
@@ -101,8 +120,9 @@ internal sealed partial class RefreshTokenCleanup(
             {
                 await db.SaveChangesAsync(cancellationToken);
                 deleted += batch.Count;
+                racesInARow = 0;
             }
-            catch (DbUpdateConcurrencyException)
+            catch (DbUpdateConcurrencyException) when (++racesInARow < _raceAttempts)
             {
                 // Another replica's run, or a refresh, changed or deleted one of these rows since they were
                 // loaded. Nothing in the batch was deleted; the next query loads what is still due.
@@ -121,6 +141,9 @@ internal sealed partial class RefreshTokenCleanup(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Refresh token cleanup: a batch changed while it was being deleted; loading again")]
     private static partial void LogBatchRace(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Refresh token cleanup: no connection string; nothing deleted this run")]
+    private static partial void LogNoConnectionString(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Refresh token cleanup: could not list the organisations; nothing deleted this run")]
     private static partial void LogListFailed(ILogger logger, Exception exception);
