@@ -4,6 +4,18 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login page: a failed refresh treated as refused, a test that did not test its name, a mock comment that overclaimed
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit b3b2a68):
+  - requests held during a refresh that failed on the network were marked as if the session had ended. They went out with the old token, and their 401s could neither refresh nor end the session;
+  - "a 401 while another refresh runs joins it" never produced a 401, so it passed with the join removed;
+  - the mock role permissions were a small subset of SystemRoles, while the comment said they were "enough for the menu".
+- How it was caught: review, reviewer round 4 on PR #41 (three should-fix, no must-fix).
+- Fix: commit 3a346fc in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41):
+  - only a refused refresh stops held requests from refreshing;
+  - the join test now has its 401 arrive during the restore;
+  - the mock copies each role's full list from SystemRoles.
+- Guard added: a test with a refresh that fails on the network, and the rewritten join test. Each was shown to fail with its fix removed.
+
 ## 2026-12-05 Login page: a restore left a token without a user, a sign-out 401 was trusted, no mock badge on the login page
 - What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 58a7fc9):
   - if the session restore got a token but could not load the user, the token stayed: the header showed "Sign in" while requests were still signed;
