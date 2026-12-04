@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Racy test capture, and a push made while a local test had failed
+- What happened: in PR [#35](https://github.com/hugohu789-droid/fleetcheck/pull/35), the forwarded-header tests read the request in a middleware after `await next`. TestServer's `SendAsync` can return once the response is written, before that code runs, so a test could read nothing. `EveryPrivateRangeCountsAsOurProxy("::1")` failed once in a full local run. That run's output was piped through `grep` in a command chained with `&&` to `git push`, so the failure did not stop the push (commit da5d80e).
+- How it was caught: the failed test was in the output, read after the push; three more full runs passed, and the cause was found by reading the capture code.
+- Fix: commit [67e6e01](https://github.com/hugohu789-droid/fleetcheck/commit/67e6e01) (PR #35): the tests capture in `Response.OnStarting`, which runs before the response is sent and after the API's middleware.
+- Guard added: none automatic. The test command's own exit code is now checked before a push, not a piped `grep`. Proposed `CLAUDE.md` line, under How to work on a task: "Push only after the test command itself exits 0; output filtered through a pipe can hide a failure."
+
 ## 2026-12-04 Platform behaviour relied on for security without a citation; trusted ranges untested
 - What happened: in PR [#35](https://github.com/hugohu789-droid/fleetcheck/pull/35), the Nginx and Bicep comments stated how the Container Apps ingress handles `X-Forwarded-For` and `X-Forwarded-Proto` (append the client address on the right; overwrite the scheme), and the client-IP guarantee in Azure rests on that, but no source was cited in the repository. The API's trusted private ranges were tested with a 10.x peer only, so removing any other range, including 100.64.0.0/10 (likely Azure's own), left every test green. The README also said a private address "means Nginx", while the API's peer in Azure is the internal ingress and any app in the environment has one.
 - How it was caught: review, reviewer round 1 on PR #35 (one must-fix, two should-fix).
