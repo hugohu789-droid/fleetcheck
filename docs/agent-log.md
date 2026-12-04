@@ -4,6 +4,19 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Contrast test comments that claimed more than the test checks
+- What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47):
+  - commit 79691a1 added contrast pairs for "a solid status button or badge" with black text in the dark theme. That holds for `NButton`, but `NBadge` hard-codes white in both themes, and white is below 4.5:1 on the dark status colours. So the test passed for a badge it did not describe. The agent checked Naive UI's base colour, but not the badge's own style;
+  - commit 9c4839b said the contrast test covers "every text colour on every background it is drawn on". It left out the raised surface (table headers, row hover, dark popovers) for links and statuses;
+  - `theme.ts` said the soft status backgrounds are drawn by tags and alerts, which Naive UI does not do with these overrides.
+  - Also, no test tied the palette values to the design-system table, so a typo in a token passed.
+- How it was caught: review, reviewer round 2 on PR #47 (two must-fixes, one should-fix).
+- Fix: commit 6047c2c:
+  - the pairs now cover each text colour on page, surface and raised surface, and solid buttons only;
+  - the comments name `NBadge`'s white text as a problem for the I2 badge, and say the soft backgrounds are for `StatusTag` (I2);
+  - a test compares both palettes with the design-system table.
+- Guard added: the tests. A darker light raised surface failed three new pairs, and a one-digit typo in a dark token failed the table test (both on a temporary branch). Proposed for the next rules PR: a line in `docs/frontend.md` (Tests) saying that a comment on what a test covers names the components it was checked against.
+
 ## 2026-12-05 Theme tests that leftovers could pass, and font loading with no test
 - What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47) (commits 9c4839b and 9049a08):
   - the test for the root CSS variables checked light, then dark. Apps mounted by earlier tests in `navigation.spec.ts` were never unmounted and left the light values on `<html>`, so a theme that never switched back to light would still pass. The body-style test worked around the same leaked apps by removing Naive UI's `n-styled` mark;
