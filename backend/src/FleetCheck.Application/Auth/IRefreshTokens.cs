@@ -3,6 +3,29 @@ namespace FleetCheck.Application.Auth;
 /// <summary>A new refresh token: the value goes to the client in the cookie and is never stored or logged.</summary>
 public sealed record IssuedRefreshToken(string Value, DateTimeOffset ExpiresAt);
 
+/// <summary>What <see cref="IRefreshTokens.RotateAsync"/> did. The caller decides what each outcome means.</summary>
+public abstract record RotationResult
+{
+    private RotationResult()
+    {
+    }
+
+    /// <summary>The token was revoked and its successor issued.</summary>
+    public sealed record Rotated(IssuedRefreshToken Token) : RotationResult;
+
+    /// <summary>
+    /// Nothing was rotated, because the stored token was revoked after it was found (another refresh with the
+    /// same token won, or the family was revoked), expired in between, or is gone.
+    /// </summary>
+    public sealed record Lost : RotationResult;
+
+    /// <summary>
+    /// Nothing was rotated or revoked: the family's session ended (FR-A2, 30 days after its sign-in), though
+    /// the token's own expiry has not passed. Only a token the previous version wrote can get here.
+    /// </summary>
+    public sealed record SessionEnded : RotationResult;
+}
+
 /// <summary>
 /// A refresh token found by its hash, with only what refresh needs (SPEC 7.1 rule 2).
 /// </summary>
@@ -19,12 +42,11 @@ public interface IRefreshTokens
     Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Revokes <paramref name="token"/> and issues its successor in the same family. Null when the rotation
-    /// cannot complete: the stored token was revoked after it was found (another refresh with the same token
-    /// won, or the family was revoked), expired in between, or is gone. The caller treats null as reuse.
+    /// Revokes <paramref name="token"/> and issues its successor in the same family, unless the rotation
+    /// cannot complete (<see cref="RotationResult.Lost"/>) or the family's session has ended
+    /// (<see cref="RotationResult.SessionEnded"/>).
     /// </summary>
-    /// <exception cref="AuthenticationFailedException">The family's session has ended (FR-A2, 30 days after its sign-in), though the token's own expiry has not passed: nothing is rotated or revoked.</exception>
-    Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
+    Task<RotationResult> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
 
     /// <summary>
     /// Revokes every token of the family (reuse detection), including a successor issued by a rotation running

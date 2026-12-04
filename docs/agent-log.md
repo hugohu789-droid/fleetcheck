@@ -4,10 +4,16 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 New type inserted between another type's XML doc and its declaration
+- What happened: in PR [#33](https://github.com/hugohu789-droid/fleetcheck/pull/33), `RotationResult` was inserted between `RefreshTokenMatch`'s `<summary>`/`<param>` and the `RefreshTokenMatch` record. `RotationResult` carried two summaries and a param it does not have, and `RefreshTokenMatch` lost its SPEC 7.1 rule 2 note. The compiler did not catch it because documentation files are not generated.
+- How it was caught: review, reviewer round 1 on PR #33 (must-fix).
+- Fix: commit [765954f](https://github.com/hugohu789-droid/fleetcheck/commit/765954f).
+- Guard added: none automatic. Turning on `GenerateDocumentationFile` would make the compiler flag a misplaced or mismatched `<param>` (CS1572), but it also needs docs on every public member or suppressing CS1591; proposed as a separate change for Hugo rather than made here.
+
 ## 2026-12-04 Session lifetime enforced only through the expiry of tokens this version issues
 - What happened: in PR [#31](https://github.com/hugohu789-droid/fleetcheck/pull/31), the 30-day session was enforced only by capping each new token's `expires_at`. Tokens issued before the migration, and tokens the previous version writes during the deploy, keep a plain 7-day expiry. So a family older than 23 days at deploy time could refresh after day 30: both expiry checks passed, and the response was 200 with an already-expired cookie. The Domain remarks and the README said no session outlives 30 days. This was the second round on the same rule: round 1 had found the start-time fallback wrong, and the fix did not ask what else old rows break.
 - How it was caught: review, reviewer round 2 on PR #31 (two must-fix).
-- Fix: rotation checks `RefreshTokenBase.SessionHasEnded` and refuses with 401; Domain cannot build a token after its session end; the migration caps existing expiries at family start plus 30 days.
+- Fix: PR [#31](https://github.com/hugohu789-droid/fleetcheck/pull/31), squash commit [6aaa8ee](https://github.com/hugohu789-droid/fleetcheck/commit/6aaa8ee): rotation checks `RefreshTokenBase.SessionHasEnded` and refuses with 401; Domain cannot build a token after its session end; the migration caps existing expiries at family start plus 30 days.
 - Guard added: `ATokenWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30`, `ATokenWithNoFamilyStartWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30`, `NoTokenCanBeIssuedOnceTheSessionHasEnded`, and the cap assertions in `RefreshTokenFamilyStartMigrationTests`; each fails with its fix removed. Proposed `CLAUDE.md` line, under Data and migrations: "When a rule is enforced through a value stored on new rows, check every row written before the change (and by the previous version during the deploy) against the same rule, and test those rows."
 
 ## 2026-12-04 Session lifetime fallback counted a rotated token from its own issue time
