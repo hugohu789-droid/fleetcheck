@@ -35,6 +35,10 @@ describe('v-permission', () => {
     ).toBe('')
   })
 
+  it('an empty list needs no permission, as in the menu and the route guard', () => {
+    expect(mountWith([], []).display()).toBe('')
+  })
+
   it('follows the permissions when they change (sign-in, sign-out)', async () => {
     const { permissions, display } = mountWith([], 'vehicle:write')
 

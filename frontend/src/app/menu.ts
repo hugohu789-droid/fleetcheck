@@ -6,7 +6,7 @@ import type { Component } from 'vue'
  * them is enough, because one menu row can mean a different screen per role (Telematics devices is
  * providers for the Super Admin, the organisation's devices for the Org Admin). The codes are those the
  * API grants in SystemRoles.cs, so each role sees its column of the SPEC 3.3 table. The router builds its
- * routes from the same entries (menuRoutes), so the guard checks what the menu shows.
+ * routes from the same entries (menuLeaves), so the guard checks what the menu shows.
  */
 export interface MenuEntry {
   /** Menu key and route name. */

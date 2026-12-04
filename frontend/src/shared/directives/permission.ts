@@ -22,7 +22,8 @@ export function createPermissionDirective(
 
   function apply(el: HTMLElement, codes: Codes) {
     const list = typeof codes === 'string' ? [codes] : codes
-    el.style.display = list.some((code) => has(code)) ? '' : 'none'
+    // An empty list needs no permission, as in the menu and the route guard (app/menu.ts, allows).
+    el.style.display = list.length === 0 || list.some((code) => has(code)) ? '' : 'none'
   }
 
   return {
