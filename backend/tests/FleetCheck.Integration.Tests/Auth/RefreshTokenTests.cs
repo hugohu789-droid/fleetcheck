@@ -217,6 +217,31 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task AFamilyStartAheadOfThisClockIsTakenAsNow()
+    {
+        // With more than one replica, the replica that issued the token may have a clock slightly ahead of
+        // this one, so the stored start can be later than now. The successor's start is now instead, rather
+        // than a token that starts after it was issued, which Domain refuses.
+        var now = _clock.GetUtcNow();
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("UPDATE refresh_token SET family_started_at = @ahead WHERE token_hash = @hash", connection);
+            command.Parameters.AddWithValue("ahead", now.AddSeconds(1));
+            command.Parameters.AddWithValue("hash", RefreshCookie.Hash(session.RefreshToken));
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var next = await RefreshCookie.SessionFromAsync(response);
+        var row = (await TokensOfAsync(_data.OrgAdminA)).Single(r => r.Hash == RefreshCookie.Hash(next.RefreshToken));
+        Assert.Equal(now, row.FamilyStartedAt);
+    }
+
+    [Fact]
     public Task ATokenWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30() =>
         UncappedTokenIsRefusedAfterTheSessionEndsAsync(clearFamilyStart: false);
 
@@ -378,7 +403,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
             return await scope.ServiceProvider.GetRequiredService<IRefreshTokens>().RotateAsync(token, CancellationToken.None);
         }));
 
-        Assert.Single(results, r => r is not null);
+        Assert.Single(results, r => r is RotationResult.Rotated);
     }
 
     [Fact]
@@ -405,7 +430,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
-    public async Task ARotationWhoseRowChangesBeforeItSavesReturnsNull()
+    public async Task ARotationWhoseRowChangesBeforeItSavesIsLost()
     {
         // RotateAsync's own catch: another request changes the row (and so its xmin) after RotateAsync loaded
         // it and before it saves. The interceptor makes that happen every time, from a separate connection.
@@ -422,7 +447,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         var next = await refreshTokens.RotateAsync(token, CancellationToken.None);
 
         Assert.True(interceptor.Fired);
-        Assert.Null(next);
+        Assert.IsType<RotationResult.Lost>(next);
         var row = Assert.Single(await TokensOfAsync(_data.OrgAdminA));
         Assert.Null(row.RevokedAt);
     }
@@ -446,7 +471,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
             await using var scope = factory.Services.CreateAsyncScope();
             var refreshTokens = scope.ServiceProvider.GetRequiredService<IRefreshTokens>();
             var token = await refreshTokens.FindAsync(thief.RefreshToken, CancellationToken.None) ?? throw new InvalidOperationException("Token not found.");
-            Assert.NotNull(await refreshTokens.RotateAsync(token, CancellationToken.None));
+            Assert.IsType<RotationResult.Rotated>(await refreshTokens.RotateAsync(token, CancellationToken.None));
         };
 
         using var reuse = await RefreshCookie.RefreshAsync(client, stolen.RefreshToken);
@@ -620,7 +645,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
 
         public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) => inner.FindAsync(value, cancellationToken);
 
-        public Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken) => Task.FromResult<IssuedRefreshToken?>(null);
+        public Task<RotationResult> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken) => Task.FromResult<RotationResult>(new RotationResult.Lost());
 
         public Task RevokeFamilyAsync(RefreshTokenMatch token, CancellationToken cancellationToken) => inner.RevokeFamilyAsync(token, cancellationToken);
 

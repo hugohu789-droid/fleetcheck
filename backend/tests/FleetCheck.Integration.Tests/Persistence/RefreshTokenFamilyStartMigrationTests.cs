@@ -50,7 +50,6 @@ public sealed class RefreshTokenFamilyStartMigrationTests(PostgresFixture postgr
         await InsertTokenAsync("platform_refresh_token", tenant: null, platformUser, platformFamily, createdOnDay: 4);
         await InsertTokenAsync("platform_refresh_token", tenant: null, platformUser, platformFamily, createdOnDay: 2);
 
-
         // A family from day 0 rotated on day 28: that version gave the token 7 days, to day 35.
         await InsertTokenAsync("platform_refresh_token", tenant: null, platformUser, oldFamily, createdOnDay: 0);
         await InsertTokenAsync("platform_refresh_token", tenant: null, platformUser, oldFamily, createdOnDay: 28);

@@ -14,7 +14,7 @@ public sealed class RefreshSession(
     TimeProvider time)
 {
     /// <param name="refreshToken">The value from the refresh cookie; null when there is no cookie.</param>
-    /// <exception cref="AuthenticationFailedException">The token is missing, unknown, revoked or expired, belongs to someone other than a signed-in caller, or its account is disabled.</exception>
+    /// <exception cref="AuthenticationFailedException">The token is missing, unknown, revoked or expired, belongs to someone other than a signed-in caller, its account is disabled, or its session has ended (FR-A2, 30 days after the sign-in).</exception>
     public async Task<AuthSession> ExecuteAsync(string? refreshToken, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(refreshToken))
@@ -56,13 +56,24 @@ public sealed class RefreshSession(
             throw Refused();
         }
 
-        // Null when the rotation could not complete (IRefreshTokens.RotateAsync): usually another refresh with
-        // the same token won the race, so one of the two was a copy; the family is ended either way.
-        var next = await refreshTokens.RotateAsync(token, cancellationToken);
-        if (next is null)
+        IssuedRefreshToken next;
+        switch (await refreshTokens.RotateAsync(token, cancellationToken))
         {
-            await refreshTokens.RevokeFamilyAsync(token, cancellationToken);
-            throw Refused();
+            case RotationResult.Rotated rotated:
+                next = rotated.Token;
+                break;
+
+            // The family's session has ended (FR-A2, 30 days after its sign-in). A token this version issues
+            // already expires by then, so only a token the previous version wrote gets here. Refused like an
+            // expired token: nothing is revoked, because nothing was copied.
+            case RotationResult.SessionEnded:
+                throw Refused();
+
+            // The rotation could not complete: usually another refresh with the same token won the race, so
+            // one of the two was a copy; the family is ended either way.
+            default:
+                await refreshTokens.RevokeFamilyAsync(token, cancellationToken);
+                throw Refused();
         }
 
         // Permissions are read again, so role changes since sign-in reach the new access token.

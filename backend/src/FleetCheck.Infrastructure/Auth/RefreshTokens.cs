@@ -41,17 +41,17 @@ internal sealed partial class RefreshTokens(
     public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) =>
         signInLookup.FindRefreshTokenByHashAsync(Hash(value), cancellationToken);
 
-    public async Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken)
+    public async Task<RotationResult> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken)
     {
         using var _ = Scope(token.TenantId);
         RefreshTokenBase? stored = token.TenantId is null
             ? await db.Set<PlatformRefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken)
             : await db.Set<RefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken);
         var now = time.GetUtcNow();
-        // Null if the row is gone, was revoked after RefreshSession found it, or expired in between.
+        // The row is gone, was revoked after RefreshSession found it, or expired in between.
         if (stored is null || !stored.IsUsableAt(now))
         {
-            return null;
+            return new RotationResult.Lost();
         }
 
         // The successor keeps the family's start, so the session still ends 30 days after its sign-in. Not
@@ -61,11 +61,10 @@ internal sealed partial class RefreshTokens(
         familyStart = familyStart < now ? familyStart : now;
 
         // A token the previous version wrote has a plain 7-day expiry, which can pass the session end, so
-        // its own expiry does not stop it. The session has ended: refused like an expired token, with nothing
-        // rotated or revoked (not null, which the caller would treat as reuse).
+        // its own expiry does not stop it. Nothing is rotated or revoked; RefreshSession refuses it.
         if (RefreshTokenBase.SessionHasEnded(familyStart, now))
         {
-            throw new AuthenticationFailedException(AuthenticationFailedException.SessionInvalid);
+            return new RotationResult.SessionEnded();
         }
 
         stored.Revoke(now);
@@ -76,10 +75,10 @@ internal sealed partial class RefreshTokens(
         // before either saves. refresh_token and platform_refresh_token have the xmin row version
         // (FleetCheckDbContext, every entity), so the UPDATE that revokes the token matches only the xmin
         // that was loaded: the first save changes xmin, and the second matches no row and throws
-        // DbUpdateConcurrencyException. That request gets null, and RefreshSession treats it as reuse and
+        // DbUpdateConcurrencyException. That request gets Lost, and RefreshSession treats it as reuse and
         // revokes the family. Tested: WhenTwoRefreshesLoadTheTokenBeforeEitherSavesTheSecondSaveFails (the xmin
-        // check itself), ARotationWhoseRowChangesBeforeItSavesReturnsNull (this catch, through RotateAsync)
-        // and ARefreshThatLosesTheRotationRaceIsRefusedAndEndsTheFamily (RefreshSession's answer to null).
+        // check itself), ARotationWhoseRowChangesBeforeItSavesIsLost (this catch, through RotateAsync)
+        // and ARefreshThatLosesTheRotationRaceIsRefusedAndEndsTheFamily (RefreshSession's answer to Lost).
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -88,10 +87,10 @@ internal sealed partial class RefreshTokens(
         {
             LogRotationRace(logger, token.TokenId);
             db.ChangeTracker.Clear();
-            return null;
+            return new RotationResult.Lost();
         }
 
-        return new IssuedRefreshToken(value, next.ExpiresAt);
+        return new RotationResult.Rotated(new IssuedRefreshToken(value, next.ExpiresAt));
     }
 
     /// <summary>
