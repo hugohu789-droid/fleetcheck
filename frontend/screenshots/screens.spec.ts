@@ -42,3 +42,46 @@ for (const colorScheme of schemes) {
     })
   }
 }
+
+// main.ts loads the bundled fonts and theme.css; Vitest mounts App.vue without main.ts, so this checks them.
+test('bundled fonts and the shared type rules load', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.locator('[data-test="demo-sign-in"]')).toHaveCount(5)
+  const result = await page.evaluate(async () => {
+    await document.fonts.load('14px "Inter Variable"')
+    await document.fonts.load('14px "JetBrains Mono"')
+    const loaded = (family: string) =>
+      [...document.fonts].some(
+        (f) => f.family.replace(/"/g, '') === family && f.status === 'loaded',
+      )
+    const probe = (tag: string, className = '') => {
+      const el = document.createElement(tag)
+      el.className = className
+      el.textContent = '0123'
+      document.body.append(el)
+      const style = getComputedStyle(el)
+      const out = {
+        size: style.fontSize,
+        weight: style.fontWeight,
+        numeric: style.fontVariantNumeric,
+      }
+      el.remove()
+      return out
+    }
+    return {
+      // fonts.check() is also true when no such face exists, so look for a loaded face by family.
+      inter: loaded('Inter Variable'),
+      mono: loaded('JetBrains Mono'),
+      bodyFont: getComputedStyle(document.body).fontFamily,
+      num: probe('span', 'num'),
+      caption: probe('span', 'caption'),
+      h1: probe('h1'),
+    }
+  })
+  expect(result.inter).toBe(true)
+  expect(result.mono).toBe(true)
+  expect(result.bodyFont).toMatch(/^"Inter Variable"/)
+  expect(result.num.numeric).toBe('tabular-nums')
+  expect(result.caption).toMatchObject({ size: '12px', weight: '400' })
+  expect(result.h1).toMatchObject({ size: '20px', weight: '600' })
+})

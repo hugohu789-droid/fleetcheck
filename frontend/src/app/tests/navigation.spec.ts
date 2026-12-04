@@ -22,10 +22,15 @@ const server = setupServer(...handlers)
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => resetMockSession())
+// Each test's app is unmounted, and what it set on <html> and <body> cleared, so no test sees another's.
+const mounted: { unmount(): void }[] = []
 afterEach(() => {
+  mounted.splice(0).forEach((wrapper) => wrapper.unmount())
   server.resetHandlers()
   uninstallAuth()
   document.body.innerHTML = ''
+  document.documentElement.removeAttribute('style')
+  document.body.removeAttribute('style')
 })
 afterAll(() => server.close())
 
@@ -40,6 +45,7 @@ async function openApp(path: string) {
     global: { plugins: [pinia, router, createAppI18n(), appDirectives(pinia)] },
     attachTo: document.body,
   })
+  mounted.push(wrapper)
   return { wrapper, router, pinia, auth: useAuthStore(pinia) }
 }
 
@@ -126,11 +132,15 @@ describe('theme on the document root', () => {
     expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.dark.error.bg)
     expect(root.getPropertyValue('--fc-page')).toBe(palettes.dark.page)
     expect(root.colorScheme).toBe('dark')
+
+    // And back: the light values are written again, not left over from an earlier app.
+    theme.setDark(false)
+    await nextTick()
+    expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.light.error.bg)
+    expect(root.colorScheme).toBe('light')
   })
 
   it('passes the palette and fonts to Naive UI, whose global style paints the body', async () => {
-    // NGlobalStyle styles <body> only if no earlier app in this file already marked it as styled.
-    document.body.removeAttribute('n-styled')
     const { pinia } = await openApp('/login')
     const theme = useThemeStore(pinia)
     const body = document.body.style
@@ -147,5 +157,8 @@ describe('theme on the document root', () => {
     theme.setDark(true)
     await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.dark.page)))
     expect(body.color).toBe(rgb(palettes.dark.text))
+
+    theme.setDark(false)
+    await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.light.page)))
   })
 })

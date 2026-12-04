@@ -8,6 +8,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Captions, metadata and source badges: 12 px / 400. */
+.caption {
+  font-size: 12px;
+  font-weight: 400;
+}
+
 /* Page title: 20 px / 600. Body text is 14 px through the Naive UI theme. */
 h1 {
   font-size: 20px;

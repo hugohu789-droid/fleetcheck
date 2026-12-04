@@ -36,8 +36,8 @@ export interface StatusColour {
 }
 
 /**
- * The colour tokens of one theme (docs/design-system.md, section 2.2). The only place in the app
- * that holds colour values (docs/frontend.md, Statuses and colours).
+ * The colour tokens of one theme (docs/design-system.md, section 2.2). The only place in the
+ * application code that holds colour values (docs/frontend.md, Statuses and colours).
  */
 export interface Palette {
   primary: string

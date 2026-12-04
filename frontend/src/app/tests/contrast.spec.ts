@@ -38,6 +38,10 @@ function pairs(p: Palette): [string, string, string][] {
   ]
 }
 
+// Text on a solid status button or badge (a solid red needs_review badge, section 2.3): Naive UI draws
+// it in its base colour, white in the light theme and black in the dark theme (naive-ui common baseColor).
+const solidText = { light: '#FFFFFF', dark: '#000000' } as const
+
 describe('theme contrast (WCAG AA, 4.5:1 for normal text)', () => {
   it('computes known ratios correctly', () => {
     expect(contrast('#FFFFFF', '#000000')).toBeCloseTo(21, 5)
@@ -47,7 +51,15 @@ describe('theme contrast (WCAG AA, 4.5:1 for normal text)', () => {
   })
 
   for (const [name, palette] of Object.entries(palettes)) {
-    it.each(pairs(palette))(`${name}: %s is at least 4.5:1`, (_, fg, bg) => {
+    const solid = (['success', 'warning', 'error', 'info'] as const).map(
+      (st) =>
+        [
+          `text on a solid ${st} badge`,
+          solidText[name as keyof typeof solidText],
+          palette[st].fg,
+        ] as [string, string, string],
+    )
+    it.each([...pairs(palette), ...solid])(`${name}: %s is at least 4.5:1`, (_, fg, bg) => {
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
     })
   }
