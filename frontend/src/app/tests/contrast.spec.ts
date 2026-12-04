@@ -16,31 +16,39 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-// Every text colour on every background it is drawn on (docs/design-system.md, section 2.2).
-function pairs(p: Palette): [string, string, string][] {
-  const statuses = (['success', 'warning', 'error', 'info'] as const).flatMap((s) => [
-    [`${s} on its soft background`, p[s].fg, p[s].bg] as [string, string, string],
-    [`${s} on surface`, p[s].fg, p.surface] as [string, string, string],
-  ])
+const statusKeys = ['success', 'warning', 'error', 'info'] as const
+type Pair = [string, string, string]
+
+// Each text colour the palette sets, on each background colour the palette sets for it: page,
+// surface and raised surface (table headers, row hover, and the dark theme's popovers).
+function pairs(p: Palette): Pair[] {
+  const backgrounds: [string, string][] = [
+    ['page', p.page],
+    ['surface', p.surface],
+    ['raised surface', p.surfaceRaised],
+  ]
+  const texts: [string, string][] = [
+    ['text', p.text],
+    ['secondary text', p.textSecondary],
+    ['link (primary)', p.primary],
+    ...statusKeys.map((s): [string, string] => [`${s} text`, p[s].fg]),
+  ]
   return [
-    ['text on page', p.text, p.page],
-    ['text on surface', p.text, p.surface],
-    ['text on raised surface', p.text, p.surfaceRaised],
-    ['secondary text on page', p.textSecondary, p.page],
-    ['secondary text on surface', p.textSecondary, p.surface],
-    ['secondary text on raised surface', p.textSecondary, p.surfaceRaised],
-    ['link (primary) on page', p.primary, p.page],
-    ['link (primary) on surface', p.primary, p.surface],
+    ...texts.flatMap(([t, fg]) => backgrounds.map(([b, bg]): Pair => [`${t} on ${b}`, fg, bg])),
     ['primary button text', p.onPrimary, p.primary],
     ['primary button text, hover', p.onPrimary, p.primaryHover],
     ['primary button text, pressed', p.onPrimary, p.primaryPressed],
-    ...statuses,
+    // The design system's soft status pairs (section 2.2), exposed as --fc-*-bg for StatusTag (I2).
+    // Naive UI's own tags and alerts do not use them: they derive a translucent background from fg.
+    ...statusKeys.map((s): Pair => [`${s} text on its soft background`, p[s].fg, p[s].bg]),
   ]
 }
 
-// Text on a solid status button or badge (a solid red needs_review badge, section 2.3): Naive UI draws
-// it in its base colour, white in the light theme and black in the dark theme (naive-ui common baseColor).
-const solidText = { light: '#FFFFFF', dark: '#000000' } as const
+// Text on a solid status button (NButton type="error" and so on) is Naive UI's baseColor: #FFF in
+// its light theme, #000 in its dark theme (naive-ui _styles/common, button/styles textColorError).
+// NBadge is different: it hard-codes #FFF in both themes, which is below 4.5:1 on the dark status
+// colours, so a solid badge in the dark theme (needs_review, section 2.3, I2) needs its own text colour.
+const solidButtonText = { light: '#FFFFFF', dark: '#000000' } as const
 
 describe('theme contrast (WCAG AA, 4.5:1 for normal text)', () => {
   it('computes known ratios correctly', () => {
@@ -51,14 +59,11 @@ describe('theme contrast (WCAG AA, 4.5:1 for normal text)', () => {
   })
 
   for (const [name, palette] of Object.entries(palettes)) {
-    const solid = (['success', 'warning', 'error', 'info'] as const).map(
-      (st) =>
-        [
-          `text on a solid ${st} badge`,
-          solidText[name as keyof typeof solidText],
-          palette[st].fg,
-        ] as [string, string, string],
-    )
+    const solid = statusKeys.map((st): Pair => [
+      `text on a solid ${st} button`,
+      solidButtonText[name as keyof typeof solidButtonText],
+      palette[st].fg,
+    ])
     it.each([...pairs(palette), ...solid])(`${name}: %s is at least 4.5:1`, (_, fg, bg) => {
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
     })

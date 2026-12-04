@@ -54,6 +54,44 @@ describe('theme store (NFR-2)', () => {
 })
 
 describe('theme tokens (docs/design-system.md, sections 2 and 3)', () => {
+  it('holds exactly the colours of the design-system table (section 2.2)', () => {
+    // Copied from docs/design-system.md by hand: a typo in theme.ts fails here, not only in review.
+    expect(palettes).toEqual({
+      light: {
+        primary: '#0F766E',
+        primaryHover: '#115E59',
+        primaryPressed: '#134E4A',
+        onPrimary: '#FFFFFF',
+        page: '#F8FAFC',
+        surface: '#FFFFFF',
+        surfaceRaised: '#F1F5F9',
+        border: '#E2E8F0',
+        text: '#0F172A',
+        textSecondary: '#475569',
+        success: { fg: '#15803D', bg: '#DCFCE7' },
+        warning: { fg: '#B45309', bg: '#FEF3C7' },
+        error: { fg: '#B91C1C', bg: '#FEE2E2' },
+        info: { fg: '#0369A1', bg: '#E0F2FE' },
+      },
+      dark: {
+        primary: '#2DD4BF',
+        primaryHover: '#5EEAD4',
+        primaryPressed: '#14B8A6',
+        onPrimary: '#0B1120',
+        page: '#0B1120',
+        surface: '#111827',
+        surfaceRaised: '#1E293B',
+        border: '#1F2937',
+        text: '#F8FAFC',
+        textSecondary: '#94A3B8',
+        success: { fg: '#4ADE80', bg: '#14532D' },
+        warning: { fg: '#FBBF24', bg: '#78350F' },
+        error: { fg: '#F87171', bg: '#450A0A' },
+        info: { fg: '#38BDF8', bg: '#082F49' },
+      },
+    })
+  })
+
   it('lays each palette over Naive UI: primary, surfaces, text, statuses and fonts', () => {
     for (const [name, p] of Object.entries(palettes)) {
       const { common, Button, Typography, Card } = themeOverrides(p, name === 'dark')

@@ -29,7 +29,11 @@ export const useThemeStore = defineStore(
   { persist: { pick: ['preference'] } },
 )
 
-/** A status colour: text and icons in `fg`, on the soft `bg` of a tag or alert. */
+/**
+ * A status colour. `fg` is for status text, icons and solid buttons (Naive UI's status colours);
+ * `bg` is the soft background the design system pairs with it, exposed as `--fc-<status>-bg` for
+ * StatusTag (I2). Naive UI's own tags and alerts derive a translucent background from `fg` instead.
+ */
 export interface StatusColour {
   fg: string
   bg: string
