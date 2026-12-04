@@ -4,12 +4,14 @@ import { setupServer } from 'msw/node'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import App from '@/App.vue'
 import { setupAuth } from '@/app/auth'
 import { appDirectives } from '@/app/directives'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
+import { palettes, useThemeStore } from '@/app/theme'
 import { mockDemoAccounts, resetMockSession } from '@/mocks/auth'
 import { handlers } from '@/mocks/handlers'
 import { useAuthStore } from '@/modules/auth'
@@ -38,7 +40,7 @@ async function openApp(path: string) {
     global: { plugins: [pinia, router, createAppI18n(), appDirectives(pinia)] },
     attachTo: document.body,
   })
-  return { wrapper, router, auth: useAuthStore(pinia) }
+  return { wrapper, router, pinia, auth: useAuthStore(pinia) }
 }
 
 async function signInAs(wrapper: Awaited<ReturnType<typeof openApp>>['wrapper'], role: string) {
@@ -104,5 +106,25 @@ describe('navigation', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     await flushPromises()
     expect(wrapper.find('[data-test="starting"]').exists()).toBe(false)
+  })
+})
+
+describe('theme on the document root', () => {
+  it('sets the palette as CSS custom properties and switches them with the theme', async () => {
+    const { pinia } = await openApp('/login')
+    const root = document.documentElement.style
+    const theme = useThemeStore(pinia)
+
+    theme.setDark(false)
+    await nextTick()
+    expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.light.error.bg)
+    expect(root.getPropertyValue('--fc-page')).toBe(palettes.light.page)
+    expect(root.colorScheme).toBe('light')
+
+    theme.setDark(true)
+    await nextTick()
+    expect(root.getPropertyValue('--fc-error-bg')).toBe(palettes.dark.error.bg)
+    expect(root.getPropertyValue('--fc-page')).toBe(palettes.dark.page)
+    expect(root.colorScheme).toBe('dark')
   })
 })

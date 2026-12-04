@@ -1,0 +1,16 @@
+/*
+ * Type rules shared by every page (docs/design-system.md, section 3). Colours are not set here:
+ * they come from src/app/theme.ts, through Naive UI and the --fc-* custom properties.
+ */
+
+/* Plates, VINs, odometer readings, engine hours, dates, amounts and timestamps: digits line up. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Page title: 20 px / 600. Body text is 14 px through the Naive UI theme. */
+h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}

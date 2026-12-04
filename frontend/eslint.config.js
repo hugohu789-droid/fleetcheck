@@ -54,7 +54,14 @@ const storageMessage =
 export default defineConfigWithVueTs(
   { name: 'app/files-to-lint', files: ['**/*.{ts,mts,vue}'] },
   // schema.d.ts is generated from backend/openapi.json (npm run api:types).
-  globalIgnores(['**/dist/**', '**/coverage/**', 'src/shared/api/schema.d.ts']),
+  globalIgnores([
+    '**/dist/**',
+    '**/coverage/**',
+    'src/shared/api/schema.d.ts',
+    // Playwright output (npm run screenshots).
+    'test-results/**',
+    'playwright-report/**',
+  ]),
   pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,
   // Labels, alt text, valid ARIA, keyboard handlers. Checks native elements only, not inside
