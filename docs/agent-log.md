@@ -4,6 +4,11 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Branch deleted without checking that its PR was merged
+- What happened: after being told #29 was merged, the agent ran the after-merge steps (`CLAUDE.md`, Merging) without checking the PR's state. It deleted `i1/refresh-token` locally and on GitHub. PR [#29](https://github.com/hugohu789-droid/fleetcheck/pull/29) was in fact closed and not merged (`mergedAt` null). GitHub records the close and the branch deletion one second apart, so the deletion may itself have closed the PR. Nothing reached `main`.
+- How it was caught: by the agent, right after. `main` had no #29 commit after the pull, and `gh pr view 29` showed `CLOSED` with no merge commit.
+- Fix: the branch was pushed again from its last commit (`bae623a`), and #29 was reopened with the same head.
+- Guard added: none yet. Proposed `CLAUDE.md` line, under Merging, "After merging": "Before deleting the branch, check that `gh pr view <n> --json state` says `MERGED` and that `main` contains the merge commit."
 ## 2026-12-04 Reuse detection could lose a race with a rotation; logout's hash condition untested
 - What happened: in PR [#29](https://github.com/hugohu789-droid/fleetcheck/pull/29) (commit [b1778a4](https://github.com/hugohu789-droid/fleetcheck/commit/b1778a4)), `RevokeFamilyAsync` and `RevokeAllAsync` loaded the unrevoked tokens with their `xmin` and saved once. A rotation committing between that load and save made the save throw `DbUpdateConcurrencyException`, which nothing caught: the request got a 500, the family was not revoked, and the rotation's successor stayed valid. A thief refreshing the stolen family in a loop could make reuse detection fail. The agent had guarded `RotateAsync` against the same race but not the revocations. Separately, every logout test gave the user one token, so removing the hash condition from logout's query passed all tests, and the disabled-account tests read only the disabled user's rows, so dropping the user condition from revoke-all passed too. Two null-forgiving operators had no comment (`docs/backend.md`, Nullability).
 - How it was caught: review, reviewer round 2 on PR #29 (three must-fix, two should-fix).
