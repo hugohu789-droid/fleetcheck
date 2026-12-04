@@ -54,8 +54,22 @@ internal sealed partial class RefreshTokens(
             return null;
         }
 
+        // The successor keeps the family's start, so the session still ends 30 days after its sign-in. Not
+        // later than now: with more than one replica, a clock a few milliseconds behind the one that issued
+        // the token must not make the start look like it is in the future.
+        var familyStart = stored.FamilyStartedAt ?? await FamilyStartFromSiblingsAsync(token, cancellationToken);
+        familyStart = familyStart < now ? familyStart : now;
+
+        // A token the previous version wrote has a plain 7-day expiry, which can pass the session end, so
+        // its own expiry does not stop it. The session has ended: refused like an expired token, with nothing
+        // rotated or revoked (not null, which the caller would treat as reuse).
+        if (RefreshTokenBase.SessionHasEnded(familyStart, now))
+        {
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionInvalid);
+        }
+
         stored.Revoke(now);
-        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now);
+        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now, familyStart);
         db.Add(next);
 
         // Two refreshes with the same token can both pass the RevokedAt check above if both load the row
@@ -78,6 +92,29 @@ internal sealed partial class RefreshTokens(
         }
 
         return new IssuedRefreshToken(value, next.ExpiresAt);
+    }
+
+    /// <summary>
+    /// The family's start for a token stored without one: written by the previous version while the deploy
+    /// that added family_started_at was running (the column is nullable for that; docs/database.md, expand
+    /// first). That token may itself be a rotation, so its own issue time is not the family's sign-in. The
+    /// family's earliest stored start is (the migration filled it for every token before the deploy), or
+    /// failing that the family's first token's creation time, the same rule as the migration.
+    /// </summary>
+    private async Task<DateTimeOffset> FamilyStartFromSiblingsAsync(RefreshTokenMatch token, CancellationToken cancellationToken)
+    {
+        if (token.TenantId is null)
+        {
+            var family = db.Set<PlatformRefreshToken>().Where(t => t.FamilyId == token.FamilyId);
+            return await family.MinAsync(t => t.FamilyStartedAt, cancellationToken)
+                ?? await family.MinAsync(t => EF.Property<DateTimeOffset>(t, AuditColumns.CreatedAt), cancellationToken);
+        }
+        else
+        {
+            var family = db.Set<RefreshToken>().Where(t => t.FamilyId == token.FamilyId);
+            return await family.MinAsync(t => t.FamilyStartedAt, cancellationToken)
+                ?? await family.MinAsync(t => EF.Property<DateTimeOffset>(t, AuditColumns.CreatedAt), cancellationToken);
+        }
     }
 
     public async Task RevokeFamilyAsync(RefreshTokenMatch token, CancellationToken cancellationToken)
@@ -130,7 +167,9 @@ internal sealed partial class RefreshTokens(
     private async Task<IssuedRefreshToken> AddAsync(Guid userId, Guid? tenantId, Guid familyId, CancellationToken cancellationToken)
     {
         using var _ = Scope(tenantId);
-        var (token, value) = New(userId, tenantId, familyId, time.GetUtcNow());
+        // A sign-in starts the family now.
+        var now = time.GetUtcNow();
+        var (token, value) = New(userId, tenantId, familyId, now, familyStartedAt: now);
         db.Add(token);
         await db.SaveChangesAsync(cancellationToken);
         return new IssuedRefreshToken(value, token.ExpiresAt);
@@ -180,12 +219,12 @@ internal sealed partial class RefreshTokens(
         }
     }
 
-    private static (RefreshTokenBase Token, string Value) New(Guid userId, Guid? tenantId, Guid familyId, DateTimeOffset now)
+    private static (RefreshTokenBase Token, string Value) New(Guid userId, Guid? tenantId, Guid familyId, DateTimeOffset now, DateTimeOffset familyStartedAt)
     {
         var value = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(_tokenBytes));
         RefreshTokenBase token = tenantId is null
-            ? new PlatformRefreshToken(userId, familyId, Hash(value), now)
-            : new RefreshToken(userId, familyId, Hash(value), now);
+            ? new PlatformRefreshToken(userId, familyId, Hash(value), now, familyStartedAt)
+            : new RefreshToken(userId, familyId, Hash(value), now, familyStartedAt);
         return (token, value);
     }
 

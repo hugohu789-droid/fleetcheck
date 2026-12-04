@@ -19,6 +19,8 @@ namespace FleetCheck.Integration.Tests.Auth;
 /// FR-A2 and FR-A3, SPEC 6.3: sign-in also sets a 7-day refresh token in an HttpOnly, Secure,
 /// SameSite=Strict cookie for /api/auth; refresh rotates it; a rotated token used again revokes its whole
 /// family; logout revokes it; a disabled account cannot refresh. Only a hash of each token is stored.
+/// Absolute session lifetime (SPEC FR-A2): a family ends 30 days after its first sign-in, however often it
+/// is refreshed; a refresh after that returns 401.
 /// </summary>
 public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime, IDisposable
 {
@@ -149,6 +151,78 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
+
+    [Fact]
+    public Task ASessionKeptAliveByRefreshingEndsThirtyDaysAfterSignIn() =>
+        SessionEndsThirtyDaysAfterSignInAsync(_data.OrgAdminA);
+
+    [Fact]
+    public Task TheSuperAdminsSessionAlsoEndsThirtyDaysAfterSignIn() =>
+        SessionEndsThirtyDaysAfterSignInAsync(_data.SuperAdmin);
+
+    [Fact]
+    public async Task OneMicrosecondBeforeTheSessionEndsRefreshStillWorksAndTheNewTokenExpiresWithTheSession()
+    {
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshAliveUntilDay24Async(_data.OrgAdminA);
+
+        _clock.SetUtcNow(signedInAt.AddDays(30) - TimeSpan.FromMicroseconds(1));
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(signedInAt.AddDays(30), RefreshCookie.From(response)?.Expires);
+    }
+
+    [Fact]
+    public async Task ARotatedTokenStoredWithoutAFamilyStartStillCountsFromTheSignIn()
+    {
+        // The previous version rotated the token during the deploy that added family_started_at, so the token
+        // has none, though its family's sign-in token does (the migration filled it). Its own issue time (day 6)
+        // is not the family's start; the sign-in (day 0) is.
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        _clock.SetUtcNow(signedInAt.AddDays(6));
+        using var rotated = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        var day6 = await RefreshCookie.SessionFromAsync(rotated);
+        await ClearFamilyStartAsync("token_hash = @hash", RefreshCookie.Hash(day6.RefreshToken));
+
+        _clock.SetUtcNow(signedInAt.AddDays(12));
+        using var response = await RefreshCookie.RefreshAsync(_client, day6.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var next = await RefreshCookie.SessionFromAsync(response);
+        var row = (await TokensOfAsync(_data.OrgAdminA)).Single(r => r.Hash == RefreshCookie.Hash(next.RefreshToken));
+        Assert.Equal(signedInAt, row.FamilyStartedAt);
+    }
+
+    [Fact]
+    public async Task AFamilyWithNoStoredStartCountsFromItsFirstTokensCreation()
+    {
+        // Every token of the family lacks a start (the whole family began during that deploy): the first
+        // token's creation time is the sign-in, the same rule the migration used.
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshCookie.SignInAsync(_client, _data.SuperAdmin);
+        _clock.SetUtcNow(signedInAt.AddDays(6));
+        using var rotated = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+        var day6 = await RefreshCookie.SessionFromAsync(rotated);
+        await ClearFamilyStartAsync("platform_user_id = @user", _data.SuperAdmin.Id, table: "platform_refresh_token");
+
+        _clock.SetUtcNow(signedInAt.AddDays(12));
+        using var response = await RefreshCookie.RefreshAsync(_client, day6.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var next = await RefreshCookie.SessionFromAsync(response);
+        var row = (await TokensOfAsync(_data.SuperAdmin)).Single(r => r.Hash == RefreshCookie.Hash(next.RefreshToken));
+        Assert.Equal(signedInAt, row.FamilyStartedAt);
+    }
+
+    [Fact]
+    public Task ATokenWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30() =>
+        UncappedTokenIsRefusedAfterTheSessionEndsAsync(clearFamilyStart: false);
+
+    [Fact]
+    public Task ATokenWithNoFamilyStartWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30() =>
+        UncappedTokenIsRefusedAfterTheSessionEndsAsync(clearFamilyStart: true);
 
     [Theory]
     [InlineData(null)]
@@ -421,6 +495,88 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal(HttpStatusCode.OK, afterPhone.StatusCode);
     }
 
+    // Signs in on day 0 and refreshes on days 6, 12, 18 and 24, each before the 7-day token expires. Every
+    // token carries the sign-in time as its family start. Returns the session from day 24.
+    private async Task<Session> RefreshAliveUntilDay24Async(TestAccount account)
+    {
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshCookie.SignInAsync(_client, account);
+        foreach (var day in new[] { 6, 12, 18, 24 })
+        {
+            _clock.SetUtcNow(signedInAt.AddDays(day));
+            using var refreshed = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+            Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            session = await RefreshCookie.SessionFromAsync(refreshed);
+        }
+
+        Assert.All(await TokensOfAsync(account), r => Assert.Equal(signedInAt, r.FamilyStartedAt));
+        return session;
+    }
+
+    private async Task SessionEndsThirtyDaysAfterSignInAsync(TestAccount account)
+    {
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshAliveUntilDay24Async(account);
+
+        // The day-24 token would last until day 31, but the session ends on day 30: its expiry and its
+        // cookie say so.
+        var day24 = (await TokensOfAsync(account)).Single(r => r.Hash == RefreshCookie.Hash(session.RefreshToken));
+        Assert.Equal(signedInAt.AddDays(30), day24.ExpiresAt);
+
+        _clock.SetUtcNow(signedInAt.AddDays(30));
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        await AssertRefusedAsync(response);
+
+        // Refused as ended, not rotated and not treated as reuse: no new token, and the last one is not revoked.
+        var rows = await TokensOfAsync(account);
+        Assert.Equal(5, rows.Count);
+        Assert.Null(rows.Single(r => r.Hash == RefreshCookie.Hash(session.RefreshToken)).RevokedAt);
+    }
+
+    // A token written by the previous version (before the migration, or during the deploy) has a plain
+    // 7-day expiry, not capped at the session end: the day-24 token here is given day 31, as that version
+    // would have. On day 30 and a half its own expiry has not passed, but the session has: 401, no
+    // rotation, nothing revoked.
+    private async Task UncappedTokenIsRefusedAfterTheSessionEndsAsync(bool clearFamilyStart)
+    {
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshAliveUntilDay24Async(_data.OrgAdminA);
+        var hash = RefreshCookie.Hash(session.RefreshToken);
+        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("UPDATE refresh_token SET expires_at = @expires WHERE token_hash = @hash", connection);
+            command.Parameters.AddWithValue("expires", signedInAt.AddDays(31));
+            command.Parameters.AddWithValue("hash", hash);
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        if (clearFamilyStart)
+        {
+            await ClearFamilyStartAsync("app_user_id = @user", _data.OrgAdminA.Id);
+        }
+
+        _clock.SetUtcNow(signedInAt.AddDays(30.5));
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        await AssertRefusedAsync(response);
+        var rows = await TokensOfAsync(_data.OrgAdminA);
+        Assert.Equal(5, rows.Count);
+        Assert.Null(rows.Single(r => r.Hash == hash).RevokedAt);
+    }
+
+    // Sets family_started_at to NULL on the matching rows, as the previous version would have left them.
+    private async Task ClearFamilyStartAsync(string where, object value, string table = "refresh_token")
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        var parameter = where.Contains("@hash", StringComparison.Ordinal) ? "hash" : "user";
+        await using var command = new NpgsqlCommand($"UPDATE {table} SET family_started_at = NULL WHERE {where}", connection);
+        command.Parameters.AddWithValue(parameter, value);
+        Assert.True(await command.ExecuteNonQueryAsync() > 0);
+    }
+
     private static async Task AssertRefusedAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -437,7 +593,7 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         await using var connection = new NpgsqlConnection(postgres.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            $"SELECT token_hash, family_id, revoked_at, {tenant} FROM {table} WHERE {column} = @user", connection);
+            $"SELECT token_hash, family_id, revoked_at, {tenant}, family_started_at, expires_at FROM {table} WHERE {column} = @user", connection);
         command.Parameters.AddWithValue("user", account.Id);
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<TokenRow>();
@@ -447,13 +603,15 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
                 reader.GetString(0),
                 reader.GetGuid(1),
                 reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
-                reader.IsDBNull(3) ? null : reader.GetGuid(3)));
+                reader.IsDBNull(3) ? null : reader.GetGuid(3),
+                reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+                reader.GetFieldValue<DateTimeOffset>(5)));
         }
 
         return rows;
     }
 
-    private sealed record TokenRow(string Hash, Guid FamilyId, DateTimeOffset? RevokedAt, Guid? TenantId);
+    private sealed record TokenRow(string Hash, Guid FamilyId, DateTimeOffset? RevokedAt, Guid? TenantId, DateTimeOffset? FamilyStartedAt, DateTimeOffset ExpiresAt);
 
     // The real store, except that every rotation reports that another request rotated the token first.
     private sealed class LosesRotationRace(IRefreshTokens inner) : IRefreshTokens

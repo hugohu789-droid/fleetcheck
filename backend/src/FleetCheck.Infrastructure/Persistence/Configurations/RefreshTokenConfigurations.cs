@@ -21,6 +21,11 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         // Nullable: null while the token is usable; set when it is rotated, logged out or revoked.
         builder.Property(t => t.RevokedAt);
 
+        // Nullable only so the previous version, which does not set it, keeps working during the deploy
+        // (docs/database.md, expand first). Every token this version writes has it; for a token without it,
+        // rotation takes the start from the rest of its family (RefreshTokens.FamilyStartFromSiblingsAsync).
+        builder.Property(t => t.FamilyStartedAt);
+
         // Refresh finds a token by its hash before the organisation is known, so this index does not start
         // with tenant_id: the one exception on this table (docs/database.md, refresh token hash).
         builder.HasIndex(t => t.TokenHash).IsUnique();
@@ -41,6 +46,11 @@ internal sealed class PlatformRefreshTokenConfiguration : IEntityTypeConfigurati
 
         // Nullable: null while the token is usable; set when it is rotated, logged out or revoked.
         builder.Property(t => t.RevokedAt);
+
+        // Nullable only so the previous version, which does not set it, keeps working during the deploy
+        // (docs/database.md, expand first). Every token this version writes has it; for a token without it,
+        // rotation takes the start from the rest of its family (RefreshTokens.FamilyStartFromSiblingsAsync).
+        builder.Property(t => t.FamilyStartedAt);
 
         builder.HasIndex(t => t.TokenHash).IsUnique();
         builder.HasIndex(t => t.PlatformUserId);

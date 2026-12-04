@@ -4,6 +4,18 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Session lifetime enforced only through the expiry of tokens this version issues
+- What happened: in PR [#31](https://github.com/hugohu789-droid/fleetcheck/pull/31), the 30-day session was enforced only by capping each new token's `expires_at`. Tokens issued before the migration, and tokens the previous version writes during the deploy, keep a plain 7-day expiry. So a family older than 23 days at deploy time could refresh after day 30: both expiry checks passed, and the response was 200 with an already-expired cookie. The Domain remarks and the README said no session outlives 30 days. This was the second round on the same rule: round 1 had found the start-time fallback wrong, and the fix did not ask what else old rows break.
+- How it was caught: review, reviewer round 2 on PR #31 (two must-fix).
+- Fix: rotation checks `RefreshTokenBase.SessionHasEnded` and refuses with 401; Domain cannot build a token after its session end; the migration caps existing expiries at family start plus 30 days.
+- Guard added: `ATokenWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30`, `ATokenWithNoFamilyStartWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30`, `NoTokenCanBeIssuedOnceTheSessionHasEnded`, and the cap assertions in `RefreshTokenFamilyStartMigrationTests`; each fails with its fix removed. Proposed `CLAUDE.md` line, under Data and migrations: "When a rule is enforced through a value stored on new rows, check every row written before the change (and by the previous version during the deploy) against the same rule, and test those rows."
+
+## 2026-12-04 Session lifetime fallback counted a rotated token from its own issue time
+- What happened: in PR [#31](https://github.com/hugohu789-droid/fleetcheck/pull/31) (commit [ebd5103](https://github.com/hugohu789-droid/fleetcheck/commit/ebd5103)), a token stored without `family_started_at` counted its family from its own issue time (`FamilyStart => FamilyStartedAt ?? ExpiresAt - Lifetime`). Those tokens are written by the previous version during the deploy, and a rotated one was issued after the family's sign-in, so its family could last more than 30 days (FR-A2). The test for the fallback nulled only a sign-in token, where the two times are equal, so it passed with the defect. The comments claimed no token could outlive the session.
+- How it was caught: review, reviewer round 1 on PR #31 (must-fix).
+- Fix: commit [a26632f](https://github.com/hugohu789-droid/fleetcheck/commit/a26632f): rotation takes the family's earliest stored start, or its first token's creation time, the same rule as the migration.
+- Guard added: `ARotatedTokenStoredWithoutAFamilyStartStillCountsFromTheSignIn` and `AFamilyWithNoStoredStartCountsFromItsFirstTokensCreation`. With the old fallback back on a temporary branch, both fail.
+
 ## 2026-12-04 Branch deleted without checking that its PR was merged
 - What happened: after being told #29 was merged, the agent ran the after-merge steps (`CLAUDE.md`, Merging) without checking the PR's state. It deleted `i1/refresh-token` locally and on GitHub. PR [#29](https://github.com/hugohu789-droid/fleetcheck/pull/29) was in fact closed and not merged (`mergedAt` null). GitHub records the close and the branch deletion one second apart, so the deletion may itself have closed the PR. Nothing reached `main`.
 - How it was caught: by the agent, right after. `main` had no #29 commit after the pull, and `gh pr view 29` showed `CLOSED` with no merge commit.
