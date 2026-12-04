@@ -62,8 +62,25 @@ describe('LoginPage', () => {
 
   it('says the demo may take up to 20 seconds to wake up', async () => {
     const { wrapper } = await openLoginPage()
+    // After the list has loaded: the note is for demo mode, not only for while the list loads.
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
 
     expect(wrapper.find('[data-test="wake-up-note"]').text()).toContain('20 seconds')
+  })
+
+  it('keeps an email the visitor typed before a slow demo list arrives', async () => {
+    server.use(
+      http.get('/api/auth/demo-accounts', async () => {
+        await delay(200)
+        return HttpResponse.json(mockDemoAccounts)
+      }),
+    )
+    const { wrapper } = await openLoginPage()
+
+    await wrapper.find('[data-test="email"] input').setValue('typed@example.com')
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+
+    expect(inputValue(wrapper, 'email')).toBe('typed@example.com')
   })
 
   it('signs in with one click on a demo account and opens the home page', async () => {

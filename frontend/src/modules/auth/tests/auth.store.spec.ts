@@ -168,15 +168,41 @@ describe('auth store', () => {
     },
   )
 
-  it('a 401 on sign-out means the session had already ended: signed out', async () => {
+  it('sign-out when the session has already ended (logout and refresh both 401): signed out', async () => {
     const auth = useAuthStore()
     await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    resetMockSession() // The server-side session is gone (revoked, expired).
     server.use(
       http.post('/api/auth/logout', () => HttpResponse.json({ status: 401 }, { status: 401 })),
     )
 
     await auth.logout()
 
+    expect(auth.isSignedIn).toBe(false)
+    expect(auth.accessToken).toBeNull()
+  })
+
+  it('a 401 on sign-out after a successful refresh is a failure: the session is kept', async () => {
+    const auth = useAuthStore()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    server.use(
+      http.post('/api/auth/logout', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+    )
+
+    await expect(auth.logout()).rejects.toThrow()
+
+    // The refresh worked, so the cookie still signs this browser in: not signed out.
+    expect(auth.isSignedIn).toBe(true)
+  })
+
+  it('a restore whose user cannot be loaded leaves no token behind', async () => {
+    await useAuthStore().login({ email: orgAdmin.email, password: mockDemoPassword })
+    const auth = newPinia()
+    server.use(http.get('/api/auth/me', () => HttpResponse.json({ status: 500 }, { status: 500 })))
+
+    await expect(auth.restoreSession()).rejects.toThrow()
+
+    expect(auth.accessToken).toBeNull()
     expect(auth.isSignedIn).toBe(false)
   })
 })

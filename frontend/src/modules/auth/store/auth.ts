@@ -67,7 +67,14 @@ export const useAuthStore = defineStore('auth', () => {
       if (!(await refreshOnce(refresh))) {
         return false
       }
-      user.value = await api.getMe()
+      // As in login: a token without its user would show the visitor as signed out while every request
+      // still carries the token.
+      try {
+        user.value = await api.getMe()
+      } catch (error) {
+        clear()
+        throw error
+      }
       return true
     })().finally(() => {
       restoring = null
@@ -78,13 +85,17 @@ export const useAuthStore = defineStore('auth', () => {
   /**
    * Signs out at the server, which revokes the refresh token (FR-A3), then here. If the server cannot be
    * told, the session is kept and the error thrown: the cookie would still sign this browser back in on
-   * the next visit, so the user must know and can try again. A 401 means the session had already ended.
+   * the next visit, so the user must know and can try again.
+   *
+   * A 401 has already been through the client's refresh. If that refresh was refused, the session had
+   * ended (the store was cleared) and signing out is done. If it succeeded, the cookie is valid and the
+   * retried call was still refused: the server did not sign out, so that is a failure like any other.
    */
   async function logout() {
     try {
       await api.logout()
     } catch (error) {
-      if (errorStatus(error) !== 401) {
+      if (errorStatus(error) !== 401 || accessToken.value !== null) {
         throw error
       }
     }
