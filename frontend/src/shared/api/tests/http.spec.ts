@@ -1,4 +1,4 @@
-import { http as mock, HttpResponse } from 'msw'
+import { delay, http as mock, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -133,16 +133,52 @@ describe('http client auth', () => {
     expect(sent).toEqual(['Bearer expired', null, null])
   })
 
-  it('a 401 while another refresh runs (the session restore) joins it', async () => {
+  it('a 401 that arrives while another refresh runs (the session restore) joins it', async () => {
     const handlers = setup('expired', true, 100)
-    server.use(protectedEndpoint('/api/a'))
+    let sent = false
+    server.use(
+      mock.get('/api/a', async ({ request }) => {
+        sent = true
+        if (request.headers.get('Authorization') === 'Bearer fresh') {
+          return HttpResponse.json({ ok: true })
+        }
+        await delay(50) // The 401 arrives after the restore's refresh has started.
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
 
+    const request = http.get('/api/a') // Sent with the expired token, before the restore starts.
+    await vi.waitFor(() => expect(sent).toBe(true), { interval: 5 })
     const restore = refreshOnce(handlers.refresh)
-    const { status } = await http.get('/api/a')
 
-    expect(status).toBe(200)
+    expect((await request).status).toBe(200)
     expect(await restore).toBe(true)
     expect(handlers.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('a refresh that fails (network) leaves the requests held during it free to refresh again', async () => {
+    let token: string | null = 'expired'
+    const refresh = vi
+      .fn<() => Promise<boolean>>()
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        throw new Error('Network Error')
+      })
+      .mockImplementation(async () => {
+        token = 'fresh'
+        return true
+      })
+    installAuth({ accessToken: () => token, refresh, sessionEnded: vi.fn() })
+    server.use(protectedEndpoint('/api/:name'))
+
+    const first = http.get('/api/a')
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce(), { interval: 5 })
+    const held = http.get('/api/b')
+
+    await expect(first).rejects.toThrow()
+    // The failed refresh did not show the session had ended, so the held request's 401 refreshes again.
+    expect((await held).status).toBe(200)
+    expect(refresh).toHaveBeenCalledTimes(2)
   })
 
   it('ends the session when the refresh is refused, without retrying', async () => {

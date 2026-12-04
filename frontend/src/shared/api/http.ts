@@ -61,9 +61,10 @@ export function installAuth(handlers: AuthHandlers) {
     // SPEC 6.3: a request started while a refresh runs waits for it, so it goes out with the new token
     // instead of failing with the old one and asking for another refresh. If the refresh is refused there
     // is no session (the request that started it reports that): this one goes out without a token, as
-    // anonymous endpoints such as the demo list must still work, and a 401 does not refresh again.
+    // anonymous endpoints such as the demo list must still work, and a 401 does not refresh again. If the
+    // refresh failed (network, 5xx), the session may still be there, so a 401 may refresh as usual.
     if (refreshing && !noRefreshPaths.includes(config.url ?? '')) {
-      if (!(await refreshing.catch(() => false))) {
+      if ((await refreshing.catch(() => null)) === false) {
         config._retried = true
       }
     }
