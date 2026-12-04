@@ -24,6 +24,14 @@ public abstract class RefreshTokenBase : Entity
     /// <summary>How long a family lasts from its first sign-in, however often it is refreshed (FR-A2).</summary>
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(30);
 
+    /// <summary>
+    /// How long a dead token's row is kept after it expired or was revoked, whichever came first; then the
+    /// daily cleanup deletes it (FR-A2). A revoked token presented again within that time still ends its
+    /// family (reuse detection); after it, the family's session has ended anyway (a token is revoked at
+    /// the earliest at its family's sign-in, and the session lasts <see cref="SessionLifetime"/>).
+    /// </summary>
+    public static readonly TimeSpan KeptAfterEnd = TimeSpan.FromDays(30);
+
     /// <param name="familyStartedAt">When the family's sign-in happened: <paramref name="issuedAt"/> for a sign-in, the family's start for a rotation.</param>
     protected RefreshTokenBase(Guid familyId, string tokenHash, DateTimeOffset issuedAt, DateTimeOffset familyStartedAt)
     {

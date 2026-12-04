@@ -4,10 +4,33 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Cleanup claimed to survive a database that is down, untested and false
+- What happened: in PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34), after round 1, the cleanup caught only `DbException` and `DbUpdateException`, but an unreachable database surfaces as an `InvalidOperationException` (Npgsql's execution strategy wraps the transient error) and a missing connection string as a plain `InvalidOperationException`. The job runs at every start and catches nothing, so either would have stopped the API, while the comment said the API stays up. The retry after a lost save also had no limit, and nothing tested that `Jobs:Enabled=false` keeps the job from running.
+- How it was caught: review, reviewer round 2 on PR #34 (one must-fix, two should-fix); confirmed by the new tests failing before the fix.
+- Fix: PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34): a missing connection string is checked first; the transient wrapper counts as a database error; ten lost saves in a row end the step.
+- Guard added: `ARunWithTheDatabaseUnreachableReturnsWithoutThrowing` (unreachable host, no connection string), `AnOrganisationWhoseRowsKeepChangingIsGivenUpAfterTenTriesAndTheRunGoesOn` (with a timeout so a regression fails instead of hanging), `TheJobDoesNotRunWhenJobsAreDisabled`; each fails with its fix removed.
+
+## 2026-12-04 Cleanup job: options not validated at start-up, error paths untested, EF types in Api
+- What happened: in PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34):
+  - `JobOptions` was bound without `ValidateOnStart`, against docs/backend.md, so a bad `Jobs__Enabled` failed inside the background job instead of at start-up;
+  - the job in Api caught EF Core's `DbUpdateException`, tying the API's scheduling code to persistence;
+  - the two error paths (database down, a batch row changed before saving) had no test, so removing either catch left every test green;
+  - one database error stopped the whole run, so the other organisations waited a day.
+  The first version of the new concurrency test then touched the first row of any organisation in the class's shared database, so it still passed with the catch removed.
+- How it was caught: review, reviewer round 1 on PR #34 (one must-fix, two should-fix, one note); the concurrency test by its break-and-revert proof.
+- Fix: PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34): `ValidateOnStart`; database errors are caught in `RefreshTokenCleanup.RunAsync` per step (organisation list, each organisation, platform), so the job catches nothing; the touch is limited to one organisation.
+- Guard added: `AJobsSettingThatIsNotABooleanStopsTheApiAtStartUp`, `AnOrganisationWhoseDeleteFailsDoesNotStopTheOthersOrThePlatform`, `ABatchWhoseRowChangesBeforeItSavesIsLoadedAgainAndDeleted` and `ARunOnADatabaseWithNoTablesYetReturnsWithoutThrowing`; each fails with its fix removed.
+
+## 2026-12-04 Job test depended on when the hosted service's first run happened
+- What happened: on the branch of PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34), before it was opened, `TheJobRunsOnceADayWhenJobsAreEnabled` started the hosted job, wrote rows relative to "now", then advanced the fake clock a day at a time until the rows were cleaned. The job runs on its own thread, so its start-up run could come before or after the rows were written, or after the clock had moved. The test passed alone and failed in the full suite. The first rewrite passed with the daily timer broken, because a late start-up run looked like a daily one.
+- How it was caught: the full local test run, then a break-and-revert proof of the rewrite.
+- Fix: PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34): the job test counts runs with a stand-in cleanup and waits for each run before advancing the clock; what a run deletes is tested by calling the cleanup directly.
+- Guard added: the test now fails with the job running only at start, every hour instead of every day, or without the start-up run. (An extra run that comes some time after the expected one is not caught: that would need a fixed wait.) Proposed `CLAUDE.md` line, under How to work on a task: "A test of a background job waits for each run to finish before moving a fake clock on, and is proved against a job that runs only at start, on the wrong interval, and not at start."
+
 ## 2026-12-04 New type inserted between another type's XML doc and its declaration
 - What happened: in PR [#33](https://github.com/hugohu789-droid/fleetcheck/pull/33), `RotationResult` was inserted between `RefreshTokenMatch`'s `<summary>`/`<param>` and the `RefreshTokenMatch` record. `RotationResult` carried two summaries and a param it does not have, and `RefreshTokenMatch` lost its SPEC 7.1 rule 2 note. The compiler did not catch it because documentation files are not generated.
 - How it was caught: review, reviewer round 1 on PR #33 (must-fix).
-- Fix: commit [765954f](https://github.com/hugohu789-droid/fleetcheck/commit/765954f).
+- Fix: squash commit [37e051c](https://github.com/hugohu789-droid/fleetcheck/commit/37e051c).
 - Guard added: none automatic. Turning on `GenerateDocumentationFile` would make the compiler flag a misplaced or mismatched `<param>` (CS1572), but it also needs docs on every public member or suppressing CS1591; proposed as a separate change for Hugo rather than made here.
 
 ## 2026-12-04 Session lifetime enforced only through the expiry of tokens this version issues

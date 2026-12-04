@@ -59,6 +59,8 @@ Access tokens need no signing key in Development, here or in Docker Compose: the
 
 Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. A sign-in lasts at most 30 days, however often it is refreshed; after that refresh returns 401 and the user signs in again. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
 
+Once a day the API deletes refresh token rows 30 days after they expired or were revoked: each organisation's rows inside that organisation's tenant scope, then the Super Admin's. It runs when the API starts and every 24 hours after; with scale to zero it runs at least on each start. `Jobs__Enabled=false` switches background jobs off (the integration tests do, except the one that tests the job).
+
 Then the front end, whose dev server forwards `/api` to the API:
 
 ```bash

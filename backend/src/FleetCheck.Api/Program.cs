@@ -1,5 +1,6 @@
 using FleetCheck.Api;
 using FleetCheck.Api.Auth;
+using FleetCheck.Api.Jobs;
 using FleetCheck.Application;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Health;
@@ -38,6 +39,10 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
 builder.Services.AddSingleton<IAppVersion, AppVersion>();
 builder.Services.AddScoped<GetHealth>();
+
+// Background jobs: deleting dead refresh tokens daily (FR-A2). Jobs:Enabled switches them off (tests).
+builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
+builder.Services.AddHostedService<RefreshTokenCleanupJob>();
 
 var app = builder.Build();
 

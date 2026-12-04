@@ -9,11 +9,13 @@ namespace FleetCheck.Integration.Tests;
 /// <param name="configureServices">Optional test replacements, e.g. a fake TimeProvider.</param>
 /// <param name="signingKey">The access token signing key (Jwt:SigningKey); <see cref="TestSigningKey"/> unless a test needs another or none.</param>
 /// <param name="environment">The host environment; WebApplicationFactory's default is Development.</param>
+/// <param name="jobsEnabled">Whether background jobs run (Jobs:Enabled). Off unless a test is about a job, so a job cannot change a test's rows underneath it.</param>
 internal sealed class ApiFactory(
     string connectionString,
     Action<IServiceCollection>? configureServices = null,
     string? signingKey = ApiFactory.TestSigningKey,
-    string? environment = null)
+    string? environment = null,
+    bool jobsEnabled = false)
     : WebApplicationFactory<Program>
 {
     /// <summary>
@@ -27,6 +29,7 @@ internal sealed class ApiFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("Jobs:Enabled", jobsEnabled ? "true" : "false");
         if (signingKey is not null)
         {
             builder.UseSetting("Jwt:SigningKey", signingKey);
