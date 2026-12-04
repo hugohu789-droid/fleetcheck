@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Session lifetime fallback counted a rotated token from its own issue time
+- What happened: in PR [#31](https://github.com/hugohu789-droid/fleetcheck/pull/31) (commit [ebd5103](https://github.com/hugohu789-droid/fleetcheck/commit/ebd5103)), a token stored without `family_started_at` counted its family from its own issue time (`FamilyStart => FamilyStartedAt ?? ExpiresAt - Lifetime`). Those tokens are written by the previous version during the deploy, and a rotated one was issued after the family's sign-in, so its family could last more than 30 days (FR-A2). The test for the fallback nulled only a sign-in token, where the two times are equal, so it passed with the defect. The comments claimed no token could outlive the session.
+- How it was caught: review, reviewer round 1 on PR #31 (must-fix).
+- Fix: commit [a26632f](https://github.com/hugohu789-droid/fleetcheck/commit/a26632f): rotation takes the family's earliest stored start, or its first token's creation time, the same rule as the migration.
+- Guard added: `ARotatedTokenStoredWithoutAFamilyStartStillCountsFromTheSignIn` and `AFamilyWithNoStoredStartCountsFromItsFirstTokensCreation`. With the old fallback back on a temporary branch, both fail.
+
 ## 2026-12-04 Branch deleted without checking that its PR was merged
 - What happened: after being told #29 was merged, the agent ran the after-merge steps (`CLAUDE.md`, Merging) without checking the PR's state. It deleted `i1/refresh-token` locally and on GitHub. PR [#29](https://github.com/hugohu789-droid/fleetcheck/pull/29) was in fact closed and not merged (`mergedAt` null). GitHub records the close and the branch deletion one second apart, so the deletion may itself have closed the PR. Nothing reached `main`.
 - How it was caught: by the agent, right after. `main` had no #29 commit after the pull, and `gh pr view 29` showed `CLOSED` with no merge commit.
