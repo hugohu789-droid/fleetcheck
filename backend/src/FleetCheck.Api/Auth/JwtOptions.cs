@@ -17,7 +17,7 @@ internal sealed class JwtOptions
 
     public const string Audience = "fleetcheck-api";
 
-    /// <summary>FR-A2: a short-lived access token. Renewing it with a refresh token is a later I1 task.</summary>
+    /// <summary>FR-A2: a short-lived access token, renewed with the refresh token (RefreshSession).</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
     /// <summary>HS256 needs a key of at least 256 bits (RFC 7518, section 3.2).</summary>

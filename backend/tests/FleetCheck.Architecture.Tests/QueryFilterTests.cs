@@ -19,7 +19,7 @@ public class QueryFilterTests
     private static readonly Dictionary<string, string> _allowedOwners = new()
     {
         ["FleetCheck.Infrastructure.Persistence.PlatformQuery"] = "Super Admin platform features; every call logged with the user and the reason.",
-        ["FleetCheck.Infrastructure.Persistence.SignInLookup"] = "Sign-in by email (FR-A1): the user names no organisation; returns only ID, organisation, password hash and status.",
+        ["FleetCheck.Infrastructure.Persistence.SignInLookup"] = "Sign-in (SPEC 7.1 rule 2): nobody has named an organisation yet. By email (FR-A1), returns only ID, organisation, password hash and status; by refresh-token hash (FR-A2), only token ID, user, organisation, family, expiry and revoked state.",
     };
 
     [Fact]

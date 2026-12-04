@@ -9,7 +9,7 @@ namespace FleetCheck.Application.Common;
 /// </summary>
 /// <remarks>
 /// One of two places allowed to switch off the tenant filter. The other is Infrastructure's
-/// SignInLookup, which only finds accounts by email for sign-in (FR-A1). Architecture.Tests/QueryFilterTests
+/// SignInLookup, which only finds accounts by email (FR-A1) and refresh tokens by hash (FR-A2) for sign-in. Architecture.Tests/QueryFilterTests
 /// fails any other use.
 /// </remarks>
 public interface IPlatformQuery

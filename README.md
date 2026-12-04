@@ -55,7 +55,9 @@ ConnectionStrings__Default="Host=localhost;Port=5432;Database=fleetcheck;Usernam
 
 In PowerShell, set the variable first: `$env:ConnectionStrings__Default = "Host=localhost;..."`.
 
-Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so tokens stop working when it restarts. In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
+Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so access tokens stop working when it restarts (the refresh token, stored in the database, gets a new one). In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
+
+Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
 
 Then the front end, whose dev server forwards `/api` to the API:
 
@@ -102,7 +104,7 @@ Every merge to `main` runs [`.github/workflows/main.yml`](.github/workflows/main
 
 Secrets are GitHub Actions secrets and never in the repository: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for the OIDC sign-in (a federated credential for the `main` branch, Contributor on the resource group; GitHub's subject includes the account and repository IDs: `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`), `NEON_CONNECTION_STRING` and `JWT_SIGNING_KEY`. The connection string goes only into a Container Apps secret; the API accepts Neon's `postgresql://` URL as is.
 
-`JWT_SIGNING_KEY` signs the access tokens (FR-A2). Anyone who has it can sign a token for any user, Super Admin included, so it exists only as this GitHub secret and as a Container Apps secret, read by the API as `Jwt__SigningKey`. Make it with `openssl rand -base64 48` (it must decode to at least 32 bytes). Changing it signs everyone out. The deploy fails early if it is missing.
+`JWT_SIGNING_KEY` signs the access tokens (FR-A2). Anyone who has it can sign a token for any user, Super Admin included, so it exists only as this GitHub secret and as a Container Apps secret, read by the API as `Jwt__SigningKey`. Make it with `openssl rand -base64 48` (it must decode to at least 32 bytes). Changing it makes every access token invalid at once; clients with a refresh token then get a new access token signed with the new key, so it does not end their sessions. The deploy fails early if it is missing.
 
 The images are public packages on ghcr.io, so Container Apps pulls them without registry credentials. New packages are private: after the first run pushes them, set each to public (package page, **Package settings**, **Change visibility**), then re-run the failed `deploy` job.
 

@@ -7,7 +7,7 @@ namespace FleetCheck.Infrastructure.Persistence;
 
 /// <summary>
 /// One of the two places the tenant filter may be switched off (SPEC 7.1 rule 2), for Super Admin
-/// features. The other is <see cref="SignInLookup"/>, for sign-in by email. Architecture.Tests/QueryFilterTests
+/// features. The other is <see cref="SignInLookup"/>, for sign-in (accounts by email, refresh tokens by hash). Architecture.Tests/QueryFilterTests
 /// fails if IgnoreQueryFilters is called anywhere else. Every call is logged with the user and the reason.
 /// </summary>
 internal sealed partial class PlatformQuery(FleetCheckDbContext db, ICurrentUser currentUser, ILogger<PlatformQuery> logger)
