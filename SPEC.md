@@ -96,6 +96,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 
 ### 4.1 Authentication
 - FR-A1 Login with email and password; passwords hashed with ASP.NET Core Identity's hasher.
+  - **Rate limit:** at most 10 sign-in attempts a minute per client IP and email, and 30 a minute per client IP, in fixed one-minute windows; every attempt counts, successful or not. Over the limit, the API returns 429 with problem details and a `Retry-After` header. There is no limit per email alone, because then anyone could lock out a known account, and the demo accounts' emails are public. The client IP is the real one from the forwarded headers, so the limit needs the forwarded-headers task first.
 - FR-A2 Short-lived JWT access token (15 minutes) plus a refresh token (7 days). See section 6.3 for storage.
   - **Absolute session lifetime:** a sign-in starts a token family, and the family ends 30 days after that first sign-in, however often it is refreshed. A refresh after that returns 401, and the user signs in again.
   - **Cleanup:** a daily job deletes refresh token rows 30 days after they expire or are revoked. It runs for each organisation inside that organisation's tenant scope (section 7.1 rule 4). Super Admin tokens (`platform_refresh_token`) belong to no organisation and are deleted in a separate step with no tenant scope.
