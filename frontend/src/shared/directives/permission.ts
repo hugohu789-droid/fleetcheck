@@ -12,7 +12,8 @@ declare module 'vue' {
  * v-permission="'vehicle:write'" (or a list: any one is enough) hides an element, usually a button, from a
  * user without the permission, and shows it again when the permissions change (sign-in, sign-out). It is
  * for clarity only: the API checks every request (CLAUDE.md, Permissions). `has` comes from the auth
- * store, given in main.ts, as shared code does not import a module.
+ * store, given by `appDirectives` in app/directives.ts (installed by main.ts), as shared code does not
+ * import a module.
  */
 export function createPermissionDirective(
   has: (code: string) => boolean,
