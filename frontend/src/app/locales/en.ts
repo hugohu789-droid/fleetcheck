@@ -4,8 +4,41 @@ export default {
   app: {
     name: 'FleetCheck',
   },
+  // SPEC 3.3, one label per menu row.
   menu: {
-    home: 'Home',
+    dashboard: 'Dashboard',
+    todos: 'To-do',
+    tenants: 'Organisations and subscriptions',
+    vehicles: 'Vehicles',
+    drivers: 'Drivers',
+    records: 'Maintenance, costs, usage',
+    maintenance: 'Maintenance',
+    costs: 'Costs',
+    usage: 'Usage',
+    telematics: 'Telematics devices',
+    logs: 'System logs',
+    classes: 'Vehicle classes',
+    rules: 'Compliance rules',
+    announcements: 'Announcements',
+    reports: 'Reports',
+    users: 'Users and roles',
+    settings: 'System settings',
+    profile: 'Profile',
+  },
+  pages: {
+    comingSoon: {
+      title: 'Coming soon',
+      body: 'This part of FleetCheck is not built yet.',
+    },
+    forbidden: {
+      title: 'No access',
+      body: 'Your role does not include this page.',
+    },
+    notFound: {
+      title: 'Page not found',
+      body: 'There is no page at this address.',
+    },
+    backToDashboard: 'Back to the dashboard',
   },
   layout: {
     openMenu: 'Open menu',
@@ -13,7 +46,6 @@ export default {
     dark: 'Dark',
     light: 'Light',
     mockData: 'Mock data',
-    signIn: 'Sign in',
     signOut: 'Sign out',
     signOutFailed:
       'Sign-out could not reach FleetCheck, so you are still signed in. Please try again.',

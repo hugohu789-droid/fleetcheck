@@ -12,10 +12,11 @@ import {
 } from 'naive-ui'
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { errorStatus } from '@/shared/api/errors'
 import { useForm } from '@/shared/composables/useForm'
+import { safeRedirect } from '@/shared/utils/redirect'
 
 import type { DemoAccount, LoginRequest } from '../api/auth'
 import DemoAccountList from '../components/DemoAccountList.vue'
@@ -24,6 +25,7 @@ import { useAuthStore } from '../store/auth'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 
 const formRef = ref<FormInst | null>(null)
@@ -75,7 +77,8 @@ async function signIn(request: LoginRequest) {
   signingIn.value = true
   try {
     await auth.login(request)
-    await router.push({ name: 'home' })
+    // Back to the page that sent the visitor here (the route guard), if it is a page of this app.
+    await router.push(safeRedirect(route.query.redirect, router) ?? { name: 'dashboard' })
   } catch (e) {
     if (errorStatus(e) === 401) {
       formError.value = t('auth.login.wrongCredentials')
