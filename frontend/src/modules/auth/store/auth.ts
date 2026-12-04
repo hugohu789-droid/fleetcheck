@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { errorStatus } from '@/shared/api/errors'
+import { refreshOnce } from '@/shared/api/http'
 
 import * as api from '../api/auth'
 import type { LoginRequest, SignedInUser } from '../api/auth'
@@ -62,7 +63,8 @@ export const useAuthStore = defineStore('auth', () => {
   /** After a reload: signs back in from the refresh-token cookie if there is a session; false if not. */
   function restoreSession() {
     restoring ??= (async () => {
-      if (!(await refresh())) {
+      // Through refreshOnce, so a 401 elsewhere while this runs joins it instead of reusing the cookie.
+      if (!(await refreshOnce(refresh))) {
         return false
       }
       user.value = await api.getMe()
@@ -73,13 +75,20 @@ export const useAuthStore = defineStore('auth', () => {
     return restoring
   }
 
-  /** Signs out on the server too; the local session ends even if that call fails. */
+  /**
+   * Signs out at the server, which revokes the refresh token (FR-A3), then here. If the server cannot be
+   * told, the session is kept and the error thrown: the cookie would still sign this browser back in on
+   * the next visit, so the user must know and can try again. A 401 means the session had already ended.
+   */
   async function logout() {
     try {
       await api.logout()
-    } finally {
-      clear()
+    } catch (error) {
+      if (errorStatus(error) !== 401) {
+        throw error
+      }
     }
+    clear()
   }
 
   return {

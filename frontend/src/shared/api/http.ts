@@ -33,21 +33,39 @@ interface RetriedConfig extends InternalAxiosRequestConfig {
 
 let installed: { request: number; response: number } | null = null
 
+// The refresh running now, whoever started it (a 401 here, or the session restore at page load).
+let refreshing: Promise<boolean> | null = null
+// The refused refresh the session end was last reported for.
+let endedFor: Promise<boolean> | null = null
+
+/**
+ * Runs `refresh`, or joins the one already running. Everything that refreshes goes through here, so the
+ * refresh token is rotated once at a time: the API treats a second use of a rotated token as theft and
+ * ends the session.
+ */
+export function refreshOnce(refresh: () => Promise<boolean>): Promise<boolean> {
+  refreshing ??= refresh().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
 /**
  * Adds the access token to every request and, on a 401, refreshes once and retries (SPEC 6.3). Requests
- * that fail while a refresh is running wait for that same refresh instead of starting their own, so the
- * refresh token is rotated once, not once per request: the API treats a second use of a rotated token
- * as theft and ends the session.
+ * that fail, or start, while a refresh is running wait for that same refresh (refreshOnce).
  */
 export function installAuth(handlers: AuthHandlers) {
   uninstallAuth()
-  let refreshing: Promise<boolean> | null = null
 
-  const request = http.interceptors.request.use(async (config) => {
+  const request = http.interceptors.request.use(async (config: RetriedConfig) => {
     // SPEC 6.3: a request started while a refresh runs waits for it, so it goes out with the new token
-    // instead of failing with the old one and asking for another refresh.
+    // instead of failing with the old one and asking for another refresh. If the refresh is refused there
+    // is no session (the request that started it reports that): this one goes out without a token, as
+    // anonymous endpoints such as the demo list must still work, and a 401 does not refresh again.
     if (refreshing && !noRefreshPaths.includes(config.url ?? '')) {
-      await refreshing.catch(() => false)
+      if (!(await refreshing.catch(() => false))) {
+        config._retried = true
+      }
     }
     const token = handlers.accessToken()
     if (token) {
@@ -73,11 +91,13 @@ export function installAuth(handlers: AuthHandlers) {
       return http.request(config)
     }
 
-    refreshing ??= handlers.refresh().finally(() => {
-      refreshing = null
-    })
-    if (!(await refreshing)) {
-      handlers.sessionEnded()
+    const attempt = refreshOnce(handlers.refresh)
+    if (!(await attempt)) {
+      // Reported once per refused refresh, however many requests were waiting on it.
+      if (endedFor !== attempt) {
+        endedFor = attempt
+        handlers.sessionEnded()
+      }
       throw error
     }
 
@@ -96,4 +116,6 @@ export function uninstallAuth() {
     http.interceptors.response.eject(installed.response)
     installed = null
   }
+  refreshing = null
+  endedFor = null
 }

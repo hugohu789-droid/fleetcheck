@@ -11,6 +11,7 @@ import {
   NMenu,
   NSwitch,
   NTag,
+  useMessage,
   type MenuOption,
 } from 'naive-ui'
 import { computed, h, ref } from 'vue'
@@ -26,6 +27,7 @@ const theme = useThemeStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const message = useMessage()
 
 const signingOut = ref(false)
 async function signOut() {
@@ -33,7 +35,9 @@ async function signOut() {
   try {
     await auth.logout()
   } catch {
-    // The local session has ended even if the API could not be told; the refresh token then expires.
+    // Still signed in at the server (auth store, logout): say so, so the user can try again.
+    message.error(t('layout.signOutFailed'))
+    return
   } finally {
     signingOut.value = false
   }

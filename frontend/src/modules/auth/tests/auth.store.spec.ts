@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { handlers } from '@/mocks/handlers'
 import { mockDemoAccounts, mockDemoPassword, resetMockSession } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
-import { installAuth, uninstallAuth } from '@/shared/api/http'
+import { http as client, installAuth, uninstallAuth } from '@/shared/api/http'
 
 // The same MSW handlers as mock mode.
 const server = setupServer(...handlers)
@@ -34,6 +34,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   server.resetHandlers()
+  server.events.removeAllListeners()
   uninstallAuth()
 })
 afterAll(() => server.close())
@@ -80,6 +81,22 @@ describe('auth store', () => {
     expect(await auth.restoreSession()).toBe(true)
 
     expect(auth.user?.email).toBe(orgAdmin.email)
+  })
+
+  it('a request made during the restore waits for its refresh instead of refreshing again', async () => {
+    await useAuthStore().login({ email: orgAdmin.email, password: mockDemoPassword })
+    const auth = newPinia()
+    let refreshes = 0
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/api/auth/refresh') refreshes++
+    })
+
+    const restore = auth.restoreSession()
+    const me = await client.get('/api/auth/me')
+
+    expect(me.status).toBe(200)
+    expect(await restore).toBe(true)
+    expect(refreshes).toBe(1)
   })
 
   it('without a session, restoring leaves the visitor signed out', async () => {
@@ -130,5 +147,36 @@ describe('auth store', () => {
     expect(auth.isSignedIn).toBe(false)
     expect(auth.accessToken).toBeNull()
     expect(await auth.restoreSession()).toBe(false)
+  })
+
+  it.each([
+    ['the server fails', () => HttpResponse.json({ status: 500 }, { status: 500 })],
+    ['the network fails', () => HttpResponse.error()],
+  ])(
+    'keeps the session and throws when sign-out cannot reach the server (%s)',
+    async (_, reply) => {
+      const auth = useAuthStore()
+      await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+      server.use(http.post('/api/auth/logout', reply))
+
+      await expect(auth.logout()).rejects.toThrow()
+
+      // The refresh token was not revoked, so the session is still there: say so rather than hide it.
+      expect(auth.isSignedIn).toBe(true)
+      server.resetHandlers()
+      expect(await auth.restoreSession()).toBe(true)
+    },
+  )
+
+  it('a 401 on sign-out means the session had already ended: signed out', async () => {
+    const auth = useAuthStore()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    server.use(
+      http.post('/api/auth/logout', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+    )
+
+    await auth.logout()
+
+    expect(auth.isSignedIn).toBe(false)
   })
 })

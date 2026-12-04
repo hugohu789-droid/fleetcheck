@@ -2,7 +2,7 @@ import { http as mock, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { http, installAuth, uninstallAuth } from '@/shared/api/http'
+import { http, installAuth, refreshOnce, uninstallAuth } from '@/shared/api/http'
 
 // SPEC 6.3: the token on every request; on a 401 one refresh, shared by every request waiting on it,
 // then a retry; a refused refresh ends the session.
@@ -21,9 +21,8 @@ function setup(initialToken: string | null, refreshResult = true, refreshMs = 10
     accessToken: () => token,
     refresh: vi.fn(async () => {
       await new Promise((resolve) => setTimeout(resolve, refreshMs))
-      if (refreshResult) {
-        token = 'fresh'
-      }
+      // As the store does: a refused refresh clears the token.
+      token = refreshResult ? 'fresh' : null
       return refreshResult
     }),
     sessionEnded: vi.fn(),
@@ -109,6 +108,41 @@ describe('http client auth', () => {
 
     expect(status).toBe(200)
     expect(handlers.refresh).toHaveBeenCalledOnce() // The one made while it was on its way, no other.
+  })
+
+  it('a refused refresh with requests waiting: one refresh, one session end, no second refresh', async () => {
+    const handlers = setup('expired', false, 100)
+    const sent: (string | null)[] = []
+    server.use(
+      mock.get('/api/:name', ({ request }) => {
+        sent.push(request.headers.get('Authorization'))
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+
+    const first = http.get('/api/a')
+    await vi.waitFor(() => expect(handlers.refresh).toHaveBeenCalledOnce(), { interval: 5 })
+    const waiting = [http.get('/api/b'), http.get('/api/c')]
+
+    for (const result of await Promise.allSettled([first, ...waiting])) {
+      expect(result.status).toBe('rejected')
+    }
+    expect(handlers.refresh).toHaveBeenCalledOnce()
+    expect(handlers.sessionEnded).toHaveBeenCalledOnce()
+    // The waiting two go out with no token (there is no session) and their 401s do not refresh again.
+    expect(sent).toEqual(['Bearer expired', null, null])
+  })
+
+  it('a 401 while another refresh runs (the session restore) joins it', async () => {
+    const handlers = setup('expired', true, 100)
+    server.use(protectedEndpoint('/api/a'))
+
+    const restore = refreshOnce(handlers.refresh)
+    const { status } = await http.get('/api/a')
+
+    expect(status).toBe(200)
+    expect(await restore).toBe(true)
+    expect(handlers.refresh).toHaveBeenCalledOnce()
   })
 
   it('ends the session when the refresh is refused, without retrying', async () => {

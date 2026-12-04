@@ -15,6 +15,8 @@ export default {
     mockData: 'Mock data',
     signIn: 'Sign in',
     signOut: 'Sign out',
+    signOutFailed:
+      'Sign-out could not reach FleetCheck, so you are still signed in. Please try again.',
   },
   auth: {
     login: {

@@ -263,6 +263,20 @@ describe('LoginPage', () => {
 })
 
 describe('Sign out', () => {
+  it('keeps the session and says so when sign-out cannot reach the server', async () => {
+    const { wrapper, router, auth } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-test="sign-out"]').exists()).toBe(true))
+    server.use(http.post('/api/auth/logout', () => HttpResponse.error()))
+
+    await wrapper.find('[data-test="sign-out"]').trigger('click')
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('you are still signed in'))
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(auth.isSignedIn).toBe(true)
+  })
+
   it('signs out from the header and returns to the login page', async () => {
     const { wrapper, router, auth } = await openLoginPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
