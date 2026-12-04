@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Cleanup claimed to survive a database that is down, untested and false
+- What happened: in PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34), after round 1, the cleanup caught only `DbException` and `DbUpdateException`, but an unreachable database surfaces as an `InvalidOperationException` (Npgsql's execution strategy wraps the transient error) and a missing connection string as a plain `InvalidOperationException`. The job runs at every start and catches nothing, so either would have stopped the API, while the comment said the API stays up. The retry after a lost save also had no limit, and nothing tested that `Jobs:Enabled=false` keeps the job from running.
+- How it was caught: review, reviewer round 2 on PR #34 (one must-fix, two should-fix); confirmed by the new tests failing before the fix.
+- Fix: PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34): a missing connection string is checked first; the transient wrapper counts as a database error; ten lost saves in a row end the step.
+- Guard added: `ARunWithTheDatabaseUnreachableReturnsWithoutThrowing` (unreachable host, no connection string), `AnOrganisationWhoseRowsKeepChangingIsGivenUpAfterTenTriesAndTheRunGoesOn` (with a timeout so a regression fails instead of hanging), `TheJobDoesNotRunWhenJobsAreDisabled`; each fails with its fix removed.
+
 ## 2026-12-04 Cleanup job: options not validated at start-up, error paths untested, EF types in Api
 - What happened: in PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34):
   - `JobOptions` was bound without `ValidateOnStart`, against docs/backend.md, so a bad `Jobs__Enabled` failed inside the background job instead of at start-up;
