@@ -71,9 +71,13 @@ public sealed class RefreshSession(
 
             // The rotation could not complete: usually another refresh with the same token won the race, so
             // one of the two was a copy; the family is ended either way.
-            default:
+            case RotationResult.Lost:
                 await refreshTokens.RevokeFamilyAsync(token, cancellationToken);
                 throw Refused();
+
+            // A new outcome must be handled here on purpose, not fall into one of the cases above.
+            default:
+                throw new InvalidOperationException("Unknown rotation result.");
         }
 
         // Permissions are read again, so role changes since sign-in reach the new access token.

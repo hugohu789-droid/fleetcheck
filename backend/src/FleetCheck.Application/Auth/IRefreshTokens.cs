@@ -3,10 +3,6 @@ namespace FleetCheck.Application.Auth;
 /// <summary>A new refresh token: the value goes to the client in the cookie and is never stored or logged.</summary>
 public sealed record IssuedRefreshToken(string Value, DateTimeOffset ExpiresAt);
 
-/// <summary>
-/// A refresh token found by its hash, with only what refresh needs (SPEC 7.1 rule 2).
-/// </summary>
-/// <param name="TenantId">The user's organisation; null for a platform user.</param>
 /// <summary>What <see cref="IRefreshTokens.RotateAsync"/> did. The caller decides what each outcome means.</summary>
 public abstract record RotationResult
 {
@@ -30,6 +26,10 @@ public abstract record RotationResult
     public sealed record SessionEnded : RotationResult;
 }
 
+/// <summary>
+/// A refresh token found by its hash, with only what refresh needs (SPEC 7.1 rule 2).
+/// </summary>
+/// <param name="TenantId">The user's organisation; null for a platform user.</param>
 public sealed record RefreshTokenMatch(Guid TokenId, Guid UserId, Guid? TenantId, Guid FamilyId, DateTimeOffset ExpiresAt, bool IsRevoked);
 
 /// <summary>Refresh tokens (FR-A2, FR-A3) of organisation and platform users. Implemented in Infrastructure.</summary>
