@@ -45,7 +45,7 @@ The theme store in `src/app/theme.ts` already follows the system setting until t
 | Map: parked | `#64748B` | `#94A3B8` | Live map marker (I5) |
 | Map: offline | `#94A3B8` | `#475569` | Live map marker (I5) |
 
-Every text and background pair above meets WCAG AA contrast (4.5:1) for normal text; checked when this file was written (the weakest pairs are light warning 4.51 and light success 4.57). A unit test in the theme PR recomputes the ratios of these pairs from `theme.ts`, so a later colour change cannot drop below 4.5. In dark mode, text on a primary button uses the page background colour (`#0B1120`), not white, because white on `#2DD4BF` is too faint.
+Every text and background pair above meets WCAG AA contrast (4.5:1) for normal text; checked when this file was written (the weakest pairs are light warning 4.51 and light success 4.57). The theme PR adds a unit test that recomputes the ratios of these pairs from `theme.ts`, so a later colour change cannot drop below 4.5. In dark mode, text on a primary button uses the page background colour (`#0B1120`), not white, because white on `#2DD4BF` is too faint.
 
 ### 2.3 Statuses
 
@@ -63,7 +63,7 @@ Rules from SPEC that the look must keep: `needs_review` is red on the vehicle li
 ## 3. Typography (now)
 
 - **Fonts**: Inter for the interface, JetBrains Mono for codes. Both are bundled with the app from `@fontsource` packages, not loaded from a font CDN, so the app works offline in mock mode and sends no visitor data to a third party. System fonts are the fallback.
-  - UI: `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+  - UI: `"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif` (`@fontsource-variable/inter` registers the family as "Inter Variable")
   - Mono: `"JetBrains Mono", ui-monospace, SFMono-Regular, monospace`
 - **Numbers line up**: plates, VINs, odometer readings, engine hours, dates, countdowns, amounts and timestamps use `font-variant-numeric: tabular-nums`, through one shared CSS class (`.num`) defined with the theme.
 - **Sizes**: page title 20 px / 600; card title 15 px / 600; body and table cells 14 px / 400; captions, metadata and source badges 12 px / 400.
@@ -76,10 +76,10 @@ Rules from SPEC that the look must keep: `needs_review` is red on the vehicle li
 - **Header**, 56 px high:
   - Left: the menu button (below 1024 px only), then a breadcrumb from the current route (group, then page).
   - Right, in this order:
-    1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Demo" tag when demo mode is on (`useDemoAccounts`).
+    1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Demo" tag when the signed-in account is a demo account (`isDemo` on the signed-in user).
     2. Theme menu: Light, Dark, System (the store already supports all three; the current two-way switch is replaced).
     3. Notification bell: **with its task** (to-dos, I4). Not in the design PRs.
-    4. User menu: name and role (role code translated through i18n), opening a dropdown with Profile and Sign out. Change password is added to it **with its task** (change password, I1), disabled with an explanation for demo accounts.
+    4. User menu: name and role (role code translated through i18n), opening a dropdown with Profile and Sign out. Change password is on the profile page, not in this menu, and is not offered to demo accounts (FR-A3; **with its task**, I1).
 - **Content**: centred, at most 1440 px wide (the live map dashboard may use the full width, I5); padding 24 px on desktop, 12 px on a phone.
 
 The context pill and the demo check need two fields the signed-in user response does not have yet: the organisation name and whether the account is a demo account. They are added to `GET /api/auth/me` in their own small back-end PR before the layout PR (section 9), with tests.
@@ -169,6 +169,6 @@ Each line is one PR, in this order. New packages approved for this work: `lucide
 
 1. **Rules PR** (Hugo merges): this file as `docs/design-system.md`, linked from `docs/frontend.md` and `CLAUDE.md`; the `md` to `lg` sidebar breakpoint noted in `frontend.md`.
 2. **Back end**: `organisationName` (null for the Super Admin) and `isDemo` on `GET /api/auth/me`, with tests and regenerated API types.
-3. **Theme and type**: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test.
+3. **Theme and type**: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; `@playwright/test` for the PR screenshots.
 4. **Layout and menu**: groups and icons in `menu.ts`, collapsible sidebar with the context pill, breakpoint at 1024 px, header in the order above, theme menu, user menu with Profile and Sign out, `PageHeader`, `EmptyState`, restyled `ComingSoonPage`.
 5. **Sign-in page**: two-column layout, brand panel, demo accounts grouped by organisation.
