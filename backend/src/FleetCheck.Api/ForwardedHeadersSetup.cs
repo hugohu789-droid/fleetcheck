@@ -22,6 +22,11 @@ namespace FleetCheck.Api;
 /// reading stops at the first address that is not private, so an address the client put in front of its
 /// own is never taken. A request from any other address keeps its own IP and scheme.
 /// </para>
+/// <para>
+/// The scheme is not yet checked in Azure: the internal ingress between Nginx and the API may overwrite
+/// X-Forwarded-Proto with the http of that hop, as the public ingress overwrites a client's. Nothing reads
+/// the scheme today; check it on the live site before anything does (README).
+/// </para>
 /// </remarks>
 internal static class ForwardedHeadersSetup
 {

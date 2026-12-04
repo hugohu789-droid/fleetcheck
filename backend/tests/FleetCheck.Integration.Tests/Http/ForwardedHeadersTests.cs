@@ -29,6 +29,10 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
     [Fact]
     public async Task NginxsOwnAddressAppendedByTheInternalIngressIsSkipped()
     {
+        // How Azure's internal ingress treats these headers is not documented: this models it appending to
+        // X-Forwarded-For and passing X-Forwarded-Proto on. If it overwrites the scheme instead, the API sees
+        // http in Azure (ForwardedHeadersSetup remarks); this test then only shows what the API does with
+        // headers it is given.
         var seen = await SendAsync(_ourProxy, forwardedFor: "203.0.113.7, 10.1.2.4", forwardedProto: "https");
 
         Assert.Equal(IPAddress.Parse("203.0.113.7"), seen.RemoteIp);
