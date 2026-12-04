@@ -23,9 +23,11 @@ namespace FleetCheck.Api;
 /// own is never taken. A request from any other address keeps its own IP and scheme.
 /// </para>
 /// <para>
-/// The scheme is not yet checked in Azure: the internal ingress between Nginx and the API may overwrite
-/// X-Forwarded-Proto with the http of that hop, as the public ingress overwrites a client's. Nothing reads
-/// the scheme today; check it on the live site before anything does (README).
+/// Neither the client IP nor the scheme is yet checked through Azure's internal ingress between Nginx and
+/// the API, whose handling of these headers is not documented: it may overwrite X-Forwarded-Proto with the
+/// http of that hop, as the public ingress overwrites a client's, and if it replaced X-Forwarded-For or
+/// added more than one private entry, every client would look like one IP. Check both on the live site
+/// before the login rate limit relies on the IP (README).
 /// </para>
 /// </remarks>
 internal static class ForwardedHeadersSetup
