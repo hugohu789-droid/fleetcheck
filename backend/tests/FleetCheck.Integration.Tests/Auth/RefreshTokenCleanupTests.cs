@@ -82,44 +82,42 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
     }
 
     [Fact]
-    public async Task TheJobRunsOnceADayWhenJobsAreEnabled()
+    public async Task TheJobRunsAtStartAndThenOnceADayWhenJobsAreEnabled()
     {
         // The real hosted service, with jobs switched on (ApiFactory switches them off, so other tests are
-        // not changed underneath). The run at start-up may come before or after the rows below are written,
-        // so the rows are chosen to give the same result either way: the "due" rows are not yet due at
-        // start-up and become due within a day, so only a daily run can delete them; the kept rows stay
-        // short of 30 days for longer than the clock is advanced here. The exact 30-day line is tested above.
+        // not changed underneath), counting its runs. What a run deletes is tested above. The job runs on its
+        // own thread, so the test waits for each run before moving the clock on: otherwise a late start-up
+        // run would look like a daily one.
         var clock = new FakeTimeProvider(_clock.GetUtcNow());
-        await using var factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<TimeProvider>(clock), jobsEnabled: true);
-        _ = factory.Services;
-        var now = clock.GetUtcNow();
-        var orgDue = await InsertAsync(_data.OrgAdminA, expiresAt: now.AddDays(-29.5), revokedAt: null);
-        var orgKept = new[]
-        {
-            await InsertAsync(_data.OrgAdminA, expiresAt: now.AddDays(-20), revokedAt: null),
-            await InsertAsync(_data.OrgAdminA, expiresAt: now.AddDays(5), revokedAt: null),
-        };
-        var platformDue = await InsertAsync(_data.SuperAdmin, expiresAt: now.AddDays(3), revokedAt: now.AddDays(-29.5));
-        var platformKept = await InsertAsync(_data.SuperAdmin, expiresAt: now.AddDays(3), revokedAt: now.AddDays(-20));
-
-        // The clock moves a day at a time, at most 5 days, so the kept rows stay short of 30 days; the job
-        // runs on its own thread, so the test polls for the result (bounded by wall time), not a fixed sleep.
-        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
-        var advancedDays = 0;
-        while ((await TokenIdsAsync(_data.OrgAdminA)).Contains(orgDue) || (await TokenIdsAsync(_data.SuperAdmin)).Contains(platformDue))
-        {
-            Assert.True(TimeProvider.System.GetUtcNow() < deadline, "The job did not delete the due rows within 30 seconds.");
-            if (advancedDays < 5)
+        var runs = new CountingCleanup();
+        await using var factory = new ApiFactory(
+            postgres.ConnectionString,
+            services =>
             {
-                clock.Advance(TimeSpan.FromDays(1));
-                advancedDays++;
-            }
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton<IRefreshTokenCleanup>(runs);
+            },
+            jobsEnabled: true);
+        _ = factory.Services;
 
-            await Task.Delay(100);
+        await WaitForRunsAsync(runs, 1);
+        clock.Advance(TimeSpan.FromDays(1));
+        await WaitForRunsAsync(runs, 2);
+        clock.Advance(TimeSpan.FromDays(1));
+        await WaitForRunsAsync(runs, 3);
+    }
+
+    // Polls until the job has run the given number of times, bounded by wall time, not a fixed sleep.
+    private static async Task WaitForRunsAsync(CountingCleanup runs, int expected)
+    {
+        var deadline = TimeProvider.System.GetUtcNow().AddSeconds(30);
+        while (runs.Count < expected)
+        {
+            Assert.True(TimeProvider.System.GetUtcNow() < deadline, $"The job ran {runs.Count} times, not {expected}, within 30 seconds.");
+            await Task.Delay(50);
         }
 
-        Assert.Equal(orgKept.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
-        Assert.Equal([platformKept], await TokenIdsAsync(_data.SuperAdmin));
+        Assert.Equal(expected, runs.Count);
     }
 
     // For one user: tokens on both sides of the 30-day line, by expiry and by revocation. The run happens at
@@ -185,6 +183,21 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         }
 
         return ids;
+    }
+
+    private sealed class CountingCleanup : IRefreshTokenCleanup
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _count);
+            return Task.CompletedTask;
+        }
+
+        public Task<int> DeleteOrganisationTokensAsync(CancellationToken cancellationToken) => Task.FromResult(0);
     }
 
     private sealed record Seeded(TestAccount Account, List<Guid> Kept, List<Guid> All);
