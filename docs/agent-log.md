@@ -4,6 +4,17 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Theme tests that leftovers could pass, and font loading with no test
+- What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47) (commits 9c4839b and 9049a08):
+  - the test for the root CSS variables checked light, then dark. Apps mounted by earlier tests in `navigation.spec.ts` were never unmounted and left the light values on `<html>`, so a theme that never switched back to light would still pass. The body-style test worked around the same leaked apps by removing Naive UI's `n-styled` mark;
+  - nothing failed if `main.ts` stopped importing the bundled fonts or `theme.css`, because Vitest mounts `App.vue` without `main.ts`;
+  - while fixing that, the agent first used `document.fonts.check()`, which is also true when no such font exists; caught before commit.
+- How it was caught: review, reviewer round 1 on PR #47 (two should-fixes).
+- Fix: commit 79691a1:
+  - each test's app is unmounted and the `<html>` and `<body>` styles cleared after every test, and the theme tests switch light, dark and back;
+  - `screens.spec.ts` checks that a loaded font face exists for Inter Variable and JetBrains Mono, and the computed `.num`, `.caption` and `h1` styles.
+- Guard added: the tests themselves. Each failed on a temporary branch: root variables set only in dark mode; the font and `theme.css` imports removed from `main.ts`. The Playwright check runs with `npm run screenshots` for every front-end PR, not in CI, until E2E tests arrive in I6.
+
 ## 2026-12-05 Race-fix test covered one of the two outcomes its comment names
 - What happened: in PR [#44](https://github.com/hugohu789-droid/fleetcheck/pull/44) (commit 7ed1744), the comment on `login()` says a stale refresh ends in "a cleared session or the old account's token", but the test covered only the refused refresh (the cleared session).
 - How it was caught: review, reviewer round 1 on PR #44 (should-fix).
