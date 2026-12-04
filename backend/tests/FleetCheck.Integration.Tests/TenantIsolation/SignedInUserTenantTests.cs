@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Integration.Tests.Auth;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +65,28 @@ public sealed class SignedInUserTenantTests(PostgresFixture postgres) : IClassFi
         await AssertRefusedWithoutDataAsync(response);
     }
 
+    [Fact]
+    public async Task EachOrganisationsUserSeesOnlyTheirOwnOrganisationsName()
+    {
+        // Real sign-ins, one per organisation: the name comes from the token's organisation, never the other one.
+        foreach (var (account, own, other) in new[]
+        {
+            (_data.OrgAdminA, _data.OrganisationAName, _data.OrganisationBName),
+            (_data.OrgAdminB, _data.OrganisationBName, _data.OrganisationAName),
+        })
+        {
+            var token = await AuthTestData.SignInAsync(_client, account);
+
+            using var response = await AuthTestData.GetMeAsync(_client, token);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var me = await response.Content.ReadFromJsonAsync<SignedInUserResponse>();
+            Assert.NotNull(me);
+            Assert.Equal(own, me.OrganisationName);
+            Assert.DoesNotContain(other, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+    }
+
     private string Token(Guid userId, Guid? tenantId) =>
         _factory.Services.GetRequiredService<IAccessTokenIssuer>().Issue(userId, tenantId, []).AccessToken;
 
@@ -75,5 +98,8 @@ public sealed class SignedInUserTenantTests(PostgresFixture postgres) : IClassFi
         {
             Assert.DoesNotContain(account.Email, body, StringComparison.OrdinalIgnoreCase);
         }
+
+        Assert.DoesNotContain(_data.OrganisationAName, body, StringComparison.Ordinal);
+        Assert.DoesNotContain(_data.OrganisationBName, body, StringComparison.Ordinal);
     }
 }

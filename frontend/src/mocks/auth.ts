@@ -97,6 +97,9 @@ export function mockUser(account: DemoAccount): SignedInUser {
     isPlatformUser: account.organisation === null,
     roles: [account.role.toLowerCase().replace('organisation', 'org').replace(' ', '_')],
     permissions: mockPermissions[account.role] ?? [],
+    organisationName: account.organisation,
+    // Every mock account stands for a seeded demo account, as on the live demo.
+    isDemo: true,
   }
 }
 

@@ -37,16 +37,18 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
             return await db.Set<PlatformUser>()
                 .AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active))
+                .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, null))
                 .SingleOrDefaultAsync(cancellationToken);
         }
 
         // Through the tenant filter: a user of another organisation is not found (SPEC 7.1 rule 7).
         using var _ = TenantScope.For(tenantId.Value);
+        // The organisation name is the user's own organisation's, joined through the user found above.
         return await db.Set<AppUser>()
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active))
+            .Join(db.Tenants, u => u.TenantId, t => t.Id, (u, t) =>
+                new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, t.Name))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

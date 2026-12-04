@@ -322,6 +322,8 @@ export interface components {
             isPlatformUser: boolean;
             roles: string[];
             permissions: string[];
+            organisationName: null | string;
+            isDemo: boolean;
         };
         ValidationProblemDetails: {
             type?: null | string;

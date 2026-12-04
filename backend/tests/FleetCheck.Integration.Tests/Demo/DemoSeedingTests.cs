@@ -67,6 +67,8 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             var user = (await me.Content.ReadFromJsonAsync<SignedInUserResponse>())!;
             Assert.Equal([account.RoleCode], user.Roles);
             Assert.Equal(SystemRoles.All.Single(r => r.Code == account.RoleCode).Permissions.Order(), user.Permissions.Order());
+            Assert.Equal(account.Organisation, user.OrganisationName);
+            Assert.True(user.IsDemo);
             Assert.Equal(account.Organisation is null, user.IsPlatformUser);
         }
     }
