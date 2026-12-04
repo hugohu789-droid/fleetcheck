@@ -68,13 +68,21 @@ describe('http client auth', () => {
 
   it('holds a request started while a refresh runs, then sends it with the new token', async () => {
     const handlers = setup('expired')
-    server.use(protectedEndpoint('/api/a'), protectedEndpoint('/api/late'))
+    const lateTokens: (string | null)[] = []
+    server.use(
+      protectedEndpoint('/api/a'),
+      mock.get('/api/late', ({ request }) => {
+        lateTokens.push(request.headers.get('Authorization'))
+        return HttpResponse.json({ ok: true })
+      }),
+    )
 
     const first = http.get('/api/a')
     await vi.waitFor(() => expect(handlers.refresh).toHaveBeenCalledOnce())
-    const late = await http.get('/api/late')
+    await http.get('/api/late')
 
-    expect(late.status).toBe(200)
+    // Sent once, already with the new token: not first with the old one and then retried.
+    expect(lateTokens).toEqual(['Bearer fresh'])
     expect((await first).status).toBe(200)
     expect(handlers.refresh).toHaveBeenCalledOnce()
   })
