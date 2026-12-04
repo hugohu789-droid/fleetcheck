@@ -137,7 +137,8 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         Assert.Equal(a.Kept.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
     }
 
-    [Fact]
+    // The timeout makes a cleanup that never gives up fail here instead of hanging the test run.
+    [Fact(Timeout = 60_000)]
     public async Task AnOrganisationWhoseRowsKeepChangingIsGivenUpAfterTenTriesAndTheRunGoesOn()
     {
         // A row that loses to another writer on every save must not hold the run on one organisation.
