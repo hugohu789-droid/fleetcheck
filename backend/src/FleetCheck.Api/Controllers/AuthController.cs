@@ -1,5 +1,6 @@
 using FleetCheck.Api.Auth;
 using FleetCheck.Application.Auth;
+using FleetCheck.Application.Demo;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,7 +9,7 @@ namespace FleetCheck.Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Produces("application/json")]
-public sealed class AuthController(Login login, RefreshSession refreshSession, Logout logout, GetSignedInUser getSignedInUser) : ControllerBase
+public sealed class AuthController(Login login, RefreshSession refreshSession, Logout logout, GetSignedInUser getSignedInUser, GetDemoAccounts getDemoAccounts) : ControllerBase
 {
     /// <summary>
     /// Sign in with email and password (FR-A1); returns a 15-minute access token and sets the 7-day refresh
@@ -58,6 +59,21 @@ public sealed class AuthController(Login login, RefreshSession refreshSession, L
         await logout.ExecuteAsync(RefreshTokenCookie.Read(Request), cancellationToken);
         RefreshTokenCookie.Delete(Response);
         return NoContent();
+    }
+
+    /// <summary>
+    /// The demo accounts and their shared public password, for one-click sign-in on the login page (FR-A4).
+    /// 404 when demo mode is off.
+    /// </summary>
+    // Anonymous on purpose: the login page shows these before anyone has signed in. The accounts and their
+    // password are public by design and fixed in code (DemoAccounts); no organisation's data is read.
+    [AllowAnonymous]
+    [HttpGet("demo-accounts")]
+    [ProducesResponseType<IReadOnlyList<DemoAccountResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public ActionResult<IReadOnlyList<DemoAccountResponse>> DemoAccounts()
+    {
+        return Ok(getDemoAccounts.Execute());
     }
 
     /// <summary>The signed-in user, their roles and their permissions.</summary>

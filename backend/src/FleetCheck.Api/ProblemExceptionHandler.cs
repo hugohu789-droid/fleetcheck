@@ -1,5 +1,6 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Demo;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,6 +17,11 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
         var problem = exception switch
         {
             // SPEC 7.1 rule 7: the same 404 for a missing record and another organisation's record.
+            DemoModeOffException => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Not found",
+            },
             NotFoundException notFound => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,

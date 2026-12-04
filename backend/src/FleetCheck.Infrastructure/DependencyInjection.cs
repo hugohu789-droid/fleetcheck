@@ -1,7 +1,9 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure.Auth;
+using FleetCheck.Infrastructure.Demo;
 using FleetCheck.Infrastructure.Health;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -45,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IUserAccounts, UserAccounts>();
         services.AddScoped<IRefreshTokens, RefreshTokens>();
         services.AddScoped<IRefreshTokenCleanup, RefreshTokenCleanup>();
+        services.AddScoped<IDemoSeeder, DemoSeeder>();
         return services;
     }
 }

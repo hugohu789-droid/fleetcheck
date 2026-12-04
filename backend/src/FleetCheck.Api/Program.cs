@@ -1,11 +1,14 @@
 using FleetCheck.Api;
 using FleetCheck.Api.Auth;
+using FleetCheck.Api.Demo;
 using FleetCheck.Api.Jobs;
 using FleetCheck.Application;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +49,13 @@ builder.Services.AddForwardedHeadersFromOurProxy();
 // Background jobs: deleting dead refresh tokens daily (FR-A2). Jobs:Enabled switches them off (tests).
 builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
 builder.Services.AddHostedService<RefreshTokenCleanupJob>();
+
+// Demo mode (FR-A4): the demo organisations and accounts are written at start-up, and the login page lists
+// them. The use case takes the bound options object, so Application needs no options package.
+builder.Services.AddOptions<DemoOptions>().BindConfiguration(DemoOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton(provider => provider.GetRequiredService<IOptions<DemoOptions>>().Value);
+builder.Services.AddScoped<GetDemoAccounts>();
+builder.Services.AddHostedService<DemoSeeding>();
 
 var app = builder.Build();
 

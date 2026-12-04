@@ -16,6 +16,10 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.PasswordHash).IsRequired();
         builder.Property(u => u.Status).HasConversion<string>();
 
+        // False for every row written before the column existed, and by any writer that does not set it:
+        // only the demo seeder sets it (FR-A4).
+        builder.Property(u => u.IsDemo).HasDefaultValue(false);
+
         // Lists an organisation's users by email. Email is also unique across all organisations, through
         // ux_app_user_lower_email on lower(email): login is by email alone (FR-A1). EF Core cannot model
         // an index on an expression, so the migration creates it with SQL (docs/database.md, exceptions).
@@ -36,6 +40,10 @@ internal sealed class PlatformUserConfiguration : IEntityTypeConfiguration<Platf
         builder.Property(u => u.DisplayName).IsRequired();
         builder.Property(u => u.PasswordHash).IsRequired();
         builder.Property(u => u.Status).HasConversion<string>();
+
+        // False for every row written before the column existed, and by any writer that does not set it:
+        // only the demo seeder sets it (FR-A4).
+        builder.Property(u => u.IsDemo).HasDefaultValue(false);
 
         // Email is unique through ux_platform_user_lower_email on lower(email), created with SQL by the
         // migration (see AppUserConfiguration). No index spans platform_user and app_user: the code that
