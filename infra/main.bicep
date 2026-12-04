@@ -103,6 +103,12 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'Jwt__SigningKey'
               secretRef: 'jwt-signing-key'
             }
+            {
+              // Demo mode (FR-A4): this deployment is the public demo, so it seeds the demo accounts.
+              // Off by default in appsettings.json, so a deployment that is not the demo seeds nothing.
+              name: 'Demo__Enabled'
+              value: 'true'
+            }
           ]
         }
       ]

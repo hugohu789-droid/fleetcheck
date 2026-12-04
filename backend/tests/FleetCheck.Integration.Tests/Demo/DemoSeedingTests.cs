@@ -182,6 +182,20 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Fact]
+    public async Task DemoModeIsOffByDefault()
+    {
+        // A deployment that does not turn demo mode on must not seed accounts with a public password.
+        var database = await NewDatabaseAsync();
+        await using var factory = await StartAsync(database, demoEnabled: null);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/api/auth/demo-accounts", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(0L, await CountAsync(database, "platform_user"));
+    }
+
     // A new, migrated database in the class's container.
     private async Task<string> NewDatabaseAsync()
     {
@@ -200,7 +214,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     // Starts the API, which seeds during start-up when demo mode is on; returns it for requests.
-    private static Task<ApiFactory> StartAsync(string database, bool demoEnabled, ILoggerProvider? logs = null)
+    private static Task<ApiFactory> StartAsync(string database, bool? demoEnabled, ILoggerProvider? logs = null)
     {
         var factory = new ApiFactory(
             database,
