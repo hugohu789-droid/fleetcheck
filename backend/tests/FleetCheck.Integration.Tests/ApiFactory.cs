@@ -10,14 +10,14 @@ namespace FleetCheck.Integration.Tests;
 /// <param name="signingKey">The access token signing key (Jwt:SigningKey); <see cref="TestSigningKey"/> unless a test needs another or none.</param>
 /// <param name="environment">The host environment; WebApplicationFactory's default is Development.</param>
 /// <param name="jobsEnabled">Whether background jobs run (Jobs:Enabled). Off unless a test is about a job, so a job cannot change a test's rows underneath it.</param>
-/// <param name="demoEnabled">Demo mode (Demo:Enabled), on in appsettings.json. Off unless a test is about the demo data, so other tests' databases hold only their own rows.</param>
+/// <param name="demoEnabled">Demo mode (Demo:Enabled). Off unless a test is about the demo data, so other tests' databases hold only their own rows; null leaves the setting to appsettings.json.</param>
 internal sealed class ApiFactory(
     string connectionString,
     Action<IServiceCollection>? configureServices = null,
     string? signingKey = ApiFactory.TestSigningKey,
     string? environment = null,
     bool jobsEnabled = false,
-    bool demoEnabled = false)
+    bool? demoEnabled = false)
     : WebApplicationFactory<Program>
 {
     /// <summary>
@@ -32,7 +32,10 @@ internal sealed class ApiFactory(
     {
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("Jobs:Enabled", jobsEnabled ? "true" : "false");
-        builder.UseSetting("Demo:Enabled", demoEnabled ? "true" : "false");
+        if (demoEnabled is not null)
+        {
+            builder.UseSetting("Demo:Enabled", demoEnabled.Value ? "true" : "false");
+        }
         if (signingKey is not null)
         {
             builder.UseSetting("Jwt:SigningKey", signingKey);

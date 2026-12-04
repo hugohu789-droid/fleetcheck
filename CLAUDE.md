@@ -122,6 +122,7 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 - Comment the reasoning on non-obvious logic (rules, date maths, tenant handling, conflict resolution), not what each line does.
 - Keep it simple. No new library, pattern or abstraction unless the task needs it; if you think one is needed, say so and ask first.
 - Do not add features the task did not ask for.
+- A comment or doc that says later code inherits a rule names the code that enforces it, and a test shows it; a helper nobody calls is not enforcement.
 
 ## How to work on a task
 

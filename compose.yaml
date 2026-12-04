@@ -41,6 +41,8 @@ services:
         SOURCE_REVISION: ${GIT_SHA:-local}
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      # Demo mode (FR-A4): seeds the demo organisations and accounts; off by default in appsettings.json.
+      Demo__Enabled: 'true'
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fleetcheck;Username=fleetcheck;Password=${POSTGRES_PASSWORD:-local-dev-only}
     depends_on:
       migrate:
