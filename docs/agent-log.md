@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Platform behaviour relied on for security without a citation; trusted ranges untested
+- What happened: in PR [#35](https://github.com/hugohu789-droid/fleetcheck/pull/35), the Nginx and Bicep comments stated how the Container Apps ingress handles `X-Forwarded-For` and `X-Forwarded-Proto` (append the client address on the right; overwrite the scheme), and the client-IP guarantee in Azure rests on that, but no source was cited in the repository. The API's trusted private ranges were tested with a 10.x peer only, so removing any other range, including 100.64.0.0/10 (likely Azure's own), left every test green. The README also said a private address "means Nginx", while the API's peer in Azure is the internal ingress and any app in the environment has one.
+- How it was caught: review, reviewer round 1 on PR #35 (one must-fix, two should-fix).
+- Fix: PR [#35](https://github.com/hugohu789-droid/fleetcheck/pull/35): the documentation is quoted with URL and date in the Nginx and Bicep comments and the README; a theory covers one peer in every trusted range and an IPv4-mapped IPv6 peer; README reworded.
+- Guard added: `EveryPrivateRangeCountsAsOurProxy`; it fails with any range removed. Proposed `CLAUDE.md` line, under Code style: "A security property that rests on how a hosting platform or proxy behaves cites the documentation (URL and date checked) next to the config that relies on it, as rules cite their source."
+
 ## 2026-12-04 Cleanup claimed to survive a database that is down, untested and false
 - What happened: in PR [#34](https://github.com/hugohu789-droid/fleetcheck/pull/34), after round 1, the cleanup caught only `DbException` and `DbUpdateException`, but an unreachable database surfaces as an `InvalidOperationException` (Npgsql's execution strategy wraps the transient error) and a missing connection string as a plain `InvalidOperationException`. The job runs at every start and catches nothing, so either would have stopped the API, while the comment said the API stays up. The retry after a lost save also had no limit, and nothing tested that `Jobs:Enabled=false` keeps the job from running.
 - How it was caught: review, reviewer round 2 on PR #34 (one must-fix, two should-fix); confirmed by the new tests failing before the fix.
