@@ -4,6 +4,13 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Race-fix test covered one of the two outcomes its comment names
+- What happened: in PR [#44](https://github.com/hugohu789-droid/fleetcheck/pull/44) (commit 7ed1744), the comment on `login()` says a stale refresh ends in "a cleared session or the old account's token", but the test covered only the refused refresh (the cleared session).
+- How it was caught: review, reviewer round 1 on PR #44 (should-fix).
+- Fix: commit fc5b74c adds the successful-refresh case. It asserts that the token after sign-in is the one from the login response. The first test's name now says "already running".
+- Guard added: the new test, shown with the first to fail when the wait is removed.
+- Round 2 (should-fix): both tests started the stale refresh directly, not through a 401, so the interceptor's session-ended report never ran together with the wait. Commit 2021b9d adds a test that starts it with a real 401. It also rewords the comment to "a refresh already running" and names the window it does not cover. All three tests fail when the wait is removed.
+
 ## 2026-12-05 Pushed after a failing test run
 - What happened: before pushing PR [#43](https://github.com/hugohu789-droid/fleetcheck/pull/43) (commit e1ab06d, README only), one back-end integration test failed locally (180 of 181). The command printed the exit code but did not stop on it, so the commit and push ran anyway, and the PR description said all tests passed.
 - How it was caught: the agent read the output after the push.
