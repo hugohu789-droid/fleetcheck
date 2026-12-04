@@ -47,6 +47,8 @@ public sealed class SignedInUserTests(PostgresFixture postgres) : IClassFixture<
         Assert.False(me.IsPlatformUser);
         Assert.Equal([SystemRoles.OrgAdmin], me.Roles);
         Assert.Equal(_data.OrgAdminA.Permissions.Order(StringComparer.Ordinal), me.Permissions.Order(StringComparer.Ordinal));
+        Assert.Equal(_data.OrganisationAName, me.OrganisationName);
+        Assert.False(me.IsDemo);
     }
 
     [Fact]
@@ -63,6 +65,8 @@ public sealed class SignedInUserTests(PostgresFixture postgres) : IClassFixture<
         Assert.True(me.IsPlatformUser);
         Assert.Equal([SystemRoles.SuperAdmin], me.Roles);
         Assert.Equal(_data.SuperAdmin.Permissions.Order(StringComparer.Ordinal), me.Permissions.Order(StringComparer.Ordinal));
+        Assert.Null(me.OrganisationName); // A Super Admin belongs to no organisation (SPEC 3.1).
+        Assert.False(me.IsDemo);
     }
 
     [Fact]

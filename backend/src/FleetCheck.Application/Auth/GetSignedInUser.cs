@@ -25,6 +25,13 @@ public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant cur
 
         var grants = await accounts.GetGrantsAsync(userId, tenantId, cancellationToken);
         return new SignedInUserResponse(
-            account.Id, account.Email, account.DisplayName, IsPlatformUser: tenantId is null, grants.Roles, grants.Permissions);
+            account.Id,
+            account.Email,
+            account.DisplayName,
+            IsPlatformUser: tenantId is null,
+            grants.Roles,
+            grants.Permissions,
+            account.OrganisationName,
+            account.IsDemo);
     }
 }

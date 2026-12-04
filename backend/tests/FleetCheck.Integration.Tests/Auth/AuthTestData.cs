@@ -31,6 +31,10 @@ internal sealed class AuthTestData
 
     public Guid TenantA { get; private set; }
     public Guid TenantB { get; private set; }
+
+    // Unique per run, so a test can tell this instance's organisations from the other tests' in the shared database.
+    public string OrganisationAName { get; private set; } = null!; // Set in CreateAsync before it returns.
+    public string OrganisationBName { get; private set; } = null!; // As above.
     public TestAccount OrgAdminA { get; private set; } = null!; // Set in CreateAsync before it returns.
     public TestAccount OrgUserA { get; private set; } = null!; // As above.
     public TestAccount DisabledA { get; private set; } = null!; // As above.
@@ -46,8 +50,9 @@ internal sealed class AuthTestData
         {
             var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
             await db.Database.MigrateAsync();
-            var a = new Tenant("Organisation A");
-            var b = new Tenant("Organisation B");
+            (data.OrganisationAName, data.OrganisationBName) = ($"Organisation A {run}", $"Organisation B {run}");
+            var a = new Tenant(data.OrganisationAName);
+            var b = new Tenant(data.OrganisationBName);
             db.Tenants.AddRange(a, b);
             await db.SaveChangesAsync();
             (data.TenantA, data.TenantB) = (a.Id, b.Id);

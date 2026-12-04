@@ -5,7 +5,9 @@ namespace FleetCheck.Application.Auth;
 public sealed record SignInAccount(Guid UserId, Guid? TenantId, string PasswordHash, bool IsActive);
 
 /// <summary>A user's profile fields.</summary>
-public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive);
+/// <param name="IsDemo">One of the seeded demo accounts, whose credentials are public (FR-A4).</param>
+/// <param name="OrganisationName">The name of the user's organisation; null for a platform user (Super Admin).</param>
+public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive, bool IsDemo, string? OrganisationName);
 
 /// <summary>A user's role codes and the permission codes they grant.</summary>
 public sealed record AccountGrants(IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions);

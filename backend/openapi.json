@@ -341,7 +341,9 @@
           "displayName",
           "isPlatformUser",
           "roles",
-          "permissions"
+          "permissions",
+          "organisationName",
+          "isDemo"
         ],
         "type": "object",
         "properties": {
@@ -369,6 +371,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "organisationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDemo": {
+            "type": "boolean"
           }
         }
       },
