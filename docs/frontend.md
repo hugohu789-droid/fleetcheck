@@ -1,6 +1,6 @@
 # Front-end coding standards
 
-How front-end code is written. `CLAUDE.md` lists the front-end rules in short; this file says how they look in code. Rules marked **Checked** fail `npm run lint` when broken (`frontend/eslint.config.js`); the others are checked in review and by tests.
+How front-end code is written. `CLAUDE.md` lists the front-end rules in short; this file says how they look in code. How the app looks (colour tokens, type, layout, menu, core screens) is in `docs/design-system.md`; where the two overlap, this file wins. Rules marked **Checked** fail `npm run lint` when broken (`frontend/eslint.config.js`); the others are checked in review and by tests.
 
 Shared components and composables named here (`PageState`, `EmptyState`, `StatusTag`, `useTable`, `useForm`, `formatDate`) are added by the first task that needs them (SPEC 6.2), not before.
 
@@ -12,6 +12,7 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
   - The page, page size, sort and filters are kept in the URL query, so a list can be bookmarked, shared and restored with the back button.
   - `DataTable` shows a table on desktop and cards on a phone (SPEC 6.3).
 - Pages work at 360 px wide (NFR-1).
+- Below 1024 px (the `lg` breakpoint) the sidebar becomes a drawer opened from the header; it was 768 px (`md`) before the design system (`docs/design-system.md`, 4.2).
 
 ## Forms
 

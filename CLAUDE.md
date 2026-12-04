@@ -40,6 +40,7 @@ frontend/src/shared/                   shared components, composables, directive
 docs/agent-log.md                      agent mistakes and the guard added for each
 docs/backend.md                        back-end coding standards
 docs/database.md                       database conventions: names, keys, types, deletes, migrations
+docs/design-system.md                  how the app looks: colour, type, layout, menu, core screens
 docs/frontend.md                       front-end coding standards
 docs/iterations.md                     current iteration and its task list
 ```
@@ -104,7 +105,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 
 ## Front-end rules
 
-Read `docs/frontend.md` (coding standards: list pages, page states, forms, data fetching, dates, statuses, accessibility, tests) before writing front-end code.
+Read `docs/frontend.md` (coding standards: list pages, page states, forms, data fetching, dates, statuses, accessibility, tests) before writing front-end code, and `docs/design-system.md` (colour, type, layout, menu, core screens) before changing what users see. Build only what it marks "now"; a part marked "with its task" is built by that task.
 
 - Vue 3 `<script setup lang="ts">`, Composition API, strict TypeScript. No `any` unless commented why.
 - Each feature lives in `src/modules/<feature>`. A module may import from `shared/` but not from another module's internals.
