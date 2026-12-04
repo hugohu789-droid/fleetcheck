@@ -118,7 +118,7 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         // As when another replica's run or a refresh touches a row between loading the batch and saving it:
         // the save fails on the row version, and the batch is loaded again.
         var a = await SeedAsync(_data.OrgAdminA);
-        var touch = new TouchARowBeforeTheFirstSave(postgres.ConnectionString);
+        var touch = new TouchARowBeforeTheFirstSave(postgres.ConnectionString, _data.TenantA);
         await using var factory = new ApiFactory(
             postgres.ConnectionString,
             services =>
@@ -296,15 +296,16 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         }
     }
 
-    // Before the first save that deletes refresh tokens, updates one of them on another connection, which
-    // changes its row version, as another writer would.
-    private sealed class TouchARowBeforeTheFirstSave(string connectionString) : SaveChangesInterceptor
+    // Before the first save that deletes the given organisation's refresh tokens, updates one of them on
+    // another connection, which changes its row version, as another writer would. Limited to one
+    // organisation, because the class's database also holds other tests' organisations and rows.
+    private sealed class TouchARowBeforeTheFirstSave(string connectionString, Guid tenantId) : SaveChangesInterceptor
     {
         public bool Touched { get; private set; }
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            var deleted = eventData.Context!.ChangeTracker.Entries<RefreshToken>().FirstOrDefault(e => e.State == EntityState.Deleted);
+            var deleted = eventData.Context!.ChangeTracker.Entries<RefreshToken>().FirstOrDefault(e => e.State == EntityState.Deleted && e.Entity.TenantId == tenantId);
             if (!Touched && deleted is not null)
             {
                 Touched = true;
