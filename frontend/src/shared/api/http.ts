@@ -38,6 +38,11 @@ let refreshing: Promise<boolean> | null = null
 // The refused refresh the session end was last reported for.
 let endedFor: Promise<boolean> | null = null
 
+/** The refresh running now, if any (the auth store's sign-in waits for it). */
+export function runningRefresh(): Promise<boolean> | null {
+  return refreshing
+}
+
 /**
  * Runs `refresh`, or joins the one already running. Everything that refreshes goes through here, so the
  * refresh token is rotated once at a time: the API treats a second use of a rotated token as theft and
