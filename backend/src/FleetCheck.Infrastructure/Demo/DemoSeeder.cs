@@ -79,6 +79,7 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
         var passwordHash = hashing.Hash(DemoAccounts.Password);
         var roles = await db.Set<Role>().ToDictionaryAsync(r => r.Code, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // The Where keeps only accounts with an organisation, so the key is never null.
         foreach (var organisation in DemoAccounts.All.Where(a => a.Organisation is not null).GroupBy(a => a.Organisation!))
         {
             var tenant = new Tenant(organisation.Key);

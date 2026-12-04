@@ -4,8 +4,9 @@ namespace FleetCheck.Domain.Users;
 /// What demo accounts may not do (FR-A4). Their user names and password are public (shown on the login
 /// page in demo mode), so anyone can sign in as them. Changing the password would lock everyone else out,
 /// and deleting organisations or users would empty the demo for the next visitor. This holds for the demo
-/// Super Admin too. The delete operations (FR-T1, FR-U1) are not built yet; they call
-/// <see cref="EnsureMayDelete"/> with the signed-in account, so they inherit the rule.
+/// Super Admin too. Nothing deletes organisations or users yet; Infrastructure's DemoDeleteInterceptor
+/// calls <see cref="EnsureMayDelete"/> with the signed-in account on every save that deletes one, so a delete
+/// written later is refused for demo accounts without calling the rule itself.
 /// </summary>
 public static class DemoAccountRules
 {

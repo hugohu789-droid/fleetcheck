@@ -7,6 +7,7 @@ using FleetCheck.Application.Demo;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Demo;
@@ -28,7 +29,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     {
         var database = await NewDatabaseAsync();
 
-        await StartAsync(database, demoEnabled: true);
+        await using var _ = await StartAsync(database, demoEnabled: true);
 
         var users = await QueryAsync(database, "SELECT u.email, u.is_demo, t.name, u.tenant_id FROM app_user u JOIN tenant t ON t.id = u.tenant_id");
         Assert.Equal(_organisationAccounts.Select(a => a.Email).Order(), users.Select(u => (string)u[0]).Order());
@@ -74,10 +75,19 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     public async Task ASecondStartWritesNothingMore()
     {
         var database = await NewDatabaseAsync();
-        await StartAsync(database, demoEnabled: true);
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
 
-        await StartAsync(database, demoEnabled: true);
+        // The second start finds the demo data and skips the seed; it does not try again and fail on the
+        // unique email index, which would also leave the counts unchanged.
+        var logs = new CapturingLoggerProvider();
+        await using (await StartAsync(database, demoEnabled: true, logs))
+        {
+        }
 
+        Assert.Contains("Demo data: already there", logs.Messages);
+        Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Warning && e.Category.Contains("Demo", StringComparison.Ordinal));
         Assert.Equal(2L, await CountAsync(database, "tenant"));
         Assert.Equal(4L, await CountAsync(database, "app_user"));
         Assert.Equal(1L, await CountAsync(database, "platform_user"));
@@ -88,7 +98,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     {
         var database = await NewDatabaseAsync();
 
-        await StartAsync(database, demoEnabled: false);
+        await using var _ = await StartAsync(database, demoEnabled: false);
 
         Assert.Equal(0L, await CountAsync(database, "tenant"));
         Assert.Equal(0L, await CountAsync(database, "app_user"));
@@ -134,7 +144,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             """,
             new("user", Guid.CreateVersion7()), new("email", _organisationAccounts[0].Email));
 
-        await StartAsync(database, demoEnabled: true);
+        await using var _ = await StartAsync(database, demoEnabled: true);
 
         Assert.Equal(0L, await CountAsync(database, "tenant"));
         Assert.Equal(1L, await CountAsync(database, "platform_user"));
@@ -190,9 +200,18 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     // Starts the API, which seeds during start-up when demo mode is on; returns it for requests.
-    private static Task<ApiFactory> StartAsync(string database, bool demoEnabled)
+    private static Task<ApiFactory> StartAsync(string database, bool demoEnabled, ILoggerProvider? logs = null)
     {
-        var factory = new ApiFactory(database, demoEnabled: demoEnabled);
+        var factory = new ApiFactory(
+            database,
+            services =>
+            {
+                if (logs is not null)
+                {
+                    services.AddSingleton(logs);
+                }
+            },
+            demoEnabled: demoEnabled);
         _ = factory.Services;
         return Task.FromResult(factory);
     }
