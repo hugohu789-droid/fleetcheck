@@ -66,6 +66,42 @@ describe('http client auth', () => {
     expect(handlers.sessionEnded).not.toHaveBeenCalled()
   })
 
+  it('holds a request started while a refresh runs, then sends it with the new token', async () => {
+    const handlers = setup('expired')
+    server.use(protectedEndpoint('/api/a'), protectedEndpoint('/api/late'))
+
+    const first = http.get('/api/a')
+    await vi.waitFor(() => expect(handlers.refresh).toHaveBeenCalledOnce())
+    const late = await http.get('/api/late')
+
+    expect(late.status).toBe(200)
+    expect((await first).status).toBe(200)
+    expect(handlers.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('retries a 401 sent with a token that has since been replaced, without refreshing again', async () => {
+    const handlers = setup('expired')
+    // While this request is on its way with the expired token, another refresh finishes.
+    let calls = 0
+    server.use(
+      mock.get('/api/slow', async ({ request }) => {
+        calls += 1
+        if (calls === 1) {
+          await handlers.refresh()
+          return HttpResponse.json({ status: 401 }, { status: 401 })
+        }
+        return request.headers.get('Authorization') === 'Bearer fresh'
+          ? HttpResponse.json({ ok: true })
+          : HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+
+    const { status } = await http.get('/api/slow')
+
+    expect(status).toBe(200)
+    expect(handlers.refresh).toHaveBeenCalledOnce() // The one made while it was on its way, no other.
+  })
+
   it('ends the session when the refresh is refused, without retrying', async () => {
     const handlers = setup('expired', false)
     const calls = vi.fn()

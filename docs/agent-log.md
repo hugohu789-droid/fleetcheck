@@ -4,6 +4,32 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Login page: no client rules, a test weaker than its name, a sign-in race, a header too wide
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 1ea1cc6):
+  - the login form had no client rules (docs/frontend.md, Forms), so an empty form was sent;
+  - "shows the server field errors under their inputs" only checked the page text, so it passed with the errors at the top of the form;
+  - the page fetched the demo list itself instead of through a composable;
+  - the session restore at page load could finish after a sign-in and undo it (its 401 signed the visitor out);
+  - requests started during a refresh still went out with the old token;
+  - at 360 px the signed-in header was wider than the screen.
+- How it was caught: review, reviewer round 1 on PR #41 (three must-fix, six should-fix). The header width was confirmed in a browser at 360 px.
+- Fix: PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41):
+  - form rules that mirror `LoginRequestValidator`;
+  - the shared `useForm` and `useDemoAccounts` composables;
+  - sign-in waits for a running restore;
+  - new requests wait for a running refresh, and a 401 sent with a replaced token is retried without another refresh;
+  - on a phone the header shows the name instead of the brand, and only the name shrinks.
+- Guard added: tests for each:
+  - an empty or too-long form sends nothing;
+  - the field error is inside the email item and not in the top alert;
+  - a slow restore does not undo a sign-in;
+  - a request started during a refresh waits for it;
+  - unreachable server;
+  - the session ending opens the login page;
+  - sign-out ends the server session.
+
+  Each fails with its fix removed. The header width is checked by hand at 360 px; no automated layout test exists yet (Playwright is not set up).
+
 ## 2026-12-04 Login page test asserted before the response it was about had arrived
 - What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 1ea1cc6), the test "outside demo mode shows neither the demo accounts nor the wake-up note" checked the page right after mounting. The wake-up note shows while the demo list loads, so the test passed only when the mocked 404 arrived before the check. It passed locally and failed in CI. "Offers a retry when the demo accounts cannot be loaded" had the same race.
 - How it was caught: CI, the frontend job on #41.

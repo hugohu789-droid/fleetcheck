@@ -43,7 +43,12 @@ export function installAuth(handlers: AuthHandlers) {
   uninstallAuth()
   let refreshing: Promise<boolean> | null = null
 
-  const request = http.interceptors.request.use((config) => {
+  const request = http.interceptors.request.use(async (config) => {
+    // SPEC 6.3: a request started while a refresh runs waits for it, so it goes out with the new token
+    // instead of failing with the old one and asking for another refresh.
+    if (refreshing && !noRefreshPaths.includes(config.url ?? '')) {
+      await refreshing.catch(() => false)
+    }
     const token = handlers.accessToken()
     if (token) {
       config.headers.set('Authorization', `Bearer ${token}`)
@@ -58,6 +63,14 @@ export function installAuth(handlers: AuthHandlers) {
     const config = error.config as RetriedConfig | undefined
     if (!config || config._retried || noRefreshPaths.includes(config.url ?? '')) {
       throw error
+    }
+
+    // Sent with a token that has since been replaced (a refresh finished while it was on its way): retry
+    // with the current one rather than rotating again.
+    const sentToken = config.headers.get('Authorization')
+    const current = handlers.accessToken()
+    if (current && sentToken !== `Bearer ${current}`) {
+      return http.request(config)
     }
 
     refreshing ??= handlers.refresh().finally(() => {

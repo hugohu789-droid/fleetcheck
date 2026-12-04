@@ -14,6 +14,8 @@ import type { LoginRequest, SignedInUser } from '../api/auth'
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
   const user = ref<SignedInUser | null>(null)
+  // The session restore started at page load, while it runs (see login).
+  let restoring: Promise<boolean> | null = null
 
   const isSignedIn = computed(() => user.value !== null)
   const permissions = computed(() => new Set(user.value?.permissions ?? []))
@@ -29,6 +31,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Signs in; throws the API error (401 wrong credentials, 400 invalid input) for the page to show. */
   async function login(request: LoginRequest) {
+    // A restore still running (the API can take 20 seconds to wake) would finish after this sign-in and
+    // replace it: its 401 would sign the visitor out, or its token, for the cookie's earlier account,
+    // would replace this one. So the sign-in waits for it, then replaces whatever it found.
+    await restoring?.catch(() => false)
     const token = await api.login(request)
     accessToken.value = token.accessToken
     try {
@@ -54,12 +60,17 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /** After a reload: signs back in from the refresh-token cookie if there is a session; false if not. */
-  async function restoreSession() {
-    if (!(await refresh())) {
-      return false
-    }
-    user.value = await api.getMe()
-    return true
+  function restoreSession() {
+    restoring ??= (async () => {
+      if (!(await refresh())) {
+        return false
+      }
+      user.value = await api.getMe()
+      return true
+    })().finally(() => {
+      restoring = null
+    })
+    return restoring
   }
 
   /** Signs out on the server too; the local session ends even if that call fails. */

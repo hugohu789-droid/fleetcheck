@@ -22,6 +22,9 @@ export default {
       email: 'Email',
       password: 'Password',
       signIn: 'Sign in',
+      emailRequired: 'Enter your email.',
+      passwordRequired: 'Enter your password.',
+      tooLong: 'At most {max} characters.',
       wakeUp:
         'This demo sleeps when nobody is using it. The first request may take up to 20 seconds while it wakes up.',
       wrongCredentials: 'The email or password is not correct.',

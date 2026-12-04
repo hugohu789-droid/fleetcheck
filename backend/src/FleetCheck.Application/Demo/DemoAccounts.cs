@@ -21,7 +21,9 @@ public static class DemoAccounts
     public const string OrganisationA = "Kauri Freight";
     public const string OrganisationB = "Harbour Rentals";
 
-    // .test is reserved for testing (RFC 2606), so no real mailbox can have these addresses.
+    // .test is reserved for testing (RFC 2606), so no real mailbox can have these addresses. The login page
+    // lists them in this order and starts with the first (SPEC 2.2: the Org Admin of organisation A);
+    // DemoSeedingTests checks the order the endpoint returns.
     public static IReadOnlyList<DemoAccount> All { get; } =
     [
         new("orgadmin.a@demo.fleetcheck.test", "Olivia Admin", SystemRoles.OrgAdmin, OrganisationA),

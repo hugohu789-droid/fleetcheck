@@ -1,5 +1,7 @@
+import { delay, http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
@@ -12,15 +14,23 @@ const server = setupServer(...handlers)
 const orgAdmin = mockDemoAccounts[0]!
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-beforeEach(() => {
-  setActivePinia(createPinia())
-  resetMockSession()
+// As main.ts builds it, with the persisted-state plugin, so a store that asked to be persisted would be.
+function newPinia() {
+  const pinia = createPinia()
+  pinia.use(piniaPluginPersistedstate)
+  setActivePinia(pinia)
   const auth = useAuthStore()
   installAuth({
     accessToken: () => auth.accessToken,
     refresh: () => auth.refresh(),
     sessionEnded: auth.clear,
   })
+  return auth
+}
+
+beforeEach(() => {
+  resetMockSession()
+  newPinia()
 })
 afterEach(() => {
   server.resetHandlers()
@@ -65,13 +75,7 @@ describe('auth store', () => {
 
   it('restores a session from the refresh-token cookie after a reload', async () => {
     await useAuthStore().login({ email: orgAdmin.email, password: mockDemoPassword })
-    setActivePinia(createPinia()) // A reload: memory is gone, the cookie (mock session) is not.
-    const auth = useAuthStore()
-    installAuth({
-      accessToken: () => auth.accessToken,
-      refresh: () => auth.refresh(),
-      sessionEnded: auth.clear,
-    })
+    const auth = newPinia() // A reload: memory is gone, the cookie (mock session) is not.
 
     expect(await auth.restoreSession()).toBe(true)
 
@@ -84,6 +88,37 @@ describe('auth store', () => {
     expect(await auth.restoreSession()).toBe(false)
 
     expect(auth.isSignedIn).toBe(false)
+  })
+
+  it('a sign-in waits for a slow session restore, so the restore cannot undo it', async () => {
+    // The API is waking: the restore's refresh (no session yet) answers 401 after the sign-in has started.
+    server.use(
+      http.post('/api/auth/refresh', async () => {
+        await delay(100)
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+    const auth = useAuthStore()
+
+    const restore = auth.restoreSession()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+
+    expect(await restore).toBe(false)
+    expect(auth.isSignedIn).toBe(true)
+    expect(auth.user?.email).toBe(orgAdmin.email)
+    expect(auth.accessToken).not.toBeNull()
+  })
+
+  it('stays signed out when the user cannot be loaded after sign-in', async () => {
+    server.use(http.get('/api/auth/me', () => HttpResponse.json({ status: 500 }, { status: 500 })))
+    const auth = useAuthStore()
+
+    await expect(
+      auth.login({ email: orgAdmin.email, password: mockDemoPassword }),
+    ).rejects.toBeDefined()
+
+    expect(auth.isSignedIn).toBe(false)
+    expect(auth.accessToken).toBeNull()
   })
 
   it('signs out on the server and in memory', async () => {

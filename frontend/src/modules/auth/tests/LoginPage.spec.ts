@@ -113,10 +113,100 @@ describe('LoginPage', () => {
       ),
     )
     const { wrapper } = await openLoginPage()
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))
 
     await wrapper.find('form').trigger('submit')
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Email is not valid.'))
+    // Under the email input, not in the alert at the top of the form.
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="email-item"]').text()).toContain('Email is not valid.'),
+    )
+    expect(wrapper.find('[data-test="password-item"]').text()).not.toContain('Email is not valid.')
+    expect(wrapper.find('[data-test="login-error"]').exists()).toBe(false)
+  })
+
+  it('checks the form before sending it: an empty form sends no request', async () => {
+    const logins = vi.fn()
+    server.use(
+      http.get('/api/auth/demo-accounts', () =>
+        HttpResponse.json({ status: 404 }, { status: 404 }),
+      ),
+      http.post('/api/auth/login', () => {
+        logins()
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+    const { wrapper } = await openLoginPage()
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="email-item"]').text()).toContain('Enter your email.'),
+    )
+    expect(wrapper.find('[data-test="password-item"]').text()).toContain('Enter your password.')
+    await flushPromises()
+    expect(logins).not.toHaveBeenCalled()
+  })
+
+  it('refuses an email longer than the API accepts (254 characters)', async () => {
+    const logins = vi.fn()
+    server.use(
+      http.post('/api/auth/login', () => {
+        logins()
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+    const { wrapper } = await openLoginPage()
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))
+    await wrapper.find('[data-test="email"] input').setValue(`${'a'.repeat(250)}@x.nz`)
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="email-item"]').text()).toContain('At most 254 characters.'),
+    )
+    await flushPromises()
+    expect(logins).not.toHaveBeenCalled()
+  })
+
+  it('says FleetCheck could not be reached when no answer comes', async () => {
+    server.use(http.post('/api/auth/login', () => HttpResponse.error()))
+    const { wrapper } = await openLoginPage()
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="login-error"]').text()).toContain('could not be reached'),
+    )
+  })
+
+  it('fills the form with the first account the API lists', async () => {
+    // Whatever the order, the API's first entry is the starting account (DemoAccounts.All).
+    const reordered = [mockDemoAccounts[3]!, ...mockDemoAccounts.filter((_, i) => i !== 3)]
+    server.use(http.get('/api/auth/demo-accounts', () => HttpResponse.json(reordered)))
+
+    const { wrapper } = await openLoginPage()
+
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).toBe(reordered[0]!.email))
+  })
+
+  it('opens the login page when the session has ended and cannot be refreshed', async () => {
+    const { wrapper, router, auth } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    // The access token has expired and the refresh token is gone (revoked elsewhere).
+    server.use(
+      http.get('/api/health', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+      http.post('/api/auth/refresh', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+    )
+
+    await router.push('/login')
+    await router.push('/')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+    expect(auth.isSignedIn).toBe(false)
   })
 
   it('disables signing in while a sign-in is running', async () => {
@@ -184,5 +274,7 @@ describe('Sign out', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     expect(auth.isSignedIn).toBe(false)
     expect(auth.accessToken).toBeNull()
+    // Signed out at the server too: the refresh-token cookie no longer restores a session.
+    expect(await auth.restoreSession()).toBe(false)
   })
 })
