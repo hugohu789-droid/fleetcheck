@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Branch deleted without checking that its PR was merged
+- What happened: after being told #29 was merged, the agent ran the after-merge steps (`CLAUDE.md`, Merging) without checking the PR's state. It deleted `i1/refresh-token` locally and on GitHub. PR [#29](https://github.com/hugohu789-droid/fleetcheck/pull/29) was in fact closed and not merged (`mergedAt` null). GitHub records the close and the branch deletion one second apart, so the deletion may itself have closed the PR. Nothing reached `main`.
+- How it was caught: by the agent, right after. `main` had no #29 commit after the pull, and `gh pr view 29` showed `CLOSED` with no merge commit.
+- Fix: the branch was pushed again from its last commit (`bae623a`), and #29 was reopened with the same head.
+- Guard added: none yet. Proposed `CLAUDE.md` line, under Merging, "After merging": "Before deleting the branch, check that `gh pr view <n> --json state` says `MERGED` and that `main` contains the merge commit."
+
 ## 2026-12-04 Login shipped without a cross-tenant test
 - What happened: in PR [#26](https://github.com/hugohu789-droid/fleetcheck/pull/26) (commit [6721eed](https://github.com/hugohu789-droid/fleetcheck/commit/6721eed)), `POST /api/auth/login` reads tenant data (it finds a user across organisations, then reads their roles inside that organisation) but had no test in `Integration.Tests/TenantIsolation`, which `CLAUDE.md` requires for every such endpoint. Every login test signed in organisation A's users or the Super Admin. In the same PR the timing equaliser (the real `PasswordVerifier` hashes even when no account matches) was tested only through a stand-in verifier, so removing it from the real one would have passed.
 - How it was caught: the reviewer subagent, round 3 on #26 (must-fix for the cross-tenant test; should-fix for the verifier).
