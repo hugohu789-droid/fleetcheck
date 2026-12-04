@@ -54,13 +54,22 @@ internal sealed partial class RefreshTokens(
             return null;
         }
 
-        stored.Revoke(now);
-
         // The successor keeps the family's start, so the session still ends 30 days after its sign-in. Not
         // later than now: with more than one replica, a clock a few milliseconds behind the one that issued
         // the token must not make the start look like it is in the future.
         var familyStart = stored.FamilyStartedAt ?? await FamilyStartFromSiblingsAsync(token, cancellationToken);
-        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now, familyStart < now ? familyStart : now);
+        familyStart = familyStart < now ? familyStart : now;
+
+        // A token the previous version wrote has a plain 7-day expiry, which can pass the session end, so
+        // its own expiry does not stop it. The session has ended: refused like an expired token, with nothing
+        // rotated or revoked (not null, which the caller would treat as reuse).
+        if (RefreshTokenBase.SessionHasEnded(familyStart, now))
+        {
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionInvalid);
+        }
+
+        stored.Revoke(now);
+        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now, familyStart);
         db.Add(next);
 
         // Two refreshes with the same token can both pass the RevokedAt check above if both load the row

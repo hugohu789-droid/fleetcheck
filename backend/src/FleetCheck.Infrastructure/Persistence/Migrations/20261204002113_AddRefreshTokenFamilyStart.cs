@@ -45,6 +45,21 @@ public partial class AddRefreshTokenFamilyStart : Migration
             FROM (SELECT family_id, min(created_at) AS started_at FROM platform_refresh_token GROUP BY family_id) AS f
             WHERE t.family_id = f.family_id;
             """);
+
+        // Tokens issued before this have a plain 7-day expiry. Cap it at the session end, as this version
+        // issues them, so a family more than 23 days old cannot refresh past day 30 on its own expiry.
+        migrationBuilder.Sql(
+            """
+            UPDATE refresh_token
+            SET expires_at = family_started_at + interval '30 days'
+            WHERE expires_at > family_started_at + interval '30 days';
+            """);
+        migrationBuilder.Sql(
+            """
+            UPDATE platform_refresh_token
+            SET expires_at = family_started_at + interval '30 days'
+            WHERE expires_at > family_started_at + interval '30 days';
+            """);
     }
 
     /// <inheritdoc />

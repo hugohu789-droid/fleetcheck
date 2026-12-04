@@ -23,6 +23,7 @@ public interface IRefreshTokens
     /// cannot complete: the stored token was revoked after it was found (another refresh with the same token
     /// won, or the family was revoked), expired in between, or is gone. The caller treats null as reuse.
     /// </summary>
+    /// <exception cref="AuthenticationFailedException">The family's session has ended (FR-A2, 30 days after its sign-in), though the token's own expiry has not passed: nothing is rotated or revoked.</exception>
     Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
 
     /// <summary>

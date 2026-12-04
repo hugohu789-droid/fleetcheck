@@ -216,6 +216,14 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal(signedInAt, row.FamilyStartedAt);
     }
 
+    [Fact]
+    public Task ATokenWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30() =>
+        UncappedTokenIsRefusedAfterTheSessionEndsAsync(clearFamilyStart: false);
+
+    [Fact]
+    public Task ATokenWithNoFamilyStartWhoseExpiryPassesTheSessionEndIsRefusedAfterDay30() =>
+        UncappedTokenIsRefusedAfterTheSessionEndsAsync(clearFamilyStart: true);
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -524,6 +532,38 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
         var rows = await TokensOfAsync(account);
         Assert.Equal(5, rows.Count);
         Assert.Null(rows.Single(r => r.Hash == RefreshCookie.Hash(session.RefreshToken)).RevokedAt);
+    }
+
+    // A token written by the previous version (before the migration, or during the deploy) has a plain
+    // 7-day expiry, not capped at the session end: the day-24 token here is given day 31, as that version
+    // would have. On day 30 and a half its own expiry has not passed, but the session has: 401, no
+    // rotation, nothing revoked.
+    private async Task UncappedTokenIsRefusedAfterTheSessionEndsAsync(bool clearFamilyStart)
+    {
+        var signedInAt = _clock.GetUtcNow();
+        var session = await RefreshAliveUntilDay24Async(_data.OrgAdminA);
+        var hash = RefreshCookie.Hash(session.RefreshToken);
+        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("UPDATE refresh_token SET expires_at = @expires WHERE token_hash = @hash", connection);
+            command.Parameters.AddWithValue("expires", signedInAt.AddDays(31));
+            command.Parameters.AddWithValue("hash", hash);
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        if (clearFamilyStart)
+        {
+            await ClearFamilyStartAsync("app_user_id = @user", _data.OrgAdminA.Id);
+        }
+
+        _clock.SetUtcNow(signedInAt.AddDays(30.5));
+        using var response = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        await AssertRefusedAsync(response);
+        var rows = await TokensOfAsync(_data.OrgAdminA);
+        Assert.Equal(5, rows.Count);
+        Assert.Null(rows.Single(r => r.Hash == hash).RevokedAt);
     }
 
     // Sets family_started_at to NULL on the matching rows, as the previous version would have left them.

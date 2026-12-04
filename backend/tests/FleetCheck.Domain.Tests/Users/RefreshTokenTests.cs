@@ -53,6 +53,13 @@ public class RefreshTokenTests
     }
 
     [Fact]
+    public void NoTokenCanBeIssuedOnceTheSessionHasEnded()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new RefreshToken(Guid.NewGuid(), Guid.NewGuid(), "hash", _signedInAt.AddDays(30), familyStartedAt: _signedInAt));
+    }
+
+    [Fact]
     public void AFamilyCannotStartAfterItsTokenWasIssued()
     {
         Assert.Throws<ArgumentException>(() =>

@@ -10,8 +10,11 @@ namespace FleetCheck.Domain.Users;
 /// Each refresh replaces the token with a new one in the same family (rotation). A revoked token presented
 /// again means it was copied, so the whole family is revoked (reuse detection). A family ends
 /// <see cref="SessionLifetime"/> after the sign-in that started it, however often it is refreshed (SPEC
-/// FR-A2, absolute session lifetime): no token's expiry goes past that, so the ordinary expiry check ends
-/// the session and the cookie expires with it. The times are passed in: Domain never reads the clock.
+/// FR-A2, absolute session lifetime). No token this version issues has an expiry past that, so the ordinary
+/// expiry check usually ends the session and the cookie expires with it. A token the previous version
+/// wrote during the deploy that added the family start has a plain 7-day expiry, so rotation also checks
+/// <see cref="SessionHasEnded"/>, and no token can be built once the session has ended. The times are
+/// passed in: Domain never reads the clock.
 /// </remarks>
 public abstract class RefreshTokenBase : Entity
 {
@@ -37,6 +40,11 @@ public abstract class RefreshTokenBase : Entity
 
         FamilyId = familyId;
         TokenHash = tokenHash;
+        if (SessionHasEnded(familyStartedAt, issuedAt))
+        {
+            throw new ArgumentException("A token cannot be issued once its session has ended.", nameof(issuedAt));
+        }
+
         FamilyStartedAt = familyStartedAt;
 
         // Seven days, but never past the end of the session: a token issued on day 25 expires on day 30.
@@ -68,6 +76,12 @@ public abstract class RefreshTokenBase : Entity
 
     /// <summary>Null while the token is usable; set once, when it is rotated, logged out or revoked.</summary>
     public DateTimeOffset? RevokedAt { get; private set; }
+
+    /// <summary>
+    /// Whether a family that started at <paramref name="familyStartedAt"/> has ended at <paramref name="now"/>:
+    /// at exactly <see cref="SessionLifetime"/> after the sign-in, as a token expires at exactly its expiry.
+    /// </summary>
+    public static bool SessionHasEnded(DateTimeOffset familyStartedAt, DateTimeOffset now) => now >= familyStartedAt + SessionLifetime;
 
     /// <summary>Not revoked and not yet expired at <paramref name="now"/>.</summary>
     public bool IsUsableAt(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt;
