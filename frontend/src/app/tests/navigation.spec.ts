@@ -127,4 +127,25 @@ describe('theme on the document root', () => {
     expect(root.getPropertyValue('--fc-page')).toBe(palettes.dark.page)
     expect(root.colorScheme).toBe('dark')
   })
+
+  it('passes the palette and fonts to Naive UI, whose global style paints the body', async () => {
+    // NGlobalStyle styles <body> only if no earlier app in this file already marked it as styled.
+    document.body.removeAttribute('n-styled')
+    const { pinia } = await openApp('/login')
+    const theme = useThemeStore(pinia)
+    const body = document.body.style
+    // jsdom reports colours as rgb(); convert the palette's hex to compare.
+    const rgb = (hex: string) =>
+      `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+
+    theme.setDark(false)
+    await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.light.page)))
+    expect(body.color).toBe(rgb(palettes.light.text))
+    expect(body.fontFamily).toMatch(/^"Inter Variable", Inter,/)
+    expect(body.fontSize).toBe('14px')
+
+    theme.setDark(true)
+    await vi.waitFor(() => expect(body.backgroundColor).toBe(rgb(palettes.dark.page)))
+    expect(body.color).toBe(rgb(palettes.dark.text))
+  })
 })
