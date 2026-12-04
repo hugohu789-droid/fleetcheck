@@ -97,6 +97,8 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 ### 4.1 Authentication
 - FR-A1 Login with email and password; passwords hashed with ASP.NET Core Identity's hasher.
 - FR-A2 Short-lived JWT access token (15 minutes) plus a refresh token (7 days). See section 6.3 for storage.
+  - **Absolute session lifetime:** a sign-in starts a token family, and the family ends 30 days after that first sign-in, however often it is refreshed. A refresh after that returns 401, and the user signs in again.
+  - **Cleanup:** a daily job deletes refresh token rows 30 days after they expire or are revoked. It runs for each organisation inside that organisation's tenant scope (section 7.1 rule 4). Super Admin tokens (`platform_refresh_token`) belong to no organisation and are deleted in a separate step with no tenant scope.
 - FR-A3 Logout revokes the refresh token. Change password from the profile page.
 - FR-A4 Seeded demo accounts for each role in two demo organisations, shown on the login page in demo mode.
 
@@ -348,7 +350,7 @@ src/
 - Layers: `Domain` (entities, compliance engine, rule packs; no references), `Application` (use cases, DTOs, validation with FluentValidation), `Infrastructure` (EF Core, migrations, jobs), `Api` (controllers, auth, OpenAPI).
 - **Tenant isolation**: see 7.1.
 - **Compliance engine**: pure functions of vehicle facts, records, rule pack and the evaluation date. No clock or database calls inside rules.
-- Background jobs: daily recalculation of due items and to-dos, subscription expiry checks (a hosted service).
+- Background jobs: daily recalculation of due items and to-dos, subscription expiry checks, deletion of old refresh tokens (FR-A2) (a hosted service).
 - API documented with OpenAPI; the front end's TypeScript types are generated from it.
 - Errors returned as RFC 7807 problem details.
 - SignalR hub `/api/hubs/fleet` for live vehicle updates, authorised with the same access token; one group per organisation.

@@ -137,6 +137,8 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 
 Before a break-and-revert proof (break a check to show its test fails, then restore it), commit the fix, or make the break in a stash or a temporary branch; never break and revert by editing the working tree back and forth.
 
+When code handles a concurrency conflict in one write path, check every other write path to the same rows for the same conflict.
+
 A test that waits for a service waits for a readiness check (a healthcheck, `--wait`, a retry on every error), never for a fixed sleep or for the container merely having started.
 
 Work in small slices: one requirement or a part of one per pull request.
