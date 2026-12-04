@@ -4,6 +4,21 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login page: a failed sign-out was hidden, and the session restore refreshed on its own
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit f5704f8):
+  - when the sign-out call failed, the page cleared the session anyway. The server had not revoked the refresh token, so the next visit signed the visitor straight back in, and nothing said so;
+  - the session restore at page load refreshed outside the shared refresh, so a 401 during it could use the cookie a second time;
+  - requests held during a refused refresh went out with no token and could start another refresh.
+- How it was caught: review, reviewer round 2 on PR #41 (one must-fix, two should-fix). While fixing the third, the login page tests caught a regression: cancelling held requests also cancelled the anonymous demo list at page load.
+- Fix: commit 991c379 in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41):
+  - a failed sign-out keeps the session and shows an error; a 401 means it had already ended;
+  - the restore goes through `refreshOnce`;
+  - held requests after a refused refresh go out without a token and do not refresh again.
+- Guard added: tests for each, each shown to fail with its fix removed:
+  - sign-out with a server or network failure keeps the session (store and page);
+  - a request during the restore causes one refresh;
+  - a refused refresh with waiting requests: one refresh, one session end.
+
 ## 2026-12-04 Login page: no client rules, a test weaker than its name, a sign-in race, a header too wide
 - What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 1ea1cc6):
   - the login form had no client rules (docs/frontend.md, Forms), so an empty form was sent;
