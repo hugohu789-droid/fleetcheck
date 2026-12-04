@@ -4,9 +4,23 @@ FleetCheck is a multi-tenant fleet compliance web app. It works out which compli
 
 It is an independent portfolio project, built to show how I work with AI coding agents on a real stack. It is not a commercial fleet system.
 
-**Status:** iteration I0, the walking skeleton. The app shell, the health endpoint, CI and the container setup are in place; compliance features start in I1. See [`docs/iterations.md`](docs/iterations.md).
+## Try it
 
-**Live demo:** https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io (deployed from `main`; the first request after a quiet period takes a few seconds while the app and the database start).
+Open **https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io** and pick a demo account on the sign-in page: one click signs you in.
+
+The demo sleeps when nobody is using it, so the first request may take up to 20 seconds while it wakes up.
+
+| Account | Email | Role | Organisation |
+|---|---|---|---|
+| Olivia Admin | `orgadmin.a@demo.fleetcheck.test` | Organisation Admin | Kauri Freight |
+| Oscar User | `orguser.a@demo.fleetcheck.test` | Organisation User | Kauri Freight |
+| Bella Admin | `orgadmin.b@demo.fleetcheck.test` | Organisation Admin | Harbour Rentals |
+| Ben User | `orguser.b@demo.fleetcheck.test` | Organisation User | Harbour Rentals |
+| Sam Super Admin | `superadmin@demo.fleetcheck.test` | Super Admin | All organisations |
+
+All five use the password `FleetCheck-demo-2026`. It is public on purpose: these accounts exist only in the demo (FR-A4). Each role sees its own menu (SPEC 3.3); pages not built yet say "Coming soon".
+
+**Status:** iteration I1, sign-in, roles and tenant isolation. See [`docs/iterations.md`](docs/iterations.md).
 
 ## Stack
 
@@ -31,7 +45,7 @@ You need Docker. For development without containers, also the .NET 10 SDK and No
 docker compose up --build
 ```
 
-Open http://localhost:8080. The home page shows the API version and whether the database is up.
+Open http://localhost:8080 and sign in with a demo account (Docker Compose turns demo mode on). The dashboard shows the API version and whether the database is up.
 
 This starts PostgreSQL, applies the database migrations (the one-shot `migrate` service), then starts the API and Nginx. Only Nginx is published (port 8080), as in production; PostgreSQL is also on `127.0.0.1:5432` for local tools. The database password is a local-only default; set `POSTGRES_PASSWORD` in a `.env` file (git-ignored) to change it.
 
@@ -43,7 +57,7 @@ npm ci
 npm run dev:mock
 ```
 
-Open http://localhost:5173. API calls are answered by [MSW](https://mswjs.io) handlers in `frontend/src/mocks`, and a "Mock data" badge shows in the header.
+Open http://localhost:5173 and sign in with a demo account. API calls are answered by [MSW](https://mswjs.io) handlers in `frontend/src/mocks`, and a "Mock data" badge shows on every page. The mock session lives in the page's memory, so a reload signs you out.
 
 ### Back end and front end in development
 
@@ -56,6 +70,8 @@ ConnectionStrings__Default="Host=localhost;Port=5432;Database=fleetcheck;Usernam
 ```
 
 In PowerShell, set the variable first: `$env:ConnectionStrings__Default = "Host=localhost;..."`.
+
+Demo mode is off by default (`Demo:Enabled` in `appsettings.json`), so this API has no accounts to sign in with. To seed the five demo accounts, also set `Demo__Enabled=true`. Docker Compose and the live demo turn it on.
 
 Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so access tokens stop working when it restarts (the refresh token, stored in the database, gets a new one). In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
 

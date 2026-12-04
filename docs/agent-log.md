@@ -4,6 +4,15 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Pushed after a failing test run
+- What happened: before pushing PR [#43](https://github.com/hugohu789-droid/fleetcheck/pull/43) (commit e1ab06d, README only), one back-end integration test failed locally (180 of 181). The command printed the exit code but did not stop on it, so the commit and push ran anyway, and the PR description said all tests passed.
+- How it was caught: the agent read the output after the push.
+- Fix:
+  - the PR description was corrected and the mistake noted on the PR;
+  - the suite was rerun five times (all 181 passed each time), and CI was green on the same commit;
+  - the failing test was not recorded and is not identified; a test that fails about one run in six remains unexplained.
+- Guard added: none yet in the repository. From now on, push commands run only after the test commands in the same `&&` chain, and test output is saved to a file so a failure can be named. Proposed: a `scripts/check.sh` that runs every check with `set -e` and saves the logs, used before every push. That is a new tool, so it needs Hugo's OK.
+
 ## 2026-12-05 Menu PR: comments naming code that does not exist or does not do it
 - What happened: in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42):
   - after the directive registration moved to `appDirectives`, the `v-permission` comment still said `main.ts` gives the check (commit d31cfee);
