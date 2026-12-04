@@ -4,6 +4,21 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login page: a restore left a token without a user, a sign-out 401 was trusted, no mock badge on the login page
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 58a7fc9):
+  - if the session restore got a token but could not load the user, the token stayed: the header showed "Sign in" while requests were still signed;
+  - a 401 on sign-out was taken to mean the session had ended, even after the client had refreshed successfully, so the session could be cleared here while the server still held a valid refresh token. The test for it had a live session, so its name said the opposite of its setup;
+  - the "Mock data" badge (SPEC 6.3) was only in AdminLayout, not on the login page;
+  - the wake-up note test checked before the demo list had loaded, and nothing tested that a typed email survives a slow demo list.
+- How it was caught: review, reviewer round 3 on PR #41 (five should-fix, no must-fix).
+- Fix: commit 97b814b in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41).
+- Guard added: tests for each, each shown to fail with its fix removed:
+  - a restore whose user fails leaves no token;
+  - sign-out 401 with a refused refresh signs out, and with a successful refresh it keeps the session;
+  - the badge shows on the login page in mock mode;
+  - the wake-up note is checked after the list loads;
+  - a typed email is kept.
+
 ## 2026-12-05 Login page: a failed sign-out was hidden, and the session restore refreshed on its own
 - What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit f5704f8):
   - when the sign-out call failed, the page cleared the session anyway. The server had not revoked the refresh token, so the next visit signed the visitor straight back in, and nothing said so;
