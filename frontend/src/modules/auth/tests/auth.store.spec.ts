@@ -126,7 +126,7 @@ describe('auth store', () => {
     expect(auth.accessToken).not.toBeNull()
   })
 
-  it('a sign-in waits for a refresh a 401 started, so that refresh cannot undo it', async () => {
+  it('a sign-in waits for a refused refresh already running, so it cannot clear the new session', async () => {
     const auth = useAuthStore()
     // A refresh for an old session is running (a 401 elsewhere) and will be refused.
     server.use(
@@ -142,6 +142,30 @@ describe('auth store', () => {
 
     // Had the sign-in not waited, the refused refresh would have cleared the new session.
     expect(auth.isSignedIn).toBe(true)
+    expect(auth.user?.email).toBe(orgAdmin.email)
+  })
+
+  it('a sign-in waits for a successful refresh already running, so the old account token cannot replace the new one', async () => {
+    const auth = useAuthStore()
+    // A refresh for another account's session (the cookie's earlier sign-in) is running and will succeed.
+    const oldAccountToken = 'mock-access-token:' + mockDemoAccounts[1]!.email
+    server.use(
+      http.post('/api/auth/refresh', async () => {
+        await delay(200)
+        return HttpResponse.json({
+          accessToken: oldAccountToken,
+          tokenType: 'Bearer',
+          expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+        })
+      }),
+    )
+    const stale = refreshOnce(() => auth.refresh())
+
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    await stale
+
+    // Had the sign-in not waited, the old account's token would now sit next to the new user.
+    expect(auth.accessToken).toBe('mock-access-token:' + orgAdmin.email)
     expect(auth.user?.email).toBe(orgAdmin.email)
   })
 
