@@ -1,7 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { mount } from '@vue/test-utils'
+import { darkTheme, NConfigProvider, NTag } from 'naive-ui'
+import { createApp, h, nextTick } from 'vue'
 
 import { palettes, themeCssVars, themeOverrides, useThemeStore } from '@/app/theme'
 import { resetMedia, setSystemPrefersDark } from '@/shared/testing/matchMedia'
@@ -92,29 +94,85 @@ describe('theme tokens (docs/design-system.md, sections 2 and 3)', () => {
     })
   })
 
-  it('lays each palette over Naive UI: primary, surfaces, text, statuses and fonts', () => {
+  it('lays each palette over Naive UI, key by key', () => {
     for (const [name, p] of Object.entries(palettes)) {
-      const { common, Button, Typography, Card } = themeOverrides(p, name === 'dark')
-      expect(common).toMatchObject({
-        primaryColor: p.primary,
-        primaryColorHover: p.primaryHover,
-        primaryColorPressed: p.primaryPressed,
-        bodyColor: p.page,
-        cardColor: p.surface,
-        borderColor: p.border,
-        textColor1: p.text,
-        textColor3: p.textSecondary,
-        successColor: p.success.fg,
-        warningColor: p.warning.fg,
-        errorColor: p.error.fg,
-        infoColor: p.info.fg,
-        fontSize: '14px',
+      const dark = name === 'dark'
+      const status = (key: 'success' | 'warning' | 'error' | 'info') => ({
+        [`${key}Color`]: p[key].fg,
+        [`${key}ColorHover`]: p[key].fg,
+        [`${key}ColorPressed`]: p[key].fg,
+        [`${key}ColorSuppl`]: p[key].fg,
       })
-      expect(common?.fontFamily).toMatch(/^"Inter Variable", Inter,/)
-      expect(common?.fontFamilyMono).toMatch(/^"JetBrains Mono",/)
-      expect(Button?.textColorPrimary).toBe(p.onPrimary)
-      expect(Typography).toMatchObject({ headerFontSize1: '20px', headerFontWeight: '600' })
-      expect(Card).toMatchObject({ titleFontSizeMedium: '15px', titleFontWeight: '600' })
+      const tag = (key: 'success' | 'warning' | 'error' | 'info', Name: string) => ({
+        [`color${Name}`]: p[key].bg,
+        [`colorBordered${Name}`]: p[key].bg,
+        [`textColor${Name}`]: p[key].fg,
+      })
+      // toEqual, not toMatchObject: a key dropped or pointed at the wrong token fails.
+      expect(themeOverrides(p, dark)).toEqual({
+        common: {
+          primaryColor: p.primary,
+          primaryColorHover: p.primaryHover,
+          primaryColorPressed: p.primaryPressed,
+          primaryColorSuppl: p.primary,
+          bodyColor: p.page,
+          cardColor: p.surface,
+          modalColor: p.surface,
+          tableColor: p.surface,
+          tableHeaderColor: p.surfaceRaised,
+          hoverColor: p.surfaceRaised,
+          popoverColor: dark ? p.surfaceRaised : p.surface,
+          borderColor: p.border,
+          dividerColor: p.border,
+          textColorBase: p.text,
+          textColor1: p.text,
+          textColor2: p.text,
+          textColor3: p.textSecondary,
+          fontFamily:
+            '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          fontFamilyMono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+          fontSize: '14px',
+          fontSizeMedium: '14px',
+          ...status('success'),
+          ...status('warning'),
+          ...status('error'),
+          ...status('info'),
+        },
+        Button: {
+          textColorPrimary: p.onPrimary,
+          textColorHoverPrimary: p.onPrimary,
+          textColorPressedPrimary: p.onPrimary,
+          textColorFocusPrimary: p.onPrimary,
+        },
+        Typography: { headerFontSize1: '20px', headerFontWeight: '600' },
+        Card: { titleFontSizeMedium: '15px', titleFontWeight: '600' },
+        Tag: {
+          ...tag('success', 'Success'),
+          ...tag('warning', 'Warning'),
+          ...tag('error', 'Error'),
+          ...tag('info', 'Info'),
+        },
+      })
+    }
+  })
+
+  it('draws a status tag in the soft pair, as Naive UI renders it', () => {
+    for (const [name, p] of Object.entries(palettes)) {
+      const dark = name === 'dark'
+      for (const bordered of [true, false]) {
+        const wrapper = mount(() =>
+          h(
+            NConfigProvider,
+            { theme: dark ? darkTheme : null, themeOverrides: themeOverrides(p, dark) },
+            () => h(NTag, { type: 'warning', bordered }, () => 'Due soon'),
+          ),
+        )
+        // Naive UI passes the tag's colours to its CSS as custom properties on the element.
+        const style = wrapper.find('.n-tag').attributes('style') ?? ''
+        expect(style.toLowerCase()).toContain(`--n-color: ${p.warning.bg.toLowerCase()}`)
+        expect(style.toLowerCase()).toContain(`--n-text-color: ${p.warning.fg.toLowerCase()}`)
+        wrapper.unmount()
+      }
     }
   })
 
@@ -130,15 +188,26 @@ describe('theme tokens (docs/design-system.md, sections 2 and 3)', () => {
     expect(themeOverrides(palettes.light, false).common?.popoverColor).toBe(palettes.light.surface)
   })
 
-  it('exposes the status backgrounds, which Naive UI has no slot for, as CSS custom properties', () => {
-    const vars = themeCssVars(palettes.light)
-    expect(vars).toMatchObject({
-      '--fc-success-bg': '#DCFCE7',
-      '--fc-warning-bg': '#FEF3C7',
-      '--fc-error-bg': '#FEE2E2',
-      '--fc-info-bg': '#E0F2FE',
-      '--fc-primary': '#0F766E',
-      '--fc-text-secondary': '#475569',
-    })
+  it('exposes every token, the status backgrounds included, as CSS custom properties', () => {
+    for (const p of Object.values(palettes)) {
+      expect(themeCssVars(p)).toEqual({
+        '--fc-primary': p.primary,
+        '--fc-page': p.page,
+        '--fc-surface': p.surface,
+        '--fc-surface-raised': p.surfaceRaised,
+        '--fc-border': p.border,
+        '--fc-text': p.text,
+        '--fc-text-secondary': p.textSecondary,
+        '--fc-font-mono': '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+        '--fc-success': p.success.fg,
+        '--fc-success-bg': p.success.bg,
+        '--fc-warning': p.warning.fg,
+        '--fc-warning-bg': p.warning.bg,
+        '--fc-error': p.error.fg,
+        '--fc-error-bg': p.error.bg,
+        '--fc-info': p.info.fg,
+        '--fc-info-bg': p.info.bg,
+      })
+    }
   })
 })

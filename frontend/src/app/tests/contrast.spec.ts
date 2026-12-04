@@ -38,8 +38,8 @@ function pairs(p: Palette): Pair[] {
     ['primary button text', p.onPrimary, p.primary],
     ['primary button text, hover', p.onPrimary, p.primaryHover],
     ['primary button text, pressed', p.onPrimary, p.primaryPressed],
-    // The design system's soft status pairs (section 2.2), exposed as --fc-*-bg for StatusTag (I2).
-    // Naive UI's own tags and alerts do not use them: they derive a translucent background from fg.
+    // The design system's soft status pairs (section 2.2): Naive UI's status tags draw them
+    // (theme.spec checks the Tag overrides and a rendered NTag), and --fc-*-bg exposes them.
     ...statusKeys.map((s): Pair => [`${s} text on its soft background`, p[s].fg, p[s].bg]),
   ]
 }

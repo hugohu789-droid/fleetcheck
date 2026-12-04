@@ -31,8 +31,9 @@ export const useThemeStore = defineStore(
 
 /**
  * A status colour. `fg` is for status text, icons and solid buttons (Naive UI's status colours);
- * `bg` is the soft background the design system pairs with it, exposed as `--fc-<status>-bg` for
- * StatusTag (I2). Naive UI's own tags and alerts derive a translucent background from `fg` instead.
+ * `bg` is the soft background the design system pairs with it: Naive UI's status tags use it
+ * (themeOverrides), and it is exposed as `--fc-<status>-bg` for other components. Naive UI's alerts
+ * still derive a translucent background from `fg`, with the normal text colour on it.
  */
 export interface StatusColour {
   fg: string
@@ -130,6 +131,16 @@ export function themeOverrides(p: Palette, dark: boolean): GlobalThemeOverrides 
     fontSize: '14px',
     fontSizeMedium: '14px',
   }
+  // Built by key name, so typed loosely here; the Tag theme takes these string colours.
+  const Tag: Record<string, string> = {}
+  for (const key of statusKeys) {
+    // Status tags draw the design system's soft pair (section 2.2), bordered or not, instead of Naive
+    // UI's translucent tint of fg, which falls below 4.5:1 for light warning and success.
+    const name = key[0]!.toUpperCase() + key.slice(1)
+    Tag[`color${name}`] = p[key].bg
+    Tag[`colorBordered${name}`] = p[key].bg
+    Tag[`textColor${name}`] = p[key].fg
+  }
   for (const key of statusKeys) {
     // One colour per status in every state: the design system has no separate hover shade for them.
     common[`${key}Color`] = p[key].fg
@@ -148,6 +159,7 @@ export function themeOverrides(p: Palette, dark: boolean): GlobalThemeOverrides 
     // Page title 20 px / 600 for NH1, as theme.css sets it for a plain h1; card title 15 px / 600.
     Typography: { headerFontSize1: '20px', headerFontWeight: '600' },
     Card: { titleFontSizeMedium: '15px', titleFontWeight: '600' },
+    Tag,
   }
 }
 
