@@ -41,6 +41,7 @@ Finish
 ## Noted for later iterations
 
 - FR-U1, when disabling a user is built: disabling an account revokes all its refresh tokens in the same transaction (decided for the refresh token task).
+- `family_started_at` on `refresh_token` and `platform_refresh_token` is nullable only for the deploy that added it (expand first). A later migration fills any nulls and makes it NOT NULL (contract), once no version that leaves it empty is running.
 - I6: daily reset of the demo data (the demo credentials are public, so anyone can change the demo organisations' data).
 
 ## Done: I0 Walking skeleton

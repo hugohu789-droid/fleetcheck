@@ -57,7 +57,7 @@ In PowerShell, set the variable first: `$env:ConnectionStrings__Default = "Host=
 
 Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so access tokens stop working when it restarts (the refresh token, stored in the database, gets a new one). In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
 
-Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
+Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. A sign-in lasts at most 30 days, however often it is refreshed; after that refresh returns 401 and the user signs in again. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
 
 Then the front end, whose dev server forwards `/api` to the API:
 
