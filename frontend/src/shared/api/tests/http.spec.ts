@@ -15,12 +15,12 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-function setup(initialToken: string | null, refreshResult = true) {
+function setup(initialToken: string | null, refreshResult = true, refreshMs = 10) {
   let token = initialToken
   const handlers = {
     accessToken: () => token,
     refresh: vi.fn(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10))
+      await new Promise((resolve) => setTimeout(resolve, refreshMs))
       if (refreshResult) {
         token = 'fresh'
       }
@@ -67,7 +67,8 @@ describe('http client auth', () => {
   })
 
   it('holds a request started while a refresh runs, then sends it with the new token', async () => {
-    const handlers = setup('expired')
+    // A refresh slow enough to be still running when the late request starts.
+    const handlers = setup('expired', true, 300)
     const lateTokens: (string | null)[] = []
     server.use(
       protectedEndpoint('/api/a'),
@@ -78,7 +79,7 @@ describe('http client auth', () => {
     )
 
     const first = http.get('/api/a')
-    await vi.waitFor(() => expect(handlers.refresh).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(handlers.refresh).toHaveBeenCalledOnce(), { interval: 5 })
     await http.get('/api/late')
 
     // Sent once, already with the new token: not first with the old one and then retried.
