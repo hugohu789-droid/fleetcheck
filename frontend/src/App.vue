@@ -32,7 +32,7 @@ void useRouter()
     <NGlobalStyle />
     <NMessageProvider>
       <RouterView v-if="started" />
-      <div v-else class="starting" data-test="starting">
+      <div v-else class="starting" role="status" data-test="starting">
         <NSpin />
         <p>{{ t('auth.login.wakeUp') }}</p>
       </div>

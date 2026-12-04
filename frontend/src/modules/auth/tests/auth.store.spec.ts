@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { handlers } from '@/mocks/handlers'
 import { mockDemoAccounts, mockDemoPassword, resetMockSession } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
-import { http as client, installAuth, refreshOnce, uninstallAuth } from '@/shared/api/http'
+import { http as client, installAuth, uninstallAuth } from '@/shared/api/http'
 
 // The same MSW handlers as mock mode.
 const server = setupServer(...handlers)
@@ -124,25 +124,6 @@ describe('auth store', () => {
     expect(auth.isSignedIn).toBe(true)
     expect(auth.user?.email).toBe(orgAdmin.email)
     expect(auth.accessToken).not.toBeNull()
-  })
-
-  it('a sign-in waits for a refresh a 401 started, so that refresh cannot undo it', async () => {
-    const auth = useAuthStore()
-    // A refresh for an old session is running (a 401 elsewhere) and will be refused.
-    server.use(
-      http.post('/api/auth/refresh', async () => {
-        await delay(200)
-        return HttpResponse.json({ status: 401 }, { status: 401 })
-      }),
-    )
-    const stale = refreshOnce(() => auth.refresh())
-
-    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
-    await stale
-
-    // Had the sign-in not waited, the refused refresh would have cleared the new session.
-    expect(auth.isSignedIn).toBe(true)
-    expect(auth.user?.email).toBe(orgAdmin.email)
   })
 
   it('stays signed out when the user cannot be loaded after sign-in', async () => {

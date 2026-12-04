@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import App from '@/App.vue'
 import { setupAuth } from '@/app/auth'
+import { appDirectives } from '@/app/directives'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, resetMockSession } from '@/mocks/auth'
@@ -34,7 +35,7 @@ async function openApp(path: string) {
   const router = createAppRouter()
   setupAuth(pinia, router)
   const wrapper = mount(App, {
-    global: { plugins: [pinia, router, createAppI18n()] },
+    global: { plugins: [pinia, router, createAppI18n(), appDirectives(pinia)] },
     attachTo: document.body,
   })
   return { wrapper, router, auth: useAuthStore(pinia) }

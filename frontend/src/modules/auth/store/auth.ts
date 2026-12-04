@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { errorStatus } from '@/shared/api/errors'
-import { refreshOnce, runningRefresh } from '@/shared/api/http'
+import { refreshOnce } from '@/shared/api/http'
 
 import * as api from '../api/auth'
 import type { LoginRequest, SignedInUser } from '../api/auth'
@@ -34,10 +34,8 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(request: LoginRequest) {
     // A restore still running (the API can take 20 seconds to wake) would finish after this sign-in and
     // replace it: its 401 would sign the visitor out, or its token, for the cookie's earlier account,
-    // would replace this one. So the sign-in waits for it, then replaces whatever it found. The same
-    // holds for a refresh a 401 started (it ends in a cleared session or the old account's token).
+    // would replace this one. So the sign-in waits for it, then replaces whatever it found.
     await restoring?.catch(() => false)
-    await runningRefresh()?.catch(() => false)
     const token = await api.login(request)
     accessToken.value = token.accessToken
     try {
