@@ -15,14 +15,30 @@ import {
 } from 'naive-ui'
 import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { useThemeStore } from '@/app/theme'
+import { useAuthStore } from '@/modules/auth'
 import { useMock } from '@/shared/config'
 
 const { t } = useI18n()
 const theme = useThemeStore()
+const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
+
+const signingOut = ref(false)
+async function signOut() {
+  signingOut.value = true
+  try {
+    await auth.logout()
+  } catch {
+    // The local session has ended even if the API could not be told; the refresh token then expires.
+  } finally {
+    signingOut.value = false
+  }
+  await router.push({ name: 'login' })
+}
 
 // NFR-1: below the md breakpoint (768 px) the sidebar becomes a drawer opened from the header.
 const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
@@ -65,6 +81,20 @@ const activeKey = computed(() => String(route.name ?? ''))
         <NTag v-if="useMock" type="warning" size="small" data-test="mock-badge">
           {{ t('layout.mockData') }}
         </NTag>
+        <template v-if="auth.user">
+          <span class="user" data-test="user-name">{{ auth.user.displayName }}</span>
+          <NButton size="small" :loading="signingOut" data-test="sign-out" @click="signOut">
+            {{ t('layout.signOut') }}
+          </NButton>
+        </template>
+        <NButton
+          v-else
+          size="small"
+          data-test="sign-in-link"
+          @click="router.push({ name: 'login' })"
+        >
+          {{ t('layout.signIn') }}
+        </NButton>
         <NSwitch
           :value="theme.isDark"
           :aria-label="t('layout.darkMode')"
@@ -103,5 +133,11 @@ const activeKey = computed(() => String(route.name ?? ''))
 
 .spacer {
   flex: 1;
+}
+
+.user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

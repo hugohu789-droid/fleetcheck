@@ -1,0 +1,187 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { delay, http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { createPinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import App from '@/App.vue'
+import { setupAuth } from '@/app/auth'
+import { createAppI18n } from '@/app/i18n'
+import { createAppRouter } from '@/app/router'
+import { mockDemoAccounts, mockDemoPassword, resetMockSession } from '@/mocks/auth'
+import { handlers } from '@/mocks/handlers'
+import { useAuthStore } from '@/modules/auth'
+import { uninstallAuth } from '@/shared/api/http'
+
+// The same MSW handlers as mock mode, so these tests also check that mock mode can sign in.
+const server = setupServer(...handlers)
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => resetMockSession())
+afterEach(() => {
+  server.resetHandlers()
+  uninstallAuth()
+  document.body.innerHTML = ''
+})
+afterAll(() => server.close())
+
+async function openLoginPage() {
+  const pinia = createPinia()
+  pinia.use(piniaPluginPersistedstate)
+  const router = createAppRouter()
+  setupAuth(pinia, router)
+  await router.push('/login')
+  await router.isReady()
+  const wrapper = mount(App, {
+    global: { plugins: [pinia, router, createAppI18n()] },
+    attachTo: document.body,
+  })
+  await flushPromises()
+  return { wrapper, router, auth: useAuthStore(pinia) }
+}
+
+function inputValue(wrapper: Awaited<ReturnType<typeof openLoginPage>>['wrapper'], name: string) {
+  return (wrapper.find(`[data-test="${name}"] input`).element as HTMLInputElement).value
+}
+
+describe('LoginPage', () => {
+  it('lists the five demo accounts with the Org Admin of the first organisation pre-selected', async () => {
+    const { wrapper } = await openLoginPage()
+
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    expect(wrapper.text()).toContain('Kauri Freight')
+    expect(inputValue(wrapper, 'email')).toBe(mockDemoAccounts[0]!.email)
+    expect(inputValue(wrapper, 'password')).toBe(mockDemoPassword)
+    const selected = wrapper
+      .findAll('[data-test="demo-account"]')
+      .filter((row) => row.find('[data-test="demo-selected"]').exists())
+    expect(selected).toHaveLength(1)
+    expect(selected[0]!.text()).toContain(mockDemoAccounts[0]!.displayName)
+  })
+
+  it('says the demo may take up to 20 seconds to wake up', async () => {
+    const { wrapper } = await openLoginPage()
+
+    expect(wrapper.find('[data-test="wake-up-note"]').text()).toContain('20 seconds')
+  })
+
+  it('signs in with one click on a demo account and opens the home page', async () => {
+    const { wrapper, router, auth } = await openLoginPage()
+    const ben = mockDemoAccounts[3]!
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+
+    await wrapper.findAll('[data-test="demo-sign-in"]')[3]!.trigger('click')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    expect(auth.user?.email).toBe(ben.email)
+    await flushPromises()
+    expect(wrapper.find('[data-test="user-name"]').text()).toBe(ben.displayName)
+  })
+
+  it('signs in with the pre-selected account from the form', async () => {
+    const { wrapper, router, auth } = await openLoginPage()
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    expect(auth.user?.email).toBe(mockDemoAccounts[0]!.email)
+  })
+
+  it('shows an error for a wrong password and stays on the page', async () => {
+    const { wrapper, router } = await openLoginPage()
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))
+    await wrapper.find('[data-test="password"] input').setValue('wrong')
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() => expect(wrapper.find('[data-test="login-error"]').exists()).toBe(true))
+    expect(wrapper.find('[data-test="login-error"]').text()).toBe(
+      'The email or password is not correct.',
+    )
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('shows the server field errors under their inputs', async () => {
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          { status: 400, errors: { Email: ['Email is not valid.'] } },
+          { status: 400 },
+        ),
+      ),
+    )
+    const { wrapper } = await openLoginPage()
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Email is not valid.'))
+  })
+
+  it('disables signing in while a sign-in is running', async () => {
+    server.use(
+      http.post('/api/auth/login', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="sign-in"]').attributes('disabled')).toBeDefined()
+    for (const button of wrapper.findAll('[data-test="demo-sign-in"]')) {
+      expect(button.attributes('disabled')).toBeDefined()
+    }
+  })
+
+  it('outside demo mode shows neither the demo accounts nor the wake-up note', async () => {
+    server.use(
+      http.get('/api/auth/demo-accounts', () =>
+        HttpResponse.json({ status: 404 }, { status: 404 }),
+      ),
+    )
+
+    const { wrapper } = await openLoginPage()
+
+    expect(wrapper.find('[data-test="demo-account"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="wake-up-note"]').exists()).toBe(false)
+    expect(inputValue(wrapper, 'email')).toBe('')
+  })
+
+  it('offers a retry when the demo accounts cannot be loaded', async () => {
+    let fail = true
+    server.use(
+      http.get('/api/auth/demo-accounts', () =>
+        fail
+          ? HttpResponse.json({ status: 500 }, { status: 500 })
+          : HttpResponse.json(mockDemoAccounts),
+      ),
+    )
+    const { wrapper } = await openLoginPage()
+    expect(wrapper.find('[data-test="demo-error"]').exists()).toBe(true)
+
+    fail = false
+    await wrapper.find('[data-test="demo-retry"]').trigger('click')
+
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+  })
+})
+
+describe('Sign out', () => {
+  it('signs out from the header and returns to the login page', async () => {
+    const { wrapper, router, auth } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-test="sign-out"]').exists()).toBe(true))
+
+    await wrapper.find('[data-test="sign-out"]').trigger('click')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+    expect(auth.isSignedIn).toBe(false)
+    expect(auth.accessToken).toBeNull()
+  })
+})

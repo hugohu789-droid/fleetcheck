@@ -1,0 +1,121 @@
+import { http as mock, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { http, installAuth, uninstallAuth } from '@/shared/api/http'
+
+// SPEC 6.3: the token on every request; on a 401 one refresh, shared by every request waiting on it,
+// then a retry; a refused refresh ends the session.
+const server = setupServer()
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => {
+  server.resetHandlers()
+  uninstallAuth()
+})
+afterAll(() => server.close())
+
+function setup(initialToken: string | null, refreshResult = true) {
+  let token = initialToken
+  const handlers = {
+    accessToken: () => token,
+    refresh: vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (refreshResult) {
+        token = 'fresh'
+      }
+      return refreshResult
+    }),
+    sessionEnded: vi.fn(),
+  }
+  installAuth(handlers)
+  return handlers
+}
+
+// Answers 200 only with the fresh token, 401 otherwise.
+function protectedEndpoint(path: string) {
+  return mock.get(path, ({ request }) =>
+    request.headers.get('Authorization') === 'Bearer fresh'
+      ? HttpResponse.json({ ok: true })
+      : HttpResponse.json({ status: 401 }, { status: 401 }),
+  )
+}
+
+describe('http client auth', () => {
+  it('sends the access token from memory', async () => {
+    setup('fresh')
+    server.use(protectedEndpoint('/api/thing'))
+
+    const { data } = await http.get('/api/thing')
+
+    expect(data).toEqual({ ok: true })
+  })
+
+  it('refreshes once for requests that fail together, then retries each', async () => {
+    const handlers = setup('expired')
+    server.use(
+      protectedEndpoint('/api/a'),
+      protectedEndpoint('/api/b'),
+      protectedEndpoint('/api/c'),
+    )
+
+    const results = await Promise.all(['/api/a', '/api/b', '/api/c'].map((p) => http.get(p)))
+
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200])
+    expect(handlers.refresh).toHaveBeenCalledOnce()
+    expect(handlers.sessionEnded).not.toHaveBeenCalled()
+  })
+
+  it('ends the session when the refresh is refused, without retrying', async () => {
+    const handlers = setup('expired', false)
+    const calls = vi.fn()
+    server.use(
+      mock.get('/api/thing', () => {
+        calls()
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+
+    await expect(http.get('/api/thing')).rejects.toMatchObject({ response: { status: 401 } })
+
+    expect(handlers.sessionEnded).toHaveBeenCalledOnce()
+    expect(calls).toHaveBeenCalledOnce()
+  })
+
+  it('retries only once: a second 401 with a fresh token is returned as it is', async () => {
+    const handlers = setup('expired')
+    server.use(
+      mock.get('/api/forbidden', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+    )
+
+    await expect(http.get('/api/forbidden')).rejects.toMatchObject({ response: { status: 401 } })
+
+    expect(handlers.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('does not refresh after a 401 from sign-in or from the refresh itself', async () => {
+    const handlers = setup(null)
+    server.use(
+      mock.post('/api/auth/login', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+      mock.post('/api/auth/refresh', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+    )
+
+    await expect(http.post('/api/auth/login', {})).rejects.toMatchObject({
+      response: { status: 401 },
+    })
+    await expect(http.post('/api/auth/refresh')).rejects.toMatchObject({
+      response: { status: 401 },
+    })
+
+    expect(handlers.refresh).not.toHaveBeenCalled()
+  })
+
+  it('leaves other errors alone', async () => {
+    const handlers = setup('fresh')
+    server.use(mock.get('/api/broken', () => HttpResponse.json({ status: 500 }, { status: 500 })))
+
+    await expect(http.get('/api/broken')).rejects.toMatchObject({ response: { status: 500 } })
+
+    expect(handlers.refresh).not.toHaveBeenCalled()
+  })
+})

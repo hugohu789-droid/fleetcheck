@@ -3,6 +3,7 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { createApp } from 'vue'
 
 import App from './App.vue'
+import { setupAuth } from './app/auth'
 import { createAppI18n } from './app/i18n'
 import { createAppRouter } from './app/router'
 
@@ -17,7 +18,10 @@ async function bootstrap() {
   const pinia = createPinia()
   pinia.use(piniaPluginPersistedstate)
 
-  createApp(App).use(pinia).use(createAppRouter()).use(createAppI18n()).mount('#app')
+  const router = createAppRouter()
+  setupAuth(pinia, router)
+
+  createApp(App).use(pinia).use(router).use(createAppI18n()).mount('#app')
 }
 
 void bootstrap()
