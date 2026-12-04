@@ -70,7 +70,9 @@ describe('route guard (SPEC 6.3)', () => {
     })
 
     const navigation = router.push('/vehicles')
-    signedIn = true // The restore signs the user back in from the cookie, then finishes.
+    // Later, the restore signs the user back in from the cookie, then finishes.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    signedIn = true
     finishRestore()
     await navigation
 
