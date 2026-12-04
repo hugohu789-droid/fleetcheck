@@ -12,7 +12,7 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
   - The page, page size, sort and filters are kept in the URL query, so a list can be bookmarked, shared and restored with the back button.
   - `DataTable` shows a table on desktop and cards on a phone (SPEC 6.3).
 - Pages work at 360 px wide (NFR-1).
-- Below 1024 px (the `lg` breakpoint) the sidebar becomes a drawer opened from the header; it was 768 px (`md`) before the design system (`docs/design-system.md`, 4.2).
+- From the layout PR (`docs/design-system.md`, section 9, item 4), the sidebar becomes a drawer below 1024 px (the `lg` breakpoint); until then it switches below 768 px (`md`).
 
 ## Forms
 

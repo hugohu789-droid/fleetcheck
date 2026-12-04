@@ -166,7 +166,7 @@ A task is done only when all of these hold:
 
   This includes PRs that change authentication, permissions or tenant isolation code, and additive migrations (new tables, columns, indexes, constraints or seed rows).
 - Do not merge; stop and ask me instead, when the PR:
-  - changes `CLAUDE.md`, `SPEC.md`, `.claude/agents/`, or the rules in `docs/backend.md`, `docs/frontend.md` or `docs/database.md`. Ticking a task in `docs/iterations.md` and adding to `docs/agent-log.md` are not rule changes;
+  - changes `CLAUDE.md`, `SPEC.md`, `.claude/agents/`, or the rules in `docs/backend.md`, `docs/frontend.md`, `docs/database.md` or `docs/design-system.md`. Ticking a task in `docs/iterations.md` and adding to `docs/agent-log.md` are not rule changes;
   - changes infrastructure or secrets: `infra/`, `.github/workflows/`, Dockerfiles, `compose.yaml`, the Nginx config, or any GitHub or Container Apps secret;
   - has a migration that drops or renames a column or table, or that updates or deletes existing rows;
   - adds a new package;

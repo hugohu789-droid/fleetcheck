@@ -26,6 +26,15 @@ Next, in this order, so a visitor can sign in on the live site as soon as possib
 - [x] Login page, auth store and HTTP client (SPEC 6.3, FR-A4): `BlankLayout`, access token in memory only, refresh on a 401 once with queued requests, logout in the header; MSW handlers for every auth endpoint. The login page lists the five demo accounts from `GET /api/auth/demo-accounts` with one-click sign-in, the Org Admin of organisation A pre-selected (SPEC 2.2 starts there), and a short note that the demo may take up to 20 seconds to wake up.
 - [x] Menu, routes and permissions: the menu per role from SPEC 3.3 defined in code and filtered by the user's permissions; route guard (signed in and permission, otherwise `/403`); `v-permission`; a "Coming soon" page for menu entries whose feature is not built yet; a not-found page.
 - [x] README "Try it": a section at the top with the live URL, the five demo accounts and their password, and the wake-up note.
+
+Design system (`docs/design-system.md`, section 9), in this order, before the remaining tasks below. Build only what the file marks "now". Every front-end PR description has light and dark screenshots at 1440 px and 360 px.
+- [ ] Rules PR: `docs/design-system.md`, linked from `CLAUDE.md` and `docs/frontend.md`; the sidebar breakpoint change noted in `frontend.md`. Hugo merges (rules)
+- [ ] `organisationName` (null for the Super Admin) and `isDemo` on `GET /api/auth/me`, with tests and regenerated API types.
+- [ ] Theme and type: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; Playwright for the screenshots. Hugo merges (new packages: `@fontsource-variable/inter`, `@fontsource/jetbrains-mono`, `@playwright/test`)
+- [ ] Layout and menu: groups and icons in `menu.ts`, collapsible sidebar with the context pill, breakpoint at 1024 px, header in the design system's order, theme menu, user menu with Profile and Sign out, `PageHeader`, `EmptyState`, restyled `ComingSoonPage`. Hugo merges (new package: `lucide-vue-next`)
+- [ ] Sign-in page: two-column layout, brand panel, demo accounts grouped by organisation.
+
+Then the remaining I1 tasks:
 - [ ] Login rate limit (FR-A1): the built-in ASP.NET Core rate limiter on `POST /api/auth/login`: 10 attempts a minute per client IP and email, 30 a minute per client IP (fixed windows); over the limit returns 429 with problem details and `Retry-After`. Needs the forwarded-headers task first, so the IP is the real client's and not the proxy's.
 - [ ] Change password (FR-A3): `POST /api/auth/change-password`; refused for demo accounts (their password is public).
 - [ ] Security log (FR-L2): `security_log`, append-only; sign-in success and failure, sign-out and password change, with the real client IP and user agent; no screen.
