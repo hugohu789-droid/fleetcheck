@@ -147,8 +147,9 @@ describe('LoginPage', () => {
 
     const { wrapper } = await openLoginPage()
 
+    // The note shows while the list loads; wait for the 404 to hide it, not for a fixed time.
+    await vi.waitFor(() => expect(wrapper.find('[data-test="wake-up-note"]').exists()).toBe(false))
     expect(wrapper.find('[data-test="demo-account"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="wake-up-note"]').exists()).toBe(false)
     expect(inputValue(wrapper, 'email')).toBe('')
   })
 
@@ -162,7 +163,7 @@ describe('LoginPage', () => {
       ),
     )
     const { wrapper } = await openLoginPage()
-    expect(wrapper.find('[data-test="demo-error"]').exists()).toBe(true)
+    await vi.waitFor(() => expect(wrapper.find('[data-test="demo-error"]').exists()).toBe(true))
 
     fail = false
     await wrapper.find('[data-test="demo-retry"]').trigger('click')

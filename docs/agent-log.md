@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-04 Login page test asserted before the response it was about had arrived
+- What happened: in PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41) (commit 1ea1cc6), the test "outside demo mode shows neither the demo accounts nor the wake-up note" checked the page right after mounting. The wake-up note shows while the demo list loads, so the test passed only when the mocked 404 arrived before the check. It passed locally and failed in CI. "Offers a retry when the demo accounts cannot be loaded" had the same race.
+- How it was caught: CI, the frontend job on #41.
+- Fix: PR [#41](https://github.com/hugohu789-droid/fleetcheck/pull/41): both tests wait with `vi.waitFor` for the state they check.
+- Guard added: none automatic. CLAUDE.md already says a test waits for a readiness check, not a fixed time; this was the opposite mistake: not waiting at all for an asynchronous result.
+
 ## 2026-12-04 Demo delete rule claimed to be inherited, but nothing enforced it
 - What happened: in PR [#37](https://github.com/hugohu789-droid/fleetcheck/pull/37) (commit 13553d1), the task asked that demo accounts be unable to delete organisations or users, "enforced in Domain, so the delete endpoints added later inherit it". The change added `DemoAccountRules.EnsureMayDelete`, but nothing called it, and its comment and the README said later delete operations would inherit the rule. A delete written later that forgot the call would have let anyone with the public demo password empty the demo. In the same commit, `DemoSeeder` used the null-forgiving operator with no comment (docs/backend.md, Nullability), and `ASecondStartWritesNothingMore` passed with the "already seeded" check removed, because a failed second seed rolls back to the same counts.
 - How it was caught: review, reviewer round 1 on PR #37 (two must-fix, one should-fix).
