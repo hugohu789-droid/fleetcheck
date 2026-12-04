@@ -4,6 +4,17 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Menu PR: comments naming code that does not exist or does not do it
+- What happened: in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42):
+  - after the directive registration moved to `appDirectives`, the `v-permission` comment still said `main.ts` gives the check (commit d31cfee);
+  - the menu comment named `menuRoutes`, which does not exist; the router uses `menuLeaves` (commit 61a1c79);
+  - an empty `v-permission` list hid the element, while an empty list in the menu and the guard means "no permission needed".
+- How it was caught: review, reviewer rounds 2 and 3 on PR #42 (one should-fix each; the empty list was a note).
+- Fix: commits 62f00e4 and 7f030eb in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42).
+- Guard added:
+  - a test that an empty `v-permission` list shows the element, shown to fail without the fix;
+  - for comments, none beyond review. Proposed for the next rules PR: "When code moves or is renamed, search the comments for the old name."
+
 ## 2026-12-05 Menu PR: a fix from another task bundled in, and an untested directive registration
 - What happened: in PR [#42](https://github.com/hugohu789-droid/fleetcheck/pull/42) (commit 61a1c79):
   - the sign-in refresh-race fix left open on #41 was added to the menu PR, outside its task line (CLAUDE.md: one requirement per PR; a PR changes only what its task asks for);
