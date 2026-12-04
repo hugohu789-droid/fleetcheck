@@ -136,7 +136,11 @@ internal sealed partial class RefreshTokens(
         return new IssuedRefreshToken(value, token.ExpiresAt);
     }
 
-    /// <summary>Revokes every token the query finds, even while the same tokens are being rotated.</summary>
+    /// <summary>
+    /// Revokes every token the query finds, even while the same tokens are being rotated: up to
+    /// <see cref="_revokeAttempts"/> tries. If every try loses a race, the DbUpdateConcurrencyException is
+    /// thrown (a 500) and nothing from the last try is revoked.
+    /// </summary>
     /// <remarks>
     /// The rows are loaded with their xmin, so a rotation that commits between the load and the save makes the
     /// save fail (DbUpdateConcurrencyException) and nothing is revoked. That rotation also issued a successor

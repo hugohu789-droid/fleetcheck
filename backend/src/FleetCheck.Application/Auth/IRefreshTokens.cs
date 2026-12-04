@@ -25,7 +25,11 @@ public interface IRefreshTokens
     /// </summary>
     Task<IssuedRefreshToken?> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
 
-    /// <summary>Revokes every token of the family (reuse detection), including a successor issued by a rotation running at the same time.</summary>
+    /// <summary>
+    /// Revokes every token of the family (reuse detection), including a successor issued by a rotation running
+    /// at the same time. The implementation retries a bounded number of times after such a race and throws if
+    /// every try loses one.
+    /// </summary>
     Task RevokeFamilyAsync(RefreshTokenMatch token, CancellationToken cancellationToken);
 
     /// <summary>Revokes every token of the user, in their organisation or among platform users.</summary>
