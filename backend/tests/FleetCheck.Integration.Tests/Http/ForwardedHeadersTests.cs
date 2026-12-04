@@ -55,6 +55,16 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
         Assert.Equal(IPAddress.Parse("203.0.113.7"), seen.RemoteIp);
     }
 
+    [Fact]
+    public async Task AtMostTwoEntriesAreReadWhenTheClientItselfIsPrivate()
+    {
+        // Under Docker Compose the client Nginx sees is Docker's gateway, a private address, so reading
+        // would not stop at it; at most Nginx's value and the ingress's are read.
+        var seen = await SendAsync(_ourProxy, forwardedFor: "203.0.113.99, 172.18.0.1, 10.1.2.4", forwardedProto: "http");
+
+        Assert.Equal(IPAddress.Parse("172.18.0.1"), seen.RemoteIp);
+    }
+
     // Sends GET /api/health from the given peer address and returns the client IP and scheme the
     // request had after the API's middleware ran (the forwarded-headers middleware changes them in place).
     private async Task<(IPAddress? RemoteIp, string Scheme)> SendAsync(IPAddress peer, string forwardedFor, string forwardedProto)
