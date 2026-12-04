@@ -1,3 +1,4 @@
+using System.Data.Common;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Users;
@@ -23,21 +24,52 @@ internal sealed partial class RefreshTokenCleanup(
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        // The tenant table is not tenant-owned, so listing the organisations needs no scope; each one's
-        // tokens are then deleted inside its own scope.
-        var tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        // A database error is logged here and the run goes on with the next step, so one organisation's
+        // failure does not hold back the others, and the API, which does not need this job to serve requests,
+        // keeps running when the database is down or not migrated yet (the API can start before the
+        // migration bundle has run in a new environment). Rows left behind are deleted by the next run.
+        // Any other exception is a defect and is not caught.
+        List<Guid> tenantIds;
+        try
+        {
+            // The tenant table is not tenant-owned, so listing the organisations needs no scope; each one's
+            // tokens are then deleted inside its own scope.
+            tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        }
+        catch (DbException exception)
+        {
+            LogListFailed(logger, exception);
+            return;
+        }
+
         foreach (var tenantId in tenantIds)
         {
             using (TenantScope.For(tenantId))
             {
-                var deleted = await DeleteOrganisationTokensAsync(cancellationToken);
-                LogOrganisationCleaned(logger, tenantId, deleted);
+                try
+                {
+                    var deleted = await DeleteOrganisationTokensAsync(cancellationToken);
+                    LogOrganisationCleaned(logger, tenantId, deleted);
+                }
+                catch (Exception exception) when (exception is DbException or DbUpdateException)
+                {
+                    LogOrganisationFailed(logger, tenantId, exception);
+                    db.ChangeTracker.Clear();
+                }
             }
         }
 
         // The Super Admin's tokens belong to no organisation: no scope, and no tenant filter on the table.
-        var platformDeleted = await DeleteAsync(db.Set<PlatformRefreshToken>(), cancellationToken);
-        LogPlatformCleaned(logger, platformDeleted);
+        try
+        {
+            var platformDeleted = await DeleteAsync(db.Set<PlatformRefreshToken>(), cancellationToken);
+            LogPlatformCleaned(logger, platformDeleted);
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException)
+        {
+            LogPlatformFailed(logger, exception);
+            db.ChangeTracker.Clear();
+        }
     }
 
     public Task<int> DeleteOrganisationTokensAsync(CancellationToken cancellationToken) =>
@@ -89,4 +121,13 @@ internal sealed partial class RefreshTokenCleanup(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Refresh token cleanup: a batch changed while it was being deleted; loading again")]
     private static partial void LogBatchRace(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Refresh token cleanup: could not list the organisations; nothing deleted this run")]
+    private static partial void LogListFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Refresh token cleanup failed for organisation {TenantId}; the next run tries again")]
+    private static partial void LogOrganisationFailed(ILogger logger, Guid tenantId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Refresh token cleanup failed for the platform rows; the next run tries again")]
+    private static partial void LogPlatformFailed(ILogger logger, Exception exception);
 }

@@ -41,7 +41,7 @@ builder.Services.AddSingleton<IAppVersion, AppVersion>();
 builder.Services.AddScoped<GetHealth>();
 
 // Background jobs: deleting dead refresh tokens daily (FR-A2). Jobs:Enabled switches them off (tests).
-builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section);
+builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
 builder.Services.AddHostedService<RefreshTokenCleanupJob>();
 
 var app = builder.Build();

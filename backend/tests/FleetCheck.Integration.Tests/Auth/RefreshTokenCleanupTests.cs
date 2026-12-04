@@ -1,5 +1,10 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.Users;
+using FleetCheck.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -79,6 +84,83 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
 
         Assert.Equal(a.All.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
         Assert.Equal(b.All.Order(), (await TokenIdsAsync(_data.OrgAdminB)).Order());
+    }
+
+    [Fact]
+    public async Task AnOrganisationWhoseDeleteFailsDoesNotStopTheOthersOrThePlatform()
+    {
+        // A database error in one organisation's step is logged and the run goes on; its rows wait for the
+        // next run.
+        var a = await SeedAsync(_data.OrgAdminA);
+        var b = await SeedAsync(_data.OrgAdminB);
+        var platform = await SeedAsync(_data.SuperAdmin);
+        await using var factory = new ApiFactory(
+            postgres.ConnectionString,
+            services =>
+            {
+                services.AddSingleton<TimeProvider>(_clock);
+                services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(new FailDeletesOf(_data.TenantA)));
+            });
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IRefreshTokenCleanup>().RunAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(a.All.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
+        Assert.Equal(b.Kept.Order(), (await TokenIdsAsync(_data.OrgAdminB)).Order());
+        Assert.Equal(platform.Kept.Order(), (await TokenIdsAsync(_data.SuperAdmin)).Order());
+    }
+
+    [Fact]
+    public async Task ABatchWhoseRowChangesBeforeItSavesIsLoadedAgainAndDeleted()
+    {
+        // As when another replica's run or a refresh touches a row between loading the batch and saving it:
+        // the save fails on the row version, and the batch is loaded again.
+        var a = await SeedAsync(_data.OrgAdminA);
+        var touch = new TouchARowBeforeTheFirstSave(postgres.ConnectionString);
+        await using var factory = new ApiFactory(
+            postgres.ConnectionString,
+            services =>
+            {
+                services.AddSingleton<TimeProvider>(_clock);
+                services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(touch));
+            });
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IRefreshTokenCleanup>().RunAsync(CancellationToken.None);
+        }
+
+        Assert.True(touch.Touched);
+        Assert.Equal(a.Kept.Order(), (await TokenIdsAsync(_data.OrgAdminA)).Order());
+    }
+
+    [Fact]
+    public async Task ARunOnADatabaseWithNoTablesYetReturnsWithoutThrowing()
+    {
+        // The API can start before the migration bundle has run in a new environment.
+        var empty = new NpgsqlConnectionStringBuilder(postgres.ConnectionString) { Database = $"empty_{Guid.NewGuid():N}" };
+        await using (var connection = new NpgsqlConnection(postgres.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"CREATE DATABASE {empty.Database}", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await using var factory = new ApiFactory(empty.ConnectionString);
+        await using var scope = factory.Services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<IRefreshTokenCleanup>().RunAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AJobsSettingThatIsNotABooleanStopsTheApiAtStartUp()
+    {
+        await using var factory = new ApiFactory(postgres.ConnectionString);
+        await using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Jobs:Enabled", "yes"));
+
+        Assert.ThrowsAny<InvalidOperationException>(() => misconfigured.Services);
     }
 
     [Fact]
@@ -198,6 +280,43 @@ public sealed class RefreshTokenCleanupTests(PostgresFixture postgres) : IClassF
         }
 
         public Task<int> DeleteOrganisationTokensAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+    }
+
+    // Fails every save that deletes the given organisation's tokens, as a database error would.
+    private sealed class FailDeletesOf(Guid tenantId) : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<RefreshToken>().Any(e => e.State == EntityState.Deleted && e.Entity.TenantId == tenantId))
+            {
+                throw new DbUpdateException("Simulated database error.");
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    // Before the first save that deletes refresh tokens, updates one of them on another connection, which
+    // changes its row version, as another writer would.
+    private sealed class TouchARowBeforeTheFirstSave(string connectionString) : SaveChangesInterceptor
+    {
+        public bool Touched { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var deleted = eventData.Context!.ChangeTracker.Entries<RefreshToken>().FirstOrDefault(e => e.State == EntityState.Deleted);
+            if (!Touched && deleted is not null)
+            {
+                Touched = true;
+                await using var connection = new NpgsqlConnection(connectionString);
+                await connection.OpenAsync(cancellationToken);
+                await using var command = new NpgsqlCommand("UPDATE refresh_token SET updated_at = updated_at WHERE id = @id", connection);
+                command.Parameters.AddWithValue("id", deleted.Entity.Id);
+                Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
+            }
+
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     private sealed record Seeded(TestAccount Account, List<Guid> Kept, List<Guid> All);
