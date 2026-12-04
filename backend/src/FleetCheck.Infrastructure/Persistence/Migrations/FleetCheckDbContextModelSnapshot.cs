@@ -1039,6 +1039,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("family_id");
 
+                    b.Property<DateTimeOffset?>("FamilyStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("family_started_at");
+
                     b.Property<Guid>("PlatformUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("platform_user_id");
@@ -1216,6 +1220,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uuid")
                         .HasColumnName("family_id");
+
+                    b.Property<DateTimeOffset?>("FamilyStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("family_started_at");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")

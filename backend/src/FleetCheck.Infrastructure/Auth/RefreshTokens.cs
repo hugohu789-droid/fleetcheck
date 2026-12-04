@@ -55,7 +55,8 @@ internal sealed partial class RefreshTokens(
         }
 
         stored.Revoke(now);
-        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now);
+        // The successor keeps the family's start, so the session still ends 30 days after its sign-in.
+        var (next, value) = New(token.UserId, token.TenantId, token.FamilyId, now, stored.FamilyStart);
         db.Add(next);
 
         // Two refreshes with the same token can both pass the RevokedAt check above if both load the row
@@ -130,7 +131,9 @@ internal sealed partial class RefreshTokens(
     private async Task<IssuedRefreshToken> AddAsync(Guid userId, Guid? tenantId, Guid familyId, CancellationToken cancellationToken)
     {
         using var _ = Scope(tenantId);
-        var (token, value) = New(userId, tenantId, familyId, time.GetUtcNow());
+        // A sign-in starts the family now.
+        var now = time.GetUtcNow();
+        var (token, value) = New(userId, tenantId, familyId, now, familyStartedAt: now);
         db.Add(token);
         await db.SaveChangesAsync(cancellationToken);
         return new IssuedRefreshToken(value, token.ExpiresAt);
@@ -180,12 +183,12 @@ internal sealed partial class RefreshTokens(
         }
     }
 
-    private static (RefreshTokenBase Token, string Value) New(Guid userId, Guid? tenantId, Guid familyId, DateTimeOffset now)
+    private static (RefreshTokenBase Token, string Value) New(Guid userId, Guid? tenantId, Guid familyId, DateTimeOffset now, DateTimeOffset familyStartedAt)
     {
         var value = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(_tokenBytes));
         RefreshTokenBase token = tenantId is null
-            ? new PlatformRefreshToken(userId, familyId, Hash(value), now)
-            : new RefreshToken(userId, familyId, Hash(value), now);
+            ? new PlatformRefreshToken(userId, familyId, Hash(value), now, familyStartedAt)
+            : new RefreshToken(userId, familyId, Hash(value), now, familyStartedAt);
         return (token, value);
     }
 
