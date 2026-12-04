@@ -2,12 +2,18 @@ import { delay, http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
 import { mockDemoAccounts, mockDemoPassword, resetMockSession } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
-import { http as client, installAuth, refreshOnce, uninstallAuth } from '@/shared/api/http'
+import {
+  http as client,
+  installAuth,
+  refreshOnce,
+  runningRefresh,
+  uninstallAuth,
+} from '@/shared/api/http'
 
 // The same MSW handlers as mock mode.
 const server = setupServer(...handlers)
@@ -143,6 +149,27 @@ describe('auth store', () => {
     // Had the sign-in not waited, the refused refresh would have cleared the new session.
     expect(auth.isSignedIn).toBe(true)
     expect(auth.user?.email).toBe(orgAdmin.email)
+  })
+
+  it('a sign-in waits for a refresh a 401 started, and the session end it reports comes before the sign-in', async () => {
+    const auth = useAuthStore()
+    // An old request gets a 401; its refresh, through the interceptor, will be refused, and the interceptor
+    // then reports the session as ended (sessionEnded clears the store, as in app/auth.ts).
+    server.use(
+      http.get('/api/old-page-data', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+      http.post('/api/auth/refresh', async () => {
+        await delay(200)
+        return HttpResponse.json({ status: 401 }, { status: 401 })
+      }),
+    )
+    const oldRequest = client.get('/api/old-page-data').catch(() => 'failed')
+    await vi.waitFor(() => expect(runningRefresh()).not.toBeNull(), { interval: 5 })
+
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+
+    expect(await oldRequest).toBe('failed')
+    expect(auth.isSignedIn).toBe(true)
+    expect(auth.accessToken).toBe('mock-access-token:' + orgAdmin.email)
   })
 
   it('a sign-in waits for a successful refresh already running, so the old account token cannot replace the new one', async () => {

@@ -35,7 +35,9 @@ export const useAuthStore = defineStore('auth', () => {
     // A restore still running (the API can take 20 seconds to wake) would finish after this sign-in and
     // replace it: its 401 would sign the visitor out, or its token, for the cookie's earlier account,
     // would replace this one. So the sign-in waits for it, then replaces whatever it found. The same
-    // holds for a refresh a 401 started (it ends in a cleared session or the old account's token).
+    // holds for a refresh already running when the sign-in starts, such as one a 401 started (it ends in
+    // a cleared session or the old account's token). A refresh that starts after this point is not waited
+    // for; the login page makes only anonymous calls, so none is expected there.
     await restoring?.catch(() => false)
     await runningRefresh()?.catch(() => false)
     const token = await api.login(request)
