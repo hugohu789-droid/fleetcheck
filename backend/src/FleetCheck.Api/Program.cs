@@ -40,12 +40,17 @@ builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
 builder.Services.AddSingleton<IAppVersion, AppVersion>();
 builder.Services.AddScoped<GetHealth>();
 
+// The client IP and scheme from X-Forwarded-* headers, only from our own proxy (ForwardedHeadersSetup).
+builder.Services.AddForwardedHeadersFromOurProxy();
+
 // Background jobs: deleting dead refresh tokens daily (FR-A2). Jobs:Enabled switches them off (tests).
 builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
 builder.Services.AddHostedService<RefreshTokenCleanupJob>();
 
 var app = builder.Build();
 
+// First, so everything after it (rate limit, logging, security log) sees the real client.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();

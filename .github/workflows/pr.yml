@@ -140,6 +140,11 @@ jobs:
           echo "$headers" | grep -qi '^x-frame-options: DENY'
           echo "$headers" | grep -qi '^x-content-type-options: nosniff'
 
+      # The client IP and scheme Nginx passes to the API, with and without a trusted proxy in front
+      # (Azure's setting and the default), against a stand-in API that echoes the headers.
+      - name: Forwarded headers through Nginx
+        run: bash frontend/nginx/test-forwarded-headers.sh "$(docker compose config --images | grep -- '-web$')"
+
       - name: Container logs
         if: failure()
         run: docker compose logs
