@@ -32,6 +32,23 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
         var seen = await SendAsync(_ourProxy, forwardedFor: "203.0.113.7, 10.1.2.4", forwardedProto: "https");
 
         Assert.Equal(IPAddress.Parse("203.0.113.7"), seen.RemoteIp);
+        Assert.Equal("https", seen.Scheme);
+    }
+
+    [Theory]
+    [InlineData("10.1.2.3")]
+    [InlineData("172.16.5.6")]
+    [InlineData("192.168.7.8")]
+    [InlineData("100.100.1.2")] // Shared address space: may be what Azure's internal ingress connects from.
+    [InlineData("127.0.0.1")]
+    [InlineData("fd12:3456::1")]
+    [InlineData("::1")]
+    [InlineData("::ffff:10.1.2.3")] // An IPv4 address as Kestrel may report it, mapped to IPv6.
+    public async Task EveryPrivateRangeCountsAsOurProxy(string peer)
+    {
+        var seen = await SendAsync(IPAddress.Parse(peer), forwardedFor: "203.0.113.7", forwardedProto: "https");
+
+        Assert.Equal(IPAddress.Parse("203.0.113.7"), seen.RemoteIp);
     }
 
     [Fact]
@@ -58,8 +75,9 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
     [Fact]
     public async Task AtMostTwoEntriesAreReadWhenTheClientItselfIsPrivate()
     {
-        // Under Docker Compose the client Nginx sees is Docker's gateway, a private address, so reading
-        // would not stop at it; at most Nginx's value and the ingress's are read.
+        // Nginx sends one value; with the entry the internal ingress may append, that is two. If more ever
+        // arrive and the client's own address is private (as Docker's gateway is under Compose), reading
+        // would not stop at it, so the limit keeps anything further left out.
         var seen = await SendAsync(_ourProxy, forwardedFor: "203.0.113.99, 172.18.0.1, 10.1.2.4", forwardedProto: "http");
 
         Assert.Equal(IPAddress.Parse("172.18.0.1"), seen.RemoteIp);

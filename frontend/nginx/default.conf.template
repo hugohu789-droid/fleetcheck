@@ -8,9 +8,12 @@
 # The client's address and scheme, decided here and passed to the API as one fresh value each, never
 # appended to what the client sent (the API trusts these headers only from this proxy:
 # backend/src/FleetCheck.Api/ForwardedHeadersSetup.cs).
-# - In Azure, the public ingress in front of this container appends the address it accepted the
-#   connection from to X-Forwarded-For; only that rightmost entry comes from Azure, the rest is whatever
-#   the client sent. ${TRUSTED_PROXY} (0.0.0.0/0 there, infra/main.bicep: only the ingress reaches this
+# - In Azure, the public ingress in front of this container appends the client's address to
+#   X-Forwarded-For ("If specified in initial request, it is appended to"; "Only the rightmost IP is
+#   provided by Azure Container Apps. Any other values must be validated by the user to prevent IP
+#   spoofing.") and overwrites X-Forwarded-Proto ("This value is overwritten if sent by the client").
+#   Source: https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview, "HTTP headers", checked 2026-12-04. So only the rightmost entry comes from Azure;
+#   the rest is whatever the client sent. ${TRUSTED_PROXY} (0.0.0.0/0 there, infra/main.bicep: only the ingress reaches this
 #   container) makes the realip module take that rightmost entry as the client (real_ip_recursive off),
 #   and the ingress's X-Forwarded-Proto (it overwrites any the client sent) as the scheme.
 # - Elsewhere (Docker Compose) ${TRUSTED_PROXY} matches no one: the client is the connecting address and

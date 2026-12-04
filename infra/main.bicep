@@ -146,8 +146,9 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             }
             {
               // Only the Container Apps ingress reaches this container, and it appends the client's address
-              // as the rightmost X-Forwarded-For entry; Azure does not document the ingress's own
-              // addresses, so every peer is trusted for that one entry (frontend/nginx/default.conf.template).
+              // as the rightmost X-Forwarded-For entry and overwrites X-Forwarded-Proto (https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview,
+              // "HTTP headers", checked 2026-12-04). Azure does not document the ingress's own addresses,
+              // so every peer is trusted for that one entry (frontend/nginx/default.conf.template).
               name: 'TRUSTED_PROXY'
               value: '0.0.0.0/0'
             }
