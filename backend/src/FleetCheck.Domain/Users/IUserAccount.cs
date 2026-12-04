@@ -10,4 +10,7 @@ public interface IUserAccount
     string PasswordHash { get; }
 
     UserStatus Status { get; }
+
+    /// <summary>One of the seeded demo accounts, whose credentials are public (FR-A4); see <see cref="DemoAccountRules"/>.</summary>
+    bool IsDemo { get; }
 }

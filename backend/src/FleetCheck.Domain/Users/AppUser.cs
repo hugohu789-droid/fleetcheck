@@ -14,12 +14,14 @@ namespace FleetCheck.Domain.Users;
 /// </remarks>
 public sealed class AppUser : Entity, ITenantOwned, IUserAccount
 {
-    public AppUser(string email, string displayName, string passwordHash)
+    /// <param name="isDemo">True only for the seeded demo accounts (FR-A4).</param>
+    public AppUser(string email, string displayName, string passwordHash, bool isDemo = false)
     {
         Email = UserFields.Email(email);
         DisplayName = UserFields.DisplayName(displayName);
         PasswordHash = UserFields.PasswordHash(passwordHash);
         Status = UserStatus.Active;
+        IsDemo = isDemo;
     }
 
     public Guid TenantId { get; private set; }
@@ -31,4 +33,14 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
     public string PasswordHash { get; private set; }
 
     public UserStatus Status { get; private set; }
+
+    public bool IsDemo { get; private set; }
+
+    /// <summary>Replaces the password hash (FR-A3).</summary>
+    /// <exception cref="DemoAccountRestrictedException">This is a demo account (FR-A4).</exception>
+    public void ChangePassword(string passwordHash)
+    {
+        DemoAccountRules.EnsureMayChangePassword(this);
+        PasswordHash = UserFields.PasswordHash(passwordHash);
+    }
 }

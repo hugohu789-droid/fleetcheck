@@ -1,7 +1,9 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
 using FleetCheck.Infrastructure.Auth;
+using FleetCheck.Infrastructure.Demo;
 using FleetCheck.Infrastructure.Health;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +21,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditColumnsInterceptor>();
         services.AddScoped<TenantOwnershipInterceptor>();
+        services.AddScoped<DemoDeleteInterceptor>();
 
         // The connection string is read from configuration (environment variable or Container Apps
         // secret), never from code. It is read when a context is created, not at registration, and
@@ -37,6 +40,7 @@ public static class DependencyInjection
             npgsql.UseSnakeCaseNamingConvention()
                 .AddInterceptors(
                     provider.GetRequiredService<TenantOwnershipInterceptor>(),
+                    provider.GetRequiredService<DemoDeleteInterceptor>(),
                     provider.GetRequiredService<AuditColumnsInterceptor>());
         });
         services.AddScoped<IPlatformQuery, PlatformQuery>();
@@ -45,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IUserAccounts, UserAccounts>();
         services.AddScoped<IRefreshTokens, RefreshTokens>();
         services.AddScoped<IRefreshTokenCleanup, RefreshTokenCleanup>();
+        services.AddScoped<IDemoSeeder, DemoSeeder>();
         return services;
     }
 }

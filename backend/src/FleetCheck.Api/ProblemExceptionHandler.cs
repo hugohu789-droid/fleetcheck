@@ -1,5 +1,7 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Demo;
+using FleetCheck.Domain.Users;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +23,22 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Status = StatusCodes.Status404NotFound,
                 Title = "Not found",
                 Detail = notFound.Message,
+            },
+
+            // Outside demo mode the demo endpoints do not exist.
+            DemoModeOffException => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Not found",
+            },
+
+            // FR-A4: a demo account may not change its password or delete organisations or users. The
+            // account is allowed in general, so 403 with the rule's own message, not a validation error.
+            DemoAccountRestrictedException restricted => new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Forbidden",
+                Detail = restricted.Message,
             },
 
             // One message whatever went wrong (unknown email, wrong password, disabled account), so the

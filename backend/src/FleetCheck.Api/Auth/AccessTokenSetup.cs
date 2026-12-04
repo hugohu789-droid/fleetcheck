@@ -20,6 +20,7 @@ internal static class AccessTokenSetup
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
         services.AddSingleton<IPasswordHasher<object>, PasswordHasher<object>>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
+        services.AddSingleton<IPasswordHashing, PasswordHashing>();
         services.AddScoped<Login>();
         services.AddScoped<RefreshSession>();
         services.AddScoped<Logout>();
