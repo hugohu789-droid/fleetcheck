@@ -1,3 +1,4 @@
+using FleetCheck.Api.Auth;
 using FleetCheck.Application.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,9 +8,12 @@ namespace FleetCheck.Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Produces("application/json")]
-public sealed class AuthController(Login login, GetSignedInUser getSignedInUser) : ControllerBase
+public sealed class AuthController(Login login, RefreshSession refreshSession, Logout logout, GetSignedInUser getSignedInUser) : ControllerBase
 {
-    /// <summary>Sign in with email and password (FR-A1); returns a 15-minute access token (FR-A2).</summary>
+    /// <summary>
+    /// Sign in with email and password (FR-A1); returns a 15-minute access token and sets the 7-day refresh
+    /// token cookie (FR-A2).
+    /// </summary>
     // Anonymous on purpose: this is how a user gets a token in the first place.
     [AllowAnonymous]
     [HttpPost("login")]
@@ -19,7 +23,41 @@ public sealed class AuthController(Login login, GetSignedInUser getSignedInUser)
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
     public async Task<ActionResult<AccessTokenResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
-        return Ok(await login.ExecuteAsync(request, cancellationToken));
+        var session = await login.ExecuteAsync(request, cancellationToken);
+        RefreshTokenCookie.Write(Response, session.RefreshToken);
+        return Ok(session.AccessToken);
+    }
+
+    /// <summary>
+    /// A new access token for the refresh token cookie (FR-A2). The cookie is replaced with the token's
+    /// successor; a token used twice ends its whole family.
+    /// </summary>
+    // Anonymous on purpose: the client refreshes because its access token has expired. The refresh cookie
+    // is the credential, checked by the use case.
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<AccessTokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    public async Task<ActionResult<AccessTokenResponse>> Refresh(CancellationToken cancellationToken)
+    {
+        var session = await refreshSession.ExecuteAsync(RefreshTokenCookie.Read(Request), cancellationToken);
+        RefreshTokenCookie.Write(Response, session.RefreshToken);
+        return Ok(session.AccessToken);
+    }
+
+    /// <summary>Sign out (FR-A3): revokes the refresh token in the cookie and clears the cookie.</summary>
+    // Any signed-in user, about their own session: no permission code fits (signed-in-only allow-list in
+    // Architecture.Tests/EndpointTests, CLAUDE.md).
+    [Authorize]
+    [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        await logout.ExecuteAsync(RefreshTokenCookie.Read(Request), cancellationToken);
+        RefreshTokenCookie.Delete(Response);
+        return NoContent();
     }
 
     /// <summary>The signed-in user, their roles and their permissions.</summary>

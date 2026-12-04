@@ -36,6 +36,7 @@ internal sealed class AuthTestData
     public TestAccount DisabledA { get; private set; } = null!; // As above.
     public TestAccount OrgAdminB { get; private set; } = null!; // As above.
     public TestAccount SuperAdmin { get; private set; } = null!; // As above.
+    public TestAccount OtherSuperAdmin { get; private set; } = null!; // As above.
 
     public static async Task<AuthTestData> CreateAsync(ApiFactory factory, string connectionString)
     {
@@ -57,6 +58,7 @@ internal sealed class AuthTestData
         data.DisabledA = await AddAppUserAsync(factory, data.TenantA, $"disabled-a-{run}@example.com", SystemRoles.OrgUser);
         data.OrgAdminB = await AddAppUserAsync(factory, data.TenantB, $"admin-b-{run}@example.com", SystemRoles.OrgAdmin);
         data.SuperAdmin = await AddPlatformUserAsync(factory, $"super-{run}@example.com");
+        data.OtherSuperAdmin = await AddPlatformUserAsync(factory, $"other-super-{run}@example.com");
 
         await DisableAsync(connectionString, data.DisabledA);
         return data;
