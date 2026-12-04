@@ -117,16 +117,22 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
         public string? Scheme { get; set; }
     }
 
-    // Wraps the whole pipeline, so it reads the request after the API's own middleware has run.
+    // Reads the request when the response starts, so after the API's own middleware has run. Not after
+    // `await next`: TestServer's SendAsync can return once the response is written, before that code runs,
+    // and the test would then read nothing (seen as a rare failure in a full run).
     private sealed class CaptureAfterPipeline(SeenRequest seen) : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
-            app.Use(async (context, nextMiddleware) =>
+            app.Use((context, nextMiddleware) =>
             {
-                await nextMiddleware(context);
-                seen.RemoteIp = context.Connection.RemoteIpAddress;
-                seen.Scheme = context.Request.Scheme;
+                context.Response.OnStarting(() =>
+                {
+                    seen.RemoteIp = context.Connection.RemoteIpAddress;
+                    seen.Scheme = context.Request.Scheme;
+                    return Task.CompletedTask;
+                });
+                return nextMiddleware(context);
             });
             next(app);
         };
