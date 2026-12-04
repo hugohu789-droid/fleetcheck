@@ -4,6 +4,20 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Status tags below 4.5:1 once the theme owned their colours; a proof run on uncommitted work
+- What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47):
+  - from commit 9c4839b, the palette's status colours became Naive UI's status colours, but Naive UI's tags kept drawing them on a translucent tint of themselves. Light warning and success tags came to about 4.2 to 4.3:1 (the Mock data tag and the dashboard's API tag). The contrast test checked only the design system's soft pairs, which no tag used;
+  - most theme overrides (`tableHeaderColor`, `hoverColor`, `textColor2` and others) had no test, so dropping one left every test green;
+  - while fixing these, the agent ran a break-and-revert proof at the same time as the commit chain. The type check failed, so the chain did not commit, and the proof branch's `commit -a` took the uncommitted fix with it. The work was recovered from the reflog, then committed before the proof was run again.
+- How it was caught: review, reviewer round 3 on PR #47 (two should-fixes). The proof slip was noticed by the agent from the empty `git status` afterwards.
+- Fix: commit 8d51b5f:
+  - `Tag` overrides draw status tags in the soft pairs, which the contrast test checks;
+  - a test renders an `NTag` and reads its colours;
+  - `themeOverrides` and `themeCssVars` are compared key by key for both palettes.
+- Guard added:
+  - the tests; both failed on a temporary branch with `tableHeaderColor` and the Tag overrides removed;
+  - for the proof order, no new rule: CLAUDE.md already says to commit before a proof. The agent now runs the commit and the proof in one sequential command, never in parallel calls.
+
 ## 2026-12-05 Contrast test comments that claimed more than the test checks
 - What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47):
   - commit 79691a1 added contrast pairs for "a solid status button or badge" with black text in the dark theme. That holds for `NButton`, but `NBadge` hard-codes white in both themes, and white is below 4.5:1 on the dark status colours. So the test passed for a badge it did not describe. The agent checked Naive UI's base colour, but not the badge's own style;
