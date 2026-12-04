@@ -96,6 +96,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 - `snake_case` tables and columns, UUID keys, audit columns, row version on tenant-owned tables.
 - One migration per change, with a clear name. Never edit a migration that has been merged; add a new one.
 - Use `jsonb` only where SPEC says so (extra attributes, rule parameters, settings).
+- When a rule relies on a value stored on new rows, check and test the rows written before the change and the rows the old version writes during the deploy.
 
 ### Errors and logging
 - Return RFC 7807 problem details. Validation errors list the fields.
@@ -165,7 +166,7 @@ A task is done only when all of these hold:
 - Do not merge; stop and ask me instead, when the PR:
   - changes `CLAUDE.md`, `SPEC.md`, `.claude/agents/`, or the rules in `docs/backend.md`, `docs/frontend.md` or `docs/database.md`. Ticking a task in `docs/iterations.md` and adding to `docs/agent-log.md` are not rule changes;
   - changes infrastructure or secrets: `infra/`, `.github/workflows/`, Dockerfiles, `compose.yaml`, the Nginx config, or any GitHub or Container Apps secret;
-  - has a migration that drops or renames a column or table;
+  - has a migration that drops or renames a column or table, or that updates or deletes existing rows;
   - adds a new package;
   - or CI was red at any point and you are not sure why.
 - After merging: delete the branch, pull `main`, tick the task in `docs/iterations.md`, then start the next task.
