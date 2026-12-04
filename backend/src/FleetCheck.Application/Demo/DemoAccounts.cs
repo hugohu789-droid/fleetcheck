@@ -18,16 +18,16 @@ public static class DemoAccounts
     /// <summary>The one password of every demo account. Public, not a secret.</summary>
     public const string Password = "FleetCheck-demo-2026";
 
-    public const string OrganisationA = "Organisation A";
-    public const string OrganisationB = "Organisation B";
+    public const string OrganisationA = "Kauri Freight";
+    public const string OrganisationB = "Harbour Rentals";
 
     // .test is reserved for testing (RFC 2606), so no real mailbox can have these addresses.
     public static IReadOnlyList<DemoAccount> All { get; } =
     [
-        new("orgadmin.a@demo.fleetcheck.test", "Olivia Admin (A)", SystemRoles.OrgAdmin, OrganisationA),
-        new("orguser.a@demo.fleetcheck.test", "Oscar User (A)", SystemRoles.OrgUser, OrganisationA),
-        new("orgadmin.b@demo.fleetcheck.test", "Bella Admin (B)", SystemRoles.OrgAdmin, OrganisationB),
-        new("orguser.b@demo.fleetcheck.test", "Ben User (B)", SystemRoles.OrgUser, OrganisationB),
+        new("orgadmin.a@demo.fleetcheck.test", "Olivia Admin", SystemRoles.OrgAdmin, OrganisationA),
+        new("orguser.a@demo.fleetcheck.test", "Oscar User", SystemRoles.OrgUser, OrganisationA),
+        new("orgadmin.b@demo.fleetcheck.test", "Bella Admin", SystemRoles.OrgAdmin, OrganisationB),
+        new("orguser.b@demo.fleetcheck.test", "Ben User", SystemRoles.OrgUser, OrganisationB),
         new("superadmin@demo.fleetcheck.test", "Sam Super Admin", SystemRoles.SuperAdmin, Organisation: null),
     ];
 }

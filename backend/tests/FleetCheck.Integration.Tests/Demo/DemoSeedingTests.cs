@@ -41,7 +41,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
 
         // One organisation each for A and B, so A's two users share a tenant and B's are in another.
         Assert.Equal(2, users.Select(u => (Guid)u[3]).Distinct().Count());
-        Assert.Equal([DemoAccounts.OrganisationA, DemoAccounts.OrganisationB], (await QueryAsync(database, "SELECT name FROM tenant ORDER BY name")).Select(r => (string)r[0]));
+        Assert.Equal(new[] { DemoAccounts.OrganisationA, DemoAccounts.OrganisationB }.Order(), (await QueryAsync(database, "SELECT name FROM tenant ORDER BY name")).Select(r => (string)r[0]));
 
         var platformUsers = await QueryAsync(database, "SELECT email, is_demo FROM platform_user");
         Assert.Equal([_superAdmin.Email], platformUsers.Select(u => (string)u[0]));

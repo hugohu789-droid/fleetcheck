@@ -72,7 +72,7 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
 
         if (taken.Count > 0)
         {
-            LogEmailTaken(logger, string.Join(", ", taken));
+            LogEmailTaken(logger, taken.Count);
             return;
         }
 
@@ -114,8 +114,8 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: already there")]
     private static partial void LogAlreadySeeded(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo data not written: a platform user already has the demo email(s) {Emails}")]
-    private static partial void LogEmailTaken(ILogger logger, string emails);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo data not written: {Count} demo email(s) already belong to platform users")]
+    private static partial void LogEmailTaken(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Demo data: no connection string; nothing written")]
     private static partial void LogNoConnectionString(ILogger logger);

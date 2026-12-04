@@ -86,6 +86,42 @@ public sealed class DemoDeleteTests(PostgresFixture postgres) : IClassFixture<Po
         var target = await AddUserAsync(_organisationB, isDemo: false);
 
         await Assert.ThrowsAsync<DemoAccountRestrictedException>(() => DeleteUserAsync(_organisationB, target));
+
+        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM app_user WHERE id = @id", new NpgsqlParameter("id", target)));
+    }
+
+    [Fact]
+    public async Task TheDemoSuperAdminCannotDeleteAPlatformUser()
+    {
+        _signedIn.UserId = await UserIdAsync("platform_user", "superadmin@demo.fleetcheck.test");
+        var target = Guid.CreateVersion7();
+        await ExecuteAsync(
+            """
+            INSERT INTO platform_user (id, email, display_name, password_hash, status, created_at, updated_at)
+            VALUES (@id, @email, 'Platform user', 'hash', 'Active', now(), now())
+            """,
+            new NpgsqlParameter("id", target), new NpgsqlParameter("email", $"{target:N}@example.com"));
+
+        await Assert.ThrowsAsync<DemoAccountRestrictedException>(async () =>
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+            db.Remove(await db.Set<PlatformUser>().SingleAsync(u => u.Id == target));
+            await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM platform_user WHERE id = @id", new NpgsqlParameter("id", target)));
+    }
+
+    [Fact]
+    public async Task ADemoOrgUserCannotDeleteAUserEither()
+    {
+        _signedIn.UserId = await UserIdAsync("app_user", "orguser.b@demo.fleetcheck.test");
+        var target = await AddUserAsync(_organisationB, isDemo: false);
+
+        await Assert.ThrowsAsync<DemoAccountRestrictedException>(() => DeleteUserAsync(_organisationB, target));
+
+        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM app_user WHERE id = @id", new NpgsqlParameter("id", target)));
     }
 
     [Fact]

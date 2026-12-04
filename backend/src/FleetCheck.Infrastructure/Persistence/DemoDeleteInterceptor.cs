@@ -55,6 +55,9 @@ internal sealed class DemoDeleteInterceptor(ICurrentUser currentUser, ICurrentTe
     private static IQueryable<IUserAccount> AppActor(DbContext context, Guid actorId) =>
         context.Set<AppUser>().AsNoTracking().Where(u => u.Id == actorId);
 
+    // An actor that is not found is allowed, deliberately: inside a request the signed-in user is always found
+    // (CurrentTenant refuses a scope for another organisation), so this is only code outside a request that has
+    // a user ID but no account to check, and the rule is about what a demo account may do.
     private static void Enforce(IUserAccount? actor)
     {
         if (actor is not null)
