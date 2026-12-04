@@ -19,6 +19,8 @@ It is an independent portfolio project, built to show how I work with AI coding 
 
 The browser only ever talks to Nginx, which serves the Vue app and forwards `/api` to the API, so the app and the API share one origin ([SPEC 11.1](SPEC.md)).
 
+Nginx decides the client's IP address and scheme and passes them to the API in `X-Forwarded-For` and `X-Forwarded-Proto`, one fresh value each; what the client sent in those headers is never passed on. In Azure, `TRUSTED_PROXY=0.0.0.0/0` (set in `infra/main.bicep`) makes Nginx take the rightmost `X-Forwarded-For` entry, the one Azure's ingress adds, and the ingress's `X-Forwarded-Proto`. Without it (Docker Compose), the client is the connecting address. The API reads those headers only from a private address, which in both setups means Nginx. `frontend/nginx/test-forwarded-headers.sh <web image>` checks the Nginx side; CI runs it.
+
 ## Run it
 
 You need Docker. For development without containers, also the .NET 10 SDK and Node.js 24.

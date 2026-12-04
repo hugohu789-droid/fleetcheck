@@ -19,4 +19,8 @@ COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 ENV API_UPSTREAM=http://api:8080
+# Address range whose X-Forwarded-For / X-Forwarded-Proto this server trusts (nginx/default.conf.template).
+# By default no one: 192.0.2.1 is a documentation address (RFC 5737), never a real peer. Azure sets it
+# to 0.0.0.0/0 (infra/main.bicep).
+ENV TRUSTED_PROXY=192.0.2.1/32
 EXPOSE 8080

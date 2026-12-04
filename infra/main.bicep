@@ -144,6 +144,13 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'API_UPSTREAM'
               value: 'http://${api.name}'
             }
+            {
+              // Only the Container Apps ingress reaches this container, and it appends the client's address
+              // as the rightmost X-Forwarded-For entry; Azure does not document the ingress's own
+              // addresses, so every peer is trusted for that one entry (frontend/nginx/default.conf.template).
+              name: 'TRUSTED_PROXY'
+              value: '0.0.0.0/0'
+            }
           ]
         }
       ]
