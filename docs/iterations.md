@@ -42,7 +42,7 @@ Next, in this order, so a visitor can sign in on the live site as soon as possib
 
 - FR-U1, when disabling a user is built: disabling an account revokes all its refresh tokens in the same transaction (decided for the refresh token task).
 - `family_started_at` on `refresh_token` and `platform_refresh_token` is nullable only for the deploy that added it (expand first). A later migration fills any nulls with the family's earliest start (not each token's own issue time, which is later for a rotated token) and makes it NOT NULL (contract), once no version that leaves it empty is running.
-- FR-A4, demo lock-out rule: when FR-T1 (suspend an organisation), FR-T2 (subscriptions) and FR-U1 (disable a user, roles, email, password reset) are built, each refuses demo accounts in Domain (`DemoAccountRules`), applied where every such change passes, as `DemoDeleteInterceptor` does for deletes, with tests for each action and for the Super Admin.
+- FR-A4, demo lock-out rule: when FR-T1 (suspend an organisation) and FR-U1 (disable a user, roles, email, password reset) are built, each refuses demo accounts in Domain (`DemoAccountRules`), applied where every such change passes, as `DemoDeleteInterceptor` does for deletes, with tests for each action and for the Super Admin.
 - I6: daily reset of the demo data (the demo credentials are public, so anyone can change the demo organisations' data).
 
 ## Done: I0 Walking skeleton
