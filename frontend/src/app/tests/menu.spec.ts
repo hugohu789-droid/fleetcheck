@@ -54,7 +54,7 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
     expect(menu.filter((entry) => !entry.icon).map((entry) => entry.key)).toEqual([])
   })
 
-  it('gives every page not built yet the release it is planned for (SPEC 13)', () => {
+  it('gives a page not built yet the release SPEC 13 or a recorded decision plans it for, and no guess', () => {
     const planned = Object.fromEntries(
       routedEntries.filter((e) => !e.component).map((e) => [e.key, e.planned]),
     )
@@ -70,9 +70,10 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       classes: { release: 'demo', iteration: 'I3' },
       rules: { release: 'demo', iteration: 'I3' },
       reports: { release: 'release3', iteration: 'I12' },
-      telematics: { release: 'demo', iteration: 'I5' },
+      // No screen named in SPEC 13 or docs/iterations.md.
+      telematics: undefined,
       tenants: { release: 'demo', iteration: 'I2' },
-      users: { release: 'demo', iteration: 'I1' },
+      users: undefined,
       logs: { release: 'release2', iteration: 'I9' },
       settings: { release: 'release3', iteration: 'I11' },
       profile: { release: 'demo', iteration: 'I1' },

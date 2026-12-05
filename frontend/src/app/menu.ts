@@ -177,7 +177,8 @@ export const menu: MenuEntry[] = [
     permissions: ['telematics_provider:manage', 'device:manage'],
     group: 'integrations',
     icon: RadioTower,
-    planned: demo('I5'),
+    // No planned: SPEC 13's I5 builds the webhook and the live map, but names no devices or providers
+    // screen, so the Coming soon page says only that it is not built yet.
   },
   {
     key: 'tenants',
@@ -195,7 +196,7 @@ export const menu: MenuEntry[] = [
     permissions: ['platform_user:manage', 'user:read'],
     group: 'administration',
     icon: Users,
-    planned: demo('I1'),
+    // No planned: I1 builds the users API only (docs/iterations.md), and SPEC 13 places no users screen.
   },
   {
     key: 'logs',
