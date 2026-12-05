@@ -1,3 +1,6 @@
+using System.Data.Common;
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using FleetCheck.Application.Auth;
@@ -298,77 +301,166 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
-    public async Task ASessionRefreshedWhileThePasswordChangesIsStillSignedOut()
+    public async Task ARefreshThatWaitsOnTheChangeIsRefusedAndItsSessionSignedOut()
     {
-        // Another session rotates its token after the change loaded the tokens and before it saves: the save
-        // fails on that row's xmin, and the tokens are loaded again, which finds the successor and revokes it.
-        var interceptor = new BeforeTheAccountIsSaved();
-        await using var factory = new ApiFactory(postgres.ConnectionString, services =>
-            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(interceptor)));
+        // Another session refreshes while the change holds its locks: the rotation's UPDATE waits on the token row,
+        // then finds the row version changed (the change revoked it), so it issues no successor and is refused.
+        var hook = new WhileTheChangeHoldsItsLocks();
+        await using var factory = WithHook(hook);
         using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
         var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
         var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
-        string? phoneNext = null;
-        interceptor.Run = async () =>
+        Task<HttpStatusCode>? refresh = null;
+        hook.Run = async () =>
         {
-            using var rotated = await RefreshCookie.RefreshAsync(client, phone.RefreshToken);
-            phoneNext = (await RefreshCookie.SessionFromAsync(rotated)).RefreshToken;
+            refresh = Task.Run(() => RefreshStatusAsync(client, phone.RefreshToken));
+            await WaitForALockWaitAsync("refresh_token");
         };
 
         Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken)).Status);
 
-        Assert.True(interceptor.Runs == 1, "The rotation ran once, during the change.");
-        Assert.NotNull(phoneNext);
-        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(client, phoneNext));
+        Assert.NotNull(refresh);
+        Assert.Equal(HttpStatusCode.Unauthorized, await refresh);
+        Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminA));
         Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(client, caller.RefreshToken));
     }
 
     [Fact]
-    public async Task WhenTheRevocationsCannotBeSavedThePasswordDoesNotChangeEither()
+    public async Task ARefreshThatCommitsWhileTheChangeWaitsHasItsNewTokenSignedOutToo()
     {
-        // One transaction (SPEC FR-A3): another session's token row changes before every save, so every try
-        // fails, and the new password hash is not saved without the revocations.
-        var interceptor = new BeforeTheAccountIsSaved { RunEveryTime = true };
+        // The other order: a rotation has revoked its token and inserted the successor, uncommitted, when the change
+        // locks the tokens. The change waits for it; its locking read cannot see the successor, so the tokens are
+        // read again until no new one appears, and the successor is revoked too.
+        var hook = new WhileARotationCommits();
         await using var factory = new ApiFactory(postgres.ConnectionString, services =>
-            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(interceptor)));
+            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(hook)));
         using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
         var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
         var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
-        interceptor.Run = () => UpdateTokenAsync(postgres.ConnectionString, phone.RefreshToken, "updated_at = updated_at + @step", "step", TimeSpan.FromMilliseconds(1));
+        Task<Answer>? change = null;
+        hook.Run = async () =>
+        {
+            change = Task.Run(() => ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken));
+            await WaitForALockWaitAsync("FOR UPDATE");
+        };
+
+        using var rotated = await RefreshCookie.RefreshAsync(client, phone.RefreshToken);
+        var phoneNext = await RefreshCookie.SessionFromAsync(rotated);
+
+        Assert.NotNull(change);
+        Assert.Equal(HttpStatusCode.NoContent, (await change).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(client, phoneNext.RefreshToken));
+        Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminA));
+    }
+
+    [Fact]
+    public async Task ASignInWithTheOldPasswordThatWaitsOnTheChangeFails()
+    {
+        // The sign-in checked the old password before the change committed; it issues its token only while the
+        // stored hash is still the one it checked, under a lock the change holds, so it fails. A platform user, so
+        // platform_user and platform_refresh_token are covered too.
+        var hook = new WhileTheChangeHoldsItsLocks();
+        await using var factory = WithHook(hook);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var caller = await RefreshCookie.SignInAsync(client, _data.SuperAdmin);
+        Task<HttpStatusCode>? signIn = null;
+        hook.Run = async () =>
+        {
+            signIn = Task.Run(() => SignInStatusAsync(client, _data.SuperAdmin, AuthTestData.Password));
+            await WaitForALockWaitAsync("FOR SHARE");
+        };
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken)).Status);
+
+        Assert.NotNull(signIn);
+        Assert.Equal(HttpStatusCode.Unauthorized, await signIn);
+        Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.SuperAdmin));
+    }
+
+    [Fact]
+    public async Task ASignInThatHoldsTheAccountFirstHasItsSessionSignedOutByTheChange()
+    {
+        // The other order: the sign-in holds the account row while it saves its token, and the change waits for it,
+        // then finds the new token and revokes it.
+        var hook = new WhileASignInHoldsTheAccount();
+        await using var factory = WithHook(hook);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        Task<Answer>? change = null;
+        hook.Run = async () =>
+        {
+            change = Task.Run(() => ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken));
+            await WaitForALockWaitAsync("FOR UPDATE");
+        };
+
+        var late = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+
+        Assert.NotNull(change);
+        Assert.Equal(HttpStatusCode.NoContent, (await change).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(client, late.RefreshToken));
+        Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(client, caller.RefreshToken));
+    }
+
+    [Fact]
+    public async Task WhenTheChangeFailsBeforeItCommitsNothingIsSaved()
+    {
+        // One transaction (SPEC FR-A3): a failure after the save and before the commit leaves the password and
+        // every session as they were.
+        var hook = new WhileTheChangeHoldsItsLocks { AfterTheSave = true, Run = () => throw new InvalidOperationException("Test failure before the commit.") };
+        await using var factory = WithHook(hook);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
 
         var answer = await ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken);
 
         Assert.Equal(HttpStatusCode.InternalServerError, answer.Status);
-        Assert.True(interceptor.Runs > 1, "The save was tried again.");
         Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(client, _data.OrgAdminA, AuthTestData.Password));
         Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(client, phone.RefreshToken));
     }
 
     [Fact]
-    public async Task WhenTheAccountChangedSinceItWasLoadedItIs409AndNothingIsSaved()
+    public async Task ADemoSuperAdminWithAValidNewPasswordAndAWrongCurrentPasswordIs403AndKeepsEverything()
     {
-        // Another password change of the same account saved first: this one does not overwrite it.
-        var interceptor = new BeforeTheAccountIsSaved();
-        await using var factory = new ApiFactory(postgres.ConnectionString, services =>
-            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(interceptor)));
-        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
-        var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
-        var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
-        interceptor.Run = async () =>
+        // FR-A4: the demo Super Admin too.
+        var demo = await AuthTestData.AddDemoPlatformUserAsync(_factory);
+        var caller = await RefreshCookie.SignInAsync(_client, demo);
+        var other = await RefreshCookie.SignInAsync(_client, demo);
+
+        var answer = await ChangeAsync(_client, caller.AccessToken, Body(currentPassword: "Not-the-password-9"), caller.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, answer.Status);
+        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, demo, AuthTestData.Password));
+        Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(_client, other.RefreshToken));
+    }
+
+    private ApiFactory WithHook(SaveChangesInterceptor hook) =>
+        new(postgres.ConnectionString, services => services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(hook)));
+
+    // Readiness check, not a sleep: polls until another connection waits on a row lock in a query containing
+    // `queryText`. Each test class has its own database server, so no other test's wait is seen.
+    private async Task WaitForALockWaitAsync(string queryText)
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        var waited = Stopwatch.StartNew();
+        while (true)
         {
-            await using var connection = new NpgsqlConnection(postgres.ConnectionString);
-            await connection.OpenAsync();
-            await using var command = new NpgsqlCommand("UPDATE app_user SET updated_at = updated_at WHERE id = @id", connection);
-            command.Parameters.AddWithValue("id", _data.OrgAdminA.Id);
-            Assert.Equal(1, await command.ExecuteNonQueryAsync());
-        };
+            await using var command = new NpgsqlCommand(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND position(@text in query) > 0", connection);
+            command.Parameters.AddWithValue("text", queryText);
+            if (Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0)
+            {
+                return;
+            }
 
-        var answer = await ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken);
+            if (waited.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                throw new TimeoutException($"No query containing '{queryText}' waited on a lock.");
+            }
 
-        Assert.Equal(HttpStatusCode.Conflict, answer.Status);
-        Assert.Equal("application/problem+json", answer.ContentType);
-        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(client, _data.OrgAdminA, AuthTestData.Password));
-        Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(client, phone.RefreshToken));
+            await Task.Delay(TimeSpan.FromMilliseconds(20));
+        }
     }
 
     private static string ErrorsOf(string body)
@@ -377,24 +469,95 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         return json.RootElement.GetProperty("errors").GetRawText();
     }
 
-    // Runs `Run` when a save that changes an account's password hash starts, before it reaches the database:
-    // once, or on every try with RunEveryTime. Saves made by `Run` itself are not changes of a password.
-    private sealed class BeforeTheAccountIsSaved : SaveChangesInterceptor
+    // Runs `Run` once, when the save of a password change starts (before it reaches the database), or with
+    // AfterTheSave, once the save has run and before the commit. The change holds its locks either way.
+    private sealed class WhileTheChangeHoldsItsLocks : SaveChangesInterceptor
     {
         public Func<Task>? Run { get; set; }
 
-        public bool RunEveryTime { get; init; }
+        public bool AfterTheSave { get; init; }
 
-        public int Runs { get; private set; }
+        private bool _ran;
+
+        // Set when a password change's save starts: once it has run, its entries are no longer marked modified.
+        private bool _savingAPassword;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            var changingPassword = eventData.Context?.ChangeTracker.Entries<AppUser>()
-                .Any(e => e.State == EntityState.Modified && e.Property(u => u.PasswordHash).IsModified) == true;
-            if (Run is { } run && changingPassword && (RunEveryTime || Runs == 0))
+            _savingAPassword = ChangesAPassword(eventData);
+            if (!AfterTheSave && _savingAPassword)
             {
-                Runs++;
+                await RunOnceAsync();
+            }
+
+            return result;
+        }
+
+        public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (AfterTheSave && _savingAPassword)
+            {
+                await RunOnceAsync();
+            }
+
+            return result;
+        }
+
+        // A password change saves a modified password hash; nothing else does.
+        private static bool ChangesAPassword(DbContextEventData eventData) =>
+            eventData.Context?.ChangeTracker.Entries()
+                .Any(e => e.Entity is IUserAccount && e.State == EntityState.Modified && e.Property(nameof(IUserAccount.PasswordHash)).IsModified) == true;
+
+        private async Task RunOnceAsync()
+        {
+            if (Run is { } run && !_ran)
+            {
+                _ran = true;
+                await run();
+            }
+        }
+    }
+
+    // Runs `Run` once, when a sign-in's save of its new refresh token starts: the sign-in then holds the account
+    // row (FOR SHARE) inside its transaction.
+    private sealed class WhileASignInHoldsTheAccount : SaveChangesInterceptor
+    {
+        public Func<Task>? Run { get; set; }
+
+        private bool _ran;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var issuing = eventData.Context?.ChangeTracker.Entries<RefreshTokenBase>().Any(e => e.State == EntityState.Added) == true
+                && eventData.Context.Database.CurrentTransaction is not null;
+            if (Run is { } run && issuing && !_ran)
+            {
+                _ran = true;
+                await run();
+            }
+
+            return result;
+        }
+    }
+
+    // Runs `Run` once, when a rotation's transaction is about to commit: its UPDATE and INSERT are done and it
+    // holds the old token row's lock.
+    private sealed class WhileARotationCommits : DbTransactionInterceptor
+    {
+        public Func<Task>? Run { get; set; }
+
+        private bool _ran;
+
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            var tokens = eventData.Context?.ChangeTracker.Entries<RefreshTokenBase>().ToList() ?? [];
+            var rotating = tokens.Any(e => e.State == EntityState.Added) && tokens.Any(e => e.State == EntityState.Modified);
+            if (Run is { } run && rotating && !_ran)
+            {
+                _ran = true;
                 await run();
             }
 

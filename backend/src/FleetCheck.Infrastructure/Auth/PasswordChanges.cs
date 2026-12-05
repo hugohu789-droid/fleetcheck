@@ -1,77 +1,98 @@
 using FleetCheck.Application.Auth;
-using FleetCheck.Application.Common;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace FleetCheck.Infrastructure.Auth;
 
 /// <summary>
-/// The account row and its refresh tokens for a password change (SPEC FR-A3). A signed-in request: the tenant
-/// filter comes from the caller's access token, so no scope is opened, and the user ID limits every query to the
-/// caller's own rows (as <see cref="RefreshTokens.RevokeOwnAsync"/>).
+/// The account row and its refresh tokens for a password change (SPEC FR-A3), under row locks in one transaction.
+/// A signed-in request: the tenant filter comes from the caller's access token, so no scope is opened, and the user
+/// ID limits every query to the caller's own rows (as <see cref="RefreshTokens.RevokeOwnAsync"/>).
 /// </summary>
-internal sealed partial class PasswordChanges(FleetCheckDbContext db, TimeProvider time, ILogger<PasswordChanges> logger)
-    : IPasswordChanges
+/// <remarks>
+/// Locks, not optimistic retries, so that once the current password is found right nothing another request does
+/// can make the change fail and so tell the caller the guess was right without changing anything:
+/// <list type="bullet">
+/// <item>The account row is locked FOR UPDATE before the password is checked: another password change of the
+/// account waits and then checks against the new hash; a sign-in waits and then fails, or finishes first and its
+/// token is revoked here (<see cref="RefreshTokens.IssueForSignInAsync"/>).</item>
+/// <item>The account's unrevoked refresh tokens are locked FOR UPDATE before they are revoked: a rotation of one of
+/// them waits and then fails on the row version (RefreshTokens.RotateAsync, Lost), so it issues no successor. A
+/// rotation that committed while this waited for a lock inserted a successor the locking statement could not see,
+/// so the tokens are read again, locked, until a read finds no new one.</item>
+/// </list>
+/// The lock order is always the account row, then its tokens; rotation, logout and revocation lock only tokens,
+/// and sign-in only the account row, so no two of them wait on each other in a cycle.
+/// </remarks>
+internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time) : IPasswordChanges
 {
-    // How many times the save is tried again after a refresh of one of the account's other sessions changed a
-    // token row between the load and the save (the same bound as RefreshTokens' revocation).
-    private const int _saveAttempts = 10;
-
-    public async Task<IUserAccount?> FindAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) =>
-        tenantId is null
-            ? await db.Set<PlatformUser>().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
-            : await db.Set<AppUser>().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
-
-    public async Task SaveAsync(IUserAccount account, Guid userId, Guid? tenantId, string? refreshToken, CancellationToken cancellationToken)
+    public async Task<IPasswordChange?> BeginAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
     {
-        if (db.Entry(account).State == EntityState.Detached)
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            throw new InvalidOperationException("Save only an account loaded by FindAsync in this scope.");
+            // xmin is a system column, which * leaves out; the row version needs it.
+            IUserAccount? account = tenantId is null
+                ? await db.Set<PlatformUser>().FromSql($"SELECT *, xmin FROM platform_user WHERE id = {userId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken)
+                : await db.Set<AppUser>().FromSql($"SELECT *, xmin FROM app_user WHERE id = {userId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
+            if (account is null)
+            {
+                await transaction.DisposeAsync();
+                return null;
+            }
+
+            return new Change(this, transaction, account, userId, tenantId);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task CommitAsync(IDbContextTransaction transaction, Guid userId, Guid? tenantId, string? refreshToken, CancellationToken cancellationToken)
+    {
+        var tokens = await LockUnrevokedTokensAsync(userId, tenantId, cancellationToken);
+
+        // The session kept is the family of the cookie sent, only when that cookie is one of this account's own
+        // tokens and still live (SPEC FR-A3). The tokens read are this account's only; a cookie of anyone else,
+        // revoked, expired, or no cookie at all keeps nothing.
+        var keptHash = string.IsNullOrEmpty(refreshToken) ? null : RefreshTokens.Hash(refreshToken);
+        var now = time.GetUtcNow();
+        var kept = keptHash is null ? null : tokens.SingleOrDefault(t => t.TokenHash == keptHash && IsLive(t, now));
+        foreach (var token in tokens.Where(t => kept is null || t.FamilyId != kept.FamilyId))
+        {
+            token.Revoke(now);
         }
 
-        var keptHash = string.IsNullOrEmpty(refreshToken) ? null : RefreshTokens.Hash(refreshToken);
-        for (var attempt = 1; ; attempt++)
+        // The new password hash and the revocations are saved and committed together, or not at all.
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task<List<RefreshTokenBase>> LockUnrevokedTokensAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
+    {
+        var locked = new List<RefreshTokenBase>();
+        while (true)
         {
-            var tokens = tenantId is null
-                ? [.. await db.Set<PlatformRefreshToken>().Where(t => t.PlatformUserId == userId && t.RevokedAt == null).ToListAsync(cancellationToken)]
-                : (List<RefreshTokenBase>)[.. await db.Set<RefreshToken>().Where(t => t.AppUserId == userId && t.RevokedAt == null).ToListAsync(cancellationToken)];
-
-            // The session kept is the family of the cookie sent, only when that cookie is one of this account's
-            // own tokens and still live (SPEC FR-A3). The query above already limits it to this account; a
-            // cookie of anyone else, revoked, expired or with no cookie at all keeps nothing.
-            var now = time.GetUtcNow();
-            var kept = keptHash is null ? null : tokens.SingleOrDefault(t => t.TokenHash == keptHash && IsLive(t, now));
-            foreach (var token in tokens.Where(t => kept is null || t.FamilyId != kept.FamilyId))
+            var known = locked.Select(t => t.Id).ToList();
+            List<RefreshTokenBase> found = tenantId is null
+                ? [.. await db.Set<PlatformRefreshToken>()
+                    .FromSql($"SELECT *, xmin FROM platform_refresh_token WHERE platform_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
+                    .Where(t => !known.Contains(t.Id))
+                    .ToListAsync(cancellationToken)]
+                : [.. await db.Set<RefreshToken>()
+                    .FromSql($"SELECT *, xmin FROM refresh_token WHERE app_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
+                    .Where(t => !known.Contains(t.Id))
+                    .ToListAsync(cancellationToken)];
+            if (found.Count == 0)
             {
-                token.Revoke(now);
+                return locked;
             }
 
-            // One SaveChanges, so one transaction: the new password hash and the revocations are saved together
-            // or not at all.
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return;
-            }
-            catch (DbUpdateConcurrencyException conflict) when (conflict.Entries.Any(e => e.Entity is IUserAccount))
-            {
-                // The account row changed since it was loaded: only another password change of the same account
-                // does that today, and it succeeded, so this one is refused rather than overwriting it.
-                throw new ConcurrencyConflictException("The account was changed by another request. Try again.");
-            }
-            catch (DbUpdateConcurrencyException) when (attempt < _saveAttempts)
-            {
-                // A refresh of another session rotated one of the tokens between the load and the save, and so
-                // issued a successor the load did not see. Nothing was saved; the tokens are loaded again, which
-                // finds the successor, and the save is tried again. The account's change stays tracked.
-                LogTokenRace(logger, attempt);
-                foreach (var entry in db.ChangeTracker.Entries<RefreshTokenBase>().ToList())
-                {
-                    entry.State = EntityState.Detached;
-                }
-            }
+            locked.AddRange(found);
         }
     }
 
@@ -81,6 +102,15 @@ internal sealed partial class PasswordChanges(FleetCheckDbContext db, TimeProvid
     private static bool IsLive(RefreshTokenBase token, DateTimeOffset now) =>
         token.IsUsableAt(now) && token.FamilyStartedAt is { } started && !RefreshTokenBase.SessionHasEnded(started, now);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Password change attempt {Attempt} lost a race with a refresh token rotation; trying again")]
-    private static partial void LogTokenRace(ILogger logger, int attempt);
+    private sealed class Change(PasswordChanges owner, IDbContextTransaction transaction, IUserAccount account, Guid userId, Guid? tenantId)
+        : IPasswordChange
+    {
+        public IUserAccount Account { get; } = account;
+
+        public Task CommitAsync(string? refreshToken, CancellationToken cancellationToken) =>
+            owner.CommitAsync(transaction, userId, tenantId, refreshToken, cancellationToken);
+
+        // Rolls back if not committed, and releases the locks either way.
+        public ValueTask DisposeAsync() => transaction.DisposeAsync();
+    }
 }

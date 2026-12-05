@@ -10,8 +10,10 @@ namespace FleetCheck.Application.Auth;
 /// <remarks>
 /// The order of checks is SPEC FR-A3's: the rate limit (Api, ChangePasswordRateLimitFilter) and the request
 /// checks (<see cref="ChangePasswordRequestValidator"/>) run before this; then the demo refusal; then the
-/// current password, last. So a request that reaches the password check either fails on a wrong guess or
-/// changes the password and signs out the other sessions: no answer confirms a right guess without that.
+/// current password, last. After a right password nothing is left that the caller can make fail: the account row
+/// and the account's refresh tokens are locked (Infrastructure, PasswordChanges), so no other request can change
+/// them before the commit. A right guess is therefore answered only by changing the password and signing out the
+/// other sessions; only a fault such as a lost database connection could still end it with a 500.
 /// </remarks>
 public sealed class ChangePassword(
     IPasswordChanges store,
@@ -31,8 +33,11 @@ public sealed class ChangePassword(
         // Both from the access token, never from the request.
         var userId = currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionInvalid);
         var tenantId = currentTenant.TenantId;
-        var account = await store.FindAsync(userId, tenantId, cancellationToken)
+        // The account row stays locked until the change is committed or disposed, so the password checked below
+        // is the one replaced, and no sign-in with it can finish in between (Login, IRefreshTokens.IssueForSignInAsync).
+        await using var change = await store.BeginAsync(userId, tenantId, cancellationToken)
             ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionInvalid);
+        var account = change.Account;
 
         // Before the current password is checked, not only inside ChangePassword below: a demo account's
         // password is public, and its answer must not depend on the password sent.
@@ -44,6 +49,6 @@ public sealed class ChangePassword(
         }
 
         account.ChangePassword(hashing.Hash(request.NewPassword));
-        await store.SaveAsync(account, userId, tenantId, refreshToken, cancellationToken);
+        await change.CommitAsync(refreshToken, cancellationToken);
     }
 }

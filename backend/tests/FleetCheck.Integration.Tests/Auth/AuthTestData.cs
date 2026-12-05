@@ -123,12 +123,16 @@ internal sealed class AuthTestData
         return new TestAccount(user.Id, tenantId, email, roleCode);
     }
 
-    private static async Task<TestAccount> AddPlatformUserAsync(ApiFactory factory, string email)
+    /// <summary>A demo Super Admin (FR-A4) with <see cref="Password"/>.</summary>
+    public static Task<TestAccount> AddDemoPlatformUserAsync(ApiFactory factory) =>
+        AddPlatformUserAsync(factory, $"demo-super-{Guid.CreateVersion7():N}@example.com", isDemo: true);
+
+    private static async Task<TestAccount> AddPlatformUserAsync(ApiFactory factory, string email, bool isDemo = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
         var role = await db.Set<Role>().SingleAsync(r => r.Code == SystemRoles.SuperAdmin);
-        var user = new PlatformUser(email, $"User {email}", Hash(Password));
+        var user = new PlatformUser(email, $"User {email}", Hash(Password), isDemo);
         db.Add(user);
         db.Add(new PlatformUserRole(user.Id, role));
         await db.SaveChangesAsync();

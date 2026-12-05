@@ -4,6 +4,14 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password: two races left a right guess or an old password working
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit 61ac8b3:
+  - sign-in checked the password and then issued its refresh token in a separate save, so a sign-in with the old password that finished just after a password change kept a session the change never saw (FR-A3: every other family revoked);
+  - the change revoked tokens with optimistic retries: a session rotating its token in a loop could make every try fail, and the 500 (or a 409 on the account row) came only after a right current password, so it confirmed a guess without changing anything, contrary to the comment on `ChangePassword`.
+- How it was caught: review, reviewer round 1 on PR #52 (two must-fixes).
+- Fix: the change holds row locks in one transaction (the account row FOR UPDATE before the password is checked, then the account's tokens FOR UPDATE, read again until no new one appears); sign-in issues its token only while the stored hash is still the one it checked, under FOR SHARE on the account row.
+- Guard added: `ChangePasswordTests` race tests, each ordering made with an interceptor and a readiness check on `pg_stat_activity`: a refresh waiting on the change, a refresh committing while the change waits, a sign-in waiting on the change (Super Admin), a sign-in holding the account first, and a failure before the commit.
+
 ## 2026-12-06 Change password rules: the current password had no length limit
 - What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51), commit d1a63a0, the request checks limited only the new password. An empty or very long current password would reach the password hasher, which the 256-character cap on sign-in exists to protect.
 - How it was caught: review, reviewer round 4 on PR #51 (a should-fix).

@@ -58,13 +58,6 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
             {
                 Status = StatusCodes.Status400BadRequest,
             },
-
-            ConcurrencyConflictException conflict => new ProblemDetails
-            {
-                Status = StatusCodes.Status409Conflict,
-                Title = "Conflict",
-                Detail = conflict.Message,
-            },
             _ => null,
         };
 

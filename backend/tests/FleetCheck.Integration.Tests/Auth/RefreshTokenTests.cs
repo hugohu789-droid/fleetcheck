@@ -641,7 +641,8 @@ public sealed class RefreshTokenTests(PostgresFixture postgres) : IClassFixture<
     // The real store, except that every rotation reports that another request rotated the token first.
     private sealed class LosesRotationRace(IRefreshTokens inner) : IRefreshTokens
     {
-        public Task<IssuedRefreshToken> IssueAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) => inner.IssueAsync(userId, tenantId, cancellationToken);
+        public Task<IssuedRefreshToken?> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken) =>
+            inner.IssueForSignInAsync(userId, tenantId, verifiedPasswordHash, cancellationToken);
 
         public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) => inner.FindAsync(value, cancellationToken);
 

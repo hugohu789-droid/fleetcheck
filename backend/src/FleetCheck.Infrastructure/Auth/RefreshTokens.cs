@@ -35,8 +35,32 @@ internal sealed partial class RefreshTokens(
     // retry needs another rotation to commit inside the few milliseconds between the load and the save.
     private const int _revokeAttempts = 10;
 
-    public Task<IssuedRefreshToken> IssueAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) =>
-        AddAsync(userId, tenantId, familyId: Guid.CreateVersion7(), cancellationToken);
+    public async Task<IssuedRefreshToken?> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken)
+    {
+        using var _ = Scope(tenantId);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // FOR SHARE on the account row while its hash is the one verified: a password change holds FOR UPDATE on
+        // that row from before it checks the current password until it commits (PasswordChanges). If the change
+        // holds it, this waits, then reads the row again and finds the new hash, so the sign-in fails. If this
+        // holds it, the change waits until the new token is committed, and then revokes it with the others.
+        // (xmin is a system column, which * leaves out; the row version needs it.)
+        var unchanged = tenantId is null
+            ? await db.Set<PlatformUser>()
+                .FromSql($"SELECT *, xmin FROM platform_user WHERE id = {userId} AND password_hash = {verifiedPasswordHash} FOR SHARE")
+                .Select(u => u.Id).ToListAsync(cancellationToken)
+            : await db.Set<AppUser>()
+                .FromSql($"SELECT *, xmin FROM app_user WHERE id = {userId} AND password_hash = {verifiedPasswordHash} FOR SHARE")
+                .Select(u => u.Id).ToListAsync(cancellationToken);
+        if (unchanged.Count == 0)
+        {
+            return null;
+        }
+
+        var issued = await AddAsync(userId, tenantId, familyId: Guid.CreateVersion7(), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return issued;
+    }
 
     public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) =>
         signInLookup.FindRefreshTokenByHashAsync(Hash(value), cancellationToken);
