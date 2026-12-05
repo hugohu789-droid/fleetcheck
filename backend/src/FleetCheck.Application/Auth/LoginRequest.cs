@@ -1,3 +1,5 @@
+using FleetCheck.Domain.Users;
+
 namespace FleetCheck.Application.Auth;
 
 /// <summary>Body of <c>POST /api/auth/login</c> (FR-A1). Checked by <see cref="LoginRequestValidator"/>.</summary>
@@ -6,4 +8,7 @@ namespace FleetCheck.Application.Auth;
 public sealed record LoginRequest(string Email, string Password)
 {
     public const int PasswordMaxLength = 256;
+
+    /// <summary>The longest email an account can have (<see cref="UserFields.EmailMaxLength"/>).</summary>
+    public const int EmailMaxLength = UserFields.EmailMaxLength;
 }

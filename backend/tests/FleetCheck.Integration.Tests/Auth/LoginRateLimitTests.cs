@@ -2,8 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using FleetCheck.Api.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FleetCheck.Integration.Tests.Auth;
 
@@ -21,12 +24,14 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
     private const string _clientB = "203.0.113.20";
     private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
     private AuthTestData _data = null!; // As above.
+    private TestServer _server = null!; // As above; the API every request goes to.
 
     public async Task InitializeAsync()
     {
         // A new factory per test, so each test starts with fresh limits.
         _factory = new ApiFactory(postgres.ConnectionString);
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
+        _server = _factory.Server;
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -190,6 +195,37 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
+    public async Task WhenTheWindowEndsTheAttemptsAreAllowedAgain()
+    {
+        // Fixed windows (SPEC FR-A1). The built-in limiter takes no clock, so this API runs a one-second
+        // window; the one-minute window itself is shown by Retry-After: 60 in the tests above. The ten
+        // attempts have no password, so they are refused before any hashing and fit well inside the window.
+        var window = TimeSpan.FromSeconds(2);
+        _server = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton(new LoginRateLimiter(window)))).Server;
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal(StatusCodes.Status400BadRequest, (await LoginAsync(_clientA, _data.OrgAdminA.Email, "")).Status);
+        }
+
+        var refused = await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, refused.Status);
+        Assert.Equal("2", refused.RetryAfter);
+
+        // Retried until the window has ended, for at most ten windows.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        int status;
+        do
+        {
+            await Task.Delay(window / 10);
+            status = (await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password)).Status;
+        }
+        while (status == StatusCodes.Status429TooManyRequests && waited.Elapsed < 10 * window);
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+    }
+
+    [Fact]
     public async Task ACallerNotBehindOurProxyCannotDodgeTheLimitWithItsOwnForwardedFor()
     {
         // A caller from outside our network is limited on its own address, whatever X-Forwarded-For it sends.
@@ -213,7 +249,7 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
         string client, string json, IPAddress peer)
     {
         var body = Encoding.UTF8.GetBytes(json);
-        var context = await _factory.Server.SendAsync(c =>
+        var context = await _server.SendAsync(c =>
         {
             c.Connection.RemoteIpAddress = peer;
             c.Request.Method = HttpMethods.Post;

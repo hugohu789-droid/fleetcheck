@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Threading.RateLimiting;
 using FleetCheck.Application.Auth;
-using FleetCheck.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -20,20 +19,35 @@ namespace FleetCheck.Api.Auth;
 /// runs before every other action filter, the validation filter included, so a refused or invalid request
 /// still counts. The client IP is the one the forwarded-headers middleware settled on (ForwardedHeadersSetup).
 /// </remarks>
-internal sealed class LoginRateLimiter : IDisposable
+public sealed class LoginRateLimiter : IDisposable
 {
     public const int PerIpAndEmail = 10;
     public const int PerIp = 30;
-    public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
 
-    // One limiter per partition, created on first use; the built-in partitioned limiter drops idle ones.
-    // The IP limiter comes first: the chain stops at the first refusal, so an IP over its 30 creates no
-    // more IP-and-email partitions. Each IP thus makes at most 30 of them a minute, and each key is at most
-    // an IP plus a 254-character email, so a flood of made-up emails cannot fill the memory.
-    private readonly PartitionedRateLimiter<LoginAttempt> _limiter = PartitionedRateLimiter.CreateChained(
-        PartitionedRateLimiter.Create<LoginAttempt, string>(attempt => FixedWindow(attempt.ClientIp, PerIp)),
-        PartitionedRateLimiter.Create<LoginAttempt, string>(attempt =>
-            FixedWindow($"{attempt.ClientIp}\n{attempt.Email}", PerIpAndEmail)));
+    /// <summary>The limits of SPEC FR-A1, in one-minute windows.</summary>
+    public LoginRateLimiter() : this(OneMinute)
+    {
+    }
+
+    /// <summary>Another window length, for tests only: the built-in limiter takes no clock, so a test that
+    /// shows a window ending uses a short one.</summary>
+    public LoginRateLimiter(TimeSpan window)
+    {
+        Window = window;
+        // One limiter per partition, created on first use; the built-in partitioned limiter drops idle ones.
+        // The IP limiter comes first: the chain stops at the first refusal, so an IP over its 30 creates no
+        // more IP-and-email partitions. Each IP thus makes at most 30 of them a minute, and each key is at
+        // most an IP plus a 254-character email, so a flood of made-up emails cannot fill the memory.
+        _limiter = PartitionedRateLimiter.CreateChained(
+            PartitionedRateLimiter.Create<LoginAttempt, string>(attempt => FixedWindow(attempt.ClientIp, PerIp)),
+            PartitionedRateLimiter.Create<LoginAttempt, string>(attempt =>
+                FixedWindow($"{attempt.ClientIp}\n{attempt.Email}", PerIpAndEmail)));
+    }
+
+    public TimeSpan Window { get; }
+
+    private readonly PartitionedRateLimiter<LoginAttempt> _limiter;
 
     /// <summary>Counts the attempt; the lease says whether it is allowed, and if not, when to retry.</summary>
     public RateLimitLease Acquire(IPAddress? clientIp, string? email) =>
@@ -41,7 +55,7 @@ internal sealed class LoginRateLimiter : IDisposable
 
     public void Dispose() => _limiter.Dispose();
 
-    private static RateLimitPartition<string> FixedWindow(string key, int permits) =>
+    private RateLimitPartition<string> FixedWindow(string key, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = permits,
@@ -59,7 +73,7 @@ internal sealed class LoginRateLimiter : IDisposable
     private static string EmailKey(string? email)
     {
         var trimmed = (email ?? "").Trim();
-        return trimmed.Length > UserFields.EmailMaxLength ? "\ntoo-long" : trimmed.ToLowerInvariant();
+        return trimmed.Length > LoginRequest.EmailMaxLength ? "\ntoo-long" : trimmed.ToLowerInvariant();
     }
 
     private readonly record struct LoginAttempt(string ClientIp, string Email);
@@ -82,11 +96,11 @@ internal sealed partial class LoginRateLimitFilter(
             return;
         }
 
-        // The built-in fixed-window limiter gives a refused lease the window length (60 s), not the time left
+        // The built-in fixed-window limiter gives a refused lease the window length (60 s outside tests), not the time left
         // in the window; the same is used if it gives none. SPEC FR-A1 asks only for the header.
         var retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
             ? Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))
-            : (int)LoginRateLimiter.Window.TotalSeconds;
+            : (int)Math.Ceiling(limiter.Window.TotalSeconds);
         LogRefused(logger, retryAfter);
         var response = context.HttpContext.Response;
         response.StatusCode = StatusCodes.Status429TooManyRequests;
