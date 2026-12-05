@@ -14,8 +14,8 @@ namespace FleetCheck.Application.Auth;
 /// and the account's refresh tokens are locked (Infrastructure, PasswordChanges), so no other request can change
 /// them before the commit, and the rest runs without the request's cancellation, so a caller who drops the
 /// connection when no quick 400 comes back does not roll it back. A right guess is therefore answered only by
-/// changing the password and signing out the other sessions; only a fault such as a lost database connection
-/// could still end it with a 500.
+/// changing the password and signing out the other sessions. It can still end with a 500 on a database fault, or
+/// on a deadlock over token rows with a logout or token revocation running at the same moment (see PasswordChanges).
 /// </remarks>
 public sealed class ChangePassword(
     IPasswordChanges store,

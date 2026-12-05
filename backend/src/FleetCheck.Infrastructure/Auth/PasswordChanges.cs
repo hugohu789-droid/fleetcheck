@@ -29,7 +29,10 @@ namespace FleetCheck.Infrastructure.Auth;
 /// The lock order is always the account row, then its tokens: a rotation takes the account row FOR KEY SHARE
 /// before it updates the old token (RefreshTokens.RotateAsync), and sign-in takes only the account row before it
 /// inserts. Logout, reuse revocation and the cleanup job update or delete tokens and insert none, so they never wait
-/// on the account row. No two of them can wait on each other in a cycle.
+/// on the account row. Among token rows, this change and the cleanup job both lock in ID order. Logout, reuse
+/// revocation and the revocation of a disabled account's tokens (RefreshTokens.RevokeUnrevokedAsync) update in no
+/// fixed order, so a deadlock between one of them and this change over two token rows is not ruled out; PostgreSQL
+/// then ends one of the two with an error.
 /// </remarks>
 internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time) : IPasswordChanges
 {
@@ -80,10 +83,10 @@ internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time)
     private async Task<List<RefreshTokenBase>> LockUnrevokedTokensAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) =>
         tenantId is null
             ? [.. await db.Set<PlatformRefreshToken>()
-                .FromSql($"SELECT *, xmin FROM platform_refresh_token WHERE platform_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
+                .FromSql($"SELECT *, xmin FROM platform_refresh_token WHERE platform_user_id = {userId} AND revoked_at IS NULL ORDER BY id FOR UPDATE")
                 .ToListAsync(cancellationToken)]
             : [.. await db.Set<RefreshToken>()
-                .FromSql($"SELECT *, xmin FROM refresh_token WHERE app_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
+                .FromSql($"SELECT *, xmin FROM refresh_token WHERE app_user_id = {userId} AND revoked_at IS NULL ORDER BY id FOR UPDATE")
                 .ToListAsync(cancellationToken)];
 
     // Not revoked, not expired, and the family within its 30-day session (FR-A2). A token stored without its
