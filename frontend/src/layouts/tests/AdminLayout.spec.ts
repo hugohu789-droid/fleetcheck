@@ -9,7 +9,7 @@ import { createAppRouter } from '@/app/router'
 import { useThemeStore } from '@/app/theme'
 import { mockDemoAccounts, mockUser } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
-import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
+import { resetMedia, setSystemPrefersDark, setViewport } from '@/shared/testing/matchMedia'
 
 type Role = 'Organisation Admin' | 'Organisation User' | 'Super Admin'
 
@@ -93,6 +93,28 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(wrapper.find('[data-test="sidebar"]').text()).toContain('Overview')
     })
 
+    it('shows the app initial from i18n, not a hard-coded letter, while collapsed', async () => {
+      const { wrapper } = await mountApp()
+      await wrapper.find('[data-test="collapse"]').trigger('click')
+
+      expect(wrapper.find('[data-test="brand"]').text()).toBe('F')
+    })
+
+    it('names each entry in a tooltip while collapsed, and opens it from its icon (section 4.1)', async () => {
+      const { wrapper, router } = await mountApp()
+      await wrapper.find('[data-test="collapse"]').trigger('click')
+      // The entry's whole row: collapsed, its label link is hidden, so the click lands on the row.
+      const vehicles = wrapper
+        .find('[data-test="sidebar"] a[href="/vehicles"]')
+        .element.closest('.n-menu-item-content')!
+
+      vehicles.dispatchEvent(new MouseEvent('mouseenter'))
+      await vi.waitFor(() => expect(inBody('.n-tooltip')?.textContent).toBe('Vehicles'))
+
+      ;(vehicles as HTMLElement).click()
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('vehicles'))
+    })
+
     it.each([1023, 768, 360])(
       'becomes a drawer opened from the header below 1024 px (%i px)',
       async (width) => {
@@ -136,15 +158,24 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(real.wrapper.find('[data-test="demo-badge"]').exists()).toBe(false)
     })
 
-    it('sets Light, Dark or System from the theme menu (NFR-2)', async () => {
+    it('sets Light, Dark or System from the theme menu, and shows the choice (NFR-2)', async () => {
+      setSystemPrefersDark(false)
       const { wrapper, pinia } = await mountApp()
       const theme = useThemeStore(pinia)
+      const icon = { light: 'lucide-sun', dark: 'lucide-moon', system: 'lucide-monitor' }
 
       for (const choice of ['dark', 'system', 'light'] as const) {
         await openDropdown(wrapper, 'theme-menu')
         inBody(`[data-test="theme-${choice}"]`)!.click()
         await flushPromises()
         expect(theme.preference).toBe(choice)
+        // Dark only for Dark: the system setting here is light.
+        expect(theme.isDark).toBe(choice === 'dark')
+        expect(wrapper.find(`[data-test="theme-menu"] svg.${icon[choice]}`).exists()).toBe(true)
+        // The open menu marks the current choice.
+        await openDropdown(wrapper, 'theme-menu')
+        expect(inBody(`[data-test="theme-${choice}"]`)!.getAttribute('aria-current')).toBe('true')
+        await openDropdown(wrapper, 'theme-menu')
       }
     })
 

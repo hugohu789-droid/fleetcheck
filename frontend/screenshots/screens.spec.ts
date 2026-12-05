@@ -10,6 +10,11 @@ const schemes = ['light', 'dark'] as const
 async function capture(page: Page, name: string) {
   // Bundled fonts load after the first paint; wait for them so the shot shows Inter, not a fallback.
   await page.evaluate(() => document.fonts.ready)
+  // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0)
   // Drawers, dropdowns and the sidebar collapse animate; finish them so the shot shows the end state.
   await page.screenshot({
     path: `screenshots/out/${name}.png`,
@@ -52,6 +57,9 @@ for (const colorScheme of schemes) {
         } else {
           await page.locator('[data-test="collapse"]').click()
           await expect(page.locator('.n-menu--collapsed')).toBeVisible()
+          // Collapsed, each entry names itself in a tooltip (section 4.1).
+          await page.getByRole('menuitem', { name: 'Vehicles' }).hover()
+          await expect(page.locator('.n-tooltip')).toHaveText('Vehicles')
           await capture(page, `sidebar-collapsed-${suffix}`)
           await page.locator('[data-test="collapse"]').click()
           await expect(page.locator('[data-test="context"]')).toBeVisible()
