@@ -1,5 +1,7 @@
+import * as lucide from 'lucide-vue-next'
 import { describe, expect, it } from 'vitest'
 
+import { createAppI18n } from '@/app/i18n'
 import { menu, menuGroups, profileEntry, routedEntries, visibleMenu } from '@/app/menu'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, mockUser } from '@/mocks/auth'
@@ -47,11 +49,36 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
     expect(visibleMenu(() => false)).toEqual([])
   })
 
-  it('gives every entry an icon, and every group a label', () => {
-    for (const group of menuGroups) {
-      expect(group.labelKey).toMatch(/^menu\.groups\./)
-    }
-    expect(menu.filter((entry) => !entry.icon).map((entry) => entry.key)).toEqual([])
+  it('shows each entry in its group, with its label, route and icon (design-system section 5 table)', () => {
+    // Copied from docs/design-system.md section 5 by hand; the labels as the user reads them.
+    const table = [
+      ['Overview', 'Dashboard', '/', 'LayoutDashboard'],
+      ['Overview', 'To-dos', '/todos', 'ListChecks'],
+      ['Overview', 'Announcements', '/announcements', 'Megaphone'],
+      ['Fleet', 'Vehicles', '/vehicles', 'Truck'],
+      ['Fleet', 'Drivers', '/drivers', 'IdCard'],
+      ['Fleet', 'Maintenance', '/maintenance', 'Wrench'],
+      ['Fleet', 'Costs', '/costs', 'Receipt'],
+      ['Fleet', 'Usage', '/usage', 'Gauge'],
+      ['Compliance', 'Vehicle classes', '/classes', 'Layers'],
+      ['Compliance', 'Compliance rules', '/rules', 'Scale'],
+      ['Compliance', 'Reports', '/reports', 'ChartColumn'],
+      ['Integrations', 'Telematics', '/telematics', 'RadioTower'],
+      ['Administration', 'Organisations', '/tenants', 'Building2'],
+      ['Administration', 'Users and roles', '/users', 'Users'],
+      ['Administration', 'System logs', '/logs', 'ScrollText'],
+      ['Administration', 'Settings', '/settings', 'Settings'],
+    ]
+    const { t } = createAppI18n().global
+    const groupLabel = (key: string) => t(menuGroups.find((g) => g.key === key)!.labelKey)
+    // lucide exports one icon under several names (ChartColumn is also BarChart3), so the table's
+    // name is looked up and the components compared by identity.
+    const icons = lucide as unknown as Record<string, unknown>
+    const rows = menu.map((e, i) => {
+      const name = table[i]?.[3] ?? ''
+      return [groupLabel(e.group), t(e.labelKey), e.path, icons[name] === e.icon ? name : '(other)']
+    })
+    expect(rows).toEqual(table)
   })
 
   it('gives a page not built yet the release SPEC 13 or a recorded decision plans it for, and no guess', () => {

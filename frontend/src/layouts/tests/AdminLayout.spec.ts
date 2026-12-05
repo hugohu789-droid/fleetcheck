@@ -162,6 +162,18 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
         expect(inBody('.n-drawer [data-test="context"]')?.textContent?.trim()).toBe('Kauri Freight')
       },
     )
+
+    it('closes the drawer once an entry is picked', async () => {
+      setViewport(360)
+      const { wrapper, router } = await mountApp()
+      await wrapper.find('[data-test="open-menu"]').trigger('click')
+      await vi.waitFor(() => expect(inBody('.n-drawer a[href="/vehicles"]')).not.toBeNull())
+
+      inBody('.n-drawer a[href="/vehicles"]')!.closest<HTMLElement>('.n-menu-item-content')!.click()
+
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('vehicles'))
+      await vi.waitFor(() => expect(inBody('.n-drawer')?.style.display).toBe('none'))
+    })
   })
 
   describe('header', () => {
