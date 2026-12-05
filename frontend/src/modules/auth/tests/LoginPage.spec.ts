@@ -13,6 +13,7 @@ import { mockDemoAccounts, mockDemoPassword, resetMockSession } from '@/mocks/au
 import { handlers } from '@/mocks/handlers'
 import { useAuthStore } from '@/modules/auth'
 import { uninstallAuth } from '@/shared/api/http'
+import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
 // The same MSW handlers as mock mode, so these tests also check that mock mode can sign in.
 const server = setupServer(...handlers)
@@ -22,6 +23,7 @@ beforeEach(() => resetMockSession())
 afterEach(() => {
   server.resetHandlers()
   uninstallAuth()
+  resetMedia()
   document.body.innerHTML = ''
 })
 afterAll(() => server.close())
@@ -44,6 +46,69 @@ async function openLoginPage() {
 function inputValue(wrapper: Awaited<ReturnType<typeof openLoginPage>>['wrapper'], name: string) {
   return (wrapper.find(`[data-test="${name}"] input`).element as HTMLInputElement).value
 }
+
+describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
+  // The page's parts in reading order, which is also the order on screen.
+  // The page is attached to <body> (openLoginPage).
+  const parts = () =>
+    Array.from(
+      document.body.querySelectorAll<HTMLElement>(
+        '[data-test="brand-panel"], [data-test="login-form"]',
+      ),
+    ).map((el) => el.dataset.test)
+
+  it('from 1024 px shows two columns: the brand panel on the left, the form on the right', async () => {
+    setViewport(1024)
+    const { wrapper } = await openLoginPage()
+
+    expect(wrapper.find('[data-test="sign-in-page"]').classes()).toContain('wide')
+    expect(parts()).toEqual(['brand-panel', 'login-form'])
+    const brand = wrapper.find('[data-test="brand-panel"]')
+    expect(brand.find('[data-test="brand-name"]').text()).toBe('FleetCheck')
+    expect(brand.findAll('[data-test="brand-line"]').map((line) => line.text())).toEqual([
+      'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
+      'Warns you before anything falls due.',
+      'Shows where every vehicle is, live, from its telematics.',
+    ])
+  })
+
+  it.each([1023, 768, 360])('below 1024 px shows one column, form first (%i px)', async (width) => {
+    setViewport(width)
+    const { wrapper } = await openLoginPage()
+
+    expect(wrapper.find('[data-test="sign-in-page"]').classes()).not.toContain('wide')
+    expect(parts()).toEqual(['login-form', 'brand-panel'])
+  })
+
+  it('groups the demo accounts by organisation, with "Platform" for the account with none', async () => {
+    const { wrapper } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+
+    const groups = wrapper
+      .findAll('[data-test="demo-group"]')
+      .map((group) => [
+        group.find('[data-test="demo-group-name"]').text(),
+        group.findAll('[data-test="demo-account"]').map((card) => card.find('.name').text()),
+      ])
+    expect(groups).toEqual([
+      ['Kauri Freight', ['Olivia Admin', 'Oscar User']],
+      ['Harbour Rentals', ['Bella Admin', 'Ben User']],
+      ['Platform', ['Sam Super Admin']],
+    ])
+    // The group says the organisation, so each card says only the role.
+    expect(wrapper.findAll('[data-test="demo-account"]')[0]!.text()).toContain('Organisation Admin')
+    expect(wrapper.findAll('[data-test="demo-account"]')[0]!.text()).not.toContain('Kauri Freight')
+  })
+
+  it('shows the wake-up note as an info alert', async () => {
+    const { wrapper } = await openLoginPage()
+
+    const note = wrapper.find('[data-test="wake-up-note"]')
+    expect(note.classes()).toContain('n-alert')
+    expect(note.attributes('role')).toBe('alert')
+    expect(note.find('.n-alert__icon').exists()).toBe(true)
+  })
+})
 
 describe('LoginPage', () => {
   it('lists the five demo accounts with the Org Admin of the first organisation pre-selected', async () => {

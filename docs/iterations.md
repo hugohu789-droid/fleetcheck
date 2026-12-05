@@ -30,8 +30,8 @@ Next, in this order, so a visitor can sign in on the live site as soon as possib
 Design system (`docs/design-system.md`, section 9), in this order, before the remaining tasks below. Build only what the file marks "now". Every front-end PR description has the screenshots `docs/design-system.md` section 8 asks for.
 - [x] Rules PR: `docs/design-system.md`, linked from `CLAUDE.md` and `docs/frontend.md`; the sidebar breakpoint change noted in `frontend.md`. Hugo merges (rules)
 - [x] `organisationName` (null for the Super Admin) and `isDemo` on `GET /api/auth/me`, with tests and regenerated API types.
-- [ ] Theme and type: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; Playwright for the screenshots. Hugo merges (new packages: `@fontsource-variable/inter`, `@fontsource/jetbrains-mono`, `@playwright/test`)
-- [ ] Layout and menu: groups and icons in `menu.ts`, collapsible sidebar with the context pill, breakpoint at 1024 px, header in the design system's order, theme menu, user menu with Profile and Sign out, `PageHeader`, `EmptyState`, restyled `ComingSoonPage`. Hugo merges (new package: `lucide-vue-next`)
+- [x] Theme and type: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; Playwright for the screenshots. Hugo merges (new packages: `@fontsource-variable/inter`, `@fontsource/jetbrains-mono`, `@playwright/test`)
+- [x] Layout and menu: groups and icons in `menu.ts`, collapsible sidebar with the context pill, breakpoint at 1024 px, header in the design system's order, theme menu, user menu with Profile and Sign out, `PageHeader`, `EmptyState`, restyled `ComingSoonPage`. Hugo merges (new package: `lucide-vue-next`)
 - [ ] Sign-in page: two-column layout, brand panel, demo accounts grouped by organisation.
 
 Then the remaining I1 tasks:

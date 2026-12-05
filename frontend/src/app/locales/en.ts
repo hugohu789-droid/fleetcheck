@@ -90,13 +90,19 @@ export default {
       wrongCredentials: 'The email or password is not correct.',
       unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
     },
+    // docs/design-system.md 7.1: three short lines on what FleetCheck does, beside the sign-in form.
+    brand: {
+      rules: 'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
+      warnings: 'Warns you before anything falls due.',
+      live: 'Shows where every vehicle is, live, from its telematics.',
+    },
     demo: {
       title: 'Demo accounts',
       loading: 'Loading the demo accounts…',
       failed: 'The demo accounts could not be loaded.',
       retry: 'Try again',
       selected: 'Selected',
-      platform: 'All organisations',
+      platform: 'Platform',
       signIn: 'Sign in',
       signInAs: 'Sign in as {name}',
     },
