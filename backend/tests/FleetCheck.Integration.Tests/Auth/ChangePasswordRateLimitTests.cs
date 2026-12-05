@@ -129,6 +129,20 @@ public sealed class ChangePasswordRateLimitTests(PostgresFixture postgres) : ICl
     }
 
     [Fact]
+    public async Task TheLimitIsPerAccountNotPerSession()
+    {
+        // A thief who signed in twice, or refreshed for new access tokens, still gets 5 attempts a minute in all.
+        var first = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var second = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        for (var i = 0; i < 5; i++)
+        {
+            await ChangeAsync(_client, first, Body(currentPassword: _wrong));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ChangeAsync(_client, second, Body())).Status);
+    }
+
+    [Fact]
     public async Task ChangeAttemptsDoNotCountTowardsTheSignInLimit()
     {
         // The change-password limit used up; then all ten sign-ins the sign-in limit allows (FR-A1) still succeed.

@@ -12,8 +12,10 @@ namespace FleetCheck.Application.Auth;
 /// checks (<see cref="ChangePasswordRequestValidator"/>) run before this; then the demo refusal; then the
 /// current password, last. After a right password nothing is left that the caller can make fail: the account row
 /// and the account's refresh tokens are locked (Infrastructure, PasswordChanges), so no other request can change
-/// them before the commit. A right guess is therefore answered only by changing the password and signing out the
-/// other sessions; only a fault such as a lost database connection could still end it with a 500.
+/// them before the commit, and the rest runs without the request's cancellation, so a caller who drops the
+/// connection when no quick 400 comes back does not roll it back. A right guess is therefore answered only by
+/// changing the password and signing out the other sessions; only a fault such as a lost database connection
+/// could still end it with a 500.
 /// </remarks>
 public sealed class ChangePassword(
     IPasswordChanges store,
@@ -48,7 +50,10 @@ public sealed class ChangePassword(
             throw new FieldInvalidException(nameof(ChangePasswordRequest.CurrentPassword), CurrentPasswordIncorrect);
         }
 
+        // From here on, not cancelled with the request: a right guess takes longer to answer than a wrong one (one
+        // more hash, then the save), so a caller could drop the connection when no 400 has come back and, if that
+        // cancelled the save, learn the password was right with nothing changed (review round 3 on #52).
         account.ChangePassword(hashing.Hash(request.NewPassword));
-        await change.CommitAsync(refreshToken, cancellationToken);
+        await change.CommitAsync(refreshToken, CancellationToken.None);
     }
 }

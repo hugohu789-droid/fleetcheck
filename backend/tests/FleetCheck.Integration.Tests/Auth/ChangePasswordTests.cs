@@ -6,6 +6,7 @@ using System.Text.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -487,6 +488,47 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         Assert.Equal(HttpStatusCode.InternalServerError, answer.Status);
         Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(client, _data.OrgAdminA, AuthTestData.Password));
         Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(client, phone.RefreshToken));
+    }
+
+    [Fact]
+    public async Task ACallerWhoDropsTheConnectionAfterARightGuessStillChangesThePassword()
+    {
+        // A right guess is answered later than a wrong one, so a caller could drop the connection when no quick 400
+        // comes back. The request is aborted after the password check and before the save; the change still saves
+        // and commits, so the guess cannot be confirmed with nothing changed.
+        var hook = new WhileTheChangeHoldsItsLocks();
+        await using var factory = WithHook(hook);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        using var drop = new CancellationTokenSource();
+        hook.Run = async () =>
+        {
+            // Runs inside the request: drop the connection, then wait until the server has seen it.
+            var aborted = factory.Services.GetRequiredService<IHttpContextAccessor>().HttpContext?.RequestAborted
+                ?? throw new InvalidOperationException("No request.");
+            await drop.CancelAsync();
+            var waited = Stopwatch.StartNew();
+            while (!aborted.IsCancellationRequested && waited.Elapsed < TimeSpan.FromSeconds(30))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(10), CancellationToken.None);
+            }
+
+            Assert.True(aborted.IsCancellationRequested, "The server saw the request aborted.");
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken, drop.Token));
+
+        // The change commits after the client has gone; wait for it (readiness check, bounded).
+        var done = Stopwatch.StartNew();
+        while (await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminA) != 1 && done.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20));
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(client, phone.RefreshToken));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInStatusAsync(client, _data.OrgAdminA, AuthTestData.Password));
+        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(client, _data.OrgAdminA, NewPassword));
     }
 
     [Fact]

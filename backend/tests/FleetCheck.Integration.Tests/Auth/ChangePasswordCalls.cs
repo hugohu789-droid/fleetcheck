@@ -19,7 +19,7 @@ internal static class ChangePasswordCalls
     public sealed record Answer(HttpStatusCode Status, IReadOnlyList<string> Fields, string Body, string? ContentType, string? RetryAfter);
 
     /// <summary>Sends the body as JSON with the access token and, when given, the refresh cookie.</summary>
-    public static async Task<Answer> ChangeAsync(HttpClient client, string? accessToken, object body, string? refreshToken = null)
+    public static async Task<Answer> ChangeAsync(HttpClient client, string? accessToken, object body, string? refreshToken = null, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, _changePassword) { Content = JsonContent.Create(body) };
         if (accessToken is not null)
@@ -32,8 +32,8 @@ internal static class ChangePasswordCalls
             request.Headers.Add(HeaderNames.Cookie, $"{RefreshCookie.Name}={refreshToken}");
         }
 
-        using var response = await client.SendAsync(request);
-        var text = await response.Content.ReadAsStringAsync();
+        using var response = await client.SendAsync(request, cancellationToken);
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
         var fields = response.StatusCode == HttpStatusCode.BadRequest ? ErrorFields(text) : [];
         var retryAfter = response.Headers.TryGetValues(HeaderNames.RetryAfter, out var values) ? values.Single() : null;
         return new Answer(response.StatusCode, fields, text, response.Content.Headers.ContentType?.MediaType, retryAfter);
