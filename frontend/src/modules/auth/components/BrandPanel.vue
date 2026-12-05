@@ -28,9 +28,10 @@ const lines = ['rules', 'warnings', 'live'] as const
   background: var(--fc-surface-raised);
 }
 
+/* The page-title style of design-system section 3 (20/600); the scale has no larger size. */
 .name {
   margin: 0;
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 600;
   color: var(--fc-primary);
 }

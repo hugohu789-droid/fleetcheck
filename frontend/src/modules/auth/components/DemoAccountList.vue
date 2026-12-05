@@ -34,7 +34,7 @@ const groups = computed(() => {
     byOrganisation.set(key, [...(byOrganisation.get(key) ?? []), account])
   }
   return [...byOrganisation].map(([organisation, accounts]) => ({
-    key: organisation ?? '',
+    key: organisation === null ? 'platform' : `organisation:${organisation}`,
     name: organisation ?? t('auth.demo.platform'),
     accounts,
   }))
@@ -74,7 +74,7 @@ const groups = computed(() => {
               >
                 {{ t('auth.demo.selected') }}
               </NTag>
-              <span class="detail">{{ account.role }}</span>
+              <span class="detail caption">{{ account.role }}</span>
             </div>
             <NButton
               size="small"
@@ -151,7 +151,6 @@ const groups = computed(() => {
 
 .detail {
   flex-basis: 100%;
-  font-size: 13px;
   color: var(--fc-text-secondary);
 }
 </style>
