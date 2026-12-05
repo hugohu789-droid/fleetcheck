@@ -4,6 +4,14 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password rules: an order of checks that leaked the password, and a guarantee it did not give
+- What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51):
+  - commit 3ad3cfa checked the current password before the new password's length, so a stolen token could confirm a guess without changing anything, by sending a one-character new password; the order also put the validator after the handler, against `docs/backend.md`;
+  - commit d1a63a0, the fix, said a right guess "can never be confirmed without the owner noticing", which is not true when the guess comes from the owner's own browser (their session is the one kept), and cited FR-A1 for a 256-character cap that FR-A1 did not state.
+- How it was caught: review, reviewer round 3 on PR #51 (a must-fix) and round 5 (a must-fix and a should-fix).
+- Fix: commits d1a63a0 and the round 5 fix: request checks first, then the demo 403, then the current password; the sentence says only what the order guarantees; FR-A1 states the 256 cap.
+- Guard added: none in code (SPEC only). The change-password task tests that a wrong current password with an invalid new password gets 400 for the new password, and a demo account with a wrong current password gets 403. No new rule: the agent now checks, for each order of checks, which answer each check gives away.
+
 ## 2026-12-05 Login rate limit: no test that a window ends
 - What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), up to commit 7b1189b, no test showed that refused sign-in attempts are allowed again when the one-minute window ends (SPEC FR-A1, fixed windows). A window that never ended, or one far longer, passed every test except the `Retry-After` value.
 - How it was caught: review, reviewer round 4 on PR #50 (a should-fix).
