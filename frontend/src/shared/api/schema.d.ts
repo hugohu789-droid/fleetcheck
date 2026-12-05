@@ -228,16 +228,6 @@ export interface paths {
                         "application/json": unknown;
                     };
                 };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                        "application/json": unknown;
-                    };
-                };
                 /** @description Too Many Requests */
                 429: {
                     headers: {
