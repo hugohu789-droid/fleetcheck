@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Coming soon pages promising iterations no plan names
+- What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48), commit 0719b80, the Coming soon page told visitors that Users was planned for I1 and Telematics for I5. SPEC 13 and `docs/iterations.md` name no users screen (I1 builds the users API only) and no devices or providers screen (I5 builds the webhook and the live map). The test fixed these guesses in place. Its Coming soon test was also named "shows its icon" but only checked that some icon was drawn.
+- How it was caught: review, reviewer round 3 on PR #48 (two should-fixes). Rounds 1 and 2 had checked the same values against the iteration names and passed them.
+- Fix: commit f68138d. Users and Telematics have no planned iteration, so the page says only that they are not built yet, and the test checks each entry's own icon class.
+- Guard added: the tests. They failed on a temporary branch with a fixed icon and Users back on I1. No new rule: CLAUDE.md already says not to invent what SPEC does not say. The agent now checks that a planned value names the screen itself, not only the iteration's topic.
+
 ## 2026-12-05 Hidden tab stops in the collapsed menu, Ctrl-click moving this tab, a header comment
 - What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48), commit f19d871 (the round 1 fix):
   - collapsed, each entry's link stayed in its label, which Naive UI hides (opacity 0). A keyboard user tabbed onto invisible links with no visible focus. Naive UI also removes the outline from menu links, so focus was hard to see even expanded;
