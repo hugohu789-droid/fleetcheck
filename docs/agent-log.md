@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 A test named "as an info alert" that checked no type
+- What happened: in PR [#49](https://github.com/hugohu789-droid/fleetcheck/pull/49), commit c702f89, the test "shows the wake-up note as an info alert" checked the `n-alert` class, `role="alert"` and an icon. Naive UI gives every alert all three, and shows the type in no class or attribute, so a warning or error alert passed. The grouping comment also said an organisation named "Platform" stays apart from the account with none, but no test had such an organisation.
+- How it was caught: review, reviewer round 1 on PR #49 (a must-fix and a should-fix).
+- Fix: commit 8d4bbc6. The test reads the alert component's `type` prop, and a `DemoAccountList` test puts an organisation named "Platform" next to an account with none.
+- Guard added: the tests. Both failed on a temporary branch with `type="warning"` and the group keyed by its label. No new rule: CLAUDE.md already says a test must fail when the code is wrong. The agent now breaks the property a test's name claims before trusting the test, not only the parts it asserts.
+
 ## 2026-12-05 Menu labels and the drawer closing left untested
 - What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48):
   - the menu test checked only that each group's label key started with `menu.groups.`, and that each entry had an icon, which the type already forces. A renamed or missing label, or a wrong icon, passed;

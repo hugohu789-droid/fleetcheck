@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { NAlert, NButton, NSpin, NTag } from 'naive-ui'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { DemoAccount } from '../api/auth'
 
-defineProps<{
+const props = defineProps<{
   accounts: DemoAccount[]
   loading: boolean
   failed: boolean
@@ -22,6 +23,22 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// docs/design-system.md 7.1: grouped by organisation, in the order the API lists them (the account the
+// demo starts with first, SPEC 2.2), and "Platform" for the account with no organisation.
+const groups = computed(() => {
+  // Keyed by the organisation itself (null for none), so an organisation named "Platform" stays apart.
+  const byOrganisation = new Map<string | null, DemoAccount[]>()
+  for (const account of props.accounts) {
+    const key = account.organisation ?? null
+    byOrganisation.set(key, [...(byOrganisation.get(key) ?? []), account])
+  }
+  return [...byOrganisation].map(([organisation, accounts]) => ({
+    key: organisation === null ? 'platform' : `organisation:${organisation}`,
+    name: organisation ?? t('auth.demo.platform'),
+    accounts,
+  }))
+})
 </script>
 
 <template>
@@ -36,34 +53,43 @@ const { t } = useI18n()
         {{ t('auth.demo.retry') }}
       </NButton>
     </NAlert>
-    <ul v-else class="accounts">
-      <li v-for="account in accounts" :key="account.email" data-test="demo-account">
-        <div class="who">
-          <span class="name">{{ account.displayName }}</span>
-          <NTag
-            v-if="account.email === selectedEmail"
-            size="small"
-            type="info"
-            data-test="demo-selected"
+    <template v-else>
+      <section v-for="group in groups" :key="group.key" class="group" data-test="demo-group">
+        <h3 class="group-name caption" data-test="demo-group-name">{{ group.name }}</h3>
+        <ul class="accounts">
+          <li
+            v-for="account in group.accounts"
+            :key="account.email"
+            class="card"
+            :class="{ selected: account.email === selectedEmail }"
+            data-test="demo-account"
           >
-            {{ t('auth.demo.selected') }}
-          </NTag>
-          <span class="detail">
-            {{ account.role }} · {{ account.organisation ?? t('auth.demo.platform') }}
-          </span>
-        </div>
-        <NButton
-          size="small"
-          :loading="account.email === signingInEmail"
-          :disabled="busy"
-          :aria-label="t('auth.demo.signInAs', { name: account.displayName })"
-          data-test="demo-sign-in"
-          @click="emit('signIn', account)"
-        >
-          {{ t('auth.demo.signIn') }}
-        </NButton>
-      </li>
-    </ul>
+            <div class="who">
+              <span class="name">{{ account.displayName }}</span>
+              <NTag
+                v-if="account.email === selectedEmail"
+                size="small"
+                type="info"
+                data-test="demo-selected"
+              >
+                {{ t('auth.demo.selected') }}
+              </NTag>
+              <span class="detail caption">{{ account.role }}</span>
+            </div>
+            <NButton
+              size="small"
+              :loading="account.email === signingInEmail"
+              :disabled="busy"
+              :aria-label="t('auth.demo.signInAs', { name: account.displayName })"
+              data-test="demo-sign-in"
+              @click="emit('signIn', account)"
+            >
+              {{ t('auth.demo.signIn') }}
+            </NButton>
+          </li>
+        </ul>
+      </section>
+    </template>
   </section>
 </template>
 
@@ -77,18 +103,38 @@ const { t } = useI18n()
   margin: 0;
 }
 
+.group + .group {
+  margin-top: 12px;
+}
+
+.group-name {
+  margin: 0 0 6px;
+  color: var(--fc-text-secondary);
+}
+
 .accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.accounts li {
+/* One card per account: the whole account at a glance and its one-click sign-in. */
+.card {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--fc-border);
+  border-radius: 6px;
+  background: var(--fc-surface);
+}
+
+.card.selected {
+  border-color: var(--fc-primary);
 }
 
 .who {
@@ -105,7 +151,6 @@ const { t } = useI18n()
 
 .detail {
   flex-basis: 100%;
-  font-size: 13px;
-  opacity: 0.75;
+  color: var(--fc-text-secondary);
 }
 </style>
