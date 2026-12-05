@@ -27,8 +27,8 @@ namespace FleetCheck.Api;
 /// the API, whose handling of these headers is not documented: it may overwrite X-Forwarded-Proto with the
 /// http of that hop, as the public ingress overwrites a client's, and if it replaced X-Forwarded-For or
 /// added more than one private entry, every client would look like one IP. The login rate limit
-/// (Auth/LoginRateLimit) reads the IP; the live check the README describes is still to be done after its
-/// first deploy.
+/// (Auth/LoginRateLimit) reads the IP. By Hugo's decision (PR #50) it is deployed first and checked on the
+/// live site straight after, as the README describes; if the check fails, it is reverted.
 /// </para>
 /// </remarks>
 internal static class ForwardedHeadersSetup
