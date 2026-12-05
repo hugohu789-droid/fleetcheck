@@ -53,6 +53,7 @@ Then the remaining I1 tasks:
 - `family_started_at` on `refresh_token` and `platform_refresh_token` is nullable only for the deploy that added it (expand first). A later migration fills any nulls with the family's earliest start (not each token's own issue time, which is later for a rotated token) and makes it NOT NULL (contract), once no version that leaves it empty is running.
 - FR-A4, demo lock-out rule (the wording in rules PR #38): when FR-T1 and FR-U1 are built, a signed-in demo account (the acting account, the Super Admin included) is refused, in Domain (`DemoAccountRules`), applied where every such change passes, as `DemoDeleteInterceptor` does for deletes, with a test for each action: suspending any organisation (FR-T1); disabling any user (FR-U1); changing a demo account's roles, email or password, a reset included (FR-U1). If #38 is changed before merging, this note follows it.
 - I3: the Vehicle classes and Compliance rules screens come with the compliance engine, so their Coming soon pages say I3. SPEC 13 places neither screen; Hugo decided this on 2026-12-05, in the layout and menu task (#48).
+- FR-L2, when the security log is built: a sign-in attempt refused by the rate limit never reaches the Login use case, so `LoginRateLimitFilter` records it (decided for the login rate limit task, #50).
 - I6: daily reset of the demo data (the demo credentials are public, so anyone can change the demo organisations' data).
 
 ## Done: I0 Walking skeleton

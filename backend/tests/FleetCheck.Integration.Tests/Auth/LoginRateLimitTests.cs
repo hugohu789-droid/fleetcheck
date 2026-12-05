@@ -49,9 +49,8 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
         Assert.NotNull(problem);
         Assert.Equal(StatusCodes.Status429TooManyRequests, problem.Status);
         Assert.False(string.IsNullOrWhiteSpace(problem.Title));
-        // Whole seconds until the one-minute window ends.
-        Assert.True(int.TryParse(refused.RetryAfter, out var seconds), $"Retry-After was '{refused.RetryAfter}'");
-        Assert.InRange(seconds, 1, 60);
+        // The built-in fixed-window limiter reports the window length, not the time left in it.
+        Assert.Equal("60", refused.RetryAfter);
     }
 
     [Fact]
@@ -124,7 +123,7 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
         var refused = await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password);
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, refused.Status);
-        Assert.InRange(int.Parse(refused.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, 60);
+        Assert.Equal("60", refused.RetryAfter);
         // Another client is not affected.
         Assert.Equal(StatusCodes.Status200OK, (await LoginAsync(_clientB, _data.OrgAdminA.Email, AuthTestData.Password)).Status);
     }
@@ -132,14 +131,62 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
     [Fact]
     public async Task InvalidRequestsCountTowardsTheIpLimit()
     {
-        // Every attempt counts (SPEC FR-A1): a request the validator refuses is still an attempt. Each has its
-        // own email (too long to be valid), so only the IP limit is reached.
+        // Every attempt counts (SPEC FR-A1): a request the validator refuses (here, no password) is still an
+        // attempt. Each has its own email, so only the IP limit is reached.
         for (var i = 0; i < 30; i++)
+        {
+            Assert.Equal(StatusCodes.Status400BadRequest, (await LoginAsync(_clientA, $"nobody{i}@example.test", "")).Status);
+        }
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password)).Status);
+    }
+
+    [Fact]
+    public async Task UnreadableBodiesCountTowardsTheIpLimit()
+    {
+        // A body that is not JSON binds no email; all such attempts share the empty email's 10, and count on
+        // the IP, the refused eleventh included: these 11 and 19 ordinary attempts reach the IP's 30.
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal(StatusCodes.Status400BadRequest, (await SendAsync(_clientA, "{not json", _ourProxy)).Status);
+        }
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await SendAsync(_clientA, "{not json", _ourProxy)).Status);
+        for (var i = 0; i < 19; i++)
+        {
+            Assert.Equal(StatusCodes.Status401Unauthorized, (await LoginAsync(_clientA, $"nobody{i}@example.test", "wrong")).Status);
+        }
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password)).Status);
+    }
+
+    [Fact]
+    public async Task EmailsLongerThanAnyValidOneShareOneCounter()
+    {
+        // Each made-up over-long email would otherwise get its own counter and its own 10 attempts.
+        for (var i = 0; i < 10; i++)
         {
             Assert.Equal(StatusCodes.Status400BadRequest, (await LoginAsync(_clientA, $"{i}{new string('x', 260)}", "")).Status);
         }
 
-        Assert.Equal(StatusCodes.Status429TooManyRequests, (await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password)).Status);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await LoginAsync(_clientA, $"other{new string('y', 260)}", "")).Status);
+        // A valid email from the same IP still has its own 10.
+        Assert.Equal(StatusCodes.Status200OK, (await LoginAsync(_clientA, _data.OrgAdminA.Email, AuthTestData.Password)).Status);
+    }
+
+    [Fact]
+    public async Task AnIpv4ClientSeenAsIpv6IsTheSameClient()
+    {
+        // Kestrel may report an IPv4 peer in its IPv6-mapped form; both forms share one counter.
+        for (var i = 0; i < 5; i++)
+        {
+            await LoginAsync("unused", _data.OrgAdminA.Email, "wrong", peer: IPAddress.Parse("198.51.100.9"));
+            await LoginAsync("unused", _data.OrgAdminA.Email, "wrong", peer: IPAddress.Parse("::ffff:198.51.100.9"));
+        }
+
+        var refused = await LoginAsync("unused", _data.OrgAdminA.Email, "wrong", peer: IPAddress.Parse("198.51.100.9"));
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, refused.Status);
     }
 
     [Fact]
@@ -158,13 +205,17 @@ public sealed class LoginRateLimitTests(PostgresFixture postgres) : IClassFixtur
     }
 
     // Sends POST /api/auth/login as if from the given client through our proxy (or from `peer` directly).
-    private async Task<(int Status, string? ContentType, string Body, string? RetryAfter)> LoginAsync(
-        string client, string email, string password, IPAddress? peer = null)
+    private Task<(int Status, string? ContentType, string Body, string? RetryAfter)> LoginAsync(
+        string client, string email, string password, IPAddress? peer = null) =>
+        SendAsync(client, JsonSerializer.Serialize(new { email, password }, JsonSerializerOptions.Web), peer ?? _ourProxy);
+
+    private async Task<(int Status, string? ContentType, string Body, string? RetryAfter)> SendAsync(
+        string client, string json, IPAddress peer)
     {
-        var body = JsonSerializer.SerializeToUtf8Bytes(new { email, password }, JsonSerializerOptions.Web);
+        var body = Encoding.UTF8.GetBytes(json);
         var context = await _factory.Server.SendAsync(c =>
         {
-            c.Connection.RemoteIpAddress = peer ?? _ourProxy;
+            c.Connection.RemoteIpAddress = peer;
             c.Request.Method = HttpMethods.Post;
             c.Request.Scheme = "http";
             c.Request.Path = "/api/auth/login";

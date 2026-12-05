@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Threading.RateLimiting;
 using FleetCheck.Application.Auth;
+using FleetCheck.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -26,14 +27,17 @@ internal sealed class LoginRateLimiter : IDisposable
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     // One limiter per partition, created on first use; the built-in partitioned limiter drops idle ones.
+    // The IP limiter comes first: the chain stops at the first refusal, so an IP over its 30 creates no
+    // more IP-and-email partitions. Each IP thus makes at most 30 of them a minute, and each key is at most
+    // an IP plus a 254-character email, so a flood of made-up emails cannot fill the memory.
     private readonly PartitionedRateLimiter<LoginAttempt> _limiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<LoginAttempt, string>(attempt => FixedWindow(attempt.ClientIp, PerIp)),
         PartitionedRateLimiter.Create<LoginAttempt, string>(attempt =>
-            FixedWindow($"{attempt.ClientIp}\n{attempt.Email}", PerIpAndEmail)),
-        PartitionedRateLimiter.Create<LoginAttempt, string>(attempt => FixedWindow(attempt.ClientIp, PerIp)));
+            FixedWindow($"{attempt.ClientIp}\n{attempt.Email}", PerIpAndEmail)));
 
     /// <summary>Counts the attempt; the lease says whether it is allowed, and if not, when to retry.</summary>
     public RateLimitLease Acquire(IPAddress? clientIp, string? email) =>
-        _limiter.AttemptAcquire(new LoginAttempt(ClientKey(clientIp), (email ?? "").Trim().ToLowerInvariant()));
+        _limiter.AttemptAcquire(new LoginAttempt(ClientKey(clientIp), EmailKey(email)));
 
     public void Dispose() => _limiter.Dispose();
 
@@ -49,6 +53,14 @@ internal sealed class LoginRateLimiter : IDisposable
     // Kestrel may report an IPv4 client mapped to IPv6; both forms are the same client.
     private static string ClientKey(IPAddress? ip) =>
         ip is null ? "unknown" : (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
+
+    // Compared without case or surrounding spaces. An email longer than any valid one cannot be an account's,
+    // so all such emails share one key: a key never holds more than a valid email.
+    private static string EmailKey(string? email)
+    {
+        var trimmed = (email ?? "").Trim();
+        return trimmed.Length > UserFields.EmailMaxLength ? "\ntoo-long" : trimmed.ToLowerInvariant();
+    }
 
     private readonly record struct LoginAttempt(string ClientIp, string Email);
 }
@@ -70,7 +82,8 @@ internal sealed partial class LoginRateLimitFilter(
             return;
         }
 
-        // Whole seconds until the window ends, at least one.
+        // The built-in fixed-window limiter gives a refused lease the window length (60 s), not the time left
+        // in the window; the same is used if it gives none. SPEC FR-A1 asks only for the header.
         var retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
             ? Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))
             : (int)LoginRateLimiter.Window.TotalSeconds;
@@ -93,7 +106,8 @@ internal sealed partial class LoginRateLimitFilter(
         context.Result = new EmptyResult();
     }
 
-    // No IP or email in the log (docs/backend.md, Logging); the security log (FR-L2) records attempts.
+    // No IP or email in the log (docs/backend.md, Logging). A refused attempt never reaches the Login use case;
+    // the security log task (FR-L2) records it here (docs/iterations.md, Noted for later).
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in attempt refused by the rate limit; retry after {RetryAfterSeconds} s")]
     private static partial void LogRefused(ILogger logger, int retryAfterSeconds);
 }
