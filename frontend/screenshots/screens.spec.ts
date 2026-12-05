@@ -10,11 +10,18 @@ const schemes = ['light', 'dark'] as const
 async function capture(page: Page, name: string) {
   // Bundled fonts load after the first paint; wait for them so the shot shows Inter, not a fallback.
   await page.evaluate(() => document.fonts.ready)
-  // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too.
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too. The admin layout scrolls
+  // inside its own container (Naive UI's NLayout), not the document, so check every scrolling element.
+  const sideways = await page.evaluate(() =>
+    [document.documentElement, ...document.querySelectorAll<HTMLElement>('body *')]
+      .filter((el) => {
+        const overflowX = getComputedStyle(el).overflowX
+        const scrolls = el === document.documentElement || ['auto', 'scroll'].includes(overflowX)
+        return scrolls && el.scrollWidth > el.clientWidth
+      })
+      .map((el) => el.className || el.tagName),
   )
-  expect(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0)
+  expect(sideways, `${name} scrolls sideways`).toEqual([])
   // Drawers, dropdowns and the sidebar collapse animate; finish them so the shot shows the end state.
   await page.screenshot({
     path: `screenshots/out/${name}.png`,
