@@ -88,6 +88,9 @@ async function signIn(request: LoginRequest) {
   } catch (e) {
     if (errorStatus(e) === 401) {
       formError.value = t('auth.login.wrongCredentials')
+    } else if (errorStatus(e) === 429) {
+      // The sign-in rate limit (FR-A1): the window is one minute.
+      formError.value = t('auth.login.tooManyAttempts')
     } else if (!showServerErrors(e)) {
       formError.value = t('auth.login.unreachable')
     }

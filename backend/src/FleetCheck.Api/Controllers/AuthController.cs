@@ -18,10 +18,13 @@ public sealed class AuthController(Login login, RefreshSession refreshSession, L
     // Anonymous on purpose: this is how a user gets a token in the first place.
     [AllowAnonymous]
     [HttpPost("login")]
+    // The rate limit (FR-A1) runs before every other filter, validation included, so every attempt counts.
+    [ServiceFilter<LoginRateLimitFilter>(Order = int.MinValue)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType<AccessTokenResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
     public async Task<ActionResult<AccessTokenResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var session = await login.ExecuteAsync(request, cancellationToken);

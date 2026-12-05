@@ -32,7 +32,7 @@ Design system (`docs/design-system.md`, section 9), in this order, before the re
 - [x] `organisationName` (null for the Super Admin) and `isDemo` on `GET /api/auth/me`, with tests and regenerated API types.
 - [x] Theme and type: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; Playwright for the screenshots. Hugo merges (new packages: `@fontsource-variable/inter`, `@fontsource/jetbrains-mono`, `@playwright/test`)
 - [x] Layout and menu: groups and icons in `menu.ts`, collapsible sidebar with the context pill, breakpoint at 1024 px, header in the design system's order, theme menu, user menu with Profile and Sign out, `PageHeader`, `EmptyState`, restyled `ComingSoonPage`. Hugo merges (new package: `lucide-vue-next`)
-- [ ] Sign-in page: two-column layout, brand panel, demo accounts grouped by organisation.
+- [x] Sign-in page: two-column layout, brand panel, demo accounts grouped by organisation.
 
 Then the remaining I1 tasks:
 - [ ] Login rate limit (FR-A1): the built-in ASP.NET Core rate limiter on `POST /api/auth/login`: 10 attempts a minute per client IP and email, 30 a minute per client IP (fixed windows); over the limit returns 429 with problem details and `Retry-After`. Needs the forwarded-headers task first, so the IP is the real client's and not the proxy's.

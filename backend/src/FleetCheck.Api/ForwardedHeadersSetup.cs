@@ -26,8 +26,8 @@ namespace FleetCheck.Api;
 /// Neither the client IP nor the scheme is yet checked through Azure's internal ingress between Nginx and
 /// the API, whose handling of these headers is not documented: it may overwrite X-Forwarded-Proto with the
 /// http of that hop, as the public ingress overwrites a client's, and if it replaced X-Forwarded-For or
-/// added more than one private entry, every client would look like one IP. Check both on the live site
-/// before the login rate limit relies on the IP (README).
+/// added more than one private entry, every client would look like one IP. The login rate limit
+/// (Auth/LoginRateLimit) reads the IP, so it is checked on the live site as the README says.
 /// </para>
 /// </remarks>
 internal static class ForwardedHeadersSetup

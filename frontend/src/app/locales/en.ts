@@ -88,6 +88,7 @@ export default {
       wakeUp:
         'This demo sleeps when nobody is using it. The first request may take up to 20 seconds while it wakes up.',
       wrongCredentials: 'The email or password is not correct.',
+      tooManyAttempts: 'Too many sign-in attempts. Please wait a minute and try again.',
       unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
     },
     // docs/design-system.md 7.1: three short lines on what FleetCheck does, beside the sign-in form.

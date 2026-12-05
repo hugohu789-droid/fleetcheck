@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Sign-in page text sizes outside the type scale
+- What happened: in PR [#49](https://github.com/hugohu789-droid/fleetcheck/pull/49), commit c702f89, the brand name on the sign-in page was 28 px and the role on each demo card 13 px. Neither size is in the type scale of `docs/design-system.md` section 3 (20/600, 15/600, 14 and 12).
+- How it was caught: review, reviewer round 2 on PR #49 (a should-fix).
+- Fix: commit 7a07278. The brand name uses the page-title style (20/600) and the role the `.caption` class (12 px).
+- Guard added: none automatic; the agent now checks each `font-size` in a changed style against section 3. A test that every `font-size` in `src/**/*.vue` is on the scale is proposed for the next rules PR.
+
 ## 2026-12-05 A test named "as an info alert" that checked no type
 - What happened: in PR [#49](https://github.com/hugohu789-droid/fleetcheck/pull/49), commit c702f89, the test "shows the wake-up note as an info alert" checked the `n-alert` class, `role="alert"` and an icon. Naive UI gives every alert all three, and shows the type in no class or attribute, so a warning or error alert passed. The grouping comment also said an organisation named "Platform" stays apart from the account with none, but no test had such an organisation.
 - How it was caught: review, reviewer round 1 on PR #49 (a must-fix and a should-fix).
