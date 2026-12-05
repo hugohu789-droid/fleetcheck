@@ -13,4 +13,8 @@ public interface IUserAccount
 
     /// <summary>One of the seeded demo accounts, whose credentials are public (FR-A4); see <see cref="DemoAccountRules"/>.</summary>
     bool IsDemo { get; }
+
+    /// <summary>Replaces the password hash (FR-A3).</summary>
+    /// <exception cref="DemoAccountRestrictedException">This is a demo account (FR-A4).</exception>
+    void ChangePassword(string passwordHash);
 }

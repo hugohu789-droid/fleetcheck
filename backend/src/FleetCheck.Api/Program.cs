@@ -31,6 +31,9 @@ builder.Services.AddAccessTokens();
 // resets them.
 builder.Services.AddSingleton(_ => new LoginRateLimiter());
 builder.Services.AddScoped<LoginRateLimitFilter>();
+// The change-password rate limit (FR-A3), per account, in memory for the same reason.
+builder.Services.AddSingleton(_ => new ChangePasswordRateLimiter());
+builder.Services.AddScoped<ChangePasswordRateLimitFilter>();
 
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
 // saying why (docs/backend.md). Permission policies on each endpoint come on top of this: one per

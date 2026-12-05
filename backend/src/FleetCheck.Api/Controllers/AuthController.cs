@@ -9,7 +9,13 @@ namespace FleetCheck.Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Produces("application/json")]
-public sealed class AuthController(Login login, RefreshSession refreshSession, Logout logout, GetSignedInUser getSignedInUser, GetDemoAccounts getDemoAccounts) : ControllerBase
+public sealed class AuthController(
+    Login login,
+    RefreshSession refreshSession,
+    Logout logout,
+    ChangePassword changePassword,
+    GetSignedInUser getSignedInUser,
+    GetDemoAccounts getDemoAccounts) : ControllerBase
 {
     /// <summary>
     /// Sign in with email and password (FR-A1); returns a 15-minute access token and sets the 7-day refresh
@@ -61,6 +67,29 @@ public sealed class AuthController(Login login, RefreshSession refreshSession, L
     {
         await logout.ExecuteAsync(RefreshTokenCookie.Read(Request), cancellationToken);
         RefreshTokenCookie.Delete(Response);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Change the signed-in account's own password (FR-A3). Every other session of the account is signed out;
+    /// the one whose refresh cookie comes with the request stays signed in if the cookie is a live token of
+    /// this account. Refused for demo accounts (FR-A4).
+    /// </summary>
+    // Any signed-in account, organisation user or Super Admin, about its own password: no permission code fits
+    // (signed-in-only allow-list in Architecture.Tests/EndpointTests, CLAUDE.md).
+    [Authorize]
+    [HttpPost("change-password")]
+    // The rate limit (FR-A3) runs before every other filter, validation included, so every attempt counts.
+    [ServiceFilter<ChangePasswordRateLimitFilter>(Order = int.MinValue)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        await changePassword.ExecuteAsync(request, RefreshTokenCookie.Read(Request), cancellationToken);
         return NoContent();
     }
 

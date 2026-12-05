@@ -106,13 +106,17 @@ internal sealed class AuthTestData
         return await client.SendAsync(request);
     }
 
-    private static async Task<TestAccount> AddAppUserAsync(ApiFactory factory, Guid tenantId, string email, string roleCode)
+    /// <summary>A demo account (FR-A4) of <paramref name="tenantId"/>, an Org Admin, with <see cref="Password"/>.</summary>
+    public static Task<TestAccount> AddDemoAppUserAsync(ApiFactory factory, Guid tenantId) =>
+        AddAppUserAsync(factory, tenantId, $"demo-{Guid.CreateVersion7():N}@example.com", SystemRoles.OrgAdmin, isDemo: true);
+
+    private static async Task<TestAccount> AddAppUserAsync(ApiFactory factory, Guid tenantId, string email, string roleCode, bool isDemo = false)
     {
         using var _ = TenantScope.For(tenantId);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
         var role = await db.Set<Role>().SingleAsync(r => r.Code == roleCode);
-        var user = new AppUser(email, $"User {email}", Hash(Password));
+        var user = new AppUser(email, $"User {email}", Hash(Password), isDemo);
         db.Add(user);
         db.Add(new UserRole(user.Id, role));
         await db.SaveChangesAsync();

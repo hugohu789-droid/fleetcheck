@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password rules: the current password had no length limit
+- What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51), commit d1a63a0, the request checks limited only the new password. An empty or very long current password would reach the password hasher, which the 256-character cap on sign-in exists to protect.
+- How it was caught: review, reviewer round 4 on PR #51 (a should-fix).
+- Fix: commit 0daa012 (SPEC: the current password is given and at most 256 characters).
+- Guard added: `TheCurrentPasswordIsGivenAndAtMost256Characters` in `Integration.Tests/Auth/ChangePasswordTests`, with the change-password endpoint.
+
 ## 2026-12-06 Change password rules: an order of checks that leaked the password, and a guarantee it did not give
 - What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51):
   - commit 81fd8f3 checked the current password before the new password's length (found when round 3 reviewed head 3ad3cfa), so a stolen token could confirm a guess without changing anything, by sending a one-character new password; the order also put the validator after the handler, against `docs/backend.md`;

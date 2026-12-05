@@ -5,6 +5,7 @@ import type { ApiSchema } from '@/shared/api/types'
 type DemoAccount = ApiSchema<'DemoAccountResponse'>
 type SignedInUser = ApiSchema<'SignedInUserResponse'>
 type ProblemDetails = ApiSchema<'ProblemDetails'>
+type ValidationProblemDetails = ApiSchema<'ValidationProblemDetails'>
 
 /** Mock data only. The same shape and public demo password as the API's demo accounts (FR-A4). */
 export const mockDemoPassword = 'FleetCheck-demo-2026'
@@ -154,6 +155,34 @@ export const authHandlers = [
     }
     signedInEmail = null
     return new HttpResponse(null, { status: 204 })
+  }),
+
+  // FR-A3. The request checks come first, as in the API (ChangePasswordRequestValidator); then every mock
+  // account is a demo account, so a valid request is refused with 403 (FR-A4), as on the live demo.
+  http.post('/api/auth/change-password', async ({ request }) => {
+    if (!accountFromHeader(request)) {
+      return unauthorized()
+    }
+    const body = (await request.json()) as ApiSchema<'ChangePasswordRequest'>
+    const errors: Record<string, string[]> = {}
+    if (!body.currentPassword || body.currentPassword.length > 256) {
+      errors.CurrentPassword = ['The current password is required, at most 256 characters.']
+    }
+    if (!body.newPassword || body.newPassword.length < 8 || body.newPassword.length > 256) {
+      errors.NewPassword = ['The new password must be 8 to 256 characters.']
+    } else if (body.newPassword === body.currentPassword) {
+      errors.NewPassword = ['The new password must differ from the current one.']
+    }
+    if (Object.keys(errors).length > 0) {
+      return HttpResponse.json<ValidationProblemDetails>(
+        { status: 400, title: 'One or more validation errors occurred.', errors },
+        { status: 400 },
+      )
+    }
+    return HttpResponse.json<ProblemDetails>(
+      { status: 403, title: 'Forbidden', detail: "A demo account's password cannot be changed." },
+      { status: 403 },
+    )
   }),
 
   http.get('/api/auth/me', ({ request }) => {
