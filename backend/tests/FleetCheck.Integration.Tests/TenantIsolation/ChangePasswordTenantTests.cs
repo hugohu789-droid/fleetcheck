@@ -46,7 +46,9 @@ public sealed class ChangePasswordTenantTests(PostgresFixture postgres) : IClass
             tenantId = _data.TenantB,
         };
 
-        var answer = await ChangeAsync(_client, a, body);
+        var query = $"userId={_data.OrgAdminB.Id}&id={_data.OrgAdminB.Id}&tenantId={_data.TenantB}";
+
+        var answer = await ChangeAsync(_client, a, body, query: query);
 
         Assert.Equal(HttpStatusCode.NoContent, answer.Status);
         Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminB, AuthTestData.Password));

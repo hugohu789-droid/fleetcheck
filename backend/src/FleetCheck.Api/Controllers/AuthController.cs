@@ -24,7 +24,7 @@ public sealed class AuthController(
     // Anonymous on purpose: this is how a user gets a token in the first place.
     [AllowAnonymous]
     [HttpPost("login")]
-    // The rate limit (FR-A1) runs before every other filter, validation included, so every attempt counts.
+    // The rate limit (FR-A1) runs before every other action filter, validation included, so every attempt counts.
     [ServiceFilter<LoginRateLimitFilter>(Order = int.MinValue)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType<AccessTokenResponse>(StatusCodes.Status200OK)]
@@ -79,7 +79,7 @@ public sealed class AuthController(
     // (signed-in-only allow-list in Architecture.Tests/EndpointTests, CLAUDE.md).
     [Authorize]
     [HttpPost("change-password")]
-    // The rate limit (FR-A3) runs before every other filter, validation included, so every attempt counts.
+    // The rate limit (FR-A3) runs before every other action filter, validation included, so every attempt counts.
     [ServiceFilter<ChangePasswordRateLimitFilter>(Order = int.MinValue)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]

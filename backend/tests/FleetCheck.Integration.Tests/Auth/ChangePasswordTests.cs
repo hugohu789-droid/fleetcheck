@@ -222,6 +222,23 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         Assert.Equal("application/problem+json", answer.ContentType);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADemoAccountWithAnInvalidNewPasswordIs400NamingOnlyTheNewPassword(bool superAdmin)
+    {
+        // The request checks come before the demo refusal (FR-A3), for the demo Super Admin too (FR-A4).
+        var demo = superAdmin
+            ? await AuthTestData.AddDemoPlatformUserAsync(_factory)
+            : await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
+        var token = await AuthTestData.SignInAsync(_client, demo);
+
+        var answer = await ChangeAsync(_client, token, Body(newPassword: "Short-7"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
+        Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], answer.Fields);
+    }
+
     [Fact]
     public async Task ADemoAccountWithTheRightCurrentPasswordIs403AndKeepsItsPassword()
     {

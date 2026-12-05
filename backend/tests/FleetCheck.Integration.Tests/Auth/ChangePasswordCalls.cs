@@ -18,10 +18,11 @@ internal static class ChangePasswordCalls
     /// <summary>The answer: status, the names of the fields in a 400's errors (empty otherwise), and the body.</summary>
     public sealed record Answer(HttpStatusCode Status, IReadOnlyList<string> Fields, string Body, string? ContentType, string? RetryAfter);
 
-    /// <summary>Sends the body as JSON with the access token and, when given, the refresh cookie.</summary>
-    public static async Task<Answer> ChangeAsync(HttpClient client, string? accessToken, object body, string? refreshToken = null, CancellationToken cancellationToken = default)
+    /// <summary>Sends the body as JSON with the access token and, when given, the refresh cookie and a query string.</summary>
+    public static async Task<Answer> ChangeAsync(HttpClient client, string? accessToken, object body, string? refreshToken = null, CancellationToken cancellationToken = default, string? query = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, _changePassword) { Content = JsonContent.Create(body) };
+        var uri = query is null ? _changePassword : new Uri($"{_changePassword}?{query}", UriKind.Relative);
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(body) };
         if (accessToken is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
