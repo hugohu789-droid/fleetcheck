@@ -69,7 +69,7 @@ async function onSelect(key: string | number) {
 </template>
 
 <style scoped>
-/* NFR-1, 360 px: only the user's name shrinks, so the menu button and the header buttons always fit. */
+/* NFR-1, 360 px: the user's name shrinks (as does the breadcrumb), so the header's buttons always fit. */
 .user-button {
   min-width: 0;
   max-width: 220px;

@@ -41,7 +41,7 @@ function pick(key: string | number) {
 </template>
 
 <style scoped>
-/* The header's buttons keep their size at 360 px; only the user's name shrinks (UserMenu). */
+/* At 360 px the header's buttons and tags keep their size; the breadcrumb and the user's name shrink. */
 .theme-button {
   flex-shrink: 0;
 }

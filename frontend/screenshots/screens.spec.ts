@@ -68,6 +68,24 @@ for (const colorScheme of schemes) {
           await page.getByRole('menuitem', { name: 'Vehicles' }).hover()
           await expect(page.locator('.n-tooltip')).toHaveText('Vehicles')
           await capture(page, `sidebar-collapsed-${suffix}`)
+          // The keyboard reaches the collapsed entry and sees where it is (NFR-4).
+          const vehicles = page.getByRole('link', { name: 'Vehicles' })
+          for (
+            let i = 0;
+            i < 40 && !(await vehicles.evaluate((a) => a === document.activeElement));
+            i++
+          ) {
+            await page.keyboard.press('Tab')
+          }
+          await expect(vehicles).toBeFocused()
+          await expect(vehicles).toBeVisible()
+          await expect(vehicles).toHaveCSS('outline-style', 'solid')
+          // An icon in the menu's colour, not a link's blue.
+          expect(
+            await vehicles.evaluate(
+              (a) => getComputedStyle(a).color === getComputedStyle(a.parentElement!).color,
+            ),
+          ).toBe(true)
           await page.locator('[data-test="collapse"]').click()
           await expect(page.locator('[data-test="context"]')).toBeVisible()
         }

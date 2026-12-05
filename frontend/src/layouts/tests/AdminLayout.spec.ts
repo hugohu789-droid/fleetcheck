@@ -120,6 +120,36 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('vehicles'))
     })
 
+    it('gives the keyboard one named, visible link per entry, collapsed or not (NFR-4)', async () => {
+      const { wrapper } = await mountApp()
+      const links = () => wrapper.findAll('[data-test="sidebar"] .n-menu a')
+      // Naive UI hides the label while collapsed (opacity 0), so no link may sit in it then.
+      const inLabel = (el: Element) => el.closest('.n-menu-item-content-header') !== null
+
+      expect(links().length).toBeGreaterThan(0)
+      expect(links().every((a) => inLabel(a.element))).toBe(true)
+      expect(wrapper.find('[data-test="sidebar"] a[href="/vehicles"]').text()).toBe('Vehicles')
+
+      await wrapper.find('[data-test="collapse"]').trigger('click')
+      expect(links().length).toBeGreaterThan(0)
+      expect(links().some((a) => inLabel(a.element))).toBe(false)
+      expect(
+        wrapper.find('[data-test="sidebar"] a[href="/vehicles"]').attributes('aria-label'),
+      ).toBe('Vehicles')
+    })
+
+    it('leaves this tab where it is on Ctrl-click, when the browser opens the link in a new tab', async () => {
+      const { wrapper, router } = await mountApp()
+      const link = wrapper.find('[data-test="sidebar"] a[href="/vehicles"]').element
+
+      link.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }),
+      )
+      await flushPromises()
+
+      expect(router.currentRoute.value.name).toBe('dashboard')
+    })
+
     it.each([1023, 768, 360])(
       'becomes a drawer opened from the header below 1024 px (%i px)',
       async (width) => {
