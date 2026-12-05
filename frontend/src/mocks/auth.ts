@@ -165,10 +165,11 @@ export const authHandlers = [
     }
     const body = (await request.json()) as ApiSchema<'ChangePasswordRequest'>
     const errors: Record<string, string[]> = {}
-    if (!body.currentPassword || body.currentPassword.length > 256) {
+    // As the API's NotEmpty, a value of only white space counts as not given.
+    if (!body.currentPassword?.trim() || body.currentPassword.length > 256) {
       errors.CurrentPassword = ['The current password is required, at most 256 characters.']
     }
-    if (!body.newPassword || body.newPassword.length < 8 || body.newPassword.length > 256) {
+    if (!body.newPassword?.trim() || body.newPassword.length < 8 || body.newPassword.length > 256) {
       errors.NewPassword = ['The new password must be 8 to 256 characters.']
     } else if (body.newPassword === body.currentPassword) {
       errors.NewPassword = ['The new password must differ from the current one.']

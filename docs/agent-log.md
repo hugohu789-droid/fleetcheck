@@ -4,6 +4,23 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password: an over-named tenant test, an untested check order, and a review round past the limit
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), up to commit d6b7f72:
+  - `BsIdsInTheBodyAndQueryChangeAsOwnPasswordNotBs` sent B's IDs only in the body, not in the query string its name claims;
+  - no back-end test showed the request checks come before the demo refusal (FR-A3), so moving the demo check first would have failed only the mock test;
+  - the mock accepted a new password of only white space, which the API refuses;
+  - two agent-log entries named no fix commit.
+  Also, round 5 was past the three review rounds after which a remaining must-fix means stopping to ask Hugo; the agent fixed it and ran round 6 instead of asking first.
+- How it was caught: review, reviewer rounds 5 (a must-fix and should-fixes) and 6 (should-fixes) on PR #52; the round limit by the agent itself after round 5.
+- Fix: commits c9e6501 and 6de2769, and the mock fix in this PR's round 6 commit. Merging waits for Hugo's answer.
+- Guard added: the query string in the tenant test; `ADemoAccountWithAnInvalidNewPasswordIs400NamingOnlyTheNewPassword` (organisation and Super Admin; both fail with the new-password minimum removed); the mock white-space test. No new rule: CLAUDE.md step 7 already sets the round limit.
+
+## 2026-12-06 Change password: token rows locked in scan order, and comments that claimed more
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit d3511a4, the change locked the account's token rows FOR UPDATE with no ORDER BY, while the cleanup job locks in ID order; the remarks on `PasswordChanges` and `ChangePassword` said no two paths could wait on each other in a cycle, which the code did not guarantee.
+- How it was caught: review, reviewer round 4 on PR #52 (a should-fix).
+- Fix: commit d6b7f72: both token lock queries `ORDER BY id`; the remarks say a deadlock over token rows with logout or revocation is not ruled out.
+- Guard added: none beyond the corrected comments; ordering `RevokeUnrevokedAsync` is to be revisited with FR-U1 (disabling users).
+
 ## 2026-12-06 Change password: a dropped connection could confirm a right guess
 - What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), up to commit 8468b9f, the save after a right current password used the request's cancellation token. A right guess is answered later than a wrong one (one more hash, then the save), so a caller with a stolen access token could drop the connection when no quick 400 came back; the save was cancelled and rolled back, confirming the guess with nothing changed. The comment on `ChangePassword` said nothing the caller could do would make the change fail. Also, no test showed the rate limit is per account rather than per session.
 - How it was caught: review, reviewer round 3 on PR #52 (a must-fix and a should-fix).
