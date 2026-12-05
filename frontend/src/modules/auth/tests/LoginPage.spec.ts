@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { delay, http, HttpResponse } from 'msw'
+import { NAlert } from 'naive-ui'
 import { setupServer } from 'msw/node'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
@@ -103,10 +104,11 @@ describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
   it('shows the wake-up note as an info alert', async () => {
     const { wrapper } = await openLoginPage()
 
-    const note = wrapper.find('[data-test="wake-up-note"]')
-    expect(note.classes()).toContain('n-alert')
-    expect(note.attributes('role')).toBe('alert')
-    expect(note.find('.n-alert__icon').exists()).toBe(true)
+    // Naive UI shows the alert type in no class or attribute, so read the component's prop.
+    const note = wrapper
+      .findAllComponents(NAlert)
+      .find((alert) => alert.vm.$attrs['data-test'] === 'wake-up-note')
+    expect(note?.props('type')).toBe('info')
   })
 })
 
