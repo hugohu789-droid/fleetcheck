@@ -4,6 +4,22 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Collapsed sidebar with no tooltips, a hard-coded initial, a narrowed theme test
+- What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48), commit 0719b80:
+  - the menu entries were put inside Naive UI menu groups. Naive UI shows the collapsed tooltip only for top-level entries (`root: level === 0`), so the collapsed sidebar named no entry, which design-system 4.1 asks for. Collapsed, the only link (the label) is hidden, and the menu had no `update:value` handler, so a click on an icon relied on a hidden link. The collapse test checked only the class and the group labels, and the screenshot run never hovered or clicked a collapsed entry;
+  - the collapsed brand showed a hard-coded "F", not text through vue-i18n;
+  - the theme menu test, rewritten for the new menu, checked only `theme.preference`, not that the app turned dark, the header icon or the current mark;
+  - while fixing the reviewer's sideways-scroll should-fix, the agent's first check compared the document's scroll width. A proof with the header forced to 420 px still passed: Naive UI's layout clips what is too wide, so the document never scrolls.
+- How it was caught: review, reviewer round 1 on PR #48 (two must-fixes, two should-fixes). The weak scroll check was caught by the agent's own break proof.
+- Fix: commits f19d871, 3aad9ec and 78752dd:
+  - collapsed, the entries are top level with dividers between groups, and a click on the row navigates;
+  - the initial comes from `t('app.name')`;
+  - the theme test checks `isDark`, the icon and `aria-current`;
+  - the screenshot run fails when anything visible reaches past the window's right edge.
+- Guard added:
+  - tests that hover a collapsed entry for its tooltip, click it and check the route, and change the app name in i18n and check the initial; the screenshot run hovers a collapsed entry too;
+  - all failed on temporary branches with groups kept while collapsed, the `update:value` handler removed, a hard-coded "F", a fixed theme icon and a 420 px header.
+
 ## 2026-12-05 Status tags below 4.5:1 once the theme owned their colours; a proof run on uncommitted work
 - What happened: in PR [#47](https://github.com/hugohu789-droid/fleetcheck/pull/47):
   - from commit 9c4839b, the palette's status colours became Naive UI's status colours, but Naive UI's tags kept drawing them on a translucent tint of themselves. Light warning and success tags came to about 4.2 to 4.3:1 (the Mock data tag and the dashboard's API tag). The contrast test checked only the design system's soft pairs, which no tag used;
