@@ -26,8 +26,10 @@ namespace FleetCheck.Infrastructure.Auth;
 /// <item>Those tokens are locked FOR UPDATE before they are revoked: a rotation of one of them that loaded it
 /// earlier waits and then fails on the row version (RefreshTokens.RotateAsync, Lost).</item>
 /// </list>
-/// The lock order is always the account row, then its tokens; rotation, logout and revocation lock only tokens,
-/// and sign-in only the account row, so no two of them wait on each other in a cycle.
+/// The lock order is always the account row, then its tokens: a rotation takes the account row FOR KEY SHARE
+/// before it updates the old token (RefreshTokens.RotateAsync), and sign-in takes only the account row before it
+/// inserts. Logout, reuse revocation and the cleanup job update or delete tokens and insert none, so they never wait
+/// on the account row. No two of them can wait on each other in a cycle.
 /// </remarks>
 internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time) : IPasswordChanges
 {

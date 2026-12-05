@@ -129,16 +129,36 @@ public sealed class ChangePasswordRateLimitTests(PostgresFixture postgres) : ICl
     }
 
     [Fact]
-    public async Task ItIsSeparateFromTheSignInLimit()
+    public async Task ChangeAttemptsDoNotCountTowardsTheSignInLimit()
     {
-        // Five refused attempts use up the change-password limit but not the account's sign-ins.
+        // The change-password limit used up; then all ten sign-ins the sign-in limit allows (FR-A1) still succeed.
+        // Were the six change attempts counted there, the sign-ins would be refused after four.
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
         for (var i = 0; i < 5; i++)
         {
             await ChangeAsync(_client, token, Body(currentPassword: _wrong));
         }
 
-        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ChangeAsync(_client, token, Body(currentPassword: _wrong))).Status);
+        for (var i = 0; i < 9; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
+        }
+    }
+
+    [Fact]
+    public async Task SignInsDoNotCountTowardsTheChangeLimit()
+    {
+        // The sign-in limit used up (ten, then 429); a change of password still succeeds. Were the sign-ins counted
+        // towards the change limit of five, it would be refused.
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        for (var i = 0; i < 9; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(_client, token, Body())).Status);
     }
 
     [Fact]

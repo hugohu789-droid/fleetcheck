@@ -68,6 +68,22 @@ internal sealed partial class RefreshTokens(
     public async Task<RotationResult> RotateAsync(RefreshTokenMatch token, CancellationToken cancellationToken)
     {
         using var _ = Scope(token.TenantId);
+
+        // The account row first, FOR KEY SHARE, as the successor's foreign key check would take it anyway, but
+        // before the old token's row: every path that writes an account's tokens takes the account row before
+        // the token rows (a password change, PasswordChanges, takes it FOR UPDATE), so none waits on another in a
+        // cycle. Taken later, by the INSERT after the UPDATE, a rotation holding the old token's row would wait
+        // on a change holding the account row and waiting on that token: a deadlock.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var accountLocked = token.TenantId is null
+            ? await db.Set<PlatformUser>().FromSql($"SELECT *, xmin FROM platform_user WHERE id = {token.UserId} FOR KEY SHARE").Select(u => u.Id).ToListAsync(cancellationToken)
+            : await db.Set<AppUser>().FromSql($"SELECT *, xmin FROM app_user WHERE id = {token.UserId} FOR KEY SHARE").Select(u => u.Id).ToListAsync(cancellationToken);
+        // The account was deleted: its tokens went with it (foreign key), so there is nothing to rotate.
+        if (accountLocked.Count == 0)
+        {
+            return new RotationResult.Lost();
+        }
+
         RefreshTokenBase? stored = token.TenantId is null
             ? await db.Set<PlatformRefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken)
             : await db.Set<RefreshToken>().SingleOrDefaultAsync(t => t.Id == token.TokenId, cancellationToken);
@@ -114,6 +130,7 @@ internal sealed partial class RefreshTokens(
             return new RotationResult.Lost();
         }
 
+        await transaction.CommitAsync(cancellationToken);
         return new RotationResult.Rotated(new IssuedRefreshToken(value, next.ExpiresAt));
     }
 

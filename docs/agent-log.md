@@ -4,6 +4,14 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password: opposite lock orders, and a test that could not tell two limits apart
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit 6668d96:
+  - a password change locked the account row and then the tokens, while a rotation updated its old token and then inserted the successor, whose foreign key check waits on the account row: opposite orders, so the two could deadlock and the change fail after a right current password. A comment said no such cycle could happen;
+  - `ItIsSeparateFromTheSignInLimit` made seven requests in all, under the sign-in limit of ten, so it would pass even if the two limits were one counter.
+- How it was caught: review, reviewer round 2 on PR #52 (two must-fixes).
+- Fix: a rotation takes the account row FOR KEY SHARE before it touches its token, so every path takes the account row first; the comment says which paths take which locks. The limit test is two tests, each using one limit up and showing the other untouched.
+- Guard added: `ARefreshThatHoldsTheAccountBeforeTheChangeFinishesFirstAndItsNewTokenIsSignedOut` and `ALogoutThatWaitsOnTheChangeDoesNotMakeItFail` in `ChangePasswordTests`; `ChangeAttemptsDoNotCountTowardsTheSignInLimit` and `SignInsDoNotCountTowardsTheChangeLimit` in `ChangePasswordRateLimitTests`. No new rule: when code takes more than one lock, the agent lists every other path that locks the same rows, with its order.
+
 ## 2026-12-06 Change password: two races left a right guess or an old password working
 - What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit 61ac8b3:
   - sign-in checked the password and then issued its refresh token in a separate save, so a sign-in with the old password that finished just after a password change kept a session the change never saw (FR-A3: every other family revoked);

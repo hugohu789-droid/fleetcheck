@@ -303,8 +303,8 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
     [Fact]
     public async Task ARefreshThatWaitsOnTheChangeIsRefusedAndItsSessionSignedOut()
     {
-        // Another session refreshes while the change holds its locks: the rotation's UPDATE waits on the token row,
-        // then finds the row version changed (the change revoked it), so it issues no successor and is refused.
+        // Another session refreshes while the change holds its locks: the rotation waits on the account row before
+        // it touches its token, then finds the token revoked by the change, so it issues no successor and is refused.
         var hook = new WhileTheChangeHoldsItsLocks();
         await using var factory = WithHook(hook);
         using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
@@ -314,7 +314,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         hook.Run = async () =>
         {
             refresh = Task.Run(() => RefreshStatusAsync(client, phone.RefreshToken));
-            await WaitForALockWaitAsync("refresh_token");
+            await WaitForALockWaitAsync("FOR KEY SHARE");
         };
 
         Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken)).Status);
@@ -323,6 +323,64 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         Assert.Equal(HttpStatusCode.Unauthorized, await refresh);
         Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminA));
         Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(client, caller.RefreshToken));
+    }
+
+    [Fact]
+    public async Task ALogoutThatWaitsOnTheChangeDoesNotMakeItFail()
+    {
+        // Another session signs out while the change holds its locks: the logout's UPDATE of its token waits on the
+        // token row the change locked, instead of changing it under the change, which would make the change's save
+        // fail after a right current password.
+        var hook = new WhileTheChangeHoldsItsLocks();
+        await using var factory = WithHook(hook);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        Task<HttpStatusCode>? logout = null;
+        hook.Run = async () =>
+        {
+            logout = Task.Run(async () =>
+            {
+                using var response = await RefreshCookie.LogoutAsync(client, phone.AccessToken, phone.RefreshToken);
+                return response.StatusCode;
+            });
+            await WaitForALockWaitAsync("refresh_token");
+        };
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken)).Status);
+
+        Assert.NotNull(logout);
+        Assert.Equal(HttpStatusCode.NoContent, await logout);
+        Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminA));
+        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(client, _data.OrgAdminA, NewPassword));
+    }
+
+    [Fact]
+    public async Task ARefreshThatHoldsTheAccountBeforeTheChangeFinishesFirstAndItsNewTokenIsSignedOut()
+    {
+        // The deadlock order (review round 2): a rotation has started and holds the account row (FOR KEY SHARE)
+        // but has not yet touched its token when the change starts. The change waits for the account row; the
+        // rotation, which needs nothing the change holds, finishes; then the change revokes its new token.
+        var hook = new BeforeARotationSaves();
+        await using var factory = WithHook(hook);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+        var caller = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        var phone = await RefreshCookie.SignInAsync(client, _data.OrgAdminA);
+        Task<Answer>? change = null;
+        hook.Run = async () =>
+        {
+            change = Task.Run(() => ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken));
+            await WaitForALockWaitAsync("FOR UPDATE");
+        };
+
+        using var rotated = await RefreshCookie.RefreshAsync(client, phone.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        var phoneNext = await RefreshCookie.SessionFromAsync(rotated);
+        Assert.NotNull(change);
+        Assert.Equal(HttpStatusCode.NoContent, (await change).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(client, phoneNext.RefreshToken));
+        Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminA));
     }
 
     [Fact]
@@ -543,7 +601,9 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
     }
 
     // Runs `Run` once, when a rotation's transaction is about to commit: its UPDATE and INSERT are done and it
-    // holds the old token row's lock.
+    // holds the old token row's lock. A rotation's save has run by then, so its entries are no longer marked
+    // modified; it is told by what it tracks: a revoked token and a live one, and no account (a password change
+    // tracks the account).
     private sealed class WhileARotationCommits : DbTransactionInterceptor
     {
         public Func<Task>? Run { get; set; }
@@ -552,6 +612,31 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
 
         public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
             DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            var tracker = eventData.Context?.ChangeTracker;
+            var tokens = tracker?.Entries<RefreshTokenBase>().ToList() ?? [];
+            var rotating = tokens.Any(e => e.Entity.RevokedAt is not null) && tokens.Any(e => e.Entity.RevokedAt is null)
+                && tracker?.Entries<IUserAccount>().Any() == false;
+            if (Run is { } run && rotating && !_ran)
+            {
+                _ran = true;
+                await run();
+            }
+
+            return result;
+        }
+    }
+
+    // Runs `Run` once, when a rotation's save starts: the rotation then holds the account row (FOR KEY SHARE) and
+    // has not yet sent its UPDATE and INSERT.
+    private sealed class BeforeARotationSaves : SaveChangesInterceptor
+    {
+        public Func<Task>? Run { get; set; }
+
+        private bool _ran;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             var tokens = eventData.Context?.ChangeTracker.Entries<RefreshTokenBase>().ToList() ?? [];
             var rotating = tokens.Any(e => e.State == EntityState.Added) && tokens.Any(e => e.State == EntityState.Modified);
