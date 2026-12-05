@@ -4,31 +4,43 @@ export default {
   app: {
     name: 'FleetCheck',
   },
-  // SPEC 3.3, one label per menu row.
+  // SPEC 3.3 menu rows, labelled and grouped as docs/design-system.md section 5.
   menu: {
+    groups: {
+      overview: 'Overview',
+      fleet: 'Fleet',
+      compliance: 'Compliance',
+      integrations: 'Integrations',
+      administration: 'Administration',
+    },
     dashboard: 'Dashboard',
-    todos: 'To-do',
-    tenants: 'Organisations and subscriptions',
+    todos: 'To-dos',
+    announcements: 'Announcements',
     vehicles: 'Vehicles',
     drivers: 'Drivers',
-    records: 'Maintenance, costs, usage',
     maintenance: 'Maintenance',
     costs: 'Costs',
     usage: 'Usage',
-    telematics: 'Telematics devices',
-    logs: 'System logs',
     classes: 'Vehicle classes',
     rules: 'Compliance rules',
-    announcements: 'Announcements',
     reports: 'Reports',
+    telematics: 'Telematics',
+    tenants: 'Organisations',
     users: 'Users and roles',
-    settings: 'System settings',
+    logs: 'System logs',
+    settings: 'Settings',
     profile: 'Profile',
   },
   pages: {
     comingSoon: {
       title: 'Coming soon',
       body: 'This part of FleetCheck is not built yet.',
+      planned: 'Planned for {release}, iteration {iteration}.',
+      releases: {
+        demo: 'the demo release',
+        release2: 'Release 2',
+        release3: 'Release 3',
+      },
     },
     forbidden: {
       title: 'No access',
@@ -40,12 +52,26 @@ export default {
     },
     backToDashboard: 'Back to the dashboard',
   },
+  // Role codes from the API (SystemRoles.cs), shown in the user menu.
+  roles: {
+    super_admin: 'Super Admin',
+    org_admin: 'Organisation Admin',
+    org_user: 'Organisation User',
+  },
   layout: {
     openMenu: 'Open menu',
-    darkMode: 'Dark mode',
-    dark: 'Dark',
-    light: 'Light',
+    collapseMenu: 'Collapse menu',
+    expandMenu: 'Expand menu',
+    // The context pill for the Super Admin, who belongs to no organisation.
+    platform: 'Platform',
+    theme: {
+      label: 'Theme',
+      light: 'Light',
+      dark: 'Dark',
+      system: 'System',
+    },
     mockData: 'Mock data',
+    demo: 'Demo',
     signOut: 'Sign out',
     signOutFailed:
       'Sign-out could not reach FleetCheck, so you are still signed in. Please try again.',

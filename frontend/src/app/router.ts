@@ -1,9 +1,10 @@
+import type { Component } from 'vue'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import BlankLayout from '@/layouts/BlankLayout.vue'
 
-import { menuLeaves } from './menu'
+import { routedEntries, type Planned } from './menu'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -13,6 +14,10 @@ declare module 'vue-router' {
     permissions?: readonly string[]
     /** vue-i18n key of the page title. */
     titleKey?: string
+    /** The menu entry's icon. */
+    icon?: Component
+    /** For a page not built yet: when it is planned, shown on the Coming soon page. */
+    planned?: Planned
   }
 }
 
@@ -31,14 +36,20 @@ export const routes: RouteRecordRaw[] = [
   blankPage('/login', 'login', () => import('@/modules/auth/pages/LoginPage.vue')),
   blankPage('/403', 'forbidden', () => import('./pages/ForbiddenPage.vue')),
   {
-    // The menu's pages (SPEC 3.3), one route per menu entry, checked by the guard (app/guard.ts).
+    // The menu's pages (SPEC 3.3), one route per menu entry and the profile, checked by the guard
+    // (app/guard.ts).
     path: '/',
     component: AdminLayout,
-    children: menuLeaves().map((entry) => ({
-      path: entry.path!.slice(1),
+    children: routedEntries.map((entry) => ({
+      path: entry.path.slice(1),
       name: entry.key,
       component: entry.component ?? comingSoon,
-      meta: { permissions: entry.permissions, titleKey: entry.labelKey },
+      meta: {
+        permissions: entry.permissions,
+        titleKey: entry.labelKey,
+        icon: entry.icon,
+        planned: entry.planned,
+      },
     })),
   },
   blankPage('/:pathMatch(.*)*', 'notFound', () => import('./pages/NotFoundPage.vue')),

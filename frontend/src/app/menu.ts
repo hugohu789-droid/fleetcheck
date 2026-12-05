@@ -1,119 +1,244 @@
+import {
+  Building2,
+  ChartColumn,
+  Gauge,
+  IdCard,
+  Layers,
+  LayoutDashboard,
+  ListChecks,
+  Megaphone,
+  RadioTower,
+  Receipt,
+  Scale,
+  ScrollText,
+  Settings,
+  Truck,
+  User,
+  Users,
+  Wrench,
+} from 'lucide-vue-next'
 import type { Component } from 'vue'
 
 /**
  * The menu per role, SPEC 3.3. In the demo release it is defined here, not in the database (SPEC 3.2;
  * database-driven menus come in Release 3). Each entry lists the permissions that show it: any one of
- * them is enough, because one menu row can mean a different screen per role (Telematics devices is
- * providers for the Super Admin, the organisation's devices for the Org Admin). The codes are those the
- * API grants in SystemRoles.cs, so each role sees its column of the SPEC 3.3 table. The router builds its
- * routes from the same entries (menuLeaves), so the guard checks what the menu shows.
+ * them is enough, because one menu row can mean a different screen per role (Telematics is providers for
+ * the Super Admin, the organisation's devices for the Org Admin). The codes are those the API grants in
+ * SystemRoles.cs, so each role sees its column of the SPEC 3.3 table. The router builds its routes from
+ * the same entries (routedEntries), so the guard checks what the menu shows. The sidebar groups and
+ * icons, and the labels, follow docs/design-system.md section 5.
  */
 export interface MenuEntry {
   /** Menu key and route name. */
   key: string
   /** vue-i18n key of the label, also the page title. */
   labelKey: string
-  /** The route path, for a leaf. */
-  path?: string
+  /** The route path. */
+  path: string
   /** Shows the entry when the user has any of these. Empty: every signed-in user. */
   permissions: readonly string[]
+  /** Its sidebar group. */
+  group: MenuGroupKey
+  /** A lucide-vue-next icon, shown in the sidebar and on the Coming soon page. */
+  icon: Component
   /** The page; without one the entry opens the Coming soon page (the feature is not built yet). */
   component?: () => Promise<Component>
-  /** Sub-entries; a group shows when any of them shows. */
-  children?: MenuEntry[]
+  /** For a page not built yet: when it is planned (SPEC 13), shown on the Coming soon page. */
+  planned?: Planned
 }
 
+export interface Planned {
+  release: 'demo' | 'release2' | 'release3'
+  iteration: string
+}
+
+export type MenuGroupKey = 'overview' | 'fleet' | 'compliance' | 'integrations' | 'administration'
+
+/** The sidebar groups, in order. */
+export const menuGroups: { key: MenuGroupKey; labelKey: string }[] = [
+  { key: 'overview', labelKey: 'menu.groups.overview' },
+  { key: 'fleet', labelKey: 'menu.groups.fleet' },
+  { key: 'compliance', labelKey: 'menu.groups.compliance' },
+  { key: 'integrations', labelKey: 'menu.groups.integrations' },
+  { key: 'administration', labelKey: 'menu.groups.administration' },
+]
+
+const demo = (iteration: string): Planned => ({ release: 'demo', iteration })
+const release2 = (iteration: string): Planned => ({ release: 'release2', iteration })
+const release3 = (iteration: string): Planned => ({ release: 'release3', iteration })
+
+/** The sidebar entries, grouped and in the order of docs/design-system.md section 5. */
 export const menu: MenuEntry[] = [
   {
     key: 'dashboard',
     labelKey: 'menu.dashboard',
     path: '/',
     permissions: ['dashboard:read'],
+    group: 'overview',
+    icon: LayoutDashboard,
     // The dashboards (FR-D) are not built yet; until then this is the home page with the system status.
     component: () => import('@/modules/home/pages/HomePage.vue'),
   },
-  { key: 'todos', labelKey: 'menu.todos', path: '/todos', permissions: ['todo:read'] },
   {
-    key: 'tenants',
-    labelKey: 'menu.tenants',
-    path: '/tenants',
-    permissions: ['tenant:manage'],
+    key: 'todos',
+    labelKey: 'menu.todos',
+    path: '/todos',
+    permissions: ['todo:read'],
+    group: 'overview',
+    icon: ListChecks,
+    planned: demo('I4'),
   },
-  { key: 'vehicles', labelKey: 'menu.vehicles', path: '/vehicles', permissions: ['vehicle:read'] },
-  { key: 'drivers', labelKey: 'menu.drivers', path: '/drivers', permissions: ['driver:read'] },
   {
-    key: 'records',
-    labelKey: 'menu.records',
-    permissions: [],
-    children: [
-      {
-        key: 'maintenance',
-        labelKey: 'menu.maintenance',
-        path: '/maintenance',
-        permissions: ['maintenance:read'],
-      },
-      { key: 'costs', labelKey: 'menu.costs', path: '/costs', permissions: ['cost:read'] },
-      { key: 'usage', labelKey: 'menu.usage', path: '/usage', permissions: ['usage:read'] },
-    ],
+    key: 'announcements',
+    labelKey: 'menu.announcements',
+    path: '/announcements',
+    permissions: ['announcement:read'],
+    group: 'overview',
+    icon: Megaphone,
+    planned: release2('I9'),
+  },
+  {
+    key: 'vehicles',
+    labelKey: 'menu.vehicles',
+    path: '/vehicles',
+    permissions: ['vehicle:read'],
+    group: 'fleet',
+    icon: Truck,
+    planned: demo('I2'),
+  },
+  {
+    key: 'drivers',
+    labelKey: 'menu.drivers',
+    path: '/drivers',
+    permissions: ['driver:read'],
+    group: 'fleet',
+    icon: IdCard,
+    planned: demo('I2'),
+  },
+  {
+    key: 'maintenance',
+    labelKey: 'menu.maintenance',
+    path: '/maintenance',
+    permissions: ['maintenance:read'],
+    group: 'fleet',
+    icon: Wrench,
+    planned: release2('I7'),
+  },
+  {
+    key: 'costs',
+    labelKey: 'menu.costs',
+    path: '/costs',
+    permissions: ['cost:read'],
+    group: 'fleet',
+    icon: Receipt,
+    planned: release2('I7'),
+  },
+  {
+    key: 'usage',
+    labelKey: 'menu.usage',
+    path: '/usage',
+    permissions: ['usage:read'],
+    group: 'fleet',
+    icon: Gauge,
+    planned: release2('I7'),
+  },
+  // SPEC 13 places neither screen; with the compliance engine, I3 (Hugo, 2026-12-05).
+  {
+    key: 'classes',
+    labelKey: 'menu.classes',
+    path: '/classes',
+    permissions: ['class_default:manage', 'class:read'],
+    group: 'compliance',
+    icon: Layers,
+    planned: demo('I3'),
+  },
+  {
+    key: 'rules',
+    labelKey: 'menu.rules',
+    path: '/rules',
+    permissions: ['rule:read'],
+    group: 'compliance',
+    icon: Scale,
+    planned: demo('I3'),
+  },
+  {
+    key: 'reports',
+    labelKey: 'menu.reports',
+    path: '/reports',
+    permissions: ['report:generate'],
+    group: 'compliance',
+    icon: ChartColumn,
+    planned: release3('I12'),
   },
   {
     key: 'telematics',
     labelKey: 'menu.telematics',
     path: '/telematics',
     permissions: ['telematics_provider:manage', 'device:manage'],
+    group: 'integrations',
+    icon: RadioTower,
+    planned: demo('I5'),
+  },
+  {
+    key: 'tenants',
+    labelKey: 'menu.tenants',
+    path: '/tenants',
+    permissions: ['tenant:manage'],
+    group: 'administration',
+    icon: Building2,
+    planned: demo('I2'),
+  },
+  {
+    key: 'users',
+    labelKey: 'menu.users',
+    path: '/users',
+    permissions: ['platform_user:manage', 'user:read'],
+    group: 'administration',
+    icon: Users,
+    planned: demo('I1'),
   },
   {
     key: 'logs',
     labelKey: 'menu.logs',
     path: '/logs',
     permissions: ['platform_log:read', 'log:read'],
-  },
-  {
-    key: 'classes',
-    labelKey: 'menu.classes',
-    path: '/classes',
-    permissions: ['class_default:manage', 'class:read'],
-  },
-  { key: 'rules', labelKey: 'menu.rules', path: '/rules', permissions: ['rule:read'] },
-  {
-    key: 'announcements',
-    labelKey: 'menu.announcements',
-    path: '/announcements',
-    permissions: ['announcement:read'],
-  },
-  { key: 'reports', labelKey: 'menu.reports', path: '/reports', permissions: ['report:generate'] },
-  {
-    key: 'users',
-    labelKey: 'menu.users',
-    path: '/users',
-    permissions: ['platform_user:manage', 'user:read'],
+    group: 'administration',
+    icon: ScrollText,
+    planned: release2('I9'),
   },
   {
     key: 'settings',
     labelKey: 'menu.settings',
     path: '/settings',
     permissions: ['system_setting:manage', 'tenant_setting:manage'],
+    group: 'administration',
+    icon: Settings,
+    planned: release3('I11'),
   },
-  { key: 'profile', labelKey: 'menu.profile', path: '/profile', permissions: [] },
 ]
+
+/** Profile is in the user menu, not the sidebar (design-system section 4.1); every signed-in user. */
+export const profileEntry: Omit<MenuEntry, 'group'> = {
+  key: 'profile',
+  labelKey: 'menu.profile',
+  path: '/profile',
+  permissions: [],
+  icon: User,
+  planned: demo('I1'),
+}
+
+/** Every page the router builds from the menu: the sidebar entries and the profile. */
+export const routedEntries: Omit<MenuEntry, 'group'>[] = [...menu, profileEntry]
 
 /** True when the user may open an entry with these permissions (any one of them, or none needed). */
 export function allows(permissions: readonly string[], has: (code: string) => boolean) {
   return permissions.length === 0 || permissions.some((code) => has(code))
 }
 
-/** The entries this user sees; a group without a visible child is left out. */
-export function visibleMenu(has: (code: string) => boolean, entries = menu): MenuEntry[] {
-  return entries.flatMap((entry) => {
-    if (entry.children) {
-      const children = visibleMenu(has, entry.children)
-      return children.length > 0 ? [{ ...entry, children }] : []
-    }
-    return allows(entry.permissions, has) ? [entry] : []
+/** The groups this user sees, each with its visible entries; a group with none is left out. */
+export function visibleMenu(has: (code: string) => boolean) {
+  return menuGroups.flatMap((group) => {
+    const entries = menu.filter((e) => e.group === group.key && allows(e.permissions, has))
+    return entries.length > 0 ? [{ ...group, entries }] : []
   })
-}
-
-/** Every leaf, for the router. */
-export function menuLeaves(entries = menu): MenuEntry[] {
-  return entries.flatMap((entry) => (entry.children ? menuLeaves(entry.children) : [entry]))
 }

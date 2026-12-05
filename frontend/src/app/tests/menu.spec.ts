@@ -1,89 +1,98 @@
 import { describe, expect, it } from 'vitest'
 
-import { menu, menuLeaves, visibleMenu, type MenuEntry } from '@/app/menu'
+import { menu, menuGroups, profileEntry, routedEntries, visibleMenu } from '@/app/menu'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, mockUser } from '@/mocks/auth'
 
 // The mock users carry each role's permissions as SystemRoles.cs grants them (mocks/auth.ts).
-function keysFor(role: string) {
+function groupsFor(role: string) {
   const account = mockDemoAccounts.find((a) => a.role === role)!
   const permissions = new Set(mockUser(account).permissions)
-  const keys = (entries: MenuEntry[]): string[] =>
-    entries.flatMap((e) => (e.children ? [e.key, ...keys(e.children)] : [e.key]))
-  return keys(visibleMenu((code) => permissions.has(code)))
+  return visibleMenu((code) => permissions.has(code)).map((g) => [
+    g.key,
+    g.entries.map((e) => e.key),
+  ])
 }
 
-// SPEC 3.3, one column per role: the rows marked "No" are the ones missing.
-describe('menu per role (SPEC 3.3)', () => {
-  it('Super Admin: platform rows, no vehicles, drivers or maintenance, costs and usage', () => {
-    expect(keysFor('Super Admin')).toEqual([
-      'dashboard',
-      'todos',
-      'tenants',
-      'telematics',
-      'logs',
-      'classes',
-      'rules',
-      'announcements',
-      'reports',
-      'users',
-      'settings',
-      'profile',
+// SPEC 3.3, one column per role, grouped as docs/design-system.md section 5 lays the sidebar out.
+describe('menu per role (SPEC 3.3, design-system section 5)', () => {
+  it('Super Admin: Overview, Compliance, Integrations and Administration', () => {
+    expect(groupsFor('Super Admin')).toEqual([
+      ['overview', ['dashboard', 'todos', 'announcements']],
+      ['compliance', ['classes', 'rules', 'reports']],
+      ['integrations', ['telematics']],
+      ['administration', ['tenants', 'users', 'logs', 'settings']],
     ])
   })
 
-  it('Organisation Admin: every row except organisations and subscriptions', () => {
-    expect(keysFor('Organisation Admin')).toEqual([
-      'dashboard',
-      'todos',
-      'vehicles',
-      'drivers',
-      'records',
-      'maintenance',
-      'costs',
-      'usage',
-      'telematics',
-      'logs',
-      'classes',
-      'rules',
-      'announcements',
-      'reports',
-      'users',
-      'settings',
-      'profile',
+  it('Organisation Admin: all five groups, without Organisations', () => {
+    expect(groupsFor('Organisation Admin')).toEqual([
+      ['overview', ['dashboard', 'todos', 'announcements']],
+      ['fleet', ['vehicles', 'drivers', 'maintenance', 'costs', 'usage']],
+      ['compliance', ['classes', 'rules', 'reports']],
+      ['integrations', ['telematics']],
+      ['administration', ['users', 'logs', 'settings']],
     ])
   })
 
-  it('Organisation User: no organisations, telematics, logs, users or settings', () => {
-    expect(keysFor('Organisation User')).toEqual([
-      'dashboard',
-      'todos',
-      'vehicles',
-      'drivers',
-      'records',
-      'maintenance',
-      'costs',
-      'usage',
-      'classes',
-      'rules',
-      'announcements',
-      'reports',
-      'profile',
+  it('Organisation User: Overview, Fleet and Compliance', () => {
+    expect(groupsFor('Organisation User')).toEqual([
+      ['overview', ['dashboard', 'todos', 'announcements']],
+      ['fleet', ['vehicles', 'drivers', 'maintenance', 'costs', 'usage']],
+      ['compliance', ['classes', 'rules', 'reports']],
     ])
   })
 
-  it('a user with no permissions sees only the profile', () => {
-    expect(visibleMenu(() => false).map((e) => e.key)).toEqual(['profile'])
+  it('leaves out a group with no visible entry', () => {
+    expect(visibleMenu(() => false)).toEqual([])
   })
 
-  it('every entry has a route with its permissions, so the guard checks what the menu shows', () => {
+  it('gives every entry an icon, and every group a label', () => {
+    for (const group of menuGroups) {
+      expect(group.labelKey).toMatch(/^menu\.groups\./)
+    }
+    expect(menu.filter((entry) => !entry.icon).map((entry) => entry.key)).toEqual([])
+  })
+
+  it('gives every page not built yet the release it is planned for (SPEC 13)', () => {
+    const planned = Object.fromEntries(
+      routedEntries.filter((e) => !e.component).map((e) => [e.key, e.planned]),
+    )
+    expect(planned).toEqual({
+      todos: { release: 'demo', iteration: 'I4' },
+      announcements: { release: 'release2', iteration: 'I9' },
+      vehicles: { release: 'demo', iteration: 'I2' },
+      drivers: { release: 'demo', iteration: 'I2' },
+      maintenance: { release: 'release2', iteration: 'I7' },
+      costs: { release: 'release2', iteration: 'I7' },
+      usage: { release: 'release2', iteration: 'I7' },
+      // Not placed in SPEC 13; Hugo: with the compliance engine, I3.
+      classes: { release: 'demo', iteration: 'I3' },
+      rules: { release: 'demo', iteration: 'I3' },
+      reports: { release: 'release3', iteration: 'I12' },
+      telematics: { release: 'demo', iteration: 'I5' },
+      tenants: { release: 'demo', iteration: 'I2' },
+      users: { release: 'demo', iteration: 'I1' },
+      logs: { release: 'release2', iteration: 'I9' },
+      settings: { release: 'release3', iteration: 'I11' },
+      profile: { release: 'demo', iteration: 'I1' },
+    })
+  })
+
+  it('every entry and the profile have a route with their permissions, so the guard checks what the menu shows', () => {
     const router = createAppRouter()
-    for (const entry of menuLeaves()) {
+    expect(routedEntries).toEqual([...menu, profileEntry])
+    for (const entry of routedEntries) {
       const route = router.resolve({ name: entry.key })
       expect(route.path).toBe(entry.path)
       expect(route.meta.permissions).toEqual(entry.permissions)
+      expect(route.meta.titleKey).toBe(entry.labelKey)
     }
-    expect(new Set(menuLeaves().map((e) => e.key)).size).toBe(menuLeaves().length)
-    expect(menu.length).toBeGreaterThan(0)
+    expect(new Set(routedEntries.map((e) => e.key)).size).toBe(routedEntries.length)
+  })
+
+  it('keeps Profile out of the sidebar: it is in the user menu, for every signed-in user', () => {
+    expect(menu.map((e) => e.key)).not.toContain('profile')
+    expect(profileEntry).toMatchObject({ key: 'profile', path: '/profile', permissions: [] })
   })
 })

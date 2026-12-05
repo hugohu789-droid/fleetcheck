@@ -10,7 +10,12 @@ const schemes = ['light', 'dark'] as const
 async function capture(page: Page, name: string) {
   // Bundled fonts load after the first paint; wait for them so the shot shows Inter, not a fallback.
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: `screenshots/out/${name}.png`, fullPage: true })
+  // Drawers, dropdowns and the sidebar collapse animate; finish them so the shot shows the end state.
+  await page.screenshot({
+    path: `screenshots/out/${name}.png`,
+    fullPage: true,
+    animations: 'disabled',
+  })
 }
 
 for (const colorScheme of schemes) {
@@ -31,8 +36,28 @@ for (const colorScheme of schemes) {
         await expect(page.locator('[data-test="health-version"]')).toBeVisible()
         await capture(page, `dashboard-${suffix}`)
 
+        // The user menu, open.
+        await page.locator('[data-test="user-menu"]').click()
+        await expect(page.locator('[data-test="sign-out"]')).toBeVisible()
+        await capture(page, `user-menu-${suffix}`)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[data-test="sign-out"]')).toHaveCount(0)
+
+        // Below 1024 px the menu is a drawer; from 1024 px the sidebar also collapses to icons.
+        const compact = viewport.width < 1024
+        if (compact) {
+          await page.locator('[data-test="open-menu"]').click()
+          await expect(page.locator('.n-drawer')).toBeVisible()
+          await capture(page, `menu-drawer-${suffix}`)
+        } else {
+          await page.locator('[data-test="collapse"]').click()
+          await expect(page.locator('.n-menu--collapsed')).toBeVisible()
+          await capture(page, `sidebar-collapsed-${suffix}`)
+          await page.locator('[data-test="collapse"]').click()
+          await expect(page.locator('[data-test="context"]')).toBeVisible()
+        }
+
         // Through the menu, not page.goto: a reload ends the mock session, which lives in the page's memory.
-        if (viewport.width < 768) await page.locator('[data-test="open-menu"]').click()
         await page.getByRole('menuitem', { name: 'Vehicles' }).click()
         await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
         // On a phone the menu drawer closes after the click; shoot once it has gone.
