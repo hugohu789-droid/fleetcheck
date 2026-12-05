@@ -27,12 +27,13 @@ async function mountApp({
   const router = createAppRouter()
   await router.push(path)
   await router.isReady()
+  const i18n = createAppI18n()
   const wrapper = mount(App, {
-    global: { plugins: [pinia, router, createAppI18n()] },
+    global: { plugins: [pinia, router, i18n] },
     attachTo: document.body,
   })
   await flushPromises()
-  return { wrapper, pinia, router }
+  return { wrapper, pinia, router, i18n }
 }
 
 // Naive UI renders dropdown menus in <body>, outside the wrapper.
@@ -94,10 +95,14 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
     })
 
     it('shows the app initial from i18n, not a hard-coded letter, while collapsed', async () => {
-      const { wrapper } = await mountApp()
+      const { wrapper, i18n } = await mountApp()
       await wrapper.find('[data-test="collapse"]').trigger('click')
-
       expect(wrapper.find('[data-test="brand"]').text()).toBe('F')
+
+      // Another name (a translation, say) gives another initial.
+      i18n.global.mergeLocaleMessage('en', { app: { name: 'Waka' } })
+      await flushPromises()
+      expect(wrapper.find('[data-test="brand"]').text()).toBe('W')
     })
 
     it('names each entry in a tooltip while collapsed, and opens it from its icon (section 4.1)', async () => {
