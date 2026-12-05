@@ -534,7 +534,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
             Assert.True(aborted.IsCancellationRequested, "The server saw the request aborted.");
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken, drop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ChangeAsync(client, caller.AccessToken, Body(), caller.RefreshToken, cancellationToken: drop.Token));
 
         // The change commits after the client has gone; wait for it (readiness check, bounded).
         var done = Stopwatch.StartNew();

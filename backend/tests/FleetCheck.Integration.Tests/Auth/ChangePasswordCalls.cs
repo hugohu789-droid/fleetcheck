@@ -19,7 +19,7 @@ internal static class ChangePasswordCalls
     public sealed record Answer(HttpStatusCode Status, IReadOnlyList<string> Fields, string Body, string? ContentType, string? RetryAfter);
 
     /// <summary>Sends the body as JSON with the access token and, when given, the refresh cookie and a query string.</summary>
-    public static async Task<Answer> ChangeAsync(HttpClient client, string? accessToken, object body, string? refreshToken = null, CancellationToken cancellationToken = default, string? query = null)
+    public static async Task<Answer> ChangeAsync(HttpClient client, string? accessToken, object body, string? refreshToken = null, string? query = null, CancellationToken cancellationToken = default)
     {
         var uri = query is null ? _changePassword : new Uri($"{_changePassword}?{query}", UriKind.Relative);
         using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(body) };
