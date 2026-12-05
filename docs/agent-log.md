@@ -4,6 +4,15 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login rate limit: unbounded counter keys, and two comments that were not true
+- What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), commit c78a600:
+  - the IP-and-email limiter came first in the chain and the email was used as sent, so one client could create a counter for every made-up email, of any length, even after its IP was over the limit (memory exhaustion);
+  - a comment said the security log (FR-L2) records refused attempts, but a refused attempt never reaches the Login use case, and FR-L2 is not built;
+  - a comment said `Retry-After` is the seconds until the window ends, but the built-in fixed-window limiter gives the window length (60 s); the tests accepted 1 to 60, so they did not notice.
+- How it was caught: review, reviewer round 1 on PR #50 (three must-fixes).
+- Fix: commit 3860d4b. The IP limiter comes first; emails longer than any valid one share one key; the comments say what happens and the FR-L2 work is noted in `docs/iterations.md`; the tests assert `Retry-After: 60`.
+- Guard added: tests for over-long emails sharing a counter and for unreadable bodies counting on the IP; each failed on a temporary branch, with the over-long key removed and with the chain order swapped back. No new rule: the agent now asks, for every key or cache filled from input, what bounds its size and count.
+
 ## 2026-12-05 Sign-in page text sizes outside the type scale
 - What happened: in PR [#49](https://github.com/hugohu789-droid/fleetcheck/pull/49), commit c702f89, the brand name on the sign-in page was 28 px and the role on each demo card 13 px. Neither size is in the type scale of `docs/design-system.md` section 3 (20/600, 15/600, 14 and 12).
 - How it was caught: review, reviewer round 2 on PR #49 (a should-fix).
