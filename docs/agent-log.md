@@ -7,10 +7,11 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 ## 2026-12-06 Change password rules: an order of checks that leaked the password, and a guarantee it did not give
 - What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51):
   - commit 81fd8f3 checked the current password before the new password's length (found when round 3 reviewed head 3ad3cfa), so a stolen token could confirm a guess without changing anything, by sending a one-character new password; the order also put the validator after the handler, against `docs/backend.md`;
-  - commit d1a63a0, the fix, said a right guess "can never be confirmed without the owner noticing", which is not true when the guess comes from the owner's own browser (their session is the one kept), and cited FR-A1 for a 256-character cap that FR-A1 did not state.
+  - commit d1a63a0, the fix, said a right guess "can never be confirmed without the owner noticing", which is not true when the guess comes from the owner's own browser (their session is the one kept);
+  - commit 0daa012 cited FR-A1 for a 256-character cap that FR-A1 did not state.
 - How it was caught: review, reviewer round 3 on PR #51 (a must-fix) and round 5 (a must-fix and a should-fix).
 - Fix: commits d1a63a0, 0daa012 and 637671a: request checks first, then the demo 403, then the current password; the sentence says only what the order guarantees; FR-A1 states the 256 cap.
-- Guard added: none yet (SPEC only). The change-password task line in `docs/iterations.md` now requires two tests: a request with an invalid new password gets 400 naming only the new-password field, the same whether the current password sent is right or wrong, and a demo account with a wrong current password gets 403. No new rule: the agent now checks, for each order of checks, which answer each check gives away.
+- Guard added: none yet (SPEC only). The change-password task line in `docs/iterations.md` now requires two tests: a request with an invalid new password gets 400 naming only the new-password field, the same whether the current password sent is right or wrong, and a demo account with a valid new password and a wrong current password gets 403. No new rule: the agent now checks, for each order of checks, which answer each check gives away.
 
 ## 2026-12-05 Login rate limit: no test that a window ends
 - What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), up to commit 7b1189b, no test showed that refused sign-in attempts are allowed again when the one-minute window ends (SPEC FR-A1, fixed windows). A window that never ended, or one far longer, passed every test except the `Retry-After` value.
