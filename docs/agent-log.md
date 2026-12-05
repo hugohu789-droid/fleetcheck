@@ -4,6 +4,14 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Menu labels and the drawer closing left untested
+- What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48):
+  - the menu test checked only that each group's label key started with `menu.groups.`, and that each entry had an icon, which the type already forces. A renamed or missing label, or a wrong icon, passed;
+  - the drawer closed after a pick only through `NavMenu`'s `navigate` event (commit f19d871), and no unit test picked an entry in the drawer. Only the screenshot run, which CI does not run, did.
+- How it was caught: review, reviewer round 5 on PR #48 (two should-fixes).
+- Fix: commit fd30051. The menu test now compares every entry with the design-system section 5 table: group label, label, route and icon, the icon by identity, because lucide exports one icon under several names. A new layout test picks an entry in the drawer and checks the route and that the drawer closes.
+- Guard added: the tests. They failed on a temporary branch with a group renamed, the Reports icon swapped and the drawer's `navigate` handler removed.
+
 ## 2026-12-05 Coming soon pages promising iterations no plan names
 - What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48), commit 0719b80, the Coming soon page told visitors that Users was planned for I1 and Telematics for I5. SPEC 13 and `docs/iterations.md` name no users screen (I1 builds the users API only) and no devices or providers screen (I5 builds the webhook and the live map). The test fixed these guesses in place. Its Coming soon test was also named "shows its icon" but only checked that some icon was drawn.
 - How it was caught: review, reviewer round 3 on PR #48 (two should-fixes). Rounds 1 and 2 had checked the same values against the iteration names and passed them.
