@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login rate limit: no test that a window ends
+- What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), up to commit 7b1189b, no test showed that refused sign-in attempts are allowed again when the one-minute window ends (SPEC FR-A1, fixed windows). A window that never ended, or one far longer, passed every test except the `Retry-After` value.
+- How it was caught: review, reviewer round 4 on PR #50 (a should-fix).
+- Fix: commit b9cc56c. The window length is a constructor argument; a test runs a two-second window and shows the right password is allowed again once it ends.
+- Guard added: the test. With every window an hour long, it failed on a temporary branch, with the two `Retry-After: 60` tests. The reviewer's suggested break (`AutoReplenishment = false`) still passes, rightly: the partitioned limiter replenishes such limiters itself.
+
 ## 2026-12-05 Login rate limit: unbounded counter keys, and two comments that were not true
 - What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), commit c78a600:
   - the IP-and-email limiter came first in the chain and the email was used as sent, so one client could create a counter for every made-up email, of any length, even after its IP was over the limit (memory exhaustion);
