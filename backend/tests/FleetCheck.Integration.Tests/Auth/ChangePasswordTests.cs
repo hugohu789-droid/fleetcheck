@@ -267,6 +267,18 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(_client, token, Body(newPassword: "aaaaaaaa"))).Status);
     }
 
+    [Fact]
+    public async Task ANewPasswordOfOnlyWhiteSpaceIs400()
+    {
+        // Sign-in refuses a password of only white space (LoginRequestValidator), so it could never be used.
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+
+        var answer = await ChangeAsync(_client, token, Body(newPassword: new string(' ', 8)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
+        Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], answer.Fields);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(257)]

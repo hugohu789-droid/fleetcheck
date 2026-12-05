@@ -14,6 +14,8 @@ public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePas
         RuleFor(r => r.CurrentPassword).NotEmpty().MaximumLength(ChangePasswordRequest.PasswordMaxLength);
 
         // No rules on kinds of characters (SPEC FR-A3). "Differs" compares the two values as sent, ordinal.
+        // NotEmpty also refuses only white space, as sign-in does (LoginRequestValidator): such a password could
+        // never be used to sign in.
         RuleFor(r => r.NewPassword)
             .NotEmpty()
             .Length(ChangePasswordRequest.NewPasswordMinLength, ChangePasswordRequest.PasswordMaxLength)
