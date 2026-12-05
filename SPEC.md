@@ -101,6 +101,10 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
   - **Absolute session lifetime:** a sign-in starts a token family, and the family ends 30 days after that first sign-in, however often it is refreshed. A refresh after that returns 401, and the user signs in again.
   - **Cleanup:** a daily job deletes refresh token rows 30 days after they expire or are revoked. It runs for each organisation inside that organisation's tenant scope (section 7.1 rule 4). Super Admin tokens (`platform_refresh_token`) belong to no organisation and are deleted in a separate step with no tenant scope.
 - FR-A3 Logout revokes the refresh token. Change password from the profile page.
+  - **Change password** (`POST /api/auth/change-password`) is for every signed-in account, organisation users and the Super Admin alike. The user gives the current password; a wrong one returns 400 with the field named.
+  - The new password is 8 to 256 characters, with no rules on kinds of characters, and must differ from the current one.
+  - On success, every other refresh-token family of the account is revoked in the same transaction; the session that made the change stays signed in.
+  - A demo account is refused (FR-A4).
 - FR-A4 Seeded demo accounts for each role in two demo organisations, shown on the login page in demo mode. Their credentials are public, so a demo account, the Super Admin included, cannot do anything that locks other visitors out of the demo, including: change its password, delete or suspend an organisation, delete or disable a user, or change a demo account's roles, email or password (a password reset included). Business data (vehicles, records and the like) stays editable; the daily demo reset (I6) restores it.
 
 ### 4.2 Organisations and subscriptions (Super Admin)
