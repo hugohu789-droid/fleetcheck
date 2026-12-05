@@ -1,135 +1,127 @@
 <script setup lang="ts">
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
+import { Menu as MenuIcon } from 'lucide-vue-next'
 import {
+  NBreadcrumb,
+  NBreadcrumbItem,
   NButton,
   NDrawer,
   NDrawerContent,
+  NIcon,
   NLayout,
   NLayoutContent,
   NLayoutHeader,
-  NLayoutSider,
-  NMenu,
-  NSwitch,
   NTag,
-  useMessage,
-  type MenuOption,
 } from 'naive-ui'
-import { computed, h, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 
-import { visibleMenu, type MenuEntry } from '@/app/menu'
-import { useThemeStore } from '@/app/theme'
+import { menu, menuGroups } from '@/app/menu'
 import { useAuthStore } from '@/modules/auth'
 import { useMock } from '@/shared/config'
+import AppSidebar from './components/AppSidebar.vue'
+import NavMenu from './components/NavMenu.vue'
+import ThemeMenu from './components/ThemeMenu.vue'
+import UserMenu from './components/UserMenu.vue'
 
 const { t } = useI18n()
-const theme = useThemeStore()
 const auth = useAuthStore()
 const route = useRoute()
-const router = useRouter()
-const message = useMessage()
 
-const signingOut = ref(false)
-async function signOut() {
-  signingOut.value = true
-  try {
-    await auth.logout()
-  } catch {
-    // Still signed in at the server (auth store, logout): say so, so the user can try again.
-    message.error(t('layout.signOutFailed'))
-    return
-  } finally {
-    signingOut.value = false
-  }
-  await router.push({ name: 'login' })
-}
-
-// NFR-1: below the md breakpoint (768 px) the sidebar becomes a drawer opened from the header.
-const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
+// docs/design-system.md 4.2: below lg (1024 px) the sidebar becomes a drawer opened from the header;
+// below md (768 px), a phone, the content padding shrinks.
+const breakpoints = useBreakpoints(breakpointsTailwind)
+const compact = breakpoints.smaller('lg')
+const phone = breakpoints.smaller('md')
 const drawerOpen = ref(false)
+const collapsed = ref(false)
 
-// SPEC 3.3: only the entries the user's permissions allow (app/menu.ts).
-function toOption(entry: MenuEntry): MenuOption {
-  if (entry.children) {
-    return {
-      key: entry.key,
-      label: () => t(entry.labelKey),
-      children: entry.children.map(toOption),
-    }
-  }
-  return {
-    key: entry.key,
-    label: () => h(RouterLink, { to: { name: entry.key } }, { default: () => t(entry.labelKey) }),
-  }
-}
-const menuOptions = computed(() => visibleMenu((code) => auth.hasPermission(code)).map(toOption))
-const activeKey = computed(() => String(route.name ?? ''))
+// Organisation users see their organisation; the Super Admin, who belongs to none, sees "Platform".
+const context = computed(() =>
+  auth.user ? (auth.user.organisationName ?? t('layout.platform')) : '',
+)
+
+// Header left: the group, then the page (the profile has no group).
+const breadcrumb = computed(() => {
+  const entry = menu.find((e) => e.key === route.name)
+  const group = entry && menuGroups.find((g) => g.key === entry.group)
+  const page = route.meta.titleKey ? t(route.meta.titleKey) : ''
+  return group ? [t(group.labelKey), page] : [page]
+})
+
+// Header right, 1: one mode badge. Mock mode wins: every mock account is a demo account too.
+const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' : null))
 </script>
 
 <template>
   <NLayout has-sider position="absolute">
-    <NLayoutSider v-if="!isMobile" bordered :width="260" data-test="sidebar">
-      <div class="brand">{{ t('app.name') }}</div>
-      <NMenu :options="menuOptions" :value="activeKey" />
-    </NLayoutSider>
+    <AppSidebar v-if="!compact" v-model:collapsed="collapsed" :context="context" />
     <NDrawer v-else v-model:show="drawerOpen" placement="left" :width="280">
-      <NDrawerContent :title="t('app.name')">
-        <NMenu :options="menuOptions" :value="activeKey" @update:value="drawerOpen = false" />
+      <NDrawerContent>
+        <template #header>
+          <div class="drawer-brand">
+            <span class="name">{{ t('app.name') }}</span>
+            <NTag v-if="context" size="small" round data-test="context">{{ context }}</NTag>
+          </div>
+        </template>
+        <NavMenu @navigate="drawerOpen = false" />
       </NDrawerContent>
     </NDrawer>
 
-    <NLayout>
-      <NLayoutHeader bordered class="header">
+    <NLayout :native-scrollbar="true">
+      <NLayoutHeader bordered class="header" data-test="header">
         <NButton
-          v-if="isMobile"
+          v-if="compact"
           quaternary
+          class="fixed"
           :aria-label="t('layout.openMenu')"
           data-test="open-menu"
           @click="drawerOpen = true"
         >
-          ☰
+          <template #icon>
+            <NIcon><MenuIcon /></NIcon>
+          </template>
         </NButton>
-        <!-- NFR-1, 360 px: the brand is in the sidebar or the drawer, and only the user's name shrinks, so
-             the buttons and the switch always fit. The route guard lets only signed-in users here. -->
-        <span v-if="auth.user" class="user" :title="auth.user.displayName" data-test="user-name">{{
-          auth.user.displayName
-        }}</span>
+        <NBreadcrumb class="breadcrumb" data-test="breadcrumb">
+          <NBreadcrumbItem v-for="(item, i) in breadcrumb" :key="i" :clickable="false">
+            {{ item }}
+          </NBreadcrumbItem>
+        </NBreadcrumb>
         <span class="spacer" />
-        <NTag v-if="useMock" type="warning" size="small" class="fixed" data-test="mock-badge">
-          {{ t('layout.mockData') }}
-        </NTag>
-        <NButton
-          v-if="auth.user"
+        <NTag
+          v-if="modeBadge === 'mock'"
+          type="warning"
           size="small"
           class="fixed"
-          :loading="signingOut"
-          data-test="sign-out"
-          @click="signOut"
+          data-test="mock-badge"
         >
-          {{ t('layout.signOut') }}
-        </NButton>
-        <NSwitch
-          class="fixed"
-          :value="theme.isDark"
-          :aria-label="t('layout.darkMode')"
-          data-test="theme-switch"
-          @update:value="theme.setDark"
-        >
-          <template #checked>{{ t('layout.dark') }}</template>
-          <template #unchecked>{{ t('layout.light') }}</template>
-        </NSwitch>
+          {{ t('layout.mockData') }}
+        </NTag>
+        <NTag v-else-if="modeBadge === 'demo'" size="small" class="fixed" data-test="demo-badge">
+          {{ t('layout.demo') }}
+        </NTag>
+        <ThemeMenu />
+        <UserMenu :show-role="!phone" />
       </NLayoutHeader>
-      <NLayoutContent content-style="padding: 16px;">
-        <RouterView />
+      <NLayoutContent>
+        <main class="content" :class="{ phone }">
+          <RouterView />
+        </main>
       </NLayoutContent>
     </NLayout>
   </NLayout>
 </template>
 
 <style scoped>
-.brand {
-  padding: 16px 20px;
+.drawer-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.name {
   font-size: 18px;
   font-weight: 600;
 }
@@ -142,6 +134,12 @@ const activeKey = computed(() => String(route.name ?? ''))
   padding: 0 16px;
 }
 
+.breadcrumb {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .spacer {
   flex: 1;
 }
@@ -150,10 +148,13 @@ const activeKey = computed(() => String(route.name ?? ''))
   flex-shrink: 0;
 }
 
-.user {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.content {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.content.phone {
+  padding: 12px;
 }
 </style>

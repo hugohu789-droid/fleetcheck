@@ -10,7 +10,24 @@ const schemes = ['light', 'dark'] as const
 async function capture(page: Page, name: string) {
   // Bundled fonts load after the first paint; wait for them so the shot shows Inter, not a fallback.
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: `screenshots/out/${name}.png`, fullPage: true })
+  // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too. Naive UI's layout clips
+  // what is too wide instead of scrolling, so the document never scrolls: check instead that nothing
+  // visible reaches past the right edge of the window, which would be cut off or scroll.
+  const tooWide = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('body *')]
+      .filter((el) => {
+        const box = el.getBoundingClientRect()
+        return box.width > 0 && box.height > 0 && box.right > window.innerWidth + 0.5
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className}`),
+  )
+  expect(tooWide, `${name} is wider than the window`).toEqual([])
+  // Drawers, dropdowns and the sidebar collapse animate; finish them so the shot shows the end state.
+  await page.screenshot({
+    path: `screenshots/out/${name}.png`,
+    fullPage: true,
+    animations: 'disabled',
+  })
 }
 
 for (const colorScheme of schemes) {
@@ -31,8 +48,49 @@ for (const colorScheme of schemes) {
         await expect(page.locator('[data-test="health-version"]')).toBeVisible()
         await capture(page, `dashboard-${suffix}`)
 
+        // The user menu, open.
+        await page.locator('[data-test="user-menu"]').click()
+        await expect(page.locator('[data-test="sign-out"]')).toBeVisible()
+        await capture(page, `user-menu-${suffix}`)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[data-test="sign-out"]')).toHaveCount(0)
+
+        // Below 1024 px the menu is a drawer; from 1024 px the sidebar also collapses to icons.
+        const compact = viewport.width < 1024
+        if (compact) {
+          await page.locator('[data-test="open-menu"]').click()
+          await expect(page.locator('.n-drawer')).toBeVisible()
+          await capture(page, `menu-drawer-${suffix}`)
+        } else {
+          await page.locator('[data-test="collapse"]').click()
+          await expect(page.locator('.n-menu--collapsed')).toBeVisible()
+          // Collapsed, each entry names itself in a tooltip (section 4.1).
+          await page.getByRole('menuitem', { name: 'Vehicles' }).hover()
+          await expect(page.locator('.n-tooltip')).toHaveText('Vehicles')
+          await capture(page, `sidebar-collapsed-${suffix}`)
+          // The keyboard reaches the collapsed entry and sees where it is (NFR-4).
+          const vehicles = page.getByRole('link', { name: 'Vehicles' })
+          for (
+            let i = 0;
+            i < 40 && !(await vehicles.evaluate((a) => a === document.activeElement));
+            i++
+          ) {
+            await page.keyboard.press('Tab')
+          }
+          await expect(vehicles).toBeFocused()
+          await expect(vehicles).toBeVisible()
+          await expect(vehicles).toHaveCSS('outline-style', 'solid')
+          // An icon in the menu's colour, not a link's blue.
+          expect(
+            await vehicles.evaluate(
+              (a) => getComputedStyle(a).color === getComputedStyle(a.parentElement!).color,
+            ),
+          ).toBe(true)
+          await page.locator('[data-test="collapse"]').click()
+          await expect(page.locator('[data-test="context"]')).toBeVisible()
+        }
+
         // Through the menu, not page.goto: a reload ends the mock session, which lives in the page's memory.
-        if (viewport.width < 768) await page.locator('[data-test="open-menu"]').click()
         await page.getByRole('menuitem', { name: 'Vehicles' }).click()
         await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
         // On a phone the menu drawer closes after the click; shoot once it has gone.

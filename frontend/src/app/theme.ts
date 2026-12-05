@@ -6,8 +6,8 @@ import { computed, ref } from 'vue'
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 /**
- * Light or dark theme (NFR-2). Follows the operating system's setting until the user picks a
- * theme with the header switch; the pick is remembered in localStorage. Only the preference is
+ * Light or dark theme (NFR-2). Follows the operating system's setting until the user picks Light
+ * or Dark in the header's theme menu (System goes back to following it); the pick is remembered in localStorage. Only the preference is
  * stored there, never tokens or other sensitive data.
  */
 export const useThemeStore = defineStore(

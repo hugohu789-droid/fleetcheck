@@ -280,15 +280,26 @@ describe('LoginPage', () => {
   })
 })
 
+// Sign out is in the user menu, which Naive UI renders in <body>.
+async function signOutFromUserMenu(wrapper: {
+  find(selector: string): { trigger(event: string): Promise<void> }
+}) {
+  await wrapper.find('[data-test="user-menu"]').trigger('click')
+  await vi.waitFor(() =>
+    expect(document.body.querySelector('[data-test="sign-out"]')).not.toBeNull(),
+  )
+  document.body.querySelector<HTMLElement>('[data-test="sign-out"]')!.click()
+}
+
 describe('Sign out', () => {
   it('keeps the session and says so when sign-out cannot reach the server', async () => {
     const { wrapper, router, auth } = await openLoginPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
     await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
-    await vi.waitFor(() => expect(wrapper.find('[data-test="sign-out"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('[data-test="user-menu"]').exists()).toBe(true))
     server.use(http.post('/api/auth/logout', () => HttpResponse.error()))
 
-    await wrapper.find('[data-test="sign-out"]').trigger('click')
+    await signOutFromUserMenu(wrapper)
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('you are still signed in'))
     expect(router.currentRoute.value.name).toBe('dashboard')
@@ -299,9 +310,9 @@ describe('Sign out', () => {
     const { wrapper, router, auth } = await openLoginPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
     await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
-    await vi.waitFor(() => expect(wrapper.find('[data-test="sign-out"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('[data-test="user-menu"]').exists()).toBe(true))
 
-    await wrapper.find('[data-test="sign-out"]').trigger('click')
+    await signOutFromUserMenu(wrapper)
 
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     expect(auth.isSignedIn).toBe(false)

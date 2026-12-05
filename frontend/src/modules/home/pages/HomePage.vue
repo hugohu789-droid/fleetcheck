@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { NAlert, NCard, NDescriptions, NDescriptionsItem, NH1, NP, NSpin, NTag } from 'naive-ui'
+import { NAlert, NCard, NDescriptions, NDescriptionsItem, NSpin, NTag } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import PageHeader from '@/shared/components/PageHeader.vue'
 
 import { getHealth, type Health } from '../api/health'
 
@@ -24,8 +26,7 @@ onMounted(async () => {
 
 <template>
   <section>
-    <NH1>{{ t('home.title') }}</NH1>
-    <NP>{{ t('home.intro') }}</NP>
+    <PageHeader :title="t('home.title')" :subtitle="t('home.intro')" />
 
     <NCard :title="t('home.health.title')" class="health-card">
       <NSpin v-if="loading" size="small" />
