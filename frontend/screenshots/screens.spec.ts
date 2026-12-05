@@ -10,18 +10,18 @@ const schemes = ['light', 'dark'] as const
 async function capture(page: Page, name: string) {
   // Bundled fonts load after the first paint; wait for them so the shot shows Inter, not a fallback.
   await page.evaluate(() => document.fonts.ready)
-  // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too. The admin layout scrolls
-  // inside its own container (Naive UI's NLayout), not the document, so check every scrolling element.
-  const sideways = await page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll<HTMLElement>('body *')]
+  // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too. Naive UI's layout clips
+  // what is too wide instead of scrolling, so the document never scrolls: check instead that nothing
+  // visible reaches past the right edge of the window, which would be cut off or scroll.
+  const tooWide = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('body *')]
       .filter((el) => {
-        const overflowX = getComputedStyle(el).overflowX
-        const scrolls = el === document.documentElement || ['auto', 'scroll'].includes(overflowX)
-        return scrolls && el.scrollWidth > el.clientWidth
+        const box = el.getBoundingClientRect()
+        return box.width > 0 && box.height > 0 && box.right > window.innerWidth + 0.5
       })
-      .map((el) => el.className || el.tagName),
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className}`),
   )
-  expect(sideways, `${name} scrolls sideways`).toEqual([])
+  expect(tooWide, `${name} is wider than the window`).toEqual([])
   // Drawers, dropdowns and the sidebar collapse animate; finish them so the shot shows the end state.
   await page.screenshot({
     path: `screenshots/out/${name}.png`,
