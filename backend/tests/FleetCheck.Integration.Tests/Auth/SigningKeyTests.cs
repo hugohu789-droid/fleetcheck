@@ -33,8 +33,9 @@ public class SigningKeyTests(PostgresFixture postgres) : IClassFixture<PostgresF
     {
         using var factory = new ApiFactory(_noDatabase, signingKey: key, environment: "Production");
 
-        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
-        Assert.Contains("Jwt:SigningKey", error.ToString(), StringComparison.Ordinal);
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient()).ToString();
+        // The whole exception in the failure message: Assert.Contains would cut it to a few dozen characters.
+        Assert.True(error.Contains("Jwt:SigningKey", StringComparison.Ordinal), error);
     }
 
     [Fact]

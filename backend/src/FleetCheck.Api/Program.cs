@@ -26,6 +26,11 @@ builder.Services.AddApplication();
 
 // Sign-in and access tokens (FR-A1, FR-A2): JWT bearer authentication with the API's own key.
 builder.Services.AddAccessTokens();
+// The sign-in rate limit (FR-A1): one set of counters for the whole API, applied on the login action.
+// The counters are in memory: right for the one API replica the demo runs (infra/main.bicep); a restart
+// resets them.
+builder.Services.AddSingleton(_ => new LoginRateLimiter());
+builder.Services.AddScoped<LoginRateLimitFilter>();
 
 // Every endpoint requires a signed-in user unless it is marked [AllowAnonymous] with a comment
 // saying why (docs/backend.md). Permission policies on each endpoint come on top of this: one per

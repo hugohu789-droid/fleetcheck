@@ -253,6 +253,28 @@ describe('LoginPage', () => {
     expect(logins).not.toHaveBeenCalled()
   })
 
+  it('asks the visitor to wait when the API refuses for too many attempts (FR-A1, 429)', async () => {
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          { status: 429, title: 'Too many sign-in attempts.' },
+          { status: 429, headers: { 'Retry-After': '42' } },
+        ),
+      ),
+    )
+    const { wrapper, router } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+
+    await wrapper.find('[data-test="sign-in"]').trigger('click')
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="login-error"]').text()).toBe(
+        'Too many sign-in attempts. Please wait a minute and try again.',
+      ),
+    )
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
   it('says FleetCheck could not be reached when no answer comes', async () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.error()))
     const { wrapper } = await openLoginPage()

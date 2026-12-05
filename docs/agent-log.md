@@ -4,6 +4,27 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Login rate limit: no test that a window ends
+- What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), up to commit 7b1189b, no test showed that refused sign-in attempts are allowed again when the one-minute window ends (SPEC FR-A1, fixed windows). A window that never ended, or one far longer, passed every test except the `Retry-After` value.
+- How it was caught: review, reviewer round 4 on PR #50 (a should-fix).
+- Fix: commit b9cc56c. The window length is a constructor argument; a test runs a two-second window and shows the right password is allowed again once it ends.
+- Guard added: the test. With every window an hour long, it failed on a temporary branch, with the two `Retry-After: 60` tests. The reviewer's suggested break (`AutoReplenishment = false`) still passes, rightly: the partitioned limiter replenishes such limiters itself.
+
+## 2026-12-05 Login rate limit: unbounded counter keys, and two comments that were not true
+- What happened: in PR [#50](https://github.com/hugohu789-droid/fleetcheck/pull/50), commit c78a600:
+  - the IP-and-email limiter came first in the chain and the email was used as sent, so one client could create a counter for every made-up email, of any length, even after its IP was over the limit (memory exhaustion);
+  - a comment said the security log (FR-L2) records refused attempts, but a refused attempt never reaches the Login use case, and FR-L2 is not built;
+  - a comment said `Retry-After` is the seconds until the window ends, but the built-in fixed-window limiter gives the window length (60 s); the tests accepted 1 to 60, so they did not notice.
+- How it was caught: review, reviewer round 1 on PR #50 (three must-fixes).
+- Fix: commit 3860d4b. The IP limiter comes first; emails longer than any valid one share one key; the comments say what happens and the FR-L2 work is noted in `docs/iterations.md`; the tests assert `Retry-After: 60`.
+- Guard added: tests for over-long emails sharing a counter and for unreadable bodies counting on the IP; each failed on a temporary branch, with the over-long key removed and with the chain order swapped back. No new rule: the agent now asks, for every key or cache filled from input, what bounds its size and count.
+
+## 2026-12-05 Sign-in page text sizes outside the type scale
+- What happened: in PR [#49](https://github.com/hugohu789-droid/fleetcheck/pull/49), commit c702f89, the brand name on the sign-in page was 28 px and the role on each demo card 13 px. Neither size is in the type scale of `docs/design-system.md` section 3 (20/600, 15/600, 14 and 12).
+- How it was caught: review, reviewer round 2 on PR #49 (a should-fix).
+- Fix: commit 7a07278. The brand name uses the page-title style (20/600) and the role the `.caption` class (12 px).
+- Guard added: none automatic; the agent now checks each `font-size` in a changed style against section 3. A test that every `font-size` in `src/**/*.vue` is on the scale is proposed for the next rules PR.
+
 ## 2026-12-05 A test named "as an info alert" that checked no type
 - What happened: in PR [#49](https://github.com/hugohu789-droid/fleetcheck/pull/49), commit c702f89, the test "shows the wake-up note as an info alert" checked the `n-alert` class, `role="alert"` and an icon. Naive UI gives every alert all three, and shows the type in no class or attribute, so a warning or error alert passed. The grouping comment also said an organisation named "Platform" stays apart from the account with none, but no test had such an organisation.
 - How it was caught: review, reviewer round 1 on PR #49 (a must-fix and a should-fix).

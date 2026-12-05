@@ -32,7 +32,7 @@ Design system (`docs/design-system.md`, section 9), in this order, before the re
 - [x] `organisationName` (null for the Super Admin) and `isDemo` on `GET /api/auth/me`, with tests and regenerated API types.
 - [x] Theme and type: overrides and extra tokens in `src/app/theme.ts`, CSS custom properties, fonts, the `.num` class, contrast test; Playwright for the screenshots. Hugo merges (new packages: `@fontsource-variable/inter`, `@fontsource/jetbrains-mono`, `@playwright/test`)
 - [x] Layout and menu: groups and icons in `menu.ts`, collapsible sidebar with the context pill, breakpoint at 1024 px, header in the design system's order, theme menu, user menu with Profile and Sign out, `PageHeader`, `EmptyState`, restyled `ComingSoonPage`. Hugo merges (new package: `lucide-vue-next`)
-- [ ] Sign-in page: two-column layout, brand panel, demo accounts grouped by organisation.
+- [x] Sign-in page: two-column layout, brand panel, demo accounts grouped by organisation.
 
 Then the remaining I1 tasks:
 - [ ] Login rate limit (FR-A1): the built-in ASP.NET Core rate limiter on `POST /api/auth/login`: 10 attempts a minute per client IP and email, 30 a minute per client IP (fixed windows); over the limit returns 429 with problem details and `Retry-After`. Needs the forwarded-headers task first, so the IP is the real client's and not the proxy's.
@@ -53,6 +53,7 @@ Then the remaining I1 tasks:
 - `family_started_at` on `refresh_token` and `platform_refresh_token` is nullable only for the deploy that added it (expand first). A later migration fills any nulls with the family's earliest start (not each token's own issue time, which is later for a rotated token) and makes it NOT NULL (contract), once no version that leaves it empty is running.
 - FR-A4, demo lock-out rule (the wording in rules PR #38): when FR-T1 and FR-U1 are built, a signed-in demo account (the acting account, the Super Admin included) is refused, in Domain (`DemoAccountRules`), applied where every such change passes, as `DemoDeleteInterceptor` does for deletes, with a test for each action: suspending any organisation (FR-T1); disabling any user (FR-U1); changing a demo account's roles, email or password, a reset included (FR-U1). If #38 is changed before merging, this note follows it.
 - I3: the Vehicle classes and Compliance rules screens come with the compliance engine, so their Coming soon pages say I3. SPEC 13 places neither screen; Hugo decided this on 2026-12-05, in the layout and menu task (#48).
+- FR-L2, when the security log is built: a sign-in attempt refused by the rate limit never reaches the Login use case, so `LoginRateLimitFilter` records it (decided for the login rate limit task, #50).
 - I6: daily reset of the demo data (the demo credentials are public, so anyone can change the demo organisations' data).
 
 ## Done: I0 Walking skeleton
