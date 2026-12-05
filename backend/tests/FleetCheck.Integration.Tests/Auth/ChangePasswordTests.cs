@@ -329,8 +329,8 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
     public async Task ARefreshThatCommitsWhileTheChangeWaitsHasItsNewTokenSignedOutToo()
     {
         // The other order: a rotation has revoked its token and inserted the successor, uncommitted, when the change
-        // locks the tokens. The change waits for it; its locking read cannot see the successor, so the tokens are
-        // read again until no new one appears, and the successor is revoked too.
+        // starts. The successor's foreign key check holds the account row (FOR KEY SHARE), so the change's lock on it
+        // waits until the rotation commits, and then reads the successor and revokes it too.
         var hook = new WhileARotationCommits();
         await using var factory = new ApiFactory(postgres.ConnectionString, services =>
             services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(hook)));

@@ -18,10 +18,13 @@ namespace FleetCheck.Infrastructure.Auth;
 /// <item>The account row is locked FOR UPDATE before the password is checked: another password change of the
 /// account waits and then checks against the new hash; a sign-in waits and then fails, or finishes first and its
 /// token is revoked here (<see cref="RefreshTokens.IssueForSignInAsync"/>).</item>
-/// <item>The account's unrevoked refresh tokens are locked FOR UPDATE before they are revoked: a rotation of one of
-/// them waits and then fails on the row version (RefreshTokens.RotateAsync, Lost), so it issues no successor. A
-/// rotation that committed while this waited for a lock inserted a successor the locking statement could not see,
-/// so the tokens are read again, locked, until a read finds no new one.</item>
+/// <item>No refresh token of the account can be inserted while the account row is locked: refresh_token and
+/// platform_refresh_token have a foreign key to the account row, and inserting a row checks it with FOR KEY SHARE,
+/// which waits for FOR UPDATE (FOR NO KEY UPDATE would not do). A sign-in or rotation that inserted a token before
+/// the lock holds that KEY SHARE until it commits, so the lock waits for it, and the tokens read after it include
+/// its token. So the tokens read below are all the account has until the commit.</item>
+/// <item>Those tokens are locked FOR UPDATE before they are revoked: a rotation of one of them that loaded it
+/// earlier waits and then fails on the row version (RefreshTokens.RotateAsync, Lost).</item>
 /// </list>
 /// The lock order is always the account row, then its tokens; rotation, logout and revocation lock only tokens,
 /// and sign-in only the account row, so no two of them wait on each other in a cycle.
@@ -72,29 +75,14 @@ internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time)
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private async Task<List<RefreshTokenBase>> LockUnrevokedTokensAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
-    {
-        var locked = new List<RefreshTokenBase>();
-        while (true)
-        {
-            var known = locked.Select(t => t.Id).ToList();
-            List<RefreshTokenBase> found = tenantId is null
-                ? [.. await db.Set<PlatformRefreshToken>()
-                    .FromSql($"SELECT *, xmin FROM platform_refresh_token WHERE platform_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
-                    .Where(t => !known.Contains(t.Id))
-                    .ToListAsync(cancellationToken)]
-                : [.. await db.Set<RefreshToken>()
-                    .FromSql($"SELECT *, xmin FROM refresh_token WHERE app_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
-                    .Where(t => !known.Contains(t.Id))
-                    .ToListAsync(cancellationToken)];
-            if (found.Count == 0)
-            {
-                return locked;
-            }
-
-            locked.AddRange(found);
-        }
-    }
+    private async Task<List<RefreshTokenBase>> LockUnrevokedTokensAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken) =>
+        tenantId is null
+            ? [.. await db.Set<PlatformRefreshToken>()
+                .FromSql($"SELECT *, xmin FROM platform_refresh_token WHERE platform_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
+                .ToListAsync(cancellationToken)]
+            : [.. await db.Set<RefreshToken>()
+                .FromSql($"SELECT *, xmin FROM refresh_token WHERE app_user_id = {userId} AND revoked_at IS NULL FOR UPDATE")
+                .ToListAsync(cancellationToken)];
 
     // Not revoked, not expired, and the family within its 30-day session (FR-A2). A token stored without its
     // family's start (written by the previous version during the deploy that added it) is not kept: the session
