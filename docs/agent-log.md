@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password: a dropped connection could confirm a right guess
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), up to commit 8468b9f, the save after a right current password used the request's cancellation token. A right guess is answered later than a wrong one (one more hash, then the save), so a caller with a stolen access token could drop the connection when no quick 400 came back; the save was cancelled and rolled back, confirming the guess with nothing changed. The comment on `ChangePassword` said nothing the caller could do would make the change fail. Also, no test showed the rate limit is per account rather than per session.
+- How it was caught: review, reviewer round 3 on PR #52 (a must-fix and a should-fix).
+- Fix: commit 25a80ae: once the password is found right, the hash, locks, save and commit run with `CancellationToken.None`.
+- Guard added: `ACallerWhoDropsTheConnectionAfterARightGuessStillChangesThePassword` (fails with the request's token on a temporary branch) and `TheLimitIsPerAccountNotPerSession`. No new rule: for a check that must not reveal its answer, the agent now lists what the caller controls (timing, connection, retries), not only other requests.
+
 ## 2026-12-06 Change password: opposite lock orders, and a test that could not tell two limits apart
 - What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit 6668d96:
   - a password change locked the account row and then the tokens, while a rotation updated its old token and then inserted the successor, whose foreign key check waits on the account row: opposite orders, so the two could deadlock and the change fail after a right current password. A comment said no such cycle could happen;
