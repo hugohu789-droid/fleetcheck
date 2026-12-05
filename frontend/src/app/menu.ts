@@ -142,7 +142,7 @@ export const menu: MenuEntry[] = [
     icon: Gauge,
     planned: release2('I7'),
   },
-  // SPEC 13 places neither screen; with the compliance engine, I3 (Hugo, 2026-12-05).
+  // SPEC 13 places neither screen; Hugo's decision, I3, is recorded in docs/iterations.md (Noted for later iterations).
   {
     key: 'classes',
     labelKey: 'menu.classes',
