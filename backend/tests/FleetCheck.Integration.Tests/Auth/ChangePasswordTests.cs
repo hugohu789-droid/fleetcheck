@@ -111,6 +111,18 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
+    public async Task AColleaguesSessionsInTheSameOrganisationAreLeftAlone()
+    {
+        // Only the account's own tokens are revoked; the tenant filter alone would let a colleague's through.
+        var caller = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        var colleague = await RefreshCookie.SignInAsync(_client, _data.OrgUserA);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(_client, caller.AccessToken, Body(), caller.RefreshToken)).Status);
+
+        Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(_client, colleague.RefreshToken));
+    }
+
+    [Fact]
     public async Task ARevokedCookieKeepsNothing()
     {
         // The cookie the caller had before a refresh rotated it: revoked, so not a live token.
