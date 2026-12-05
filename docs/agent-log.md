@@ -4,6 +4,23 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-05 Hidden tab stops in the collapsed menu, Ctrl-click moving this tab, a header comment
+- What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48), commit f19d871 (the round 1 fix):
+  - collapsed, each entry's link stayed in its label, which Naive UI hides (opacity 0). A keyboard user tabbed onto invisible links with no visible focus. Naive UI also removes the outline from menu links, so focus was hard to see even expanded;
+  - the new row-click navigation also ran on Ctrl-click and Cmd-click. The browser opened the link in a new tab, and this tab navigated too, which the comment ("so it can be opened in a new tab") did not say;
+  - the header comments said only the user's name shrinks at 360 px; the breadcrumb does too.
+  - While fixing the first point, the agent's icon links first drew in the browser's link blue. This was seen in the screenshots before the commit.
+- How it was caught: review, reviewer round 2 on PR #48 (three should-fixes). The blue icons were caught by the agent's screenshot check.
+- Fix: commit c10210e:
+  - collapsed, the icon is the link, named by aria-label, and the label is plain text;
+  - menu links have a focus ring;
+  - a click with Ctrl, Cmd or Shift leaves this tab alone;
+  - the comments name the breadcrumb.
+- Guard added:
+  - tests that the links sit in the visible part collapsed and expanded, with their names, and that Ctrl-click leaves the route;
+  - the screenshot run tabs to a collapsed entry and checks focus, the ring and the icon's colour;
+  - each failed on a temporary branch with the fix removed. The first colour proof used `color: unset`, which inherits like the fix and proved nothing; it was redone by removing the rule.
+
 ## 2026-12-05 Collapsed sidebar with no tooltips, a hard-coded initial, a narrowed theme test
 - What happened: in PR [#48](https://github.com/hugohu789-droid/fleetcheck/pull/48), commit 0719b80:
   - the menu entries were put inside Naive UI menu groups. Naive UI shows the collapsed tooltip only for top-level entries (`root: level === 0`), so the collapsed sidebar named no entry, which design-system 4.1 asks for. Collapsed, the only link (the label) is hidden, and the menu had no `update:value` handler, so a click on an icon relied on a hidden link. The collapse test checked only the class and the group labels, and the screenshot run never hovered or clicked a collapsed entry;
