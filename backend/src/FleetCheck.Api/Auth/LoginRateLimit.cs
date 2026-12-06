@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Threading.RateLimiting;
 using FleetCheck.Application.Auth;
@@ -96,28 +95,9 @@ internal sealed partial class LoginRateLimitFilter(
             return;
         }
 
-        // The built-in fixed-window limiter gives a refused lease the window length (60 s outside tests), not the time left
-        // in the window; the same is used if it gives none. SPEC FR-A1 asks only for the header.
-        var retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
-            ? Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))
-            : (int)Math.Ceiling(limiter.Window.TotalSeconds);
+        var retryAfter = TooManyRequests.RetryAfterSeconds(lease, limiter.Window);
         LogRefused(logger, retryAfter);
-        var response = context.HttpContext.Response;
-        response.StatusCode = StatusCodes.Status429TooManyRequests;
-        response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
-        // Written here, as application/problem+json: an ObjectResult would take the controller's [Produces]
-        // content type instead.
-        await problemDetails.WriteAsync(new ProblemDetailsContext
-        {
-            HttpContext = context.HttpContext,
-            ProblemDetails =
-            {
-                Status = StatusCodes.Status429TooManyRequests,
-                Title = "Too many sign-in attempts.",
-                Detail = $"Try again in {retryAfter} seconds.",
-            },
-        });
-        context.Result = new EmptyResult();
+        await TooManyRequests.WriteAsync(context, problemDetails, "Too many sign-in attempts.", retryAfter);
     }
 
     // No IP or email in the log (docs/backend.md, Logging). A refused attempt never reaches the Login use case;

@@ -4,6 +4,51 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Change password: an over-named tenant test, an untested check order, and a review round past the limit
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), up to commit d6b7f72:
+  - `BsIdsInTheBodyAndQueryChangeAsOwnPasswordNotBs` sent B's IDs only in the body, not in the query string its name claims;
+  - no back-end test showed the request checks come before the demo refusal (FR-A3), so moving the demo check first would have failed only the mock test;
+  - the mock accepted a new password of only white space, which the API refuses;
+  - two agent-log entries named no fix commit.
+  Also, round 5 was past the three review rounds after which a remaining must-fix means stopping to ask Hugo; the agent fixed it and ran round 6 instead of asking first.
+- How it was caught: review, reviewer rounds 5 (a must-fix and should-fixes) and 6 (should-fixes) on PR #52; the round limit by the agent itself after round 5.
+- Fix: commits c9e6501 and 6de2769, and the mock fix in this PR's round 6 commit. Merging waits for Hugo's answer.
+- Guard added: the query string in the tenant test; `ADemoAccountWithAnInvalidNewPasswordIs400NamingOnlyTheNewPassword` (organisation and Super Admin; both fail with the new-password minimum removed); the mock white-space test. No new rule: CLAUDE.md step 7 already sets the round limit.
+
+## 2026-12-06 Change password: token rows locked in scan order, and comments that claimed more
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit d3511a4, the change locked the account's token rows FOR UPDATE with no ORDER BY, while the cleanup job locks in ID order; the remarks on `PasswordChanges` and `ChangePassword` said no two paths could wait on each other in a cycle, which the code did not guarantee.
+- How it was caught: review, reviewer round 4 on PR #52 (a should-fix).
+- Fix: commit d6b7f72: both token lock queries `ORDER BY id`; the remarks say a deadlock over token rows with logout or revocation is not ruled out.
+- Guard added: none beyond the corrected comments; ordering `RevokeUnrevokedAsync` is to be revisited with FR-U1 (disabling users).
+
+## 2026-12-06 Change password: a dropped connection could confirm a right guess
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), up to commit 8468b9f, the save after a right current password used the request's cancellation token. A right guess is answered later than a wrong one (one more hash, then the save), so a caller with a stolen access token could drop the connection when no quick 400 came back; the save was cancelled and rolled back, confirming the guess with nothing changed. The comment on `ChangePassword` said nothing the caller could do would make the change fail. Also, no test showed the rate limit is per account rather than per session.
+- How it was caught: review, reviewer round 3 on PR #52 (a must-fix and a should-fix).
+- Fix: commit 25a80ae: once the password is found right, the hash, locks, save and commit run with `CancellationToken.None`.
+- Guard added: `ACallerWhoDropsTheConnectionAfterARightGuessStillChangesThePassword` (fails with the request's token on a temporary branch) and `TheLimitIsPerAccountNotPerSession`. No new rule: for a check that must not reveal its answer, the agent now lists what the caller controls (timing, connection, retries), not only other requests.
+
+## 2026-12-06 Change password: opposite lock orders, and a test that could not tell two limits apart
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit 6668d96:
+  - a password change locked the account row and then the tokens, while a rotation updated its old token and then inserted the successor, whose foreign key check waits on the account row: opposite orders, so the two could deadlock and the change fail after a right current password. A comment said no such cycle could happen;
+  - `ItIsSeparateFromTheSignInLimit` made seven requests in all, under the sign-in limit of ten, so it would pass even if the two limits were one counter.
+- How it was caught: review, reviewer round 2 on PR #52 (two must-fixes).
+- Fix: commit 0008c3b: a rotation takes the account row FOR KEY SHARE before it touches its token, so every path takes the account row first; the comment says which paths take which locks. The limit test is two tests, each using one limit up and showing the other untouched.
+- Guard added: `ARefreshThatHoldsTheAccountBeforeTheChangeFinishesFirstAndItsNewTokenIsSignedOut` and `ALogoutThatWaitsOnTheChangeDoesNotMakeItFail` in `ChangePasswordTests`; `ChangeAttemptsDoNotCountTowardsTheSignInLimit` and `SignInsDoNotCountTowardsTheChangeLimit` in `ChangePasswordRateLimitTests`. No new rule: when code takes more than one lock, the agent lists every other path that locks the same rows, with its order.
+
+## 2026-12-06 Change password: two races left a right guess or an old password working
+- What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), commit 61ac8b3:
+  - sign-in checked the password and then issued its refresh token in a separate save, so a sign-in with the old password that finished just after a password change kept a session the change never saw (FR-A3: every other family revoked);
+  - the change revoked tokens with optimistic retries: a session rotating its token in a loop could make every try fail, and the 500 (or a 409 on the account row) came only after a right current password, so it confirmed a guess without changing anything, contrary to the comment on `ChangePassword`.
+- How it was caught: review, reviewer round 1 on PR #52 (two must-fixes).
+- Fix: commits 6668d96 and f9aa45f: the change holds row locks in one transaction (the account row FOR UPDATE before the password is checked, which also holds off every new token through the tokens' foreign key to it, then the account's tokens FOR UPDATE); sign-in issues its token only while the stored hash is still the one it checked, under FOR SHARE on the account row.
+- Guard added: `ChangePasswordTests` race tests, each ordering made with an interceptor and a readiness check on `pg_stat_activity`: a refresh waiting on the change, a refresh committing while the change waits, a sign-in waiting on the change (Super Admin), a sign-in holding the account first, and a failure before the commit.
+
+## 2026-12-06 Change password rules: the current password had no length limit
+- What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51), commit d1a63a0, the request checks limited only the new password. An empty or very long current password would reach the password hasher, which the 256-character cap on sign-in exists to protect.
+- How it was caught: review, reviewer round 4 on PR #51 (a should-fix).
+- Fix: commit 0daa012 (SPEC: the current password is given and at most 256 characters).
+- Guard added: `TheCurrentPasswordIsGivenAndAtMost256Characters` in `Integration.Tests/Auth/ChangePasswordTests`, with the change-password endpoint.
+
 ## 2026-12-06 Change password rules: an order of checks that leaked the password, and a guarantee it did not give
 - What happened: in rules PR [#51](https://github.com/hugohu789-droid/fleetcheck/pull/51):
   - commit 81fd8f3 checked the current password before the new password's length (found when round 3 reviewed head 3ad3cfa), so a stolen token could confirm a guess without changing anything, by sending a one-character new password; the order also put the validator after the handler, against `docs/backend.md`;

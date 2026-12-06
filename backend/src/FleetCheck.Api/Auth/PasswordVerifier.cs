@@ -18,8 +18,8 @@ internal sealed class PasswordVerifier(IPasswordHasher<object> hasher) : IPasswo
     {
         var result = hasher.VerifyHashedPassword(_user, passwordHash ?? _noAccountHash, password);
 
-        // SuccessRehashNeeded (a hash from older hasher settings) is still the right password. Rehashing it
-        // means writing the account, which comes with change password (FR-A3).
+        // SuccessRehashNeeded (a hash from older hasher settings) is still the right password. Sign-in does not
+        // rehash it; a password change (FR-A3) writes a new hash with the current settings.
         return passwordHash is not null && result != PasswordVerificationResult.Failed;
     }
 }

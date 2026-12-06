@@ -106,25 +106,33 @@ internal sealed class AuthTestData
         return await client.SendAsync(request);
     }
 
-    private static async Task<TestAccount> AddAppUserAsync(ApiFactory factory, Guid tenantId, string email, string roleCode)
+    /// <summary>A demo account (FR-A4) of <paramref name="tenantId"/>, an Org Admin, with <see cref="Password"/>.</summary>
+    public static Task<TestAccount> AddDemoAppUserAsync(ApiFactory factory, Guid tenantId) =>
+        AddAppUserAsync(factory, tenantId, $"demo-{Guid.CreateVersion7():N}@example.com", SystemRoles.OrgAdmin, isDemo: true);
+
+    private static async Task<TestAccount> AddAppUserAsync(ApiFactory factory, Guid tenantId, string email, string roleCode, bool isDemo = false)
     {
         using var _ = TenantScope.For(tenantId);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
         var role = await db.Set<Role>().SingleAsync(r => r.Code == roleCode);
-        var user = new AppUser(email, $"User {email}", Hash(Password));
+        var user = new AppUser(email, $"User {email}", Hash(Password), isDemo);
         db.Add(user);
         db.Add(new UserRole(user.Id, role));
         await db.SaveChangesAsync();
         return new TestAccount(user.Id, tenantId, email, roleCode);
     }
 
-    private static async Task<TestAccount> AddPlatformUserAsync(ApiFactory factory, string email)
+    /// <summary>A demo Super Admin (FR-A4) with <see cref="Password"/>.</summary>
+    public static Task<TestAccount> AddDemoPlatformUserAsync(ApiFactory factory) =>
+        AddPlatformUserAsync(factory, $"demo-super-{Guid.CreateVersion7():N}@example.com", isDemo: true);
+
+    private static async Task<TestAccount> AddPlatformUserAsync(ApiFactory factory, string email, bool isDemo = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
         var role = await db.Set<Role>().SingleAsync(r => r.Code == SystemRoles.SuperAdmin);
-        var user = new PlatformUser(email, $"User {email}", Hash(Password));
+        var user = new PlatformUser(email, $"User {email}", Hash(Password), isDemo);
         db.Add(user);
         db.Add(new PlatformUserRole(user.Id, role));
         await db.SaveChangesAsync();

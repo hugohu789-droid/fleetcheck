@@ -23,8 +23,10 @@ public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, I
         var accessToken = tokens.Issue(account.UserId, account.TenantId, grants.Permissions);
 
         // Each sign-in starts a new refresh token family, so reuse detected in one session (one device)
-        // does not end the others.
-        var refreshToken = await refreshTokens.IssueAsync(account.UserId, account.TenantId, cancellationToken);
+        // does not end the others. Only while the password checked is still the stored one: a password changed
+        // since it was read (FR-A3) fails the sign-in, as a wrong password does.
+        var refreshToken = await refreshTokens.IssueForSignInAsync(account.UserId, account.TenantId, account.PasswordHash, cancellationToken)
+            ?? throw new AuthenticationFailedException(AuthenticationFailedException.SignInFailed);
         return new AuthSession(accessToken, refreshToken);
     }
 }

@@ -35,8 +35,13 @@ public sealed record RefreshTokenMatch(Guid TokenId, Guid UserId, Guid? TenantId
 /// <summary>Refresh tokens (FR-A2, FR-A3) of organisation and platform users. Implemented in Infrastructure.</summary>
 public interface IRefreshTokens
 {
-    /// <summary>Starts a new family for a sign-in.</summary>
-    Task<IssuedRefreshToken> IssueAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Starts a new family for a sign-in, only if the account's stored password hash is still
+    /// <paramref name="verifiedPasswordHash"/>, the one the password was checked against; null if it changed. The
+    /// check and the new token are one transaction holding a lock on the account row, so a password change (FR-A3)
+    /// either finishes first and this sign-in fails, or waits and then revokes the new family.
+    /// </summary>
+    Task<IssuedRefreshToken?> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken);
 
     /// <summary>The token with this value in any organisation or among platform users, or null.</summary>
     Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken);

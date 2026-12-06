@@ -49,6 +49,15 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Title = "Unauthorized",
                 Detail = failed.Message,
             },
+            // A field the validator passed but the handler found wrong (a wrong current password, FR-A3): the
+            // same 400 shape as a validator failure, naming the field.
+            FieldInvalidException invalid => new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                [invalid.Field] = [invalid.Message],
+            })
+            {
+                Status = StatusCodes.Status400BadRequest,
+            },
             _ => null,
         };
 

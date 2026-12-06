@@ -24,6 +24,7 @@ internal static class AccessTokenSetup
         services.AddScoped<Login>();
         services.AddScoped<RefreshSession>();
         services.AddScoped<Logout>();
+        services.AddScoped<ChangePassword>();
         services.AddScoped<GetSignedInUser>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
