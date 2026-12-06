@@ -45,13 +45,13 @@ Then the remaining I1 tasks:
 
 ## Follow-ups (should-fix, fixed together in one PR before the iteration ends)
 
-- #52 round 7: a test that the Super Admin's own change-password attempts are limited (the `platform:` key in `ChangePasswordRateLimit`).
+- `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3
 
 ## Open questions
 

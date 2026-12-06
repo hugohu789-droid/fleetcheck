@@ -4,6 +4,25 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 Review-process rules: steps that could not all be followed
+- What happened: in rules PR [#54](https://github.com/hugohu789-droid/fleetcheck/pull/54):
+  - commit 1e31566 asked for edits to `docs/iterations.md` after the final review, so the merged head could never be the reviewed one;
+  - a0fa18f added a sixth must-fix kind Hugo had not asked for;
+  - later commits left contradictions: a weakened test or extra scope could be neither fixed nor merged, deferred should-fixes still blocked "done", and only the final report had to be posted, though later rounds needed the earlier ones.
+  - The first push of the PR was made without running the checks.
+- How it was caught: review, rounds 1 to 3 on #54; the missed checks by the agent itself.
+- Fix: a0fa18f, 32890f8, 058b52c and 5a1571b (squashed as 0e3dcd8).
+- Guard added: `CLAUDE.md` How to work on a task, steps 8 to 11 (each round's report posted; no commits after the final report; list updates in the next PR). The push rule was already there; the agent now runs the checks from the worktree it pushes from.
+
+## 2026-12-06 Security log rules: gaps the code would have had to fill
+- What happened: in rules PR [#53](https://github.com/hugohu789-droid/fleetcheck/pull/53), commit 01d8c15, the FR-L2 detail:
+  - put rows with no organisation in a tenant-owned table, which needs a NOT NULL tenant, without saying how they are stored or kept from Org Admins;
+  - recorded every rate-limited request, so anyone over the sign-in limit could add a row per request;
+  - left the reason free text, some refusals unplaced, and the timing of different refusal writes unaddressed.
+- How it was caught: review, rounds 1 to 3 on #53.
+- Fix: ce5a6ce, fe2328b and 3f73313 (squashed as 767e08f): `platform_security_log`; one row per rate-limit key and window; reason codes; every refusal placed; no timing difference between refusal reasons.
+- Guard added: the SPEC text itself; the design review now required before security code (`CLAUDE.md` step 3) puts such gaps in front of the reviewer before any code.
+
 ## 2026-12-06 Change password: an over-named tenant test, an untested check order, and a review round past the limit
 - What happened: in PR [#52](https://github.com/hugohu789-droid/fleetcheck/pull/52), up to commit d6b7f72:
   - `BsIdsInTheBodyAndQueryChangeAsOwnPasswordNotBs` sent B's IDs only in the body, not in the query string its name claims;
