@@ -255,8 +255,10 @@ Vehicle data can be updated by hand or automatically from GPS and telematics dev
 - FR-L1 **Audit log**: every create, update and delete on business data records who, when, which entity, and the changed fields with old and new values. Written automatically by an EF Core interceptor, not by hand in each feature.
 - FR-L2 **Security log**: sign-ins (success and failure), sign-outs, password changes, role and permission changes, with IP address and user agent.
   - **Events:** sign-in succeeded; sign-in refused (no account with that email, wrong password, account not active, or over the sign-in rate limit, FR-A1); sign-out; password changed; password change refused (the request checks, a demo account, a wrong current password, or over the change-password rate limit, FR-A3). Role and permission changes are recorded when those features are built (FR-U1, the role editor in Release 3).
-  - **Each row:** when (UTC), the event, the reason for a refusal, the organisation and the user when known, the client IP (the real client's, through our own proxy only), and the user agent as sent, cut to 512 characters. Never a password, token or hash, and never the email sent with a sign-in that matched no account.
-  - **Rows with no organisation:** the Super Admin's own events, a sign-in that matched no account, and a sign-in refused by the rate limit (checked before the account is looked up) belong to no organisation, and only the Super Admin sees them (FR-L5).
+  - **Each row:** when (UTC), the event, the reason for a refusal, the user when known (by ID), the client IP (the real client's, through our own proxy only), and the user agent as sent, cut to 512 characters. No row stores a password, token, hash, or the email sent with a request.
+  - **Two tables, as for refresh tokens.** An event of an organisation user goes to `security_log`, which is tenant-owned (section 7.1): written inside that organisation's tenant scope (for a sign-in, `TenantScope.For` the organisation of the account found), and read through the tenant filter, so an Org Admin sees only their own organisation's rows (FR-L5). An event with no organisation goes to `platform_security_log`, which is not tenant-owned and only the Super Admin reads: the Super Admin's own events, a sign-in that matched no account, and a sign-in refused by the rate limit (refused before the account is looked up).
+  - **Rate-limit refusals:** of the refusals by one rate limit for one key in one window, only the first is recorded, so requests over a limit add at most one row per key and window and stay cheap to refuse.
+  - **Untrusted text:** the user agent and the reason are shown only as plain text (never as HTML) and are escaped in the CSV export, a leading `=`, `+`, `-` or `@` included (FR-L5).
   - A password-changed row is written in the same transaction as the change.
 - FR-L3 **Integration log**: telematics messages received, processed, rejected, with reasons.
 - FR-L4 **Application log**: structured logs with Serilog, with a correlation ID per request; sent to the console (collected by Azure Container Apps) and searchable there.
@@ -402,7 +404,7 @@ PostgreSQL on Neon. Conventions:
 | Maintenance, costs, usage | `service_schedule`, `maintenance_record`, `cost_entry`, `usage_record` |
 | Telematics | `telematics_provider`, `telematics_device`, `device_vehicle_link`, `telematics_raw_message` (unique on provider, device and event ID), `vehicle_live_state` (latest state per vehicle), `vehicle_position` (sampled time series), `vehicle_reading` (odometer, engine hours; time series), `trip`, `geocode_cache` |
 | Simulator | `sim_route` (GeoJSON), `sim_vehicle` (vehicle, route, seed, enabled) |
-| Logs | `audit_log`, `security_log`, `integration_log` |
+| Logs | `audit_log`, `security_log`, `platform_security_log`, `integration_log` |
 | Announcements | `announcement`, `announcement_audience` (role and jurisdiction filters), `announcement_read` (user, read at) |
 | Later | `report_job` |
 
