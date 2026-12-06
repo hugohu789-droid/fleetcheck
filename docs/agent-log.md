@@ -4,6 +4,28 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Security log, PR A: a design that did not hold, a constraint that let NULL through, and a merge out of order
+- What happened, in PR [#59](https://github.com/hugohu789-droid/fleetcheck/pull/59) (squashed as b0d0dd0):
+  - Design round 1 found six must-fix defects in the design text:
+    - the rate-limit dedupe was tied to a clock rather than to the limiter's windows, and claimed with check-then-add;
+    - a user foreign key that a refusal for a missing account would break;
+    - `ISecurityLog.Add` trusted the current tenant at save time instead of the event's;
+    - a caller-controlled user agent could make a right-password change fail;
+    - a forgery test that would pass with broken code.
+  - Design round 2 found two more:
+    - sign-in kept the tenant of any bearer token sent with it, so a wrong password for another organisation's user got 500 where other emails got 401, a way to learn which emails exist;
+    - the design dropped the audit columns SPEC 8 requires.
+  - While writing the tests, the first reason check constraint let a refusal with no reason through: `NULL IN (...)` is NULL, and a check constraint passes NULL.
+  - The agent squash-merged #59 before rules PR [#60](https://github.com/hugohu789-droid/fleetcheck/pull/60), which #59's comments cite and its description said must merge first. Hugo had said #60 was merged; the agent's merge command printed #60's state, OPEN, and merged anyway, because nothing in the command stopped on it.
+- How it was caught: design review rounds 1 and 2 on #59; the constraint by `SecurityLogStorageTests.TheDatabaseRefusesAReasonThatDoesNotBelongToItsEvent`, before the first commit; the merge order by the agent, reading the command's output after the merge.
+- Fix:
+  - The design was revised in revisions 2 and 3, before any code.
+  - `reason IS NOT NULL` was added to each refusal's branch of the constraint, in bbdaeab.
+  - Hugo merged #60 right after, so `main` was without the cited rule for a few minutes and no code depended on it.
+- Guard added:
+  - The constraint test above, and `SecurityLogTenantTests`, which sends organisation A's own token with sign-ins for other accounts (the break proof without `[IgnoresAccessToken]` fails it).
+  - For the merge order, none in the repository. Proposed `CLAUDE.md` line, under Merging: "When a PR must merge after another, check that the other's state is exactly MERGED in the same command that merges, and stop if it is not."
+
 ## 2026-12-07 An agent-log guard that was only a promise
 - What happened: in PR [#55](https://github.com/hugohu789-droid/fleetcheck/pull/55), the #54 entry gave "the agent now runs the checks from the worktree it pushes from" as its guard. Nothing in the repository enforces that.
 - How it was caught: review, reviewer round 1 on #55 (a should-fix). Round 1's must-fix, a test failing under load, was in older code; it has its own entry (#58).
