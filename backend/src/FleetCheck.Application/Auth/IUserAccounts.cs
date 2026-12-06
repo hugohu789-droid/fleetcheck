@@ -4,6 +4,11 @@ namespace FleetCheck.Application.Auth;
 /// <param name="TenantId">The user's organisation; null for a platform user (Super Admin).</param>
 public sealed record SignInAccount(Guid UserId, Guid? TenantId, string PasswordHash, bool IsActive);
 
+/// <summary>What sign-in found for an email.</summary>
+/// <param name="Account">The one account with that email; null when there is none, or more than one.</param>
+/// <param name="Ambiguous">More than one account has that email (one in each table), so none is used.</param>
+public sealed record SignInSearch(SignInAccount? Account, bool Ambiguous);
+
 /// <summary>A user's profile fields.</summary>
 /// <param name="IsDemo">One of the seeded demo accounts, whose credentials are public (FR-A4).</param>
 /// <param name="OrganisationName">The name of the user's organisation; null for a platform user (Super Admin).</param>
@@ -17,9 +22,9 @@ public interface IUserAccounts
 {
     /// <summary>
     /// The one account, in any organisation or among platform users, whose email is
-    /// <paramref name="normalisedEmail"/> (trimmed, lower case). Null when there is none, or more than one.
+    /// <paramref name="normalisedEmail"/> (trimmed, lower case); none when there is none, or more than one.
     /// </summary>
-    Task<SignInAccount?> FindForSignInAsync(string normalisedEmail, CancellationToken cancellationToken);
+    Task<SignInSearch> FindForSignInAsync(string normalisedEmail, CancellationToken cancellationToken);
 
     /// <summary>
     /// The user with <paramref name="userId"/> in organisation <paramref name="tenantId"/>, or the

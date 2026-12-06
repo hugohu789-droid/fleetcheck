@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Logs;
+using FleetCheck.Domain.Logs;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +28,7 @@ namespace FleetCheck.Infrastructure.Auth;
 internal sealed partial class RefreshTokens(
     FleetCheckDbContext db,
     SignInLookup signInLookup,
+    ISecurityLog securityLog,
     TimeProvider time,
     ILogger<RefreshTokens> logger) : IRefreshTokens
 {
@@ -57,6 +60,10 @@ internal sealed partial class RefreshTokens(
             return null;
         }
 
+        // The sign-in's row in the security log (FR-L2), saved with the new token in this transaction: no session
+        // without its row. Added only after the check above, so a sign-in refused there leaves nothing tracked and
+        // Login can record its refusal on its own. Nothing below clears the change tracker before the save.
+        securityLog.Add(new SecurityEvent(SecurityEventType.SignInSucceeded, Reason: null, userId, tenantId));
         var issued = await AddAsync(userId, tenantId, familyId: Guid.CreateVersion7(), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return issued;

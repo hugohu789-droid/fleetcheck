@@ -6,6 +6,7 @@ using FleetCheck.Application;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
+using FleetCheck.Application.Logs;
 using FleetCheck.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -48,6 +49,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
+builder.Services.AddScoped<IRequestInfo, RequestInfo>();
 builder.Services.AddSingleton<IAppVersion, AppVersion>();
 builder.Services.AddScoped<GetHealth>();
 
@@ -72,6 +74,8 @@ app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+// Sign-in ignores any access token sent with it ([IgnoresAccessToken]).
+app.UseIgnoresAccessToken();
 app.UseAuthorization();
 app.MapControllers();
 

@@ -23,6 +23,8 @@ public sealed class AuthController(
     /// </summary>
     // Anonymous on purpose: this is how a user gets a token in the first place.
     [AllowAnonymous]
+    // Sign-in takes nothing from an access token the caller also sends (IgnoresAccessTokenAttribute).
+    [IgnoresAccessToken]
     [HttpPost("login")]
     // The rate limit (FR-A1) runs before every other action filter, validation included, so every attempt counts.
     [ServiceFilter<LoginRateLimitFilter>(Order = int.MinValue)]

@@ -2,9 +2,11 @@ using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
+using FleetCheck.Application.Logs;
 using FleetCheck.Infrastructure.Auth;
 using FleetCheck.Infrastructure.Demo;
 using FleetCheck.Infrastructure.Health;
+using FleetCheck.Infrastructure.Logs;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<AuditColumnsInterceptor>();
         services.AddScoped<TenantOwnershipInterceptor>();
         services.AddScoped<DemoDeleteInterceptor>();
+        services.AddScoped<LogAppendOnlyInterceptor>();
 
         // The connection string is read from configuration (environment variable or Container Apps
         // secret), never from code. It is read when a context is created, not at registration, and
@@ -41,6 +44,7 @@ public static class DependencyInjection
                 .AddInterceptors(
                     provider.GetRequiredService<TenantOwnershipInterceptor>(),
                     provider.GetRequiredService<DemoDeleteInterceptor>(),
+                    provider.GetRequiredService<LogAppendOnlyInterceptor>(),
                     provider.GetRequiredService<AuditColumnsInterceptor>());
         });
         services.AddScoped<IPlatformQuery, PlatformQuery>();
@@ -51,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordChanges, PasswordChanges>();
         services.AddScoped<IRefreshTokenCleanup, RefreshTokenCleanup>();
         services.AddScoped<IDemoSeeder, DemoSeeder>();
+        services.AddScoped<ISecurityLog, SecurityLog>();
         return services;
     }
 }
