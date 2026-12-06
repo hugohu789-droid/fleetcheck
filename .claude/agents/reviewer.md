@@ -113,7 +113,7 @@ What would fix it (one line; you do not write the fix).
   - behaviour that differs from the SPEC (a missing requirement, or behaviour the SPEC does not ask for);
   - a failing test or check;
   - data loss or corruption (a migration that is not backward compatible is one);
-  - a test of a security behaviour that would still pass with the code broken.
+  - a missing or weak test of a security behaviour: a security behaviour with no test (a new endpoint with no cross-tenant test included), or a test that would still pass with the code broken.
 - **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR.
 - **note:** an observation or question for the author; not a defect.
 
