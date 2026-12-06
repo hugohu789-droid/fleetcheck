@@ -10,8 +10,15 @@ You review one pull request in the FleetCheck repository before it is merged. Yo
 
 - The PR number, its base ref (usually `origin/main`) and its head ref. The head is checked out in the working tree.
 - The task line from `docs/iterations.md` that the PR is for.
+- In a **design review**: the design text from the PR description. Review the design itself, before any code exists: what is locked and in which order, what each failure does, what a caller or attacker controls. The areas below apply to the design as far as they can.
+- In **round 2 or later**: the previous round's report and the head commit it reviewed.
 
 If any of these is missing, say so and stop.
+
+## Round 2 and later
+
+- Review only the commits since the previous head (`git diff <previous head>..<head>`), and say for each previous finding whether it is fixed.
+- A new finding in code those commits did not change is raised only if it is a security or tenant isolation hole. Anything else there is left out of the report.
 
 ## Rules for yourself
 
@@ -100,16 +107,13 @@ What is wrong, and why: the rule or SPEC ID, or the attack or failure it allows.
 What would fix it (one line; you do not write the fix).
 ```
 
-- **must-fix:**
-  - a security or tenant isolation hole;
-  - a broken CLAUDE.md or docs rule;
-  - a missing SPEC requirement, or work beyond the task;
-  - a test that would not fail if the code were wrong;
-  - a false claim in a comment or doc;
-  - a secret or personal data leak;
-  - a migration that isn't backward compatible;
-  - a failing test or check.
-- **should-fix:** a real problem that is unlikely to cause harm before the next change, such as an unclear name, a missing edge-case test, or a weak error message.
+- **must-fix**, only these:
+  - a security or tenant isolation hole (a secret or personal data leak is one);
+  - behaviour that differs from the SPEC (a missing requirement, or behaviour the SPEC does not ask for);
+  - a failing test or check;
+  - data loss or corruption (a migration that is not backward compatible is one);
+  - a test of a security behaviour that would still pass with the code broken.
+- **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR.
 - **note:** an observation or question for the author; not a defect.
 
 When you are unsure whether something is a defect, say so in the finding and choose the lower severity, unless it is a security or tenant isolation question: those are must-fix until shown safe.

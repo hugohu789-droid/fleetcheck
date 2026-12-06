@@ -43,6 +43,14 @@ Then the remaining I1 tasks:
 - [ ] Profile page with change password (FR-A3; not offered to demo accounts).
 - [ ] README and docs: sign-in, demo accounts, roles; exit check on the live site for each of the five accounts.
 
+## Follow-ups (should-fix, fixed together in one PR before the iteration ends)
+
+- #52 round 7: a test that the Super Admin's own change-password attempts are limited (the `platform:` key in `ChangePasswordRateLimit`).
+
+## Review rounds per PR
+
+Rounds of the `reviewer` until no must-fix was left, so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. Before this process: #48 5, #51 8, #52 7. From the PR that added it on, the author adds each PR when its final report is posted:
+
 ## Open questions
 
 - A suspended organisation (FR-T1, I2): may its users still sign in, and what happens to tokens already issued? SPEC does not say yet; sign-in does not check the organisation's status today (reviewer note on #26). Settle before FR-T1.
