@@ -256,6 +256,10 @@ Vehicle data can be updated by hand or automatically from GPS and telematics dev
 
 ### 4.11 System logs
 - FR-L1 **Audit log**: every create, update and delete on business data records who, when, which entity, and the changed fields with old and new values. Written automatically by an EF Core interceptor, not by hand in each feature.
+  - **Business data:** every entity, except a short list kept in one place: the log tables themselves and refresh tokens (sessions, which the security log covers). An architecture test fails any entity that is on neither the audited side nor that list, so a new entity is audited unless it is listed on purpose.
+  - **Each row:** when (UTC), the action (created, updated, deleted), the entity type and ID, the acting user by ID (none for a background job or seed data), and the changed fields with old and new values: a create records the new values, a delete the old ones. A password hash or token hash is listed as changed with no old or new value, so the row shows that it changed and never holds it.
+  - **Two tables, as for the security log.** A change to an organisation's own data (a tenant-owned entity) goes to `audit_log`, which is tenant-owned (section 7.1) and read through the tenant filter. A change to data that belongs to no organisation (organisations themselves, platform users, system roles and permissions) goes to `platform_audit_log`, which is not tenant-owned and only the Super Admin reads.
+  - The rows are written in the same transaction as the change: no change is saved without its rows.
 - FR-L2 **Security log**: sign-ins (success and failure), sign-outs, password changes, role and permission changes, with IP address and user agent.
   - **Events:** sign-in succeeded; sign-in refused (the request checks, no account with that email, an email found among both organisation users and platform users, wrong password, account not active, the password changed while signing in (FR-A3), the organisation suspended, or over the sign-in rate limit, FR-A1); refresh refused because the organisation is suspended (FR-A2); sign-out; password changed; password change refused (the request checks, the signed-in account not found, a demo account, a wrong current password, or over the change-password rate limit, FR-A3). Role and permission changes are recorded when those features are built (FR-U1, the role editor in Release 3).
   - **Each row:** when (UTC), the event, the reason for a refusal as a code from a fixed list (one per refusal named above, never text from the request), the user when known (by ID), the client IP (the real client's, through our own proxy only), and the user agent as sent, cut to 512 characters. No row stores a password, token, hash, or the email sent with a request.
@@ -408,7 +412,7 @@ PostgreSQL on Neon. Conventions:
 | Maintenance, costs, usage | `service_schedule`, `maintenance_record`, `cost_entry`, `usage_record` |
 | Telematics | `telematics_provider`, `telematics_device`, `device_vehicle_link`, `telematics_raw_message` (unique on provider, device and event ID), `vehicle_live_state` (latest state per vehicle), `vehicle_position` (sampled time series), `vehicle_reading` (odometer, engine hours; time series), `trip`, `geocode_cache` |
 | Simulator | `sim_route` (GeoJSON), `sim_vehicle` (vehicle, route, seed, enabled) |
-| Logs | `audit_log`, `security_log`, `platform_security_log`, `integration_log` |
+| Logs | `audit_log`, `platform_audit_log`, `security_log`, `platform_security_log`, `integration_log` |
 | Announcements | `announcement`, `announcement_audience` (role and jurisdiction filters), `announcement_read` (user, read at) |
 | Later | `report_job` |
 
