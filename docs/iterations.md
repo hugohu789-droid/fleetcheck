@@ -49,7 +49,9 @@ Then the remaining I1 tasks:
 
 ## Review rounds per PR
 
-Rounds of the `reviewer` until no must-fix was left, so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. Before this process: #48 5, #51 8, #52 7. From the PR that added it on, the author adds each PR when its final report is posted:
+Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
+
+Rounds: #48 6, #51 9, #52 7
 
 ## Open questions
 

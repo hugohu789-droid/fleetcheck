@@ -36,7 +36,7 @@ backend/src/FleetCheck.Simulator       vehicle simulator (separate service, call
 backend/tests/*                        Domain.Tests, Architecture.Tests, Integration.Tests
 frontend/src/modules/<feature>/        pages, components, api, store, types, tests per feature
 frontend/src/shared/                   shared components, composables, directives, http client
-.claude/agents/reviewer.md             pre-merge reviewer subagent (How to work on a task, steps 6 to 8)
+.claude/agents/reviewer.md             pre-merge reviewer subagent (How to work on a task, steps 3 and 7 to 10)
 docs/agent-log.md                      agent mistakes and the guard added for each
 docs/backend.md                        back-end coding standards
 docs/database.md                       database conventions: names, keys, types, deletes, migrations
@@ -133,11 +133,11 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 4. Write or update the tests first from the SPEC text (rules: from the published rule text; endpoints: including a cross-tenant test).
 5. Make the smallest change that makes the tests pass.
 6. Run back-end lint (`dotnet format backend/FleetCheck.sln --verify-no-changes`) and tests, front-end lint, type check and unit tests, before every push. Fix failures; do not delete, skip or loosen a test to get green. Push, and wait for CI to be green.
-7. Run the `reviewer` subagent (`.claude/agents/reviewer.md`) as a fresh agent, never a fork. Round 1: give it only the PR number, the base and head refs, and the task line from `docs/iterations.md` (for a design review, also the design text from the PR description). Rounds 2 and later: also give it the previous round's report and the head it reviewed; it reviews only the commits since then and whether the previous findings are fixed. Do not tell it how the code was written or what you think of it.
-8. Must-fix findings are only those the reviewer's definition allows (`.claude/agents/reviewer.md`, Report). Fix every must-fix, push, wait for CI, and run the next round. After round 3, if a must-fix remains, stop and ask me; no exceptions, whatever the finding's size. If you disagree with a must-fix, you may not dismiss it yourself: explain why in a PR comment and stop for me.
-9. Should-fix findings do not block the merge and are not fixed in the PR: add each to the follow-up list in `docs/iterations.md`, with the PR number. The follow-ups of an iteration are fixed together in one PR before the iteration ends.
-10. When no must-fix remains, post the reviewer's final report on the PR as a comment, and add the PR's review rounds to the rounds line in `docs/iterations.md`.
-11. After the PR merges, write one entry in `docs/agent-log.md` for it (in the next PR), covering every real mistake found across its rounds. A real mistake is a defect in the code, tests or docs, not a matter of style.
+7. Run the `reviewer` subagent (`.claude/agents/reviewer.md`) as a fresh agent, never a fork. Round 1: give it only the PR number, the base and head refs, and the task line from `docs/iterations.md` (for a design review, also the design text from the PR description). Rounds 2 and later: also give it the previous round's report, exactly as posted on the PR, and the head it reviewed; it reviews only the commits since then and whether the previous findings are fixed. Between rounds, add commits; do not rebase or force-push. Do not tell it how the code was written or what you think of it.
+8. Must-fix findings are only those the reviewer's definition allows (`.claude/agents/reviewer.md`, Report). Fix every must-fix, push, wait for CI, and run the next round. After round 3, if a must-fix remains, stop and ask me; no exceptions, whatever the finding's size. A design review has its own rounds, up to 3 under the same rule; the first review of the code is then round 1 again, of the full diff. If you disagree with a must-fix, you may not dismiss it yourself: explain why in a PR comment and stop for me.
+9. Should-fix findings do not block the merge and are not fixed in the PR. The follow-ups of an iteration are fixed together in one PR before the iteration ends.
+10. When no must-fix remains, post the reviewer's final report on the PR as a comment. The PR then gets no more commits.
+11. After the PR merges, in the next PR (as for ticking the task): add its should-fix findings to the follow-up list in `docs/iterations.md` with the PR number, add its review rounds to the rounds line there, and write one entry in `docs/agent-log.md` covering every real mistake found across its rounds. A real mistake is a defect in the code, tests or docs, not a matter of style.
 12. Summarise: what changed, which requirement IDs, which tests were added, what the reviewer found and how it was fixed, anything left open.
 
 Before a break-and-revert proof (break a check to show its test fails, then restore it), commit the fix, or make the break in a stash or a temporary branch; never break and revert by editing the working tree back and forth.
@@ -152,7 +152,7 @@ Work in small slices: one requirement or a part of one per pull request, and one
 
 A task is done only when all of these hold:
 - It meets the SPEC requirement IDs named in the task, and nothing beyond them.
-- New logic has tests; tenant data access has a cross-tenant test; rules have tests from the rule text, including edge cases.
+- New logic has tests; tenant data access has a cross-tenant test; rules have tests from the rule text, including edge cases. A missing edge-case test for code that is not security code, once on the follow-up list, does not stop the task from being done.
 - All tests, lint, type check and architecture tests pass locally and in CI.
 - Mock mode still works for any new front-end screen.
 - No secrets, connection strings or keys in the code or config files committed to the repository.

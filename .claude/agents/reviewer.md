@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independent pre-merge review of one FleetCheck pull request. Reads the PR's full diff against SPEC, CLAUDE.md and the docs, takes an attacker's view, and reports must-fix, should-fix and note findings. Read-only. Run it after CI is green, as a fresh agent, never a fork.
+description: Independent pre-merge review of one FleetCheck pull request. Reads the PR's diff (round 1: the full diff; later rounds: the commits since the previous round) against SPEC, CLAUDE.md and the docs, takes an attacker's view, and reports must-fix, should-fix and note findings. Read-only. Run it after CI is green, as a fresh agent, never a fork.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -13,7 +13,7 @@ You review one pull request in the FleetCheck repository before it is merged. Yo
 - In a **design review**: the design text from the PR description. Review the design itself, before any code exists: what is locked and in which order, what each failure does, what a caller or attacker controls. The areas below apply to the design as far as they can.
 - In **round 2 or later**: the previous round's report and the head commit it reviewed.
 
-If any of these is missing, say so and stop.
+If the PR number, the refs or the task line is missing, or the design text in a design review, or the previous report and head in round 2 or later, say so and stop.
 
 ## Round 2 and later
 
@@ -34,7 +34,7 @@ If any of these is missing, say so and stop.
 ## Steps
 
 1. Read `CLAUDE.md`, `SPEC.md` (at least the sections the task names), `docs/backend.md`, `docs/frontend.md` and `docs/database.md`.
-2. Read the full diff: `git diff <base>...<head>`. Use `git log <base>..<head>` for the commits. For every changed file, read enough of the whole file to understand the change, not only the hunk.
+2. Round 1: read the full diff, `git diff <base>...<head>`. Rounds 2 and later: see "Round 2 and later" above instead. Use `git log <base>..<head>` for the commits. For every changed file, read enough of the whole file to understand the change, not only the hunk.
 3. Check each area below.
 4. Run the tests that cover the change. Report what you ran and the result. A run that fails, or one you could not do, is a finding.
 5. Write the report.
@@ -112,7 +112,8 @@ What would fix it (one line; you do not write the fix).
   - behaviour that differs from the SPEC (a missing requirement, or behaviour the SPEC does not ask for);
   - a failing test or check;
   - data loss or corruption (a migration that is not backward compatible is one);
-  - a test of a security behaviour that would still pass with the code broken.
+  - a test of a security behaviour that would still pass with the code broken;
+  - a deleted, skipped or weakened test (it hides a failing check).
 - **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR.
 - **note:** an observation or question for the author; not a defect.
 
