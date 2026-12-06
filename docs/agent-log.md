@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 An agent-log guard that was only a promise
+- What happened: in PR [#55](https://github.com/hugohu789-droid/fleetcheck/pull/55), the #54 entry gave "the agent now runs the checks from the worktree it pushes from" as its guard. Nothing in the repository enforces that.
+- How it was caught: review, reviewer round 1 on #55 (a should-fix). Round 1's must-fix, a test failing under load, was in older code; it has its own entry (#58).
+- Fix: on the follow-up list (`docs/iterations.md`).
+- Guard added: none yet. The follow-up is to say so in that entry or propose a `CLAUDE.md` line.
+
 ## 2026-12-06 A start-up test that failed under load with the wrong exception
 - What happened: `SigningKeyTests.OutsideDevelopmentTheApiDoesNotStartWithoutAUsableKey` (from the signing-key task) checked an unusable key through `WebApplicationFactory`. When the host fails at start, the factory can read the app's service provider after the app has disposed it, and then reports `ObjectDisposedException` instead of the start-up error. Under load the test failed (once in six concurrent runs), which blocked #55's review.
 - How it was caught: review, reviewer round 1 on PR [#55](https://github.com/hugohu789-droid/fleetcheck/pull/55) (a full run failed), then a reproduction that named the test.

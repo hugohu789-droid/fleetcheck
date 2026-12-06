@@ -46,13 +46,14 @@ Then the remaining I1 tasks:
 ## Follow-ups (should-fix, fixed together in one PR before the iteration ends)
 
 - `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
+- #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.
 - #58 round 1: `SigningKeyTests` says a process still running after a minute "has started", but nothing checks that it started; say "did not exit within a minute".
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2
 
 ## Open questions
 
