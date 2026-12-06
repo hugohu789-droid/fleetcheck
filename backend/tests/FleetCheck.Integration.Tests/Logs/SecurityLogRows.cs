@@ -102,13 +102,28 @@ internal static class SignInRequests
         SendAsync(server, JsonSerializer.Serialize(new { email, password }, JsonSerializerOptions.Web), userAgent, peer, forwardedFor, accessToken);
 
     /// <summary>As <see cref="SignInAsync"/>, with the body exactly as given (malformed JSON, missing fields).</summary>
-    public static async Task<(int Status, string Body)> SendAsync(
+    public static Task<(int Status, string Body)> SendAsync(
         TestServer server,
         string json,
         string? userAgent,
         IPAddress? peer = null,
         string? forwardedFor = Client,
-        string? accessToken = null)
+        string? accessToken = null) =>
+        PostAsync(server, "/api/auth/login", json, userAgent, peer, forwardedFor, accessToken);
+
+    /// <summary>
+    /// A POST to any endpoint, sent as <see cref="SendAsync"/> sends a sign-in, with the refresh cookie when
+    /// <paramref name="refreshToken"/> is given.
+    /// </summary>
+    public static async Task<(int Status, string Body)> PostAsync(
+        TestServer server,
+        string path,
+        string json,
+        string? userAgent,
+        IPAddress? peer = null,
+        string? forwardedFor = Client,
+        string? accessToken = null,
+        string? refreshToken = null)
     {
         var body = Encoding.UTF8.GetBytes(json);
         var context = await server.SendAsync(c =>
@@ -116,7 +131,10 @@ internal static class SignInRequests
             c.Connection.RemoteIpAddress = peer ?? OurProxy;
             c.Request.Method = HttpMethods.Post;
             c.Request.Scheme = "http";
-            c.Request.Path = "/api/auth/login";
+            // A query string, when the path has one, goes where the server reads it, not into the path.
+            var query = path.IndexOf('?', StringComparison.Ordinal);
+            c.Request.Path = query < 0 ? path : path[..query];
+            c.Request.QueryString = query < 0 ? QueryString.Empty : new QueryString(path[query..]);
             if (forwardedFor is not null)
             {
                 c.Request.Headers["X-Forwarded-For"] = forwardedFor;
@@ -131,6 +149,11 @@ internal static class SignInRequests
             if (accessToken is not null)
             {
                 c.Request.Headers.Authorization = $"Bearer {accessToken}";
+            }
+
+            if (refreshToken is not null)
+            {
+                c.Request.Headers.Cookie = $"{Auth.RefreshCookie.Name}={refreshToken}";
             }
 
             c.Request.ContentType = "application/json";

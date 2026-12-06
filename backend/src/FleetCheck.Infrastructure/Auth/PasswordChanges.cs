@@ -1,4 +1,6 @@
 using FleetCheck.Application.Auth;
+using FleetCheck.Application.Logs;
+using FleetCheck.Domain.Logs;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -29,12 +31,13 @@ namespace FleetCheck.Infrastructure.Auth;
 /// The lock order is always the account row, then its tokens: a rotation takes the account row FOR KEY SHARE
 /// before it updates the old token (RefreshTokens.RotateAsync), and sign-in takes only the account row before it
 /// inserts. Logout, reuse revocation and the cleanup job update or delete tokens and insert none, so they never wait
-/// on the account row. Among token rows, this change and the cleanup job both lock in ID order. Logout, reuse
+/// on the account row. The security log rows that sign-in, logout and this change insert take no lock on it either:
+/// the log has no foreign key to the account (docs/database.md, the user on a log row). Among token rows, this change and the cleanup job both lock in ID order. Logout, reuse
 /// revocation and the revocation of a disabled account's tokens (RefreshTokens.RevokeUnrevokedAsync) update in no
 /// fixed order, so a deadlock between one of them and this change over two token rows is not ruled out; PostgreSQL
 /// then ends one of the two with an error.
 /// </remarks>
-internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time) : IPasswordChanges
+internal sealed class PasswordChanges(FleetCheckDbContext db, ISecurityLog securityLog, TimeProvider time) : IPasswordChanges
 {
     public async Task<IPasswordChange?> BeginAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
     {
@@ -75,7 +78,11 @@ internal sealed class PasswordChanges(FleetCheckDbContext db, TimeProvider time)
             token.Revoke(now);
         }
 
-        // The new password hash and the revocations are saved and committed together, or not at all.
+        // The security log's row in the same transaction (SPEC FR-L2): no changed password without its row. Added
+        // inside the signed-in account's own tenant (from its token), which ISecurityLog.Add checks.
+        securityLog.Add(new SecurityEvent(SecurityEventType.PasswordChanged, Reason: null, userId, tenantId));
+
+        // The new password hash, the revocations and the log row are saved and committed together, or not at all.
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
