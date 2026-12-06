@@ -114,7 +114,7 @@ What would fix it (one line; you do not write the fix).
   - a failing test or check;
   - data loss or corruption (a migration that is not backward compatible is one);
   - a missing or weak test of a security behaviour: a security behaviour with no test (a new endpoint with no cross-tenant test included), or a test that would still pass with the code broken.
-- **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR.
+- **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR, except work beyond the task and a deleted, skipped or weakened test, which the author undoes before the final review (`CLAUDE.md`, How to work on a task, step 9). Say which of your should-fix findings are one of these two.
 - **note:** an observation or question for the author; not a defect.
 
 When you are unsure whether something is a defect, say so in the finding and choose the lower severity, unless it is a security or tenant isolation question: those are must-fix until shown safe.

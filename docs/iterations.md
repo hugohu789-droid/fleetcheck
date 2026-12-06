@@ -6,7 +6,7 @@ Full plan: `SPEC.md` section 13. Mark tasks done only when they meet the definit
 
 Exit check: each role signs in on the live site and sees its own menu; the isolation tests pass in CI.
 
-One line is one pull request. The agent merges a PR once CI is green and the reviewer reports no must-fix. "Hugo merges" marks a PR that Hugo still merges (`CLAUDE.md`, Merging), so the agent stops there.
+One line is one task. A task with more than one behaviour that could be reviewed on its own is split into several pull requests (`CLAUDE.md`, How to work on a task, step 2), and its line is ticked when the last one merges. The agent merges a PR once CI is green and the reviewer reports no must-fix. "Hugo merges" marks a PR that Hugo still merges (`CLAUDE.md`, Merging), so the agent stops there.
 
 Done
 - [x] Back-end coding standards: `docs/backend.md` (endpoints, routes and status codes, paged lists, DTOs mapped by hand, one handler per use case, async and data access, typed business exceptions, logging, options, nullability), linked from `CLAUDE.md`; fallback authorization policy; `BannedApiAnalyzers` with `BannedSymbols.txt`, CA2254 as an error; architecture tests for the fallback policy, no entities in responses and no public setters on Domain entities. Hugo merges (`CLAUDE.md`, new package, authorization)
