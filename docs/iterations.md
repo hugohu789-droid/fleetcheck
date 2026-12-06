@@ -6,7 +6,7 @@ Full plan: `SPEC.md` section 13. Mark tasks done only when they meet the definit
 
 Exit check: each role signs in on the live site and sees its own menu; the isolation tests pass in CI.
 
-One line is one pull request. The agent merges a PR once CI is green and the reviewer reports no must-fix. "Hugo merges" marks a PR that Hugo still merges (`CLAUDE.md`, Merging), so the agent stops there.
+One line is one task. A task with more than one behaviour that could be reviewed on its own is split into several pull requests (`CLAUDE.md`, How to work on a task, step 2), and its line is ticked when the last one merges. The agent merges a PR once CI is green and the reviewer reports no must-fix. "Hugo merges" marks a PR that Hugo still merges (`CLAUDE.md`, Merging), so the agent stops there.
 
 Done
 - [x] Back-end coding standards: `docs/backend.md` (endpoints, routes and status codes, paged lists, DTOs mapped by hand, one handler per use case, async and data access, typed business exceptions, logging, options, nullability), linked from `CLAUDE.md`; fallback authorization policy; `BannedApiAnalyzers` with `BannedSymbols.txt`, CA2254 as an error; architecture tests for the fallback policy, no entities in responses and no public setters on Domain entities. Hugo merges (`CLAUDE.md`, new package, authorization)
@@ -42,6 +42,16 @@ Then the remaining I1 tasks:
 - [ ] View and edit users in the own organisation (FR-U1, FR-U2, partly): `GET /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}` (name) for the Org Admin; with the tenant isolation acceptance tests, SPEC 7.1 rules 1, 3 and 7: organisation A reads and updates organisation B's user with B's ID and gets 404, and B's row is unchanged; tests in `Integration.Tests/TenantIsolation`.
 - [ ] Profile page with change password (FR-A3; not offered to demo accounts).
 - [ ] README and docs: sign-in, demo accounts, roles; exit check on the live site for each of the five accounts.
+
+## Follow-ups (should-fix, fixed together in one PR before the iteration ends)
+
+- #52 round 7: a test that the Super Admin's own change-password attempts are limited (the `platform:` key in `ChangePasswordRateLimit`).
+
+## Review rounds per PR
+
+Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
+
+Rounds: #48 6, #51 9, #52 7
 
 ## Open questions
 
