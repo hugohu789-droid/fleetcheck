@@ -55,10 +55,11 @@ Rounds: #48 6, #51 9, #52 7, #53 3, #54 3
 
 ## Open questions
 
-- A suspended organisation (FR-T1, I2): may its users still sign in, and what happens to tokens already issued? SPEC does not say yet; sign-in does not check the organisation's status today (reviewer note on #26). Settle before FR-T1.
+None.
 
 ## Noted for later iterations
 
+- FR-T1 in I2, suspended organisations (decided by Hugo, 2026-12-06; SPEC FR-A1, FR-A2, FR-T1, FR-L2): the sign-in check (403 only after the right password), the refresh check (401, revoking all the user's refresh tokens) and the revocation of all the organisation's users' refresh tokens on suspend (same transaction) come with FR-T1, each with tests. These include a test showing that a wrong password for a suspended organisation's user gets the same answer as for an active organisation's user. The sign-in page shows the 403 message. The security log records the sign-in and refresh refusals with the reason "organisation suspended".
 - FR-L6, log retention job: deletes audit and security log rows after 1 year and integration log rows after 90 days (system parameters), per organisation in its tenant scope, then `platform_security_log` with no tenant scope (`docs/database.md`). Not in I1.
 - FR-U1, when disabling a user is built: disabling an account revokes all its refresh tokens in the same transaction (decided for the refresh token task).
 - `family_started_at` on `refresh_token` and `platform_refresh_token` is nullable only for the deploy that added it (expand first). A later migration fills any nulls with the family's earliest start (not each token's own issue time, which is later for a rotated token) and makes it NOT NULL (contract), once no version that leaves it empty is running.
