@@ -54,7 +54,7 @@ How tables, columns, keys and migrations look. PostgreSQL (Neon in production), 
 - Cascade only for owned children (rows that mean nothing without their parent), and each such relationship is on the cascade allow-list in the test. **Checked.**
 - Every foreign key column has an index (on a tenant-owned table, `tenant_id` first, then the foreign key). **Checked.** EF Core's own automatic foreign-key indexes are switched off (`FleetCheckDbContext.ConfigureConventions`), because they would lead with the foreign key; declare each index in the entity's configuration.
 - No physical delete of business data. A record that is no longer used gets an archived status instead. There is no generic soft-delete column.
-- Log tables (`audit_log`, `security_log`, `platform_security_log`, `integration_log`) are insert-only: no update or delete in application code, except the retention job, which deletes rows older than the retention period (SPEC FR-L6).
+- Log tables (`audit_log`, `security_log`, `platform_security_log`, `integration_log`) are insert-only: no update or delete in application code, except the retention job (SPEC FR-L6, not built yet), which deletes rows older than the retention period. Like refresh-token cleanup (SPEC FR-A2), it deletes tenant-owned log rows inside each organisation's tenant scope (SPEC 7.1 rule 4), then `platform_security_log` rows in a separate step with no tenant scope.
 
 ## Migrations
 
