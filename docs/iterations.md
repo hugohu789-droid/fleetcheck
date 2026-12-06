@@ -48,12 +48,16 @@ Then the remaining I1 tasks:
 - `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
 - #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.
 - #58 round 1: `SigningKeyTests` says a process still running after a minute "has started", but nothing checks that it started; say "did not exit within a minute".
+- #59 round 1: the comments on the log tables' user columns (`Domain/Logs/SecurityLog.cs`, `SecurityLogConfigurations.cs`) cite "docs/database.md, the user on a log row", which `main` did not have when they were reviewed (#60 added it afterwards); check the citation matches the merged exception's wording.
+- #59 round 1: `Login.cs` and `SecurityLogSignInTests` say every sign-in refusal writes a row, which holds only once the filter's refusals are recorded (PR B of the security log); say which refusals each records.
+- #59 round 1: the user agent departs from SPEC FR-L2's "as sent, cut to 512 characters": every control character is removed, not only NUL, and the 512 counts UTF-16 units; ask Hugo whether to propose SPEC wording or clean only what PostgreSQL refuses.
+- #59 round 1: no test aborts a request and checks that `ISecurityLog.RecordAsync`'s refusal row is still written (it saves with `CancellationToken.None` for that reason).
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2
 
 ## Open questions
 

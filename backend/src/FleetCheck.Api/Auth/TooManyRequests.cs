@@ -14,9 +14,11 @@ internal static class TooManyRequests
     /// window; the same is used if it gives none. The SPEC asks only for the header.
     /// </remarks>
     public static int RetryAfterSeconds(RateLimitLease lease, TimeSpan window) =>
-        lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
-            ? Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))
-            : (int)Math.Ceiling(window.TotalSeconds);
+        RetryAfterSeconds(lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : null, window);
+
+    /// <summary>As above, from what the limiter said to wait, if it said.</summary>
+    public static int RetryAfterSeconds(TimeSpan? wait, TimeSpan window) =>
+        wait is { } given ? Math.Max(1, (int)Math.Ceiling(given.TotalSeconds)) : (int)Math.Ceiling(window.TotalSeconds);
 
     /// <summary>Writes the 429 and ends the action, so nothing after the filter runs.</summary>
     public static async Task WriteAsync(ActionExecutingContext context, IProblemDetailsService problemDetails, string title, int retryAfter)

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using FleetCheck.Application.Auth;
+using FleetCheck.Application.Logs;
+using FleetCheck.Domain.Logs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -17,6 +19,8 @@ namespace FleetCheck.Api.Auth;
 /// request body: the middleware picks a partition before the body is read and cannot await it. The filter
 /// runs before every other action filter, the validation filter included, so a refused or invalid request
 /// still counts. The client IP is the one the forwarded-headers middleware settled on (ForwardedHeadersSetup).
+/// The two limits are taken in turn under one lock, with the record of refusals (<see cref="RateLimitRefusals"/>),
+/// so the security log knows which key refused and records it once per window (SPEC FR-L2).
 /// </remarks>
 public sealed class LoginRateLimiter : IDisposable
 {
@@ -35,24 +39,60 @@ public sealed class LoginRateLimiter : IDisposable
     {
         Window = window;
         // One limiter per partition, created on first use; the built-in partitioned limiter drops idle ones.
-        // The IP limiter comes first: the chain stops at the first refusal, so an IP over its 30 creates no
-        // more IP-and-email partitions. Each IP thus makes at most 30 of them a minute, and each key is at
-        // most an IP plus a 254-character email, so a flood of made-up emails cannot fill the memory.
-        _limiter = PartitionedRateLimiter.CreateChained(
-            PartitionedRateLimiter.Create<LoginAttempt, string>(attempt => FixedWindow(attempt.ClientIp, PerIp)),
-            PartitionedRateLimiter.Create<LoginAttempt, string>(attempt =>
-                FixedWindow($"{attempt.ClientIp}\n{attempt.Email}", PerIpAndEmail)));
+        _perIp = PartitionedRateLimiter.Create<string, string>(ip => FixedWindow(ip, PerIp));
+        _perIpAndEmail = PartitionedRateLimiter.Create<string, string>(key => FixedWindow(key, PerIpAndEmail));
+        _refusals = new RateLimitRefusals(window);
     }
 
     public TimeSpan Window { get; }
 
-    private readonly PartitionedRateLimiter<LoginAttempt> _limiter;
+    private readonly PartitionedRateLimiter<string> _perIp;
+    private readonly PartitionedRateLimiter<string> _perIpAndEmail;
+    private readonly RateLimitRefusals _refusals;
+    private readonly Lock _gate = new();
 
-    /// <summary>Counts the attempt; the lease says whether it is allowed, and if not, when to retry.</summary>
-    public RateLimitLease Acquire(IPAddress? clientIp, string? email) =>
-        _limiter.AttemptAcquire(new LoginAttempt(ClientKey(clientIp), EmailKey(email)));
+    /// <summary>Counts the attempt: whether it is allowed, and for a refusal, when to retry and whether it is the first of its key's window.</summary>
+    public RateLimitDecision Acquire(IPAddress? clientIp, string? email)
+    {
+        var ip = ClientKey(clientIp);
+        var ipAndEmail = $"{ip}\n{EmailKey(email)}";
 
-    public void Dispose() => _limiter.Dispose();
+        // In-memory work only, so one lock for every sign-in costs nothing that matters.
+        lock (_gate)
+        {
+            // The IP limit first, stopping at its refusal: an IP over its 30 creates no more IP-and-email
+            // partitions. Each IP thus makes at most 30 of them a minute, and each key is at most an IP plus a
+            // 254-character email, so a flood of made-up emails cannot fill the memory. (A permit of the IP limit
+            // is counted even when the IP-and-email limit then refuses, as the chained limiter did.)
+            using (var lease = _perIp.AttemptAcquire(ip))
+            {
+                if (!lease.IsAcquired)
+                {
+                    return RateLimitDecision.Refused(lease, _refusals.Refused("login-ip:" + ip));
+                }
+
+                _refusals.Granted("login-ip:" + ip);
+            }
+
+            using (var lease = _perIpAndEmail.AttemptAcquire(ipAndEmail))
+            {
+                if (!lease.IsAcquired)
+                {
+                    return RateLimitDecision.Refused(lease, _refusals.Refused("login-ip-email:" + ipAndEmail));
+                }
+
+                _refusals.Granted("login-ip-email:" + ipAndEmail);
+            }
+        }
+
+        return RateLimitDecision.Allowed;
+    }
+
+    public void Dispose()
+    {
+        _perIp.Dispose();
+        _perIpAndEmail.Dispose();
+    }
 
     private RateLimitPartition<string> FixedWindow(string key, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
@@ -74,13 +114,17 @@ public sealed class LoginRateLimiter : IDisposable
         var trimmed = (email ?? "").Trim();
         return trimmed.Length > LoginRequest.EmailMaxLength ? "\ntoo-long" : trimmed.ToLowerInvariant();
     }
-
-    private readonly record struct LoginAttempt(string ClientIp, string Email);
 }
 
 /// <summary>Applies <see cref="LoginRateLimiter"/> to the sign-in action; over the limit, 429 with Retry-After.</summary>
+/// <remarks>
+/// Also records in the security log (SPEC FR-L2) the sign-in refusals that never reach the Login use case: over the
+/// rate limit (the first of each key's window), and refused by the request checks. Both go to
+/// <c>platform_security_log</c> with no user: no account is known yet.
+/// </remarks>
 internal sealed partial class LoginRateLimitFilter(
     LoginRateLimiter limiter,
+    ISecurityLog securityLog,
     IProblemDetailsService problemDetails,
     ILogger<LoginRateLimitFilter> logger) : IAsyncActionFilter
 {
@@ -88,20 +132,29 @@ internal sealed partial class LoginRateLimitFilter(
     {
         // The email as sent; null when the body did not bind (still an attempt, counted on the IP).
         var email = context.ActionArguments.Values.OfType<LoginRequest>().FirstOrDefault()?.Email;
-        using var lease = limiter.Acquire(context.HttpContext.Connection.RemoteIpAddress, email);
-        if (lease.IsAcquired)
+        var decision = limiter.Acquire(context.HttpContext.Connection.RemoteIpAddress, email);
+        if (decision.IsAllowed)
         {
-            await next();
+            var executed = await next();
+            if (RequestChecks.Refused(executed))
+            {
+                await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.SignInRefused, SecurityEventReason.InvalidRequest, UserId: null, TenantId: null));
+            }
+
             return;
         }
 
-        var retryAfter = TooManyRequests.RetryAfterSeconds(lease, limiter.Window);
+        var retryAfter = TooManyRequests.RetryAfterSeconds(decision.RetryAfter, limiter.Window);
         LogRefused(logger, retryAfter);
+        if (decision.IsFirstRefusalInWindow)
+        {
+            await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.SignInRefused, SecurityEventReason.RateLimited, UserId: null, TenantId: null));
+        }
+
         await TooManyRequests.WriteAsync(context, problemDetails, "Too many sign-in attempts.", retryAfter);
     }
 
-    // No IP or email in the log (docs/backend.md, Logging). A refused attempt never reaches the Login use case;
-    // the security log task (FR-L2) records it here (docs/iterations.md, Noted for later).
+    // No IP or email in the log (docs/backend.md, Logging).
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in attempt refused by the rate limit; retry after {RetryAfterSeconds} s")]
     private static partial void LogRefused(ILogger logger, int retryAfterSeconds);
 }
