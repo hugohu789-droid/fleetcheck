@@ -91,16 +91,26 @@ internal static class SignInRequests
     /// <paramref name="forwardedFor"/> is given, the User-Agent header as given (none when null), and a bearer token
     /// when <paramref name="accessToken"/> is given.
     /// </summary>
-    public static async Task<(int Status, string Body)> SignInAsync(
+    public static Task<(int Status, string Body)> SignInAsync(
         TestServer server,
         string email,
         string password,
         string? userAgent,
         IPAddress? peer = null,
         string? forwardedFor = Client,
+        string? accessToken = null) =>
+        SendAsync(server, JsonSerializer.Serialize(new { email, password }, JsonSerializerOptions.Web), userAgent, peer, forwardedFor, accessToken);
+
+    /// <summary>As <see cref="SignInAsync"/>, with the body exactly as given (malformed JSON, missing fields).</summary>
+    public static async Task<(int Status, string Body)> SendAsync(
+        TestServer server,
+        string json,
+        string? userAgent,
+        IPAddress? peer = null,
+        string? forwardedFor = Client,
         string? accessToken = null)
     {
-        var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { email, password }, JsonSerializerOptions.Web));
+        var body = Encoding.UTF8.GetBytes(json);
         var context = await server.SendAsync(c =>
         {
             c.Connection.RemoteIpAddress = peer ?? OurProxy;
