@@ -12,7 +12,7 @@ namespace FleetCheck.Infrastructure.Auth;
 internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup signInLookup, ILogger<UserAccounts> logger)
     : IUserAccounts
 {
-    public async Task<SignInAccount?> FindForSignInAsync(string normalisedEmail, CancellationToken cancellationToken)
+    public async Task<SignInSearch> FindForSignInAsync(string normalisedEmail, CancellationToken cancellationToken)
     {
         // Across every organisation and the platform users: the user names no organisation at sign-in.
         // SignInLookup is the one place allowed to do that for sign-in (SPEC 7.1 rule 2).
@@ -24,10 +24,10 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
         if (matches.Count > 1)
         {
             LogAmbiguousEmail(logger, matches.Count);
-            return null;
+            return new SignInSearch(Account: null, Ambiguous: true);
         }
 
-        return matches.SingleOrDefault();
+        return new SignInSearch(matches.SingleOrDefault(), Ambiguous: false);
     }
 
     public async Task<UserAccount?> FindAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
