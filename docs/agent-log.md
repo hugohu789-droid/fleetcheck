@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-06 A start-up test that failed under load with the wrong exception
+- What happened: `SigningKeyTests.OutsideDevelopmentTheApiDoesNotStartWithoutAUsableKey` (from the signing-key task) checked an unusable key through `WebApplicationFactory`. When the host fails at start, the factory can read the app's service provider after the app has disposed it, and then reports `ObjectDisposedException` instead of the start-up error. Under load the test failed (once in six concurrent runs), which blocked #55's review.
+- How it was caught: review, reviewer round 1 on PR [#55](https://github.com/hugohu789-droid/fleetcheck/pull/55) (a full run failed), then a reproduction that named the test.
+- Fix: PR [#58](https://github.com/hugohu789-droid/fleetcheck/pull/58) (15e409d): the test starts the built API as its own process and checks its exit code and output.
+- Guard added: the test itself, which fails if the key check is removed (break proof on #58) and passed ten runs under load. No new rule: a test of a host that must fail to start now runs the real process.
+
 ## 2026-12-06 Review-process rules: steps that could not all be followed
 - What happened: in rules PR [#54](https://github.com/hugohu789-droid/fleetcheck/pull/54):
   - commit 1e31566 asked for edits to `docs/iterations.md` after the final review, so the merged head could never be the reviewed one;
