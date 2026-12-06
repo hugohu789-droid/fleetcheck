@@ -113,6 +113,21 @@ public sealed class ChangePasswordRateLimitTests(PostgresFixture postgres) : ICl
     }
 
     [Fact]
+    public async Task TheSuperAdminsOwnAttemptsAreLimitedToo()
+    {
+        // A platform user has no organisation, so its attempts are counted under a key of its own kind
+        // (ChangePasswordRateLimiter); the limit still applies.
+        var token = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await ChangeAsync(_client, token, Body(currentPassword: _wrong))).Status);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ChangeAsync(_client, token, Body())).Status);
+        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.SuperAdmin, AuthTestData.Password));
+    }
+
+    [Fact]
     public async Task EachAccountHasItsOwnLimit()
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
