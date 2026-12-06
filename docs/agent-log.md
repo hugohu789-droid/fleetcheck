@@ -4,6 +4,14 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Security log, PR B: a clock read directly, and a refusal the log missed
+- What happened, in PR [#61](https://github.com/hugohu789-droid/fleetcheck/pull/61) (squashed as bcce989):
+  - `RateLimitRefusals` reads `Stopwatch` directly for its sweep, where docs/backend.md says to inject `TimeProvider`, and no test covers the sweep.
+  - The filter's remarks say it records sign-ins refused by the request checks, but a sign-in MVC refuses with 415 (wrong Content-Type) writes no row.
+- How it was caught: review round 1 on #61 (should-fix findings).
+- Fix: not yet; both are on the follow-up list in `docs/iterations.md`, for the iteration's follow-up PR.
+- Guard added: none yet; the follow-up adds a test of the sweep with a fake `TimeProvider` and a test of a non-JSON sign-in.
+
 ## 2026-12-07 Security log, PR A: a design that did not hold, a constraint that let NULL through, and a merge out of order
 - What happened, in PR [#59](https://github.com/hugohu789-droid/fleetcheck/pull/59) (squashed as b0d0dd0):
   - Design round 1 found six must-fix defects in the design text:

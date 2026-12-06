@@ -52,12 +52,16 @@ Then the remaining I1 tasks:
 - #59 round 1: `Login.cs` and `SecurityLogSignInTests` say every sign-in refusal writes a row, which holds only once the filter's refusals are recorded (PR B of the security log); say which refusals each records.
 - #59 round 1: the user agent departs from SPEC FR-L2's "as sent, cut to 512 characters": every control character is removed, not only NUL, and the 512 counts UTF-16 units; ask Hugo whether to propose SPEC wording or clean only what PostgreSQL refuses.
 - #59 round 1: no test aborts a request and checks that `ISecurityLog.RecordAsync`'s refusal row is still written (it saves with `CancellationToken.None` for that reason).
+- #61 round 1: `RequestChecks.Refused` counts only a short-circuited 400, so a sign-in MVC refuses with 415 (wrong or missing Content-Type) uses a rate-limit permit and writes no security log row; record it as InvalidRequest (or say that only 400s are request checks), with a test sending a non-JSON content type.
+- #61 round 1: `RateLimitRefusals` reads `Stopwatch` directly, against docs/backend.md's "inject `TimeProvider`", and its sweep has no test; inject `TimeProvider` and test that a mark stays within its window and goes after two.
+- #61 round 1: no cross-tenant test sends A's own access token with a sign-in refused by the validator or the rate limit; add both to `TenantIsolation/SecurityLogTenantTests`, checking the row is in `platform_security_log` with no tenant, user or `created_by`.
+- #61 round 1: the rate limit marks the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, or say so in the remarks.
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1
 
 ## Open questions
 
