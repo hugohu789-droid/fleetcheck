@@ -4,6 +4,8 @@ FleetCheck is a multi-tenant fleet compliance web app. It works out which compli
 
 It is an independent portfolio project, built to show how I work with AI coding agents on a real stack. It is not a commercial fleet system.
 
+How I work with AI coding agents: [docs/how-i-work-with-agents.md](docs/how-i-work-with-agents.md)
+
 ## Try it
 
 Open **https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io** and pick a demo account on the sign-in page: one click signs you in.
