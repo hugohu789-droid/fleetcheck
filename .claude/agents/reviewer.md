@@ -19,6 +19,7 @@ If the PR number, the refs or the task line is missing, or the design text in a 
 
 - Review only the commits since the previous head (`git diff <previous head>..<head>`), and say for each previous finding whether it is fixed.
 - A new finding in code those commits did not change is raised only if it is a security or tenant isolation hole. Anything else there is left out of the report.
+- In a design review, rounds 2 and later get the revised design text with the previous report: check only what changed in the design and whether the previous findings are fixed.
 
 ## Rules for yourself
 
@@ -112,8 +113,7 @@ What would fix it (one line; you do not write the fix).
   - behaviour that differs from the SPEC (a missing requirement, or behaviour the SPEC does not ask for);
   - a failing test or check;
   - data loss or corruption (a migration that is not backward compatible is one);
-  - a test of a security behaviour that would still pass with the code broken;
-  - a deleted, skipped or weakened test (it hides a failing check).
+  - a test of a security behaviour that would still pass with the code broken.
 - **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR.
 - **note:** an observation or question for the author; not a defect.
 

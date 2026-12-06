@@ -128,7 +128,7 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 ## How to work on a task
 
 1. Read the task, the SPEC requirement IDs it names, and the relevant code. If the requirement is unclear or seems wrong, ask before writing code.
-2. One concern per PR: when the task has more than one behaviour that could be reviewed on its own, split it into separate PRs, one behaviour each.
+2. One concern per PR: when the task has more than one behaviour that could be reviewed on its own, split it into separate PRs, one behaviour each. The one exception is the iteration's follow-up PR (step 9).
 3. Design first, when the task touches concurrency (locks, races, more than one writer to the same rows), security (authentication, tokens, permissions, tenant isolation, secrets) or a data migration: write the design in the PR description before any code (what is locked, in which order, what each failure does, what a caller or attacker controls), open the PR as a draft, and run the reviewer on that design (step 7). Write code only when the design review has no must-fix.
 4. Write or update the tests first from the SPEC text (rules: from the published rule text; endpoints: including a cross-tenant test).
 5. Make the smallest change that makes the tests pass.
