@@ -25,6 +25,14 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Detail = notFound.Message,
             },
 
+            // The record changed since the caller read it (docs/backend.md, concurrency conflict).
+            ConflictException conflict => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Detail = conflict.Message,
+            },
+
             // Outside demo mode the demo endpoints do not exist.
             DemoModeOffException => new ProblemDetails
             {

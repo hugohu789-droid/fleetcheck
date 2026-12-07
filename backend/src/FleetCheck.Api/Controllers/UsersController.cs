@@ -13,7 +13,7 @@ namespace FleetCheck.Api.Controllers;
 [ApiController]
 [Route("api/users")]
 [Produces("application/json")]
-public sealed class UsersController(ListUsers listUsers, GetUser getUser) : ControllerBase
+public sealed class UsersController(ListUsers listUsers, GetUser getUser, UpdateUser updateUser) : ControllerBase
 {
     /// <summary>One page of the organisation's users, in display name order.</summary>
     [Authorize(Policy = Permissions.UserRead)]
@@ -34,4 +34,19 @@ public sealed class UsersController(ListUsers listUsers, GetUser getUser) : Cont
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<UserResponse>> Get(Guid id, CancellationToken cancellationToken) =>
         Ok(await getUser.ExecuteAsync(id, cancellationToken));
+
+    /// <summary>
+    /// Rename a user of the organisation, with the row version read; 409 when the user changed since then, 404 for
+    /// a user of another organisation, as for an ID that does not exist.
+    /// </summary>
+    [Authorize(Policy = Permissions.UserWrite)]
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<UserResponse>> Update(Guid id, UpdateUserRequest request, CancellationToken cancellationToken) =>
+        Ok(await updateUser.ExecuteAsync(id, request, cancellationToken));
 }

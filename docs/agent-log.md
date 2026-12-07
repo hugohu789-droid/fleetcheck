@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Users, PR A: a cross-tenant test that checked the page but not the count
+- What happened, in PR [#66](https://github.com/hugohu789-droid/fleetcheck/pull/66) (squashed as 56fa495): the design's cross-tenant test for `GET /api/users` checked only the users returned. The list makes two queries, the page and the count, so a count taken without the tenant filter would have told organisation A how many users B has, and the planned test would still have passed.
+- How it was caught: design review round 1 on #66 (must-fix), before any code.
+- Fix: revision 2 of the design; the test gives A and B different numbers of users and checks both `items` and `total` against A's users read in A's scope, and a break proof that leaves only the count unfiltered turned it red.
+- Guard added: `TenantIsolation/UserReadTenantTests.TheListHoldsOnlyTheOwnUsersAndCountsOnlyThem`.
+
 ## 2026-12-07 Audit log: rows a failed save left behind, a forgery test too weak, and the process out of order
 - What happened, in PR [#64](https://github.com/hugohu789-droid/fleetcheck/pull/64) (squashed as db76a42):
   - Design round 1 found two must-fix defects in the design text:

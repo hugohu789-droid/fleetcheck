@@ -184,10 +184,10 @@ public sealed class UserReadTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.All(items.Append(user), u =>
         {
             var names = u.EnumerateObject().Select(p => p.Name).ToList();
-            Assert.Equal(["id", "email", "displayName", "status", "roles", "isDemo"], names);
+            Assert.Equal(["id", "email", "displayName", "status", "roles", "isDemo", "rowVersion"], names);
         });
     }
 
-    private static (Guid, string, string, string, string, bool) Shape(UserResponse u) =>
-        (u.Id, u.Email, u.DisplayName, u.Status, string.Join(",", u.Roles), u.IsDemo);
+    private static (Guid, string, string, string, string, bool, uint) Shape(UserResponse u) =>
+        (u.Id, u.Email, u.DisplayName, u.Status, string.Join(",", u.Roles), u.IsDemo, u.RowVersion);
 }

@@ -26,7 +26,7 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
             .ThenBy(u => u.Id)
             .Skip(skip)
             .Take(take)
-            .Select(u => new Row(u.Id, u.Email, u.DisplayName, u.Status, u.IsDemo))
+            .Select(u => new Row(u.Id, u.Email, u.DisplayName, u.Status, u.IsDemo, EF.Property<uint>(u, AuditColumns.RowVersion)))
             .ToListAsync(cancellationToken);
 
         return (await WithRolesAsync(page, cancellationToken), total);
@@ -37,7 +37,7 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
         var row = await db.Set<AppUser>()
             .AsNoTracking()
             .Where(u => u.Id == id)
-            .Select(u => new Row(u.Id, u.Email, u.DisplayName, u.Status, u.IsDemo))
+            .Select(u => new Row(u.Id, u.Email, u.DisplayName, u.Status, u.IsDemo, EF.Property<uint>(u, AuditColumns.RowVersion)))
             .SingleOrDefaultAsync(cancellationToken);
 
         return row is null ? null : (await WithRolesAsync([row], cancellationToken))[0];
@@ -59,9 +59,10 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
                 r.DisplayName,
                 r.Status.ToString(),
                 roles.Where(x => x.AppUserId == r.Id).Select(x => x.Code).Order(StringComparer.Ordinal).ToList(),
-                r.IsDemo))
+                r.IsDemo,
+                r.RowVersion))
             .ToList();
     }
 
-    private sealed record Row(Guid Id, string Email, string DisplayName, UserStatus Status, bool IsDemo);
+    private sealed record Row(Guid Id, string Email, string DisplayName, UserStatus Status, bool IsDemo, uint RowVersion);
 }

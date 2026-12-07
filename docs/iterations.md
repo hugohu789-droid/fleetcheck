@@ -63,12 +63,17 @@ Then the remaining I1 tasks:
 - #64 design round 2: the design listed "the tenant not checked when an audit row is built" as a break proof, but no test can fail without it: `TenantOwnershipInterceptor` makes the same check and sets the tenant on every new row, audit rows included. The merged PR claims no proof for it and calls both defence in depth; keep them as such, or remove them.
 - #64 round 1: an entity saved with `Update` or `Attach` gets every original value equal to its current one, so the save writes no audit row (`AuditLogInterceptor` remarks); no code does this today. Add a guard (an architecture or banned-API rule against `Update`/`Attach` on audited entities), or say plainly in the remarks that such a save is not audited and name what prevents it.
 - #64 round 1: `Domain/Logs/AuditLog.cs` says audit rows are written only by the audit interceptor, but nothing enforces it, and a row a feature adds by hand is detached at the start of the save without an error; add an architecture test that only `AuditLogInterceptor` constructs these types, or say in the doc that a hand-added row is dropped.
+- #66 design round 1: the design did not list `backend/openapi.json` and the regenerated `schema.d.ts`; the PR updated them because CI needs them. Nothing left to change; say in later designs that a new endpoint regenerates both.
+- #66 design round 1: `UserReadTests` reads the expected users at test time in each test's own organisations, so it does not depend on shared rows; check the paging tests stay that way when more users are added by later tests.
+- #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.
+- #66 design round 1 note: the default page size is the constant `ListUsersRequest.DefaultPageSize` (20) until SPEC 8.3's "default page size" system parameter exists (I11); replace it then.
+- #66 round 1: the published contract names the list's query parameters `Page` and `PageSize`, where docs/backend.md and docs/frontend.md say `page` and `pageSize`; bind them under the lower-case names and regenerate `openapi.json` and `schema.d.ts`.
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2
 
 ## Open questions
 

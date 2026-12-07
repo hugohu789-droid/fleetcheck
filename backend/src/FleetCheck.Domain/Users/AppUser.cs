@@ -36,6 +36,12 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
 
     public bool IsDemo { get; private set; }
 
+    /// <summary>
+    /// Changes the name shown for the user (FR-U1). Allowed for a demo account too: FR-A4 restricts a demo account's
+    /// roles, email and password, not its name.
+    /// </summary>
+    public void Rename(string displayName) => DisplayName = UserFields.DisplayName(displayName);
+
     /// <summary>Replaces the password hash (FR-A3).</summary>
     /// <exception cref="DemoAccountRestrictedException">This is a demo account (FR-A4).</exception>
     public void ChangePassword(string passwordHash)

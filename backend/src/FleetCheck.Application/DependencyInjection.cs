@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
         services.AddScoped<ListUsers>();
         services.AddScoped<GetUser>();
+        services.AddScoped<UpdateUser>();
         return services;
     }
 }
