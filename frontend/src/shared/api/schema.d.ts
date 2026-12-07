@@ -381,8 +381,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    Page?: number | string;
-                    PageSize?: number | string;
+                    page?: number | string;
+                    pageSize?: number | string;
                 };
                 header?: never;
                 path?: never;
