@@ -103,7 +103,7 @@ Then list the tests and checks you ran, with their results.
 Then the findings, most severe first. Each one is:
 
 ```
-[must-fix | should-fix | note] path/to/file.ext:line
+[must-fix | should-fix: <label> | note] path/to/file.ext:line
 What is wrong, and why: the rule or SPEC ID, or the attack or failure it allows.
 What would fix it (one line; you do not write the fix).
 ```
@@ -114,7 +114,13 @@ What would fix it (one line; you do not write the fix).
   - a failing test or check;
   - data loss or corruption (a migration that is not backward compatible is one);
   - a missing or weak test of a security behaviour: a security behaviour with no test (a new endpoint with no cross-tenant test included), or a test that would still pass with the code broken.
-- **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge; the author lists them for a follow-up PR, except work beyond the task and a deleted, skipped or weakened test, which the author undoes before the final review (`CLAUDE.md`, How to work on a task, step 9). Say which of your should-fix findings are one of these two.
+- **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge, except work beyond the task and a deleted, skipped or weakened test, which the author undoes before the final review (`CLAUDE.md`, How to work on a task, step 9). Say which of your should-fix findings are one of these two. Label each should-fix with one of these, because the label decides where it goes (step 9):
+  - **bug:** behaviour or a contract that is wrong, such as a 500 where SPEC expects a 4xx, a contract that differs from the rule docs, or a log row that should be written and is not. Fixed in the next PR.
+  - **missing test:** a test that should exist and does not, or does not check enough, for code that is not security code.
+  - **wording:** a comment, doc or name that is wrong or claims more than the code does.
+  - **SPEC gap:** SPEC or a rule doc does not say something a later task must decide. Name the task in `docs/iterations.md` it affects, if you can.
+
+  If a finding fits more than one, choose the first that fits in this order: bug, SPEC gap, missing test, wording.
 - **note:** an observation or question for the author; not a defect.
 
 When you are unsure whether something is a defect, say so in the finding and choose the lower severity, unless it is a security or tenant isolation question: those are must-fix until shown safe.

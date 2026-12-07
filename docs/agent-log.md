@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Shared-account rename: a replaced test lost its only email guard
+- What happened, in PR [#69](https://github.com/hugohu789-droid/fleetcheck/pull/69) (squashed as 4b455fc): the agent replaced `TheOrgAdminMayRenameADemoAccountButNotItsEmail`, which SPEC FR-A4 had made wrong, with refusal tests. The old test was the only one that sent an `email` with a rename that succeeded and checked the stored email was unchanged; afterwards the email was sent only with refused (403) renames, where nothing is saved, so mapping `Email` in `UpdateUserRequest` would have left every test green. Design round 1 had asked to keep the email in the replacement; the code did not keep it in a successful rename. A comment in `DemoAccountRules` also named a Super Admin platform path that does not exist.
+- How it was caught: design review round 1 and review round 1 on #69 (should-fix: a weakened test, `CLAUDE.md` step 9), and the comment in review round 1.
+- Fix: commit 50bb616 on #69: `ASharedOrgAdminMayStillRenameANonSharedUser` sends `email` and checks the stored email is unchanged. The comment is on the follow-up list (wording).
+- Guard added: none new; the reviewer's check for a deleted, skipped or weakened test (`CLAUDE.md`, step 9) is what caught it.
+
 ## 2026-12-07 Rules for shared accounts and subscriptions: security holes and a contradiction in the first draft
 - What happened, in PR [#68](https://github.com/hugohu789-droid/fleetcheck/pull/68) (squashed as 4ce5d14), a rules PR the agent wrote from Hugo's plan change:
   - Letting the public shared Org Admin create and edit users opened an email oracle and email squatting across organisations, FleetAdmin's secret email included.
