@@ -4,6 +4,8 @@ using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Users;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace FleetCheck.Api;
 
@@ -11,7 +13,7 @@ namespace FleetCheck.Api;
 /// Maps typed business exceptions to problem details with their status code, in one place
 /// (docs/backend.md). Any other exception is left to the default handler: 500, logged, no details.
 /// </summary>
-internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDetails, ProblemDetailsFactory factory) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -59,14 +61,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Detail = failed.Message,
             },
             // A field the validator passed but the handler found wrong (a wrong current password, FR-A3): the
-            // same 400 shape as a validator failure, naming the field.
-            FieldInvalidException invalid => new ValidationProblemDetails(new Dictionary<string, string[]>
-            {
-                [invalid.Field] = [invalid.Message],
-            })
-            {
-                Status = StatusCodes.Status400BadRequest,
-            },
+            // same 400 shape as a validator failure, naming the field. Built by the factory, so the key is published
+            // as every other error key is (PublishedErrorKeys).
+            FieldInvalidException invalid => FieldProblem(httpContext, invalid),
             _ => null,
         };
 
@@ -82,5 +79,12 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
             ProblemDetails = problem,
             Exception = exception,
         });
+    }
+
+    private ValidationProblemDetails FieldProblem(HttpContext httpContext, FieldInvalidException invalid)
+    {
+        var errors = new ModelStateDictionary();
+        errors.AddModelError(invalid.Field, invalid.Message);
+        return factory.CreateValidationProblemDetails(httpContext, errors, StatusCodes.Status400BadRequest);
     }
 }

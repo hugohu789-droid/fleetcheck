@@ -187,7 +187,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
         Assert.Equal("application/problem+json", answer.ContentType);
-        Assert.Equal([nameof(ChangePasswordRequest.CurrentPassword)], answer.Fields);
+        Assert.Equal(["currentPassword"], answer.Fields);
         Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
         Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(_client, other.RefreshToken));
     }
@@ -203,7 +203,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         var wrongGuess = await ChangeAsync(_client, token, Body(currentPassword: "Not-the-password-9", newPassword: "short"));
 
         Assert.Equal(HttpStatusCode.BadRequest, rightGuess.Status);
-        Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], rightGuess.Fields);
+        Assert.Equal(["newPassword"], rightGuess.Fields);
         Assert.Equal(ErrorsOf(rightGuess.Body), ErrorsOf(wrongGuess.Body));
         Assert.Equal(rightGuess.Status, wrongGuess.Status);
         Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
@@ -236,7 +236,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         var answer = await ChangeAsync(_client, token, Body(newPassword: "Short-7"));
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
-        Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], answer.Fields);
+        Assert.Equal(["newPassword"], answer.Fields);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         Assert.Equal(expected, answer.Status);
         if (expected == HttpStatusCode.BadRequest)
         {
-            Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], answer.Fields);
+            Assert.Equal(["newPassword"], answer.Fields);
         }
         else
         {
@@ -294,7 +294,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         var answer = await ChangeAsync(_client, token, Body(newPassword: new string(' ', 8)));
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
-        Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], answer.Fields);
+        Assert.Equal(["newPassword"], answer.Fields);
     }
 
     [Theory]
@@ -307,7 +307,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         var answer = await ChangeAsync(_client, token, Body(currentPassword: new string('c', length)));
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
-        Assert.Equal([nameof(ChangePasswordRequest.CurrentPassword)], answer.Fields);
+        Assert.Equal(["currentPassword"], answer.Fields);
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class ChangePasswordTests(PostgresFixture postgres) : IClassFixtur
         var answer = await ChangeAsync(_client, token, Body(newPassword: AuthTestData.Password));
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
-        Assert.Equal([nameof(ChangePasswordRequest.NewPassword)], answer.Fields);
+        Assert.Equal(["newPassword"], answer.Fields);
     }
 
     [Fact]

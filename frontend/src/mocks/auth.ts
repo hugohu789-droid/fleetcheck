@@ -167,12 +167,12 @@ export const authHandlers = [
     const errors: Record<string, string[]> = {}
     // As the API's NotEmpty, a value of only white space counts as not given.
     if (!body.currentPassword?.trim() || body.currentPassword.length > 256) {
-      errors.CurrentPassword = ['The current password is required, at most 256 characters.']
+      errors.currentPassword = ['The current password is required, at most 256 characters.']
     }
     if (!body.newPassword?.trim() || body.newPassword.length < 8 || body.newPassword.length > 256) {
-      errors.NewPassword = ['The new password must be 8 to 256 characters.']
+      errors.newPassword = ['The new password must be 8 to 256 characters.']
     } else if (body.newPassword === body.currentPassword) {
-      errors.NewPassword = ['The new password must differ from the current one.']
+      errors.newPassword = ['The new password must differ from the current one.']
     }
     if (Object.keys(errors).length > 0) {
       return HttpResponse.json<ValidationProblemDetails>(

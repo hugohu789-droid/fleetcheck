@@ -97,11 +97,11 @@ public sealed class UserReadTests(PostgresFixture postgres) : IClassFixture<Post
     }
 
     [Theory]
-    [InlineData("page=0&pageSize=20", "Page")]
-    [InlineData("page=1&pageSize=0", "PageSize")]
-    [InlineData("page=1&pageSize=101", "PageSize")]
-    [InlineData("page=2147483647&pageSize=100", "Page")] // (page - 1) * pageSize overflows the row count to skip.
-    [InlineData("page=21474838&pageSize=100", "Page")] // The first page whose skip, 2,147,483,700, is over int.MaxValue.
+    [InlineData("page=0&pageSize=20", "page")]
+    [InlineData("page=1&pageSize=0", "pageSize")]
+    [InlineData("page=1&pageSize=101", "pageSize")]
+    [InlineData("page=2147483647&pageSize=100", "page")] // (page - 1) * pageSize overflows the row count to skip.
+    [InlineData("page=21474838&pageSize=100", "page")] // The first page whose skip, 2,147,483,700, is over int.MaxValue.
     public async Task PagingOutOfBoundsIsRefusedWithTheFieldNamed(string query, string field)
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);

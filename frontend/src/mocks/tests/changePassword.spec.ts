@@ -28,13 +28,13 @@ describe('mock POST /api/auth/change-password (FR-A3)', () => {
   it('answers the request checks first, with 400 naming the field', async () => {
     const response = await change({ currentPassword: 'anything', newPassword: 'short' })
     expect(response.status).toBe(400)
-    expect(Object.keys(response.data.errors)).toEqual(['NewPassword'])
+    expect(Object.keys(response.data.errors)).toEqual(['newPassword'])
   })
 
   it('refuses a new password of only white space with 400, as the API does', async () => {
     const response = await change({ currentPassword: 'anything', newPassword: ' '.repeat(8) })
     expect(response.status).toBe(400)
-    expect(Object.keys(response.data.errors)).toEqual(['NewPassword'])
+    expect(Object.keys(response.data.errors)).toEqual(['newPassword'])
   })
 
   it('refuses a caller with no access token with 401', async () => {
