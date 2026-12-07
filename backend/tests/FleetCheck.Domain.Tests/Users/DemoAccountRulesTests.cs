@@ -51,6 +51,30 @@ public class DemoAccountRulesTests
         DemoAccountRules.EnsureMayDelete(actor);
     }
 
+    [Theory]
+    [InlineData("Renamed")]
+    [InlineData("Demo admin")] // The same name: still refused, not a change EF would skip.
+    public void ASharedAccountCannotBeRenamedThroughTheOrganisation(string name)
+    {
+        // FR-A4: only the Super Admin may rename a shared account; AppUser.Rename is the organisation's path.
+        var shared = new AppUser("demo-admin@example.com", "Demo admin", "old-hash", isDemo: true);
+
+        Assert.Throws<DemoAccountRestrictedException>(() => shared.Rename(name));
+        Assert.Equal("Demo admin", shared.DisplayName);
+        Assert.Throws<DemoAccountRestrictedException>(() => DemoAccountRules.EnsureOrganisationMayChange(shared));
+    }
+
+    [Fact]
+    public void AnOrdinaryAccountCanBeRenamed()
+    {
+        var user = new AppUser("admin@example.com", "Admin", "old-hash");
+
+        user.Rename("  New Name  ");
+
+        Assert.Equal("New Name", user.DisplayName);
+        DemoAccountRules.EnsureOrganisationMayChange(user);
+    }
+
     [Fact]
     public void AnAccountIsNotADemoAccountUnlessSaidSo()
     {
