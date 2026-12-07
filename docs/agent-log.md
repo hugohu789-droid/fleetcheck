@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-08 415 request checks: the design misread which rate limits an unread sign-in body uses
+- What happened, in PR [#74](https://github.com/hugohu789-droid/fleetcheck/pull/74) (squashed as a8fc8d3): the design said a sign-in refused with 415 counts only on the client IP's limit of 30, because no email is read, and planned a test of 30 attempts. An unread body passes no email, which `LoginRateLimiter` turns into the IP's shared empty-email key with 10 permits, so the 11th attempt gets 429 and the planned test could not have passed; the stated bound on security log rows was wrong too.
+- How it was caught: design review round 1 on #74 (must-fix), before any code.
+- Fix: the design and the test were corrected before the code (the test now expects 415 ten times, then 429, then the IP's 30).
+- Guard added: none new; `LoginRateLimitTests.UnreadableBodiesCountTowardsTheIpLimit` already pinned this behaviour, and the design review step (`CLAUDE.md`, step 3) caught the misreading.
+
 ## 2026-12-07 Shared-account rename: a replaced test lost its only email guard
 - What happened, in PR [#69](https://github.com/hugohu789-droid/fleetcheck/pull/69) (squashed as 4b455fc): the agent replaced `TheOrgAdminMayRenameADemoAccountButNotItsEmail`, which SPEC FR-A4 had made wrong, with refusal tests. The old test was the only one that sent an `email` with a rename that succeeded and checked the stored email was unchanged; afterwards the email was sent only with refused (403) renames, where nothing is saved, so mapping `Email` in `UpdateUserRequest` would have left every test green. Design round 1 had asked to keep the email in the replacement; the code did not keep it in a successful rename. A comment in `DemoAccountRules` also named a Super Admin platform path that does not exist.
 - How it was caught: design review round 1 and review round 1 on #69 (should-fix: a weakened test, `CLAUDE.md` step 9), and the comment in review round 1.
