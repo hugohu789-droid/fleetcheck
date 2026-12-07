@@ -114,8 +114,10 @@ What would fix it (one line; you do not write the fix).
   - a failing test or check;
   - data loss or corruption (a migration that is not backward compatible is one);
   - a missing or weak test of a security behaviour: a security behaviour with no test (a new endpoint with no cross-tenant test included), or a test that would still pass with the code broken.
+
+  An edge case that only a crafted request can reach, never normal use of the UI (control characters, a malformed version, a huge number), is a **note**, not a must-fix, even when it differs from the SPEC or answers 500. The exceptions are a security or tenant isolation hole, and data loss or wrong data written: these stay must-fix however they are reached.
 - **should-fix:** every other real problem, including a broken CLAUDE.md or docs rule that is none of the above, comment and doc wording (a comment that claims more than the code does included), mock details, naming, and a missing edge-case test for code that is not security code. Should-fix findings do not block the merge, except work beyond the task and a deleted, skipped or weakened test, which the author undoes before the final review (`CLAUDE.md`, How to work on a task, step 9). Say which of your should-fix findings are one of these two. Label each should-fix with one of these, because the label decides where it goes (step 9):
-  - **bug:** behaviour or a contract that is wrong, such as a 500 where SPEC expects a 4xx, a contract that differs from the rule docs, or a log row that should be written and is not. Fixed in the next PR.
+  - **bug:** behaviour or a contract that is wrong, such as a 500 where SPEC expects a 4xx, a contract that differs from the rule docs, or a log row that should be written and is not. Say whether it is one the author fixes now (`CLAUDE.md`, Bug triage): a visitor can hit it by using the UI normally, it writes wrong data or loses data, or a screen depends on the API it breaks. Any other bug is logged as a known issue, not fixed.
   - **missing test:** a test that should exist and does not, or does not check enough, for code that is not security code.
   - **wording:** a comment, doc or name that is wrong or claims more than the code does.
   - **SPEC gap:** SPEC or a rule doc does not say something a later task must decide. Name the task in `docs/iterations.md` it affects, if you can.
