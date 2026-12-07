@@ -119,8 +119,8 @@ public sealed class LoginRateLimiter : IDisposable
 /// <summary>Applies <see cref="LoginRateLimiter"/> to the sign-in action; over the limit, 429 with Retry-After.</summary>
 /// <remarks>
 /// Also records in the security log (SPEC FR-L2) the sign-in refusals that never reach the Login use case: over the
-/// rate limit (the first of each key's window), and refused by the request checks. Both go to
-/// <c>platform_security_log</c> with no user: no account is known yet.
+/// rate limit (the first of each key's window), and refused by the request checks (a 400 or a 415,
+/// <see cref="RequestChecks"/>). Both go to <c>platform_security_log</c> with no user: no account is known yet.
 /// </remarks>
 internal sealed partial class LoginRateLimitFilter(
     LoginRateLimiter limiter,
@@ -130,7 +130,8 @@ internal sealed partial class LoginRateLimitFilter(
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        // The email as sent; null when the body did not bind (still an attempt, counted on the IP).
+        // The email as sent; null when the body did not bind or was not read (a 415). Still an attempt, counted on the
+        // IP and on the IP's empty-email key.
         var email = context.ActionArguments.Values.OfType<LoginRequest>().FirstOrDefault()?.Email;
         var decision = limiter.Acquire(context.HttpContext.Connection.RemoteIpAddress, email);
         if (decision.IsAllowed)

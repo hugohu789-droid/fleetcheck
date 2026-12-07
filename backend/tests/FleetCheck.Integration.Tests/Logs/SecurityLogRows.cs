@@ -101,19 +101,26 @@ internal static class SignInRequests
         string? accessToken = null) =>
         SendAsync(server, JsonSerializer.Serialize(new { email, password }, JsonSerializerOptions.Web), userAgent, peer, forwardedFor, accessToken);
 
-    /// <summary>As <see cref="SignInAsync"/>, with the body exactly as given (malformed JSON, missing fields).</summary>
+    /// <summary>
+    /// As <see cref="SignInAsync"/>, with the body exactly as given (malformed JSON, missing fields), sent with
+    /// <paramref name="contentType"/> (none when null).
+    /// </summary>
     public static Task<(int Status, string Body)> SendAsync(
         TestServer server,
         string json,
         string? userAgent,
         IPAddress? peer = null,
         string? forwardedFor = Client,
-        string? accessToken = null) =>
-        PostAsync(server, "/api/auth/login", json, userAgent, peer, forwardedFor, accessToken);
+        string? accessToken = null,
+        string? contentType = Json) =>
+        PostAsync(server, "/api/auth/login", json, userAgent, peer, forwardedFor, accessToken, contentType: contentType);
+
+    /// <summary>The content type every request here is sent with unless a test says otherwise.</summary>
+    public const string Json = "application/json";
 
     /// <summary>
     /// A POST to any endpoint, sent as <see cref="SendAsync"/> sends a sign-in, with the refresh cookie when
-    /// <paramref name="refreshToken"/> is given.
+    /// <paramref name="refreshToken"/> is given, and <paramref name="contentType"/> (none when null).
     /// </summary>
     public static async Task<(int Status, string Body)> PostAsync(
         TestServer server,
@@ -123,7 +130,8 @@ internal static class SignInRequests
         IPAddress? peer = null,
         string? forwardedFor = Client,
         string? accessToken = null,
-        string? refreshToken = null)
+        string? refreshToken = null,
+        string? contentType = Json)
     {
         var body = Encoding.UTF8.GetBytes(json);
         var context = await server.SendAsync(c =>
@@ -156,7 +164,10 @@ internal static class SignInRequests
                 c.Request.Headers.Cookie = $"{Auth.RefreshCookie.Name}={refreshToken}";
             }
 
-            c.Request.ContentType = "application/json";
+            if (contentType is not null)
+            {
+                c.Request.ContentType = contentType;
+            }
             c.Request.Body = new MemoryStream(body);
         });
 

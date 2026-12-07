@@ -70,6 +70,25 @@ public sealed class SecurityLogPasswordAndSignOutTenantTests(PostgresFixture pos
     }
 
     [Fact]
+    public async Task AnUnsupportedContentTypeWithBsCookieAndIdsIsRecordedOnlyInAsLog()
+    {
+        var a = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        var b = await RefreshCookie.SignInAsync(_client, _data.OrgAdminB);
+        var userAgent = SecurityLogRows.NewUserAgent();
+        // With this content type the body is never read, so B's IDs in it show only that nothing is taken from it;
+        // the query carries them too, and B's refresh cookie is sent.
+        var body = JsonSerializer.Serialize(new { currentPassword = AuthTestData.Password, newPassword = NewPassword, userId = _data.OrgAdminB.Id, tenantId = _data.TenantB }, JsonSerializerOptions.Web);
+
+        var (status, _) = await PostAsync(_server, $"/api/auth/change-password?tenantId={_data.TenantB}&userId={_data.OrgAdminB.Id}", body, userAgent, accessToken: a.AccessToken, refreshToken: b.RefreshToken, contentType: "text/plain");
+
+        Assert.Equal(StatusCodes.Status415UnsupportedMediaType, status);
+        var row = Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent));
+        Assert.Equal(("security_log", _data.TenantA, _data.OrgAdminA.Id), (row.Table, row.TenantId, row.UserId));
+        Assert.Equal(("PasswordChangeRefused", "InvalidRequest"), (row.Event, row.Reason));
+        Assert.Equal(1, await UnrevokedTokensAsync(postgres.ConnectionString, _data.OrgAdminB));
+    }
+
+    [Fact]
     public async Task RefusalsByTheRequestChecksAndTheRateLimitAreRecordedOnlyInAsLog()
     {
         var a = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
