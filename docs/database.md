@@ -36,6 +36,7 @@ How tables, columns, keys and migrations look. PostgreSQL (Neon in production), 
 | Calendar date (expiry, first registration, effective date) | `date` | `DateOnly` |
 | Event time (reading, sign-in, audit entry) | `timestamptz`, UTC | `DateTimeOffset` |
 | Money | `numeric(12,2)` plus a `char(3)` currency code | `decimal` and `string` |
+| Rate (GST rate) | `numeric(5,4)`, a fraction: `0.1500` for 15% | `decimal` |
 | Text | `text`; maximum length checked in the application (Domain or validator), not by the column | `string` |
 | Enum | `text` with a check constraint listing the allowed values | C# enum stored as its name |
 | Extra attributes, rule parameters, settings | `jsonb`, only where SPEC allows it | |
@@ -56,6 +57,7 @@ How tables, columns, keys and migrations look. PostgreSQL (Neon in production), 
 - Cascade only for owned children (rows that mean nothing without their parent), and each such relationship is on the cascade allow-list in the test. **Checked.**
 - Every foreign key column has an index (on a tenant-owned table, `tenant_id` first, then the foreign key). **Checked.** EF Core's own automatic foreign-key indexes are switched off (`FleetCheckDbContext.ConfigureConventions`), because they would lead with the foreign key; declare each index in the entity's configuration.
 - No physical delete of business data. A record that is no longer used gets an archived status instead. There is no generic soft-delete column.
+- `subscription_history` and `subscription_payment` are append-only (SPEC FR-T2, FR-T3): no update or delete in application code, and no retention delete. A correction is a new row.
 - Log tables (`audit_log`, `platform_audit_log`, `security_log`, `platform_security_log`, `integration_log`) are insert-only: no update or delete in application code, except the retention job (SPEC FR-L6, not built yet), which deletes rows older than the retention period. Like refresh-token cleanup (SPEC FR-A2), it deletes tenant-owned log rows inside each organisation's tenant scope (SPEC 7.1 rule 4), then `platform_audit_log` and `platform_security_log` rows in a separate step with no tenant scope.
 
 ## Migrations
@@ -72,4 +74,5 @@ How tables, columns, keys and migrations look. PostgreSQL (Neon in production), 
 
 - System reference data (roles, permissions, rule packs, jurisdictions) is seeded by migration (`HasData`), so every environment has the same rows.
 - Seeded rows have fixed keys, written down once as UUID v7 literals and never changed (`Infrastructure/Persistence/Seed`), because migrations and other rows refer to them.
-- Demo data (demo organisations, accounts, vehicles) is written by a separate demo seeder, not a migration, so it can be reset (I6) without touching the schema.
+- Shared test data (the two test organisations, their shared accounts and subscriptions, later their vehicles; SPEC FR-A4) is written by a separate seeder at start-up, not a migration, only when shared accounts are switched on.
+- No platform user is seeded with a password. FleetAdmin, the Super Admin, is created at start-up from secrets when no platform user has its email (SPEC FR-A4).

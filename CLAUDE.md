@@ -57,6 +57,7 @@ Read `docs/backend.md` (coding standards: endpoints, handlers, DTOs, async, logg
 
 ### Tenant isolation (SPEC 7.1). Read this before touching any data access.
 - The current tenant comes from `ICurrentTenant`, which reads the token (or, for webhooks, the API key). Never accept `tenantId` from a request body, query string or route. DTOs must not have a `TenantId` property.
+- The one exception (SPEC 7.1 rule 1): every Super Admin endpoint under `/api/platform/organisations/{organisationId}/...`, and only those, each with a platform-only permission. Creating an organisation (SPEC FR-T5) creates it, then its first Org Admin and subscription inside `TenantScope.For` the new organisation, in the same transaction. The organisation is loaded first (404 if missing), the work runs inside `TenantScope.For` it, and every record ID is loaded inside that scope (another organisation's record is 404). Each has tests: an organisation user's token gets 403, and a record of organisation X addressed under Y gets 404 and stays unchanged.
 - Every tenant-owned entity implements `ITenantOwned` and gets the global query filter. `TenantId` is set in `SaveChanges` from `ICurrentTenant`, never from input.
 - `IgnoreQueryFilters()` may only be called inside `PlatformQuery` (Super Admin features) and `SignInLookup` (sign-in: by email, returning only ID, organisation, password hash and status; by refresh-token hash, returning only token ID, user, organisation, family, expiry and revoked state). Anything done with what it finds runs inside `TenantScope.For` that organisation. Anywhere else fails the architecture test.
 - When a request refers to another record by ID (vehicle, driver, device, user, class), load it through the filtered context and return 404 if it is not found. Never link by a raw ID without loading it.
@@ -109,8 +110,8 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 
 - Vue 3 `<script setup lang="ts">`, Composition API, strict TypeScript. No `any` unless commented why.
 - Each feature lives in `src/modules/<feature>`. A module may import from `shared/` but not from another module's internals.
-- API calls go through the typed client in `shared/api`. Types are generated from the OpenAPI document; do not hand-write duplicate DTO types.
-- Every new API call needs an MSW handler in `src/mocks` using the same types, so mock mode keeps working.
+- API calls go through the typed client in `shared/api`. Types are generated from the OpenAPI document; do not hand-write duplicate DTO types. The one exception is an endpoint not built yet (mock first, SPEC 6.3): its contract is written in SPEC first, and its hand-written types live in the module's `types.ts`, marked as temporary, until the endpoint is built; then they are deleted and the generated types used (`docs/frontend.md`).
+- Every new API call needs an MSW handler in `src/mocks` using the same types, so mock mode keeps working. On the live site only calls to endpoints not built yet are mocked, and a page that uses one shows the sample-data banner (SPEC 6.3).
 - The access token is kept in memory only. Never store tokens in `localStorage` or `sessionStorage`.
 - Use Naive UI components and the shared components (`DataTable`, `PageHeader`, `FormDrawer`, `StatusTag`) before writing new ones. Colours come from the theme, so light and dark both work.
 - All UI text goes through vue-i18n keys from the start, even though only English exists.
@@ -141,6 +142,8 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 12. Summarise: what changed, which requirement IDs, which tests were added, what the reviewer found and how it was fixed, anything left open.
 
 Before a break-and-revert proof (break a check to show its test fails, then restore it), commit the fix, or make the break in a stash or a temporary branch; never break and revert by editing the working tree back and forth.
+
+Never stop a break-proof run part-way; if one is stopped, check that no proof process is still running and that `git status` is clean before the next run.
 
 When code handles a concurrency conflict in one write path, check every other write path to the same rows for the same conflict.
 
@@ -178,8 +181,8 @@ A task is done only when all of these hold:
 
 ## Never do this
 
-- Commit secrets, `.env` files or real customer data.
-- Take `tenantId` from client input, or use `IgnoreQueryFilters()` outside `PlatformQuery` and `SignInLookup`.
+- Commit secrets, `.env` files or real customer data, or a fixed password for any platform user, in code, seed data or config (SPEC FR-A4).
+- Take `tenantId` from client input (outside the platform endpoints of SPEC 7.1 rule 1's exception), or use `IgnoreQueryFilters()` outside `PlatformQuery` and `SignInLookup`.
 - Call the system clock inside Domain.
 - Skip, delete or weaken a test, or mark one as flaky, to make CI pass.
 - Edit a merged migration.

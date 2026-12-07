@@ -56,7 +56,8 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
 ## TypeScript and components
 
 - **Strict TypeScript, no `any`.** If `any` is unavoidable (an untyped library), disable the rule on that line with a comment saying why. **Checked** (`@typescript-eslint/no-explicit-any`).
-- **API types only from the generated contract**: `ApiSchema<'VehicleDto'>` from `shared/api/types.ts`, which reads `schema.d.ts` generated from `backend/openapi.json` (`npm run api:types`). Never write a DTO type by hand.
+- **API types only from the generated contract**: `ApiSchema<'VehicleDto'>` from `shared/api/types.ts`, which reads `schema.d.ts` generated from `backend/openapi.json` (`npm run api:types`). Never write a DTO type by hand, with one exception:
+  - **Temporary types for an endpoint not built yet** (mock first, SPEC 6.3). Its contract is written in SPEC first. Its types are written by hand from that contract in the module's `types.ts`, each under a comment `// Temporary: replace with the generated type when <METHOD> <path> is built (SPEC <section>).` The module's `api/` functions and its MSW handlers use them. The PR that builds the endpoint deletes them and uses the generated types.
 - **Typed props and emits**: `defineProps<{ ... }>()` and `defineEmits<{ ... }>()`.
 - **Split a component when it grows past about 200 lines**: a part with its own state or markup becomes a child component, logic becomes a composable.
 - All UI text through vue-i18n keys (`CLAUDE.md`).
@@ -72,4 +73,5 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
 
 - **Unit tests for every store and composable** (Vitest).
 - **Component tests** for the login page, every form (client rules, server field errors, disabled submit while saving) and the `v-permission` directive.
-- **An MSW handler for every endpoint** the front end calls, typed with the generated API types, so mock mode keeps working (`CLAUDE.md`). A test fails on any request without a handler (`src/mocks/tests/unhandled.spec.ts`).
+- **An MSW handler for every endpoint** the front end calls, typed with the generated API types (or, for an endpoint not built yet, its temporary types), so mock mode keeps working (`CLAUDE.md`). A test fails on any request without a handler (`src/mocks/tests/unhandled.spec.ts`).
+- **Mocked calls on the live site** (SPEC 6.3): calls to built endpoints go to the server; only calls to endpoints not built yet are answered by MSW. A page that uses any mocked call shows a banner: sample data, not yet connected to the server, changes are lost on reload.
