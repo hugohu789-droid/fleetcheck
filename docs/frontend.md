@@ -17,7 +17,7 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
 ## Forms
 
 - **Client rules mirror the back-end validators**: the same required fields, lengths and ranges as the FluentValidation validator for that request. The client check is for speed; the back end is the real check.
-- **Server field errors are shown under their inputs.** A 400 response is RFC 7807 problem details with an `errors` object keyed by field name; the shared `useForm` composable maps each key to the input with that name. Errors that match no input are shown at the top of the form.
+- **Server field errors are shown under their inputs.** A 400 response is RFC 7807 problem details with an `errors` object keyed by the field's camelCase path (`displayName`, `address.city`, `items[0].name`; `docs/backend.md`); the shared `useForm` composable maps each key to the input with that name. Errors that match no input are shown at the top of the form.
 - **The submit button is disabled while saving** (and shows it is loading), so a form cannot be sent twice.
 - Forms open in `FormDrawer`, full width on a phone (SPEC 6.3).
 
