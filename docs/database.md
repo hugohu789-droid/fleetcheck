@@ -41,6 +41,7 @@ How tables, columns, keys and migrations look. PostgreSQL (Neon in production), 
 | Extra attributes, rule parameters, settings | `jsonb`, only where SPEC allows it | |
 
 - No `DateTime` properties: a `DateTime` loses the difference between a date and an instant (NFR-9a). **Checked.**
+- A `DateTimeOffset` from a request, a device or any other input may carry any offset; convert it with `ToUniversalTime()` where the input is mapped (the DTO mapping or the webhook handler), before it reaches an entity. Npgsql refuses a non-zero offset for `timestamptz`, so a missed conversion fails the request instead of storing a wrong time. Every endpoint or handler that accepts a time has a test that sends a non-UTC offset (for example `+13:00`) and checks the stored instant is the same moment in UTC.
 - No `float` or `double` for money. Any floating-point column (e.g. GPS coordinates later) must be on the test's allow-list. **Checked.**
 - `jsonb` only on columns on the test's allow-list, each one allowed by SPEC (8.4 extra attributes, rule parameters, settings). **Checked.**
 
