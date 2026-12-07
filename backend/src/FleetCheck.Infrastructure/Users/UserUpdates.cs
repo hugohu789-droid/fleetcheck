@@ -23,15 +23,18 @@ internal sealed partial class UserUpdates(FleetCheckDbContext db, ILogger<UserUp
         var user = await db.Set<AppUser>().SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
             ?? throw new NotFoundException("User", id);
 
-        // Compared before the name: a stale copy gets 409 even when its name is unchanged, which EF, seeing no
-        // change, would otherwise save as nothing and answer 200. After this check the version EF matches on save
-        // (the one loaded) is the caller's.
+        // Rename first: it refuses a shared account (FR-A4) with 403 whatever version was sent. The loaded user is
+        // this organisation's, so the 403 says nothing about another organisation.
+        user.Rename(displayName);
+
+        // Then the version, compared even when the name is unchanged: a stale copy gets 409, where EF, seeing no
+        // change, would save nothing and answer 200. After this check the version EF matches on save (the one loaded)
+        // is the caller's.
         if (db.Entry(user).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion)
         {
             throw new ConflictException("User", id);
         }
 
-        user.Rename(displayName);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
