@@ -80,8 +80,9 @@ public sealed class ChangePasswordRateLimiter : IDisposable
 /// <summary>Applies <see cref="ChangePasswordRateLimiter"/> to the change-password action; over the limit, 429 with Retry-After.</summary>
 /// <remarks>
 /// Also records in the security log (SPEC FR-L2) the refusals that never reach the ChangePassword use case: over the
-/// rate limit (the first of the account's window), and refused by the request checks. Both go to the signed-in
-/// account's own log, from its access token, as the use case's refusals do.
+/// rate limit (the first of the account's window), and refused by the request checks (a 400 or a 415,
+/// <see cref="RequestChecks"/>). Both go to the signed-in account's own log, from its access token, as the use
+/// case's refusals do.
 /// </remarks>
 internal sealed partial class ChangePasswordRateLimitFilter(
     ChangePasswordRateLimiter limiter,

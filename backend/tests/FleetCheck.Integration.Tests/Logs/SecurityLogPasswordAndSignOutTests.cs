@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Net;
 using System.Text.Json;
+using FleetCheck.Api.Auth;
 using FleetCheck.Application.Auth;
 using FleetCheck.Infrastructure.Persistence;
 using FleetCheck.Integration.Tests.Auth;
@@ -212,6 +213,46 @@ public sealed class SecurityLogPasswordAndSignOutTests(PostgresFixture postgres)
         Assert.Equal(StatusCodes.Status400BadRequest, status);
         var row = Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent));
         Assert.Equal(("security_log", "PasswordChangeRefused", "InvalidRequest"), (row.Table, row.Event, row.Reason));
+    }
+
+    [Theory]
+    [InlineData("text/plain", false)]
+    [InlineData(null, false)]
+    [InlineData("text/plain", true)]
+    [InlineData(null, true)]
+    public async Task AnUnsupportedContentTypeIsRecordedAsInvalidRequestInTheAccountsOwnLog(string? contentType, bool superAdmin)
+    {
+        // [ApiController]'s own 415, for a content type the API does not read (none included): the body is not read.
+        var account = superAdmin ? _data.SuperAdmin : _data.OrgAdminA;
+        var token = await AuthTestData.SignInAsync(_client, account);
+        var userAgent = SecurityLogRows.NewUserAgent();
+
+        var (status, _) = await PostAsync(_server, "/api/auth/change-password", JsonSerializer.Serialize(Body(), JsonSerializerOptions.Web), userAgent, accessToken: token, contentType: contentType);
+
+        Assert.Equal(StatusCodes.Status415UnsupportedMediaType, status);
+        var row = Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent));
+        Assert.Equal(
+            superAdmin ? ("platform_security_log", (Guid?)null, account.Id) : ("security_log", (Guid?)_data.TenantA, account.Id),
+            (row.Table, row.TenantId, row.UserId));
+        Assert.Equal(("PasswordChangeRefused", "InvalidRequest"), (row.Event, row.Reason));
+        Assert.Equal(IPAddress.Parse(Client), row.ClientIp);
+        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, account, AuthTestData.Password));
+    }
+
+    [Fact]
+    public async Task AttemptsWithAnUnsupportedContentTypeUseTheAccountsPermits()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var userAgent = SecurityLogRows.NewUserAgent();
+        var body = JsonSerializer.Serialize(Body(), JsonSerializerOptions.Web);
+        for (var i = 0; i < ChangePasswordRateLimiter.PerAccount; i++)
+        {
+            Assert.Equal(StatusCodes.Status415UnsupportedMediaType, (await PostAsync(_server, "/api/auth/change-password", body, userAgent, accessToken: token, contentType: "text/plain")).Status);
+        }
+
+        // A well-formed sixth is over the account's limit: the five 415s each used a permit (SPEC FR-A3).
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await PostAsync(_server, "/api/auth/change-password", body, userAgent, accessToken: token)).Status);
+        Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
     }
 
     [Fact]

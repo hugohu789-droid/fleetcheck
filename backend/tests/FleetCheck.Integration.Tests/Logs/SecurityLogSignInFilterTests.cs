@@ -64,6 +64,51 @@ public sealed class SecurityLogSignInFilterTests(PostgresFixture postgres) : ICl
         Assert.Equal(("platform_security_log", "InvalidRequest"), (row.Table, row.Reason));
     }
 
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData(null)]
+    public async Task AnUnsupportedContentTypeIsRecordedAsInvalidRequestWithNoUser(string? contentType)
+    {
+        // [ApiController]'s own 415, for a content type the API does not read (none included): the body is not read.
+        var userAgent = SecurityLogRows.NewUserAgent();
+        var body = JsonSerializer.Serialize(new { email = _data.OrgAdminA.Email, password = AuthTestData.Password }, JsonSerializerOptions.Web);
+
+        var (status, _) = await SendAsync(_server, body, userAgent, contentType: contentType);
+
+        Assert.Equal(StatusCodes.Status415UnsupportedMediaType, status);
+        var row = Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent));
+        Assert.Equal(("platform_security_log", (Guid?)null, (Guid?)null), (row.Table, row.TenantId, row.UserId));
+        Assert.Equal(("SignInRefused", "InvalidRequest"), (row.Event, row.Reason));
+        Assert.Equal(IPAddress.Parse(Client), row.ClientIp);
+    }
+
+    [Fact]
+    public async Task AttemptsWithAnUnsupportedContentTypeAreCountedOnTheIpAndTheEmptyEmail()
+    {
+        // No body is read, so no email: the attempts share the IP's empty-email key (10) and count on the IP (30).
+        var userAgent = SecurityLogRows.NewUserAgent();
+        var body = JsonSerializer.Serialize(new { email = _data.OrgAdminA.Email, password = AuthTestData.Password }, JsonSerializerOptions.Web);
+        for (var i = 0; i < LoginRateLimiter.PerIpAndEmail; i++)
+        {
+            Assert.Equal(StatusCodes.Status415UnsupportedMediaType, (await SendAsync(_server, body, userAgent, contentType: "text/plain")).Status);
+        }
+
+        // One InvalidRequest row per attempt: at most 10 a window from one IP's unread bodies.
+        Assert.Equal(LoginRateLimiter.PerIpAndEmail, (await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent)).Count(r => r.Reason == "InvalidRequest"));
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await SendAsync(_server, body, userAgent, contentType: "text/plain")).Status);
+        Assert.Single(await RateLimitedAsync(userAgent));
+
+        // The refused eleventh still took an IP permit: 19 more with other emails reach the IP's 30.
+        for (var i = LoginRateLimiter.PerIpAndEmail + 1; i < LoginRateLimiter.PerIp; i++)
+        {
+            Assert.Equal(StatusCodes.Status400BadRequest, (await NoPasswordAsync(_server, $"other-{i}@example.com", userAgent)).Status);
+        }
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await NoPasswordAsync(_server, "one-more@example.com", userAgent)).Status);
+        Assert.Equal(2, (await RateLimitedAsync(userAgent)).Count); // The IP key's own first refusal.
+    }
+
     [Fact]
     public async Task ARefusalByTheUseCaseAddsNoInvalidRequestRow()
     {
