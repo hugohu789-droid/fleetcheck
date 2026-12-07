@@ -127,11 +127,11 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     [Theory]
-    [InlineData(null, "DisplayName")]
-    [InlineData("", "DisplayName")]
-    [InlineData("   ", "DisplayName")]
-    [InlineData("201", "DisplayName")]
-    [InlineData("no-version", "RowVersion")]
+    [InlineData(null, "displayName")]
+    [InlineData("", "displayName")]
+    [InlineData("   ", "displayName")]
+    [InlineData("201", "displayName")]
+    [InlineData("no-version", "rowVersion")]
     public async Task AnInvalidRequestIsRefusedWithTheFieldNamed(string? name, string field)
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
@@ -153,20 +153,20 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     // PostgreSQL's text refuses NUL, so a name with one reached the save and answered 500 (#67 design round 1).
-    // Control characters are refused as a bad name instead, by the validator (DisplayName). An unpaired surrogate
-    // has no UTF-8 form either; the JSON reader already refuses its escape, naming the JSON path ($.displayName),
-    // and UserFields.DisplayName refuses one that arrives another way (Domain.Tests). Each case is a name with
-    // these code units in the middle (or at the end), sent as JSON escapes.
+    // Control characters are refused as a bad name instead, by the validator. An unpaired surrogate has no UTF-8
+    // form either; the JSON reader already refuses its escape, and UserFields.DisplayName refuses one that arrives
+    // another way (Domain.Tests). Either way the key is the published field, displayName (SPEC 7). Each case is a
+    // name with these code units in the middle (or at the end), sent as JSON escapes.
     [Theory]
-    [InlineData("Bad", new[] { 0x0000 }, "Name", "DisplayName")]
-    [InlineData("Bad Name", new[] { 0x0000 }, "", "DisplayName")]
-    [InlineData("Bad", new[] { 0x0009 }, "Name", "DisplayName")]
-    [InlineData("Bad", new[] { 0x007F }, "Name", "DisplayName")]
-    [InlineData("Bad", new[] { 0x0085 }, "Name", "DisplayName")]
-    [InlineData("Bad", new[] { 0xD800 }, "Name", "$.displayName")]
-    [InlineData("Bad Name", new[] { 0xD83D }, "", "$.displayName")]
-    [InlineData("Bad", new[] { 0xDC00 }, "Name", "$.displayName")]
-    [InlineData("Bad", new[] { 0xDE00, 0xD83D }, "Name", "$.displayName")]
+    [InlineData("Bad", new[] { 0x0000 }, "Name", "displayName")]
+    [InlineData("Bad Name", new[] { 0x0000 }, "", "displayName")]
+    [InlineData("Bad", new[] { 0x0009 }, "Name", "displayName")]
+    [InlineData("Bad", new[] { 0x007F }, "Name", "displayName")]
+    [InlineData("Bad", new[] { 0x0085 }, "Name", "displayName")]
+    [InlineData("Bad", new[] { 0xD800 }, "Name", "displayName")]
+    [InlineData("Bad Name", new[] { 0xD83D }, "", "displayName")]
+    [InlineData("Bad", new[] { 0xDC00 }, "Name", "displayName")]
+    [InlineData("Bad", new[] { 0xDE00, 0xD83D }, "Name", "displayName")]
     public async Task ANameWithAControlCharacterOrAnUnpairedSurrogateIsRefusedWithTheFieldNamed(string before, int[] codeUnits, string after, string field)
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);

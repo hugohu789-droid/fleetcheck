@@ -203,8 +203,8 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = await ValidationErrorsAsync(response);
-        Assert.Contains("Email", errors);
-        Assert.Contains("Password", errors);
+        Assert.Contains("email", errors);
+        Assert.Contains("password", errors);
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class LoginTests(PostgresFixture postgres) : IClassFixture<Postgre
         using var response = await _client.PostAsJsonAsync(_login, new { email = _data.OrgAdminA.Email, password = tooLong });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(["Password"], await ValidationErrorsAsync(response));
+        Assert.Equal(["password"], await ValidationErrorsAsync(response));
     }
 
     private static async Task<List<string>> ValidationErrorsAsync(HttpResponseMessage response)

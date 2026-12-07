@@ -23,6 +23,9 @@ builder.Services.AddControllers(options =>
     options.Filters.Add<ValidationFilter>();
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
 });
+// Validation error keys (SPEC 7): MVC's problem details factory builds every 400 with field errors, so wrapping it
+// is the one place that publishes each key as the field's camelCase path (PublishedErrorKeys).
+builder.Services.AddPublishedErrorKeys();
 builder.Services.AddApplication();
 
 // Sign-in and access tokens (FR-A1, FR-A2): JWT bearer authentication with the API's own key.
