@@ -4,6 +4,22 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Audit log: rows a failed save left behind, a forgery test too weak, and the process out of order
+- What happened, in PR [#64](https://github.com/hugohu789-droid/fleetcheck/pull/64) (squashed as db76a42):
+  - Design round 1 found two must-fix defects in the design text:
+    - the audit rows could stay in the change tracker after a failed save (a later interceptor throwing, a conflict, a constraint, a cancellation), so a later save on the same context, possibly in another organisation's scope, would write them;
+    - the planned cross-tenant test sent the other organisation's tenant ID, which `TenantOwnershipInterceptor` stops anyway, not the strongest forgery (the own tenant ID, the other record's ID and its real row version), and a change-password test that could not fail.
+  - Design round 2 found a break proof the design claimed but no test could show (the tenant check when an audit row is built).
+  - The agent fixed design round 1's two should-fixes inside the PR, where step 9 says should-fixes go to the follow-up list.
+  - The agent wrote the code before the tests, against step 4.
+  - The first run of the break proofs happened while the disk was full, so test containers failed to start; the script recorded only the names of failing tests, so a container failure could have passed for a proof.
+- How it was caught: design review rounds 1 and 2 on #64; the order of work and the should-fixes by the agent, after the fact; the disk by a run of the checks failing with an I/O error.
+- Fix:
+  - The design was revised (revision 2) before any code: every save first detaches audit rows still Added, and the Failed and Canceled hooks detach too; the tests send the strongest forgery as Modified and as Deleted and check the next save writes only its own row.
+  - The proof that no test can show is not claimed; it is on the follow-up list.
+  - The break proofs were rerun on a free disk, with the script flagging any container or disk failure.
+- Guard added: `AuditLogTenantTests.TheStrongestForgeryOfAnotherOrganisationsRecordFailsAndRecordsNothing` and the four `AfterA…TheNextSaveWritesOnlyItsOwnRows` tests in `AuditLogTests`; the proof script's container check. None for the order of work.
+
 ## 2026-12-07 Security log, PR C: a known gap copied into new code, and a test that never checked its status
 - What happened, in PR [#62](https://github.com/hugohu789-droid/fleetcheck/pull/62) (squashed as 0ec8bbc):
   - The change-password filter reused `RequestChecks.Refused` and `RateLimitRefusals` from #61, so it took on #61's two open follow-ups: a 415 writes no row though the remarks say request-check refusals are recorded, and the rate-limit mark is set before its row is saved. The agent noted this in the PR description instead of narrowing the remarks.
