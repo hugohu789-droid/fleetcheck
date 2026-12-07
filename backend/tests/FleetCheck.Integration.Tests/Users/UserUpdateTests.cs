@@ -236,10 +236,13 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
         var token = await AuthTestData.SignInAsync(_client, shared);
         var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
 
-        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "Renamed By Shared", rowVersion = read.RowVersion });
+        // An email sent with a rename that succeeds is not stored: the request has no email (FR-A4, FR-U1).
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "Renamed By Shared", rowVersion = read.RowVersion, email = "taken@example.com" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("Renamed By Shared", (await UserCalls.ReadUserAsync(response)).DisplayName);
+        var renamed = await UserCalls.ReadUserAsync(response);
+        Assert.Equal(("Renamed By Shared", read.Email), (renamed.DisplayName, renamed.Email));
+        Assert.Equal(read.Email, (await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id)).Email);
     }
 
     private async Task AssertRenameRefusedAsync(string token, Guid sharedId, string request)
