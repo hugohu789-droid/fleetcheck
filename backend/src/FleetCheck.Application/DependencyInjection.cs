@@ -1,3 +1,4 @@
+using FleetCheck.Application.Users;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +11,8 @@ public static class DependencyInjection
     {
         // Every request validator in this project (docs/backend.md, Validation).
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
+        services.AddScoped<ListUsers>();
+        services.AddScoped<GetUser>();
         return services;
     }
 }

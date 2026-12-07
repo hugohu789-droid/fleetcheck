@@ -110,13 +110,17 @@ internal sealed class AuthTestData
     public static Task<TestAccount> AddDemoAppUserAsync(ApiFactory factory, Guid tenantId) =>
         AddAppUserAsync(factory, tenantId, $"demo-{Guid.CreateVersion7():N}@example.com", SystemRoles.OrgAdmin, isDemo: true);
 
-    private static async Task<TestAccount> AddAppUserAsync(ApiFactory factory, Guid tenantId, string email, string roleCode, bool isDemo = false)
+    /// <summary>A user of <paramref name="tenantId"/> with <see cref="Password"/>, a fresh email and the display name given.</summary>
+    public static Task<TestAccount> AddNamedAppUserAsync(ApiFactory factory, Guid tenantId, string displayName, string roleCode) =>
+        AddAppUserAsync(factory, tenantId, $"named-{Guid.CreateVersion7():N}@example.com", roleCode, displayName: displayName);
+
+    private static async Task<TestAccount> AddAppUserAsync(ApiFactory factory, Guid tenantId, string email, string roleCode, bool isDemo = false, string? displayName = null)
     {
         using var _ = TenantScope.For(tenantId);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
         var role = await db.Set<Role>().SingleAsync(r => r.Code == roleCode);
-        var user = new AppUser(email, $"User {email}", Hash(Password), isDemo);
+        var user = new AppUser(email, displayName ?? $"User {email}", Hash(Password), isDemo);
         db.Add(user);
         db.Add(new UserRole(user.Id, role));
         await db.SaveChangesAsync();

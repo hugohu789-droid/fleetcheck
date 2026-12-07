@@ -38,7 +38,7 @@ Then the remaining I1 tasks:
 - [x] Login rate limit (FR-A1): the built-in ASP.NET Core rate limiter on `POST /api/auth/login`: 10 attempts a minute per client IP and email, 30 a minute per client IP (fixed windows); over the limit returns 429 with problem details and `Retry-After`. Needs the forwarded-headers task first, so the IP is the real client's and not the proxy's.
 - [x] Change password (FR-A3): `POST /api/auth/change-password`; refused for demo accounts (their password is public); the checks in SPEC's order, the per-account rate limit, and the other sessions signed out in the same transaction. Tests include the order: a request with an invalid new password gets 400 naming only the new-password field, the same whether the current password sent is right or wrong, and a demo account with a valid new password and a wrong current password gets 403.
 - [x] Security log (FR-L2): `security_log` (tenant-owned) and `platform_security_log` (no organisation), append-only; the events SPEC FR-L2 lists for now (sign-in succeeded and refused, sign-out, password changed and refused, rate-limit refusals included), with the reason, the real client IP and user agent; one row per rate-limit key and window; cross-tenant tests; no screen.
-- [ ] Audit log interceptor (FR-L1): `audit_log`, an EF Core `SaveChanges` interceptor recording who, when, entity and changed fields with old and new values; password and token hashes never recorded; no screen.
+- [x] Audit log interceptor (FR-L1): `audit_log`, an EF Core `SaveChanges` interceptor recording who, when, entity and changed fields with old and new values; password and token hashes never recorded; no screen.
 - [ ] View and edit users in the own organisation (FR-U1, FR-U2, partly): `GET /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}` (name) for the Org Admin; with the tenant isolation acceptance tests, SPEC 7.1 rules 1, 3 and 7: organisation A reads and updates organisation B's user with B's ID and gets 404, and B's row is unchanged; tests in `Integration.Tests/TenantIsolation`.
 - [ ] Profile page with change password (FR-A3; not offered to demo accounts).
 - [ ] README and docs: sign-in, demo accounts, roles; exit check on the live site for each of the five accounts.
@@ -60,16 +60,19 @@ Then the remaining I1 tasks:
 - #62 round 1: the change-password rate limit has #61's mark-before-save gap too: if the first refusal's row fails to save, the account gets no row for the rest of the window; fix with #61's item.
 - #62 round 1: `ChangePassword` picks the DemoAccount reason by repeating `account.IsDemo` instead of taking it from the refusal `DemoAccountRules.EnsureMayChangePassword` throws; take the reason from the Domain refusal.
 - #62 round 1: no test that the Super Admin's InvalidRequest and RateLimited change-password refusals go to `platform_security_log`; and `SecurityLogPasswordAndSignOutTenantTests.APasswordChangeWithBsCookieAndIdsIsRecordedOnlyInAsLog` does not assert the response status.
+- #64 design round 2: the design listed "the tenant not checked when an audit row is built" as a break proof, but no test can fail without it: `TenantOwnershipInterceptor` makes the same check and sets the tenant on every new row, audit rows included. The merged PR claims no proof for it and calls both defence in depth; keep them as such, or remove them.
+- #64 round 1: an entity saved with `Update` or `Attach` gets every original value equal to its current one, so the save writes no audit row (`AuditLogInterceptor` remarks); no code does this today. Add a guard (an architecture or banned-API rule against `Update`/`Attach` on audited entities), or say plainly in the remarks that such a save is not audited and name what prevents it.
+- #64 round 1: `Domain/Logs/AuditLog.cs` says audit rows are written only by the audit interceptor, but nothing enforces it, and a row a feature adds by hand is detached at the start of the save without an error; add an architecture test that only `AuditLogInterceptor` constructs these types, or say in the doc that a hand-added row is dropped.
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2
 
 ## Open questions
 
-None.
+- #64 round 1 note: reference rows the migrations seed with `HasData` (roles, permissions, grants) get no audit row, while the demo seeder's rows get one with no user. SPEC FR-L1 mentions seed data with no user. Is migration-seeded reference data meant to stay unaudited? (Asked 2026-12-07.)
 
 ## Noted for later iterations
 
