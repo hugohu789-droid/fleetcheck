@@ -1,12 +1,12 @@
 namespace FleetCheck.Domain.Users;
 
 /// <summary>
-/// What demo accounts may not do (FR-A4). Their user names and password are public (shown on the login
-/// page in demo mode), so anyone can sign in as them. Changing the password would lock everyone else out,
-/// and deleting organisations or users would empty the demo for the next visitor. This holds for the demo
-/// Super Admin too. Nothing deletes organisations or users yet; Infrastructure's DemoDeleteInterceptor
-/// calls <see cref="EnsureMayDelete"/> with the signed-in account on every save that deletes one, so a delete
-/// written later is refused for demo accounts without calling the rule itself.
+/// The rules for shared accounts (FR-A4; flagged <c>IsDemo</c> until the <c>is_shared</c> rename). Their user names
+/// and password are public, so anyone can sign in as them. A shared account cannot change its password, which
+/// would lock everyone else out. Only the Super Admin may change a shared account, so the organisation's own paths
+/// refuse it (<see cref="EnsureOrganisationMayChange"/>). Nothing deletes organisations or users; Infrastructure's
+/// DemoDeleteInterceptor calls <see cref="EnsureMayDelete"/> with the signed-in account on every save that deletes
+/// one, so a delete written later is refused for these accounts without calling the rule itself.
 /// </summary>
 public static class DemoAccountRules
 {
@@ -16,6 +16,20 @@ public static class DemoAccountRules
         if (account.IsDemo)
         {
             throw new DemoAccountRestrictedException("A demo account's password cannot be changed.");
+        }
+    }
+
+    /// <summary>
+    /// For a change to <paramref name="target"/> made through the organisation (an Org Admin's endpoint, shared or
+    /// not): only the Super Admin may change a shared account (FR-A4), through its own platform path, which does not
+    /// call this rule.
+    /// </summary>
+    /// <exception cref="DemoAccountRestrictedException">The target is a shared account.</exception>
+    public static void EnsureOrganisationMayChange(IUserAccount target)
+    {
+        if (target.IsDemo)
+        {
+            throw new DemoAccountRestrictedException("Only the Super Admin may change a shared account.");
         }
     }
 

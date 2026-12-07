@@ -58,6 +58,32 @@ public sealed class UserUpdateTenantTests(PostgresFixture postgres) : IClassFixt
         Assert.Equal(audited, (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgAdminB.Id)).Select(row => row.Id).ToList());
     }
 
+    /// <summary>
+    /// FR-A4 with SPEC 7.1 rule 7: B's shared account, with its real ID and version, gets the 404 a made-up ID gets,
+    /// not the 403 an own shared account gets, so a refusal never shows that another organisation's user exists or
+    /// is shared.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("B")]
+    [InlineData("A")]
+    public async Task AnotherOrganisationsSharedAccountIsNotFoundNotForbidden(string? forgedTenant)
+    {
+        var shared = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantB);
+        var before = await StoredAsync(shared.Id);
+        var audited = (await AuditRows.OfEntityAsync(postgres.ConnectionString, shared.Id)).Select(row => row.Id).ToList();
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var madeUp = Guid.CreateVersion7();
+
+        using var other = await UserCalls.PutAsync(_client, token, shared.Id, Body(before.RowVersion, forgedTenant));
+        using var none = await UserCalls.PutAsync(_client, token, madeUp, Body(before.RowVersion, forgedTenant));
+
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (other.StatusCode, none.StatusCode));
+        Assert.Equal(await NormalisedAsync(none, madeUp), await NormalisedAsync(other, shared.Id));
+        Assert.Equal(before, await StoredAsync(shared.Id));
+        Assert.Equal(audited, (await AuditRows.OfEntityAsync(postgres.ConnectionString, shared.Id)).Select(row => row.Id).ToList());
+    }
+
     [Fact]
     public async Task TheOwnUserWithTheOtherOrganisationsRowVersionIsAConflict()
     {

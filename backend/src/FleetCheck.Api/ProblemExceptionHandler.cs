@@ -40,8 +40,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Title = "Not found",
             },
 
-            // FR-A4: a demo account may not change its password or delete organisations or users. The
-            // account is allowed in general, so 403 with the rule's own message, not a validation error.
+            // FR-A4: a shared account may not change its password or delete organisations or users, and only the
+            // Super Admin may change a shared account. The caller is allowed in general, so 403 with the rule's own
+            // message, not a validation error.
             DemoAccountRestrictedException restricted => new ProblemDetails
             {
                 Status = StatusCodes.Status403Forbidden,

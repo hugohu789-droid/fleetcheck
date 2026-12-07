@@ -197,19 +197,75 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(before, await StoredAsync(_data.OrgAdminA.Id));
     }
 
-    [Fact]
-    public async Task TheOrgAdminMayRenameADemoAccountButNotItsEmail()
+    /// <summary>
+    /// FR-A4 (since #68): only the Super Admin may rename a shared account (today <c>is_demo</c>). An Org Admin, shared
+    /// (the public account) or not, gets 403, whatever version or name it sends: the refusal comes before the row
+    /// version check, and the same name is refused too. Nothing is written, and the email sent is ignored, as
+    /// nobody may change a shared account's email.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "current")]
+    [InlineData(false, "stale")]
+    [InlineData(false, "same-name")]
+    [InlineData(true, "current")]
+    [InlineData(true, "stale")]
+    [InlineData(true, "same-name")]
+    public async Task AnOrgAdminCannotRenameASharedAccount(bool actorIsShared, string request)
     {
-        // FR-A4 restricts a demo account's roles, email and password, not its name; the email is not in the request.
-        var demo = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
-        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
-        var read = await UserCalls.GetOneAsync(_client, token, demo.Id);
+        var shared = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
+        var actor = actorIsShared ? await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA) : _data.OrgAdminA;
+        var token = await AuthTestData.SignInAsync(_client, actor);
 
-        using var response = await UserCalls.PutAsync(_client, token, demo.Id, new { displayName = "Demo Renamed", rowVersion = read.RowVersion, email = "taken@example.com" });
+        await AssertRenameRefusedAsync(token, shared.Id, request);
+    }
+
+    [Fact]
+    public async Task ASharedOrgAdminCannotRenameItself()
+    {
+        var shared = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
+        var token = await AuthTestData.SignInAsync(_client, shared);
+
+        await AssertRenameRefusedAsync(token, shared.Id, "current");
+    }
+
+    [Fact]
+    public async Task ASharedOrgAdminMayStillRenameANonSharedUser()
+    {
+        // FR-A4: a shared Org Admin may edit the non-shared users of its own organisation.
+        var shared = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
+        var token = await AuthTestData.SignInAsync(_client, shared);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+
+        // An email sent with a rename that succeeds is not stored: the request has no email (FR-A4, FR-U1).
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "Renamed By Shared", rowVersion = read.RowVersion, email = "taken@example.com" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var renamed = await UserCalls.ReadUserAsync(response);
-        Assert.Equal(("Demo Renamed", demo.Email, true), (renamed.DisplayName, renamed.Email, renamed.IsDemo));
+        Assert.Equal(("Renamed By Shared", read.Email), (renamed.DisplayName, renamed.Email));
+        Assert.Equal(read.Email, (await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id)).Email);
+    }
+
+    private async Task AssertRenameRefusedAsync(string token, Guid sharedId, string request)
+    {
+        var read = await UserCalls.GetOneAsync(_client, token, sharedId);
+        Assert.True(read.IsDemo, "The target is not a shared account.");
+        var before = await StoredAsync(sharedId);
+        var audited = (await AuditRows.OfEntityAsync(postgres.ConnectionString, sharedId)).Select(r => r.Id).ToList();
+        var body = request switch
+        {
+            "stale" => new { displayName = "Shared Renamed", rowVersion = unchecked(read.RowVersion - 1), email = "taken@example.com" },
+            "same-name" => new { displayName = read.DisplayName, rowVersion = read.RowVersion, email = "taken@example.com" },
+            _ => new { displayName = "Shared Renamed", rowVersion = read.RowVersion, email = "taken@example.com" },
+        };
+
+        using var response = await UserCalls.PutAsync(_client, token, sharedId, body);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var problem = await UserCalls.ReadJsonAsync(response);
+        Assert.Equal(403, problem.GetProperty("status").GetInt32());
+        Assert.Equal(before, await StoredAsync(sharedId));
+        Assert.Equal(read.Email, (await UserCalls.GetOneAsync(_client, token, sharedId)).Email);
+        Assert.Equal(audited, (await AuditRows.OfEntityAsync(postgres.ConnectionString, sharedId)).Select(r => r.Id).ToList());
     }
 
     private async Task<(string DisplayName, uint RowVersion, DateTimeOffset UpdatedAt, Guid? UpdatedBy)> StoredAsync(Guid id)

@@ -82,12 +82,25 @@ Then, in this order (plan change by Hugo, 2026-12-07: shared accounts, FleetAdmi
 - #67 design round 1: no test sends a 200-character name with spaces around it, so a validator that checked the raw length would pass every test; add one, checking the stored name is the 200 characters.
 - #67 design round 1: no Domain test for `AppUser.Rename`: it trims, and refuses null, empty, white space only and 201 characters.
 - #67 design round 1 and round 1: no test sends a malformed `rowVersion` (`-1`, `"abc"`, `4294967296`, or a number as a string such as `"5"`), which model binding refuses before the validator; add 400 tests naming the field key, and decide whether the contract should accept a version sent as a string (it is published as `integer | string`).
+- #68 design round 1: SPEC FR-A1's "must change password" rule does not say whether the SignalR hub (`/api/hubs/fleet`) is refused too, or what guard covers endpoints added later; name the hub, and a global filter with a test listing the exempt endpoints.
+- #68 design rounds 1 and 2: FleetAdmin from secrets (FR-A4) does not say what start-up does when a secret is missing, whether FleetAdmin gets "must change password", what two replicas starting together do (one insert fails on the unique email), or that changing the email secret creates a second Super Admin; and the error logged when an organisation user has its email must not contain the email (a secret).
+- #68 design round 1: FR-A4 renames only `app_user.is_demo`; say what happens to `platform_user.is_demo` and to the old delete rule (`DemoDeleteInterceptor`, `EnsureMayDelete`).
+- #68 design round 1: `docs/design-system.md` (sections around lines 79, 82, 85 and 143) still describes demo accounts: the "Demo" tag from `isDemo`, change password "not offered to demo accounts", and a "Platform" group for the Super Admin on the sign-in page. Update it with FR-A4 (Hugo merges: rule doc).
+- #68 design round 1: SPEC 8.3 still lists "subscription plans" as a table, and the Super Admin dashboard (FR-D) says "subscriptions expiring" where 3.3 now says "ending"; align the wording.
+- #68 design round 1: FR-T2's auto-renew has no behaviour and the vehicle limit is enforced nowhere; define both or mark them as stored only.
+- #68 design round 1: FR-L2's events do not list a password reset by an admin, a user disabled, an organisation suspended or cancelled, or a must-change refusal; and the FR-T1 note below gives one reason, "organisation suspended", where FR-L2 now has cancelled and subscription ended too.
+- #68 design round 1: SPEC 6.3's live mocking does not say how the live handler set is chosen, that built and auth endpoints are never mocked live, that unhandled requests go to the server, or how the service worker is removed when the last mock goes; add these, with a test that the live build mocks only the listed endpoints.
+- #68 design round 1: FR-U3 locks the organisation row only when a user is created; say whether re-enabling a disabled user exists (it would take a place too, with the same lock) and what happens when the limit is lowered below the active count.
+- #68 design round 1: temporary passwords (FR-U1, FR-T5) have no lifetime; consider one (for example 7 days).
+- #68 design round 2: the "platform-only permission" in SPEC 7.1 rule 1's exception and CLAUDE.md is not tied to a guard; add an architecture test that every action under `/api/platform/organisations/{organisationId}` has a policy from the platform-only set (or a SPEC rule that platform permissions are only in platform-scope roles).
+- #68 design round 2: SPEC does not say what a platform endpoint with `org_user:manage` does when pointed at a non-shared user; say it is 404 (or allowed on purpose), with a test.
+- #68 design round 2: `docs/backend.md` says routes are `/api/<plural-resource>`; add the platform form `/api/platform/organisations/{organisationId}/...` (Hugo merges: rule doc).
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1, #68 0+2
 
 ## Open questions
 

@@ -4,6 +4,16 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Rules for shared accounts and subscriptions: security holes and a contradiction in the first draft
+- What happened, in PR [#68](https://github.com/hugohu789-droid/fleetcheck/pull/68) (squashed as 4ce5d14), a rules PR the agent wrote from Hugo's plan change:
+  - Letting the public shared Org Admin create and edit users opened an email oracle and email squatting across organisations, FleetAdmin's secret email included.
+  - A password reset left the account's sessions alive, and the text did not say where "must change password" is checked.
+  - User creation did not say how the first password is set, and a shared account created with the mark could never clear it.
+  - The Super Admin's writes to an organisation's rows contradicted SPEC 7.1 rule 1 (no organisation from the route); the first fix listed only some of those writes, leaving FR-T1 and FR-T5 still in conflict, and CLAUDE.md said more than SPEC.
+- How it was caught: design review round 1 on #68 (4 must-fix) and round 2 (1 must-fix), before the PR merged.
+- Fix: commits 14fed5b and c59dc62 on #68: test-domain emails for a shared Org Admin; a reset revokes the account's refresh tokens and the mark is read from the database on every request; creation works like a reset; one exception in SPEC 7.1 rule 1 and CLAUDE.md for every Super Admin endpoint under `/api/platform/organisations/{organisationId}/...`.
+- Guard added: the SPEC and CLAUDE.md rules themselves; their tests come with the tasks that build them (`docs/iterations.md`). None for writing rules text with holes; the design review step (`CLAUDE.md`, step 3) is what caught it.
+
 ## 2026-12-07 Users, PR B: break proofs that could not fail, a proof run left behind, and test gaps in the design
 - What happened, in PR [#67](https://github.com/hugohu789-droid/fleetcheck/pull/67) (squashed as dac4d62):
   - Two break proofs in the design could not turn a test red: changing the policy to `user:read` (the Org User and the Super Admin lack both permissions, so the 403 tests pass either way) and "re-read the version before the save" (no planned test fails with it). The agent replaced them with plain `[Authorize]` and "reload the database values and save again on conflict", and said so in the PR.
