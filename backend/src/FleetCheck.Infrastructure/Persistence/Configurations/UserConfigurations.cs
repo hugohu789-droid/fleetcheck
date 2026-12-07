@@ -13,7 +13,7 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.HasOne<Tenant>().WithMany().HasForeignKey(u => u.TenantId);
         builder.Property(u => u.Email).IsRequired();
         builder.Property(u => u.DisplayName).IsRequired();
-        builder.Property(u => u.PasswordHash).IsRequired();
+        builder.Property(u => u.PasswordHash).IsRequired().IsAuditHidden();
         builder.Property(u => u.Status).HasConversion<string>();
 
         // False for every row written before the column existed, and by any writer that does not set it:
@@ -38,7 +38,7 @@ internal sealed class PlatformUserConfiguration : IEntityTypeConfiguration<Platf
         builder.ToTable("platform_user", t => t.HasCheckConstraint("ck_platform_user_status", EnumCheck.Sql<UserStatus>("status")));
         builder.Property(u => u.Email).IsRequired();
         builder.Property(u => u.DisplayName).IsRequired();
-        builder.Property(u => u.PasswordHash).IsRequired();
+        builder.Property(u => u.PasswordHash).IsRequired().IsAuditHidden();
         builder.Property(u => u.Status).HasConversion<string>();
 
         // False for every row written before the column existed, and by any writer that does not set it:

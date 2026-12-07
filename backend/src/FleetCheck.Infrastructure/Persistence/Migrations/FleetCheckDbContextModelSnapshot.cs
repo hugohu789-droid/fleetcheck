@@ -907,6 +907,287 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acted_by");
+
+                    b.Property<string>("ActedByKind")
+                        .HasColumnType("text")
+                        .HasColumnName("acted_by_kind");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entity_type");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_log");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_audit_log_tenant_id_id");
+
+                    b.HasIndex("TenantId", "OccurredAt")
+                        .HasDatabaseName("ix_audit_log_tenant_id_occurred_at");
+
+                    b.HasIndex("TenantId", "EntityType", "EntityId")
+                        .HasDatabaseName("ix_audit_log_tenant_id_entity_type_entity_id");
+
+                    b.ToTable("audit_log", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_log_acted_by", "(acted_by IS NULL AND acted_by_kind IS NULL) OR (acted_by IS NOT NULL AND acted_by_kind IS NOT NULL AND acted_by_kind IN ('AppUser', 'PlatformUser'))");
+
+                            t.HasCheckConstraint("ck_audit_log_action", "action IN ('Created', 'Updated', 'Deleted')");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogField", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuditLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audit_log_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("field");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("text")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text")
+                        .HasColumnName("old_value");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<bool>("ValuesHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("values_hidden");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_log_field");
+
+                    b.HasIndex("TenantId", "AuditLogId")
+                        .HasDatabaseName("ix_audit_log_field_tenant_id_audit_log_id");
+
+                    b.ToTable("audit_log_field", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_log_field_values_hidden", "NOT values_hidden OR (old_value IS NULL AND new_value IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.PlatformAuditLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acted_by");
+
+                    b.Property<string>("ActedByKind")
+                        .HasColumnType("text")
+                        .HasColumnName("acted_by_kind");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entity_type");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_audit_log");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_platform_audit_log_occurred_at");
+
+                    b.HasIndex("EntityType", "EntityId")
+                        .HasDatabaseName("ix_platform_audit_log_entity_type_entity_id");
+
+                    b.ToTable("platform_audit_log", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_platform_audit_log_acted_by", "(acted_by IS NULL AND acted_by_kind IS NULL) OR (acted_by IS NOT NULL AND acted_by_kind IS NOT NULL AND acted_by_kind IN ('AppUser', 'PlatformUser'))");
+
+                            t.HasCheckConstraint("ck_platform_audit_log_action", "action IN ('Created', 'Updated', 'Deleted')");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.PlatformAuditLogField", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("field");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("text")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text")
+                        .HasColumnName("old_value");
+
+                    b.Property<Guid>("PlatformAuditLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("platform_audit_log_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<bool>("ValuesHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("values_hidden");
+
+                    b.HasKey("Id")
+                        .HasName("pk_platform_audit_log_field");
+
+                    b.HasIndex("PlatformAuditLogId")
+                        .HasDatabaseName("ix_platform_audit_log_field_platform_audit_log_id");
+
+                    b.ToTable("platform_audit_log_field", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_platform_audit_log_field_values_hidden", "NOT values_hidden OR (old_value IS NULL AND new_value IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Logs.PlatformSecurityLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1128,7 +1409,8 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("password_hash");
+                        .HasColumnName("password_hash")
+                        .HasAnnotation("FleetCheck:AuditHidden", true);
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -1214,7 +1496,8 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("token_hash");
+                        .HasColumnName("token_hash")
+                        .HasAnnotation("FleetCheck:AuditHidden", true);
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1274,7 +1557,8 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("password_hash");
+                        .HasColumnName("password_hash")
+                        .HasAnnotation("FleetCheck:AuditHidden", true);
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -1403,7 +1687,8 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("token_hash");
+                        .HasColumnName("token_hash")
+                        .HasAnnotation("FleetCheck:AuditHidden", true);
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1501,6 +1786,44 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_role_permission_role_role_id");
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_log_tenant_tenant_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogField", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_log_field_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Logs.AuditLogEntry", null)
+                        .WithMany("Fields")
+                        .HasForeignKey("TenantId", "AuditLogId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_log_field_audit_log_tenant_id_audit_log_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.PlatformAuditLogField", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Logs.PlatformAuditLogEntry", null)
+                        .WithMany("Fields")
+                        .HasForeignKey("PlatformAuditLogId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_platform_audit_log_field_platform_audit_log_platform_audit_log_id");
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Logs.SecurityLogEntry", b =>
                 {
                     b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
@@ -1589,6 +1912,16 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_role_app_user_tenant_id_app_user_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>
+                {
+                    b.Navigation("Fields");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Logs.PlatformAuditLogEntry", b =>
+                {
+                    b.Navigation("Fields");
                 });
 #pragma warning restore 612, 618
         }

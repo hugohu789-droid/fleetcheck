@@ -48,6 +48,8 @@ internal static class EfModel
     private sealed class NoUser : ICurrentUser
     {
         public Guid? UserId => null;
+
+        public Domain.Logs.ActorKind? Kind => null;
     }
 
     private sealed class NoTenant : ICurrentTenant

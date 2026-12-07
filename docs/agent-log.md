@@ -4,6 +4,15 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Security log, PR C: a known gap copied into new code, and a test that never checked its status
+- What happened, in PR [#62](https://github.com/hugohu789-droid/fleetcheck/pull/62) (squashed as 0ec8bbc):
+  - The change-password filter reused `RequestChecks.Refused` and `RateLimitRefusals` from #61, so it took on #61's two open follow-ups: a 415 writes no row though the remarks say request-check refusals are recorded, and the rate-limit mark is set before its row is saved. The agent noted this in the PR description instead of narrowing the remarks.
+  - `ChangePassword` picks the DemoAccount reason by repeating the Domain's demo check instead of taking it from the Domain refusal.
+  - A cross-tenant theory asserted the row but not the response status.
+- How it was caught: review round 1 on #62 (should-fix findings).
+- Fix: not yet; all are on the follow-up list in `docs/iterations.md`, for the iteration's follow-up PR.
+- Guard added: none yet; the follow-up adds a non-JSON content-type test on both endpoints and the status assertion.
+
 ## 2026-12-07 Security log, PR B: a clock read directly, and a refusal the log missed
 - What happened, in PR [#61](https://github.com/hugohu789-droid/fleetcheck/pull/61) (squashed as bcce989):
   - `RateLimitRefusals` reads `Stopwatch` directly for its sweep, where docs/backend.md says to inject `TimeProvider`, and no test covers the sweep.

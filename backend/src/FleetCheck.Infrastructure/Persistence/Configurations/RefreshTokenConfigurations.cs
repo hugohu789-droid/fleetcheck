@@ -16,7 +16,7 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.HasOne<AppUser>().WithMany()
             .HasForeignKey(t => new { t.TenantId, t.AppUserId })
             .HasPrincipalKey(u => new { u.TenantId, u.Id });
-        builder.Property(t => t.TokenHash).IsRequired();
+        builder.Property(t => t.TokenHash).IsRequired().IsAuditHidden();
 
         // Nullable: null while the token is usable; set when it is rotated, logged out or revoked.
         builder.Property(t => t.RevokedAt);
@@ -42,7 +42,7 @@ internal sealed class PlatformRefreshTokenConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("platform_refresh_token");
         builder.HasOne<PlatformUser>().WithMany().HasForeignKey(t => t.PlatformUserId);
-        builder.Property(t => t.TokenHash).IsRequired();
+        builder.Property(t => t.TokenHash).IsRequired().IsAuditHidden();
 
         // Nullable: null while the token is usable; set when it is rotated, logged out or revoked.
         builder.Property(t => t.RevokedAt);

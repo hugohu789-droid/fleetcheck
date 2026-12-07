@@ -37,7 +37,7 @@ Design system (`docs/design-system.md`, section 9), in this order, before the re
 Then the remaining I1 tasks:
 - [x] Login rate limit (FR-A1): the built-in ASP.NET Core rate limiter on `POST /api/auth/login`: 10 attempts a minute per client IP and email, 30 a minute per client IP (fixed windows); over the limit returns 429 with problem details and `Retry-After`. Needs the forwarded-headers task first, so the IP is the real client's and not the proxy's.
 - [x] Change password (FR-A3): `POST /api/auth/change-password`; refused for demo accounts (their password is public); the checks in SPEC's order, the per-account rate limit, and the other sessions signed out in the same transaction. Tests include the order: a request with an invalid new password gets 400 naming only the new-password field, the same whether the current password sent is right or wrong, and a demo account with a valid new password and a wrong current password gets 403.
-- [ ] Security log (FR-L2): `security_log` (tenant-owned) and `platform_security_log` (no organisation), append-only; the events SPEC FR-L2 lists for now (sign-in succeeded and refused, sign-out, password changed and refused, rate-limit refusals included), with the reason, the real client IP and user agent; one row per rate-limit key and window; cross-tenant tests; no screen.
+- [x] Security log (FR-L2): `security_log` (tenant-owned) and `platform_security_log` (no organisation), append-only; the events SPEC FR-L2 lists for now (sign-in succeeded and refused, sign-out, password changed and refused, rate-limit refusals included), with the reason, the real client IP and user agent; one row per rate-limit key and window; cross-tenant tests; no screen.
 - [ ] Audit log interceptor (FR-L1): `audit_log`, an EF Core `SaveChanges` interceptor recording who, when, entity and changed fields with old and new values; password and token hashes never recorded; no screen.
 - [ ] View and edit users in the own organisation (FR-U1, FR-U2, partly): `GET /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}` (name) for the Org Admin; with the tenant isolation acceptance tests, SPEC 7.1 rules 1, 3 and 7: organisation A reads and updates organisation B's user with B's ID and gets 404, and B's row is unchanged; tests in `Integration.Tests/TenantIsolation`.
 - [ ] Profile page with change password (FR-A3; not offered to demo accounts).
@@ -56,12 +56,16 @@ Then the remaining I1 tasks:
 - #61 round 1: `RateLimitRefusals` reads `Stopwatch` directly, against docs/backend.md's "inject `TimeProvider`", and its sweep has no test; inject `TimeProvider` and test that a mark stays within its window and goes after two.
 - #61 round 1: no cross-tenant test sends A's own access token with a sign-in refused by the validator or the rate limit; add both to `TenantIsolation/SecurityLogTenantTests`, checking the row is in `platform_security_log` with no tenant, user or `created_by`.
 - #61 round 1: the rate limit marks the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, or say so in the remarks.
+- #62 round 1: the change-password filter has the same 415 gap as #61's sign-in item: a request with a missing or wrong Content-Type uses one of the account's permits and writes no row, though the remarks say the request checks' refusals are recorded; fix with #61's item and test a non-JSON content type.
+- #62 round 1: the change-password rate limit has #61's mark-before-save gap too: if the first refusal's row fails to save, the account gets no row for the rest of the window; fix with #61's item.
+- #62 round 1: `ChangePassword` picks the DemoAccount reason by repeating `account.IsDemo` instead of taking it from the refusal `DemoAccountRules.EnsureMayChangePassword` throws; take the reason from the Domain refusal.
+- #62 round 1: no test that the Super Admin's InvalidRequest and RateLimited change-password refusals go to `platform_security_log`; and `SecurityLogPasswordAndSignOutTenantTests.APasswordChangeWithBsCookieAndIdsIsRecordedOnlyInAsLog` does not assert the response status.
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1
 
 ## Open questions
 
@@ -76,6 +80,7 @@ None.
 - FR-A4, demo lock-out rule (the wording in rules PR #38): when FR-T1 and FR-U1 are built, a signed-in demo account (the acting account, the Super Admin included) is refused, in Domain (`DemoAccountRules`), applied where every such change passes, as `DemoDeleteInterceptor` does for deletes, with a test for each action: suspending any organisation (FR-T1); disabling any user (FR-U1); changing a demo account's roles, email or password, a reset included (FR-U1). If #38 is changed before merging, this note follows it.
 - I3: the Vehicle classes and Compliance rules screens come with the compliance engine, so their Coming soon pages say I3. SPEC 13 places neither screen; Hugo decided this on 2026-12-05, in the layout and menu task (#48).
 - FR-L2, when the security log is built: a sign-in attempt refused by the rate limit never reaches the Login use case, so `LoginRateLimitFilter` records it (decided for the login rate limit task, #50). The same holds for a change-password attempt refused by its rate limit: `ChangePasswordRateLimitFilter` records it. Refused change attempts are recorded too (Hugo, 2026-12-06; SPEC FR-L2).
+- Sign-out (FR-A3, FR-L2): the refresh token's revocation and the SignedOut row are saved separately, so if the row's save fails after the revocation the client gets 500 and the refresh cookie is not deleted, though the session has ended. Accepted as is (Hugo, 2026-12-07, #62 round 1 note).
 - I6: daily reset of the demo data (the demo credentials are public, so anyone can change the demo organisations' data).
 
 ## Done: I0 Walking skeleton
