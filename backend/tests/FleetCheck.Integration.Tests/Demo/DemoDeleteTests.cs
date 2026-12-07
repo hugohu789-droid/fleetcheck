@@ -215,5 +215,7 @@ public sealed class DemoDeleteTests(PostgresFixture postgres) : IClassFixture<Po
     private sealed class SignedInAs : ICurrentUser
     {
         public Guid? UserId { get; set; }
+
+        public Domain.Logs.ActorKind? Kind => UserId is null ? null : Domain.Logs.ActorKind.AppUser;
     }
 }

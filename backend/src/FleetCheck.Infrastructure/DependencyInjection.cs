@@ -21,6 +21,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<AuditLogInterceptor>();
         services.AddScoped<AuditColumnsInterceptor>();
         services.AddScoped<TenantOwnershipInterceptor>();
         services.AddScoped<DemoDeleteInterceptor>();
@@ -42,6 +43,10 @@ public static class DependencyInjection
 
             npgsql.UseSnakeCaseNamingConvention()
                 .AddInterceptors(
+                    // First, so the audit rows it adds pass through the others like any row (their tenant, their
+                    // audit columns). It reads the values to record before the others run, so the others must
+                    // change only fields the audit leaves out (AuditLogInterceptor, remarks); a test pins the order.
+                    provider.GetRequiredService<AuditLogInterceptor>(),
                     provider.GetRequiredService<TenantOwnershipInterceptor>(),
                     provider.GetRequiredService<DemoDeleteInterceptor>(),
                     provider.GetRequiredService<LogAppendOnlyInterceptor>(),
