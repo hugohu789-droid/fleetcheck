@@ -63,6 +63,50 @@ public class UserTests
         Assert.Throws<ArgumentException>(() => create("pat@example.com", new string('x', UserFields.DisplayNameMaxLength + 1), _hash));
     }
 
+    // PostgreSQL's text refuses NUL and a lone surrogate has no UTF-8 form, so neither could be saved; control
+    // characters (C0, DEL and C1) are refused with them. Tabs and line breaks around the name are trimmed away first.
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void ControlCharactersAndUnpairedSurrogatesInADisplayNameAreRejected(Func<string, string, string, IUserAccount> create)
+    {
+        foreach (var name in _badNames)
+        {
+            Assert.Throws<ArgumentException>(() => create("pat@example.com", name, _hash));
+        }
+
+        var emoji = char.ConvertFromUtf32(0x1F600);
+        Assert.Equal("Pat " + emoji, create("pat@example.com", "Pat " + emoji, _hash).DisplayName);
+        Assert.Equal("Pat Lee", create("pat@example.com", (char)0x09 + "Pat Lee" + (char)0x0D + (char)0x0A, _hash).DisplayName);
+    }
+
+    [Fact]
+    public void RenameRefusesControlCharactersAndUnpairedSurrogates()
+    {
+        var user = new AppUser("pat@example.com", "Pat", _hash);
+
+        foreach (var name in _badNames)
+        {
+            Assert.Throws<ArgumentException>(() => user.Rename(name));
+        }
+
+        Assert.Equal("Pat", user.DisplayName);
+    }
+
+    // NUL in the middle and at the end, tab, DEL, a C1 control, a lone high and a lone low surrogate (in the
+    // middle and at the end), and a pair in the wrong order.
+    private static readonly string[] _badNames =
+    [
+        "Bad" + (char)0x00 + "Name",
+        "Bad Name" + (char)0x00,
+        "Bad" + (char)0x09 + "Name",
+        "Bad" + (char)0x7F + "Name",
+        "Bad" + (char)0x85 + "Name",
+        "Bad" + (char)0xD800 + "Name",
+        "Bad Name" + (char)0xD83D,
+        "Bad" + (char)0xDC00 + "Name",
+        "Bad" + (char)0xDE00 + (char)0xD83D + "Name",
+    ];
+
     [Theory]
     [MemberData(nameof(Kinds))]
     public void APasswordHashIsRequired(Func<string, string, string, IUserAccount> create) =>

@@ -42,7 +42,45 @@ public static class UserFields
             throw new ArgumentException($"A name can have at most {DisplayNameMaxLength} characters.", nameof(displayName));
         }
 
+        if (!IsPlainText(value))
+        {
+            throw new ArgumentException(PlainTextMessage, nameof(displayName));
+        }
+
         return value;
+    }
+
+    public const string PlainTextMessage = "A name cannot contain control characters or unpaired surrogates.";
+
+    /// <summary>
+    /// False when the text has a control character (C0, DEL or C1) or a surrogate that is not half of a
+    /// high-then-low pair. PostgreSQL's text refuses NUL, and a lone surrogate has no UTF-8 form, so either
+    /// would fail the save; the other control characters have no place in a name either. A whole pair (a
+    /// character outside the BMP, such as an emoji) is fine.
+    /// </summary>
+    public static bool IsPlainText(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (char.IsControl(c) || char.IsLowSurrogate(c))
+            {
+                return false;
+            }
+
+            if (char.IsHighSurrogate(c))
+            {
+                if (i + 1 == value.Length || !char.IsLowSurrogate(value[i + 1]))
+                {
+                    return false;
+                }
+
+                i++; // The low half of the pair is checked.
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The hash from ASP.NET Core Identity's password hasher (FR-A1); never the password itself.</summary>

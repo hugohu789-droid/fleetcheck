@@ -152,6 +152,52 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(before, await StoredAsync(_data.OrgUserA.Id));
     }
 
+    // PostgreSQL's text refuses NUL, so a name with one reached the save and answered 500 (#67 design round 1).
+    // Control characters are refused as a bad name instead, by the validator (DisplayName). An unpaired surrogate
+    // has no UTF-8 form either; the JSON reader already refuses its escape, naming the JSON path ($.displayName),
+    // and UserFields.DisplayName refuses one that arrives another way (Domain.Tests). Each case is a name with
+    // these code units in the middle (or at the end), sent as JSON escapes.
+    [Theory]
+    [InlineData("Bad", new[] { 0x0000 }, "Name", "DisplayName")]
+    [InlineData("Bad Name", new[] { 0x0000 }, "", "DisplayName")]
+    [InlineData("Bad", new[] { 0x0009 }, "Name", "DisplayName")]
+    [InlineData("Bad", new[] { 0x007F }, "Name", "DisplayName")]
+    [InlineData("Bad", new[] { 0x0085 }, "Name", "DisplayName")]
+    [InlineData("Bad", new[] { 0xD800 }, "Name", "$.displayName")]
+    [InlineData("Bad Name", new[] { 0xD83D }, "", "$.displayName")]
+    [InlineData("Bad", new[] { 0xDC00 }, "Name", "$.displayName")]
+    [InlineData("Bad", new[] { 0xDE00, 0xD83D }, "Name", "$.displayName")]
+    public async Task ANameWithAControlCharacterOrAnUnpairedSurrogateIsRefusedWithTheFieldNamed(string before, int[] codeUnits, string after, string field)
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        var stored = await StoredAsync(_data.OrgUserA.Id);
+        var name = before + string.Concat(codeUnits.Select(UserCalls.JsonEscape)) + after;
+
+        using var response = await UserCalls.PutJsonAsync(_client, token, _data.OrgUserA.Id,
+            $$"""{"displayName":"{{name}}","rowVersion":{{read.RowVersion}}}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await UserCalls.ReadJsonAsync(response)).GetProperty("errors");
+        Assert.Equal([field], errors.EnumerateObject().Select(e => e.Name));
+        Assert.Equal(stored, await StoredAsync(_data.OrgUserA.Id));
+    }
+
+    [Fact]
+    public async Task ANameWithASurrogatePairIsAccepted()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+
+        // U+1F600 as the escaped pair a client sends: one whole character outside the BMP, which is stored.
+        var pair = UserCalls.JsonEscape(0xD83D) + UserCalls.JsonEscape(0xDE00);
+        using var response = await UserCalls.PutJsonAsync(_client, token, _data.OrgUserA.Id,
+            $$"""{"displayName":"Pat {{pair}}","rowVersion":{{read.RowVersion}}}""");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Pat " + char.ConvertFromUtf32(0x1F600), (await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id)).DisplayName);
+    }
+
     [Fact]
     public async Task ANameOfExactlyTwoHundredCharactersIsAccepted()
     {
