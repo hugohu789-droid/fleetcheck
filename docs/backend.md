@@ -16,8 +16,9 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
   | Delete | 204 |
   | Record not found, or another organisation's record | 404 (never 403; SPEC 7.1 rule 7) |
   | Concurrency conflict (row version, `xmin`) | 409 |
-  | Validation error | 400 with problem details listing the fields |
+  | Validation error | 400 with problem details listing the fields (error keys below) |
 
+- **Validation error keys** (SPEC 7): the `errors` object is keyed by each field's path as the API description publishes it, in camelCase: `displayName`, `page`, a nested field `address.city`, an array item `items[0].name`. The key is the same whether the validator or the JSON reader refused the field, and never starts with `$.`. One place in Api sets the keys for every endpoint; no validator or controller names a key itself.
 - **Lists are paged.** Every list endpoint takes `page` and `pageSize` (at most 100) and returns `{ items, total, page, pageSize }`.
 - **Thin controllers**: validate, call one handler, return (`CLAUDE.md`).
 

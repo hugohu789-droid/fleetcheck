@@ -393,7 +393,7 @@ src/
 - **Compliance engine**: pure functions of vehicle facts, records, rule pack and the evaluation date. No clock or database calls inside rules.
 - Background jobs: daily recalculation of due items and to-dos, subscription expiry checks, deletion of old refresh tokens (FR-A2) (a hosted service).
 - API documented with OpenAPI; the front end's TypeScript types are generated from it (until an endpoint is built, temporary types from its contract, 6.3).
-- Errors returned as RFC 7807 problem details.
+- Errors returned as RFC 7807 problem details. A validation error (400) lists the fields in an `errors` object keyed by each field's path as the API description publishes it, in camelCase (`displayName`, `page`), the same whether the request's validator or the JSON reader refused the field, and with no `$.` prefix; a nested field is written `address.city`, an array item `items[0].name`.
 - SignalR hub `/api/hubs/fleet` for live vehicle updates, authorised with the same access token; one group per organisation.
 - The vehicle simulator runs as a separate hosted service (its own container in production) that calls the public webhook like an external provider.
 
