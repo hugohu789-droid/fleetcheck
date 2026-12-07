@@ -1,0 +1,254 @@
+using System.Data.Common;
+using System.Net;
+using FleetCheck.Application.Authorization;
+using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Integration.Tests.Auth;
+using FleetCheck.Integration.Tests.Logs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using static FleetCheck.Integration.Tests.Auth.ChangePasswordCalls;
+
+namespace FleetCheck.Integration.Tests.Users;
+
+/// <summary>
+/// SPEC FR-U1 and FR-U2, renaming a user: the Org Admin renames a user of their own organisation with the row
+/// version they read (docs/backend.md: a stale version is 409), the change is audited (FR-L1), and no other role
+/// may do it. Each test has its own organisations (<see cref="AuthTestData"/>).
+/// </summary>
+public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime, IDisposable
+{
+    private readonly RaceBeforeUpdate _race = new(postgres.ConnectionString);
+    private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
+    private HttpClient _client = null!; // As above.
+    private AuthTestData _data = null!; // As above.
+
+    public async Task InitializeAsync()
+    {
+        _factory = new ApiFactory(postgres.ConnectionString, services =>
+            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(_race)));
+        _client = _factory.CreateClient();
+        _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+
+    [Fact]
+    public async Task TheOrgAdminRenamesAUserWithTheVersionTheyRead()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "  Renamed User  ", rowVersion = read.RowVersion });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var renamed = await UserCalls.ReadUserAsync(response);
+        Assert.Equal(("Renamed User", read.Email), (renamed.DisplayName, renamed.Email));
+        Assert.NotEqual(read.RowVersion, renamed.RowVersion);
+        var after = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        Assert.Equal(("Renamed User", renamed.RowVersion), (after.DisplayName, after.RowVersion));
+    }
+
+    [Fact]
+    public async Task ARenameIsAuditedWithTheOldAndNewNameAndTheOrgAdminAsTheActor()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "Audited Name", rowVersion = read.RowVersion });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var row = Assert.Single(await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id), r => r.Action == "Updated");
+        Assert.Equal(("audit_log", _data.TenantA, "app_user"), (row.Table, row.TenantId, row.EntityType));
+        Assert.Equal((_data.OrgAdminA.Id, "AppUser"), (row.ActedBy, row.ActedByKind));
+        var field = Assert.Single(row.Fields);
+        Assert.Equal(("display_name", read.DisplayName, "Audited Name", false), (field.Field, field.OldValue, field.NewValue, field.ValuesHidden));
+    }
+
+    [Theory]
+    [InlineData("Renamed Again")]
+    [InlineData(null)] // The name unchanged: still 409, not a 200 for a stale copy.
+    public async Task AStaleVersionIsAConflictAndChangesNothing(string? secondName)
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var stale = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        using (var first = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "First Rename", rowVersion = stale.RowVersion }))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        }
+
+        var before = await StoredAsync(_data.OrgUserA.Id);
+        var audited = (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id)).Count;
+
+        using var second = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = secondName ?? "First Rename", rowVersion = stale.RowVersion });
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal("application/problem+json", second.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(before, await StoredAsync(_data.OrgUserA.Id));
+        Assert.Equal(audited, (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id)).Count);
+    }
+
+    [Fact]
+    public async Task AWriteBetweenTheLoadAndTheSaveIsAConflictNotAnError()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        var audited = (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id)).Count;
+        _race.UserId = _data.OrgUserA.Id;
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = "Loses The Race", rowVersion = read.RowVersion });
+
+        Assert.True(_race.Raced, "The other write did not run before the rename's UPDATE.");
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(RaceBeforeUpdate.OtherName, (await StoredAsync(_data.OrgUserA.Id)).DisplayName);
+        Assert.Equal(audited, (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id)).Count);
+    }
+
+    [Fact]
+    public async Task ARenameWithTheVersionFromBeforeAPasswordChangeIsAConflict()
+    {
+        var adminToken = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, adminToken, _data.OrgUserA.Id);
+        var userToken = await AuthTestData.SignInAsync(_client, _data.OrgUserA);
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync(_client, userToken, Body())).Status);
+        var before = await StoredAsync(_data.OrgUserA.Id);
+
+        using var response = await UserCalls.PutAsync(_client, adminToken, _data.OrgUserA.Id, new { displayName = "After The Change", rowVersion = read.RowVersion });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(before, await StoredAsync(_data.OrgUserA.Id));
+    }
+
+    [Theory]
+    [InlineData(null, "DisplayName")]
+    [InlineData("", "DisplayName")]
+    [InlineData("   ", "DisplayName")]
+    [InlineData("201", "DisplayName")]
+    [InlineData("no-version", "RowVersion")]
+    public async Task AnInvalidRequestIsRefusedWithTheFieldNamed(string? name, string field)
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        var before = await StoredAsync(_data.OrgUserA.Id);
+        object body = name switch
+        {
+            "201" => new { displayName = new string('x', 201), rowVersion = read.RowVersion },
+            "no-version" => new { displayName = "Has No Version" },
+            _ => new { displayName = name, rowVersion = read.RowVersion },
+        };
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await UserCalls.ReadJsonAsync(response)).GetProperty("errors");
+        Assert.Equal([field], errors.EnumerateObject().Select(e => e.Name));
+        Assert.Equal(before, await StoredAsync(_data.OrgUserA.Id));
+    }
+
+    [Fact]
+    public async Task ANameOfExactlyTwoHundredCharactersIsAccepted()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        var name = new string('y', 200);
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = name, rowVersion = read.RowVersion });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(name, (await StoredAsync(_data.OrgUserA.Id)).DisplayName);
+    }
+
+    [Fact]
+    public async Task AnUnknownIdIsNotFound()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+
+        using var response = await UserCalls.PutAsync(_client, token, Guid.CreateVersion7(), new { displayName = "Nobody", rowVersion = 1u });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("OrgUser", HttpStatusCode.Forbidden)]
+    [InlineData("SuperAdmin", HttpStatusCode.Forbidden)]
+    [InlineData("NoToken", HttpStatusCode.Unauthorized)]
+    public async Task NoRoleButTheOrgAdminMayRenameUsers(string who, HttpStatusCode expected)
+    {
+        var adminToken = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, adminToken, _data.OrgAdminA.Id);
+        var token = who switch
+        {
+            "OrgUser" => await AuthTestData.SignInAsync(_client, _data.OrgUserA),
+            "SuperAdmin" => await AuthTestData.SignInAsync(_client, _data.SuperAdmin),
+            _ => null,
+        };
+        var before = await StoredAsync(_data.OrgAdminA.Id);
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgAdminA.Id, new { displayName = "Not Allowed", rowVersion = read.RowVersion });
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(before, await StoredAsync(_data.OrgAdminA.Id));
+    }
+
+    [Fact]
+    public async Task TheOrgAdminMayRenameADemoAccountButNotItsEmail()
+    {
+        // FR-A4 restricts a demo account's roles, email and password, not its name; the email is not in the request.
+        var demo = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, demo.Id);
+
+        using var response = await UserCalls.PutAsync(_client, token, demo.Id, new { displayName = "Demo Renamed", rowVersion = read.RowVersion, email = "taken@example.com" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var renamed = await UserCalls.ReadUserAsync(response);
+        Assert.Equal(("Demo Renamed", demo.Email, true), (renamed.DisplayName, renamed.Email, renamed.IsDemo));
+    }
+
+    private async Task<(string DisplayName, uint RowVersion, DateTimeOffset UpdatedAt, Guid? UpdatedBy)> StoredAsync(Guid id)
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT display_name, xmin, updated_at, updated_by FROM app_user WHERE id = @id", connection);
+        command.Parameters.AddWithValue("id", id);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync(), "No user with that ID.");
+        return (reader.GetString(0), reader.GetFieldValue<uint>(1), reader.GetFieldValue<DateTimeOffset>(2), reader.IsDBNull(3) ? null : reader.GetGuid(3));
+    }
+
+    /// <summary>
+    /// Once <see cref="UserId"/> is set, commits another change to that user's row on its own connection just before
+    /// the next command that updates <c>app_user</c> runs: a write that lands between the rename's load and its save.
+    /// </summary>
+    private sealed class RaceBeforeUpdate(string connectionString) : DbCommandInterceptor
+    {
+        public const string OtherName = "Changed By Another Write";
+
+        public Guid? UserId { get; set; }
+
+        public bool Raced { get; private set; }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (UserId is { } id && !Raced && command.CommandText.Contains("UPDATE app_user", StringComparison.Ordinal))
+            {
+                Raced = true;
+                await using var connection = new NpgsqlConnection(connectionString);
+                await connection.OpenAsync(cancellationToken);
+                await using var other = new NpgsqlCommand("UPDATE app_user SET display_name = @name WHERE id = @id", connection);
+                other.Parameters.AddWithValue("name", OtherName);
+                other.Parameters.AddWithValue("id", id);
+                Assert.Equal(1, await other.ExecuteNonQueryAsync(cancellationToken));
+            }
+
+            return result;
+        }
+    }
+}

@@ -26,6 +26,29 @@ internal static class UserCalls
         return await client.SendAsync(request);
     }
 
+    /// <summary>PUT /api/users/{id} with the body as JSON; the caller disposes the response.</summary>
+    public static async Task<HttpResponseMessage> PutAsync(HttpClient client, string? token, Guid id, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, new Uri($"/api/users/{id}", UriKind.Relative))
+        {
+            Content = JsonContent.Create(body),
+        };
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return await client.SendAsync(request);
+    }
+
+    /// <summary>The user as GET /api/users/{id} answers it now.</summary>
+    public static async Task<UserResponse> GetOneAsync(HttpClient client, string token, Guid id)
+    {
+        using var response = await GetAsync(client, token, $"/api/users/{id}");
+        response.EnsureSuccessStatusCode();
+        return await ReadUserAsync(response);
+    }
+
     public static async Task<PagedResponse<UserResponse>> ReadPageAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<PagedResponse<UserResponse>>()
         ?? throw new InvalidOperationException("No body in the users response.");
@@ -47,22 +70,25 @@ internal static class UserCalls
         using var _ = TenantScope.For(tenantId);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
-        var users = await db.Set<AppUser>().AsNoTracking().ToListAsync();
+        var users = await db.Set<AppUser>().AsNoTracking()
+            .Select(u => new { User = u, RowVersion = EF.Property<uint>(u, "RowVersion") })
+            .ToListAsync();
         var roles = await db.Set<UserRole>().AsNoTracking()
             .Join(db.Set<Role>().AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.AppUserId, r.Code })
             .ToListAsync();
 
         return users
-            .OrderBy(u => u.DisplayName, StringComparer.Ordinal)
-            .ThenBy(u => u.Email, StringComparer.Ordinal)
-            .ThenBy(u => u.Id)
-            .Select(u => new UserResponse(
-                u.Id,
-                u.Email,
-                u.DisplayName,
-                u.Status.ToString(),
-                roles.Where(r => r.AppUserId == u.Id).Select(r => r.Code).Order(StringComparer.Ordinal).ToList(),
-                u.IsDemo))
+            .OrderBy(x => x.User.DisplayName, StringComparer.Ordinal)
+            .ThenBy(x => x.User.Email, StringComparer.Ordinal)
+            .ThenBy(x => x.User.Id)
+            .Select(x => new UserResponse(
+                x.User.Id,
+                x.User.Email,
+                x.User.DisplayName,
+                x.User.Status.ToString(),
+                roles.Where(r => r.AppUserId == x.User.Id).Select(r => r.Code).Order(StringComparer.Ordinal).ToList(),
+                x.User.IsDemo,
+                x.RowVersion))
             .ToList();
     }
 }
