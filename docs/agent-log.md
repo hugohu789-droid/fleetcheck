@@ -4,6 +4,15 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-07 Users, PR B: break proofs that could not fail, a proof run left behind, and test gaps in the design
+- What happened, in PR [#67](https://github.com/hugohu789-droid/fleetcheck/pull/67) (squashed as dac4d62):
+  - Two break proofs in the design could not turn a test red: changing the policy to `user:read` (the Org User and the Super Admin lack both permissions, so the 403 tests pass either way) and "re-read the version before the save" (no planned test fails with it). The agent replaced them with plain `[Authorize]` and "reload the database values and save again on conflict", and said so in the PR.
+  - The agent stopped a break-proof run by stopping its shell, which left the Python proof script running. A second run started beside it, the two interleaved, and break edits were left in three working-tree files (`UsersController`, `UpdateUserRequestValidator`, `UserUpdates`).
+  - Design round 1 found test gaps: names with a NUL character or unpaired surrogates (500, not 400), a same-name save, the 200-character limit after trimming, no Domain test for `Rename`, and a malformed `rowVersion`; round 1 of the code review repeated the last one.
+- How it was caught: the break proofs by the agent when it ran them (the tests stayed green); the leaked edits by the check chain, which failed to build (CS8360); the test gaps by design review round 1 and review round 1 on #67.
+- Fix: the leaked edits were reverted with `git checkout --` on the three files, the agent checked that no Python process was left, and the proofs were rerun alone with the same results. The test gaps are on the follow-up list in `docs/iterations.md`.
+- Guard added: none yet. Proposed `CLAUDE.md` line, under the break-and-revert rule: "Never stop a break-proof run part-way; if one is stopped, check that no proof process is still running and that `git status` is clean before the next run."
+
 ## 2026-12-07 Users, PR A: a cross-tenant test that checked the page but not the count
 - What happened, in PR [#66](https://github.com/hugohu789-droid/fleetcheck/pull/66) (squashed as 56fa495): the design's cross-tenant test for `GET /api/users` checked only the users returned. The list makes two queries, the page and the count, so a count taken without the tenant filter would have told organisation A how many users B has, and the planned test would still have passed.
 - How it was caught: design review round 1 on #66 (must-fix), before any code.

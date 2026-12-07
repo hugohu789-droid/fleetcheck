@@ -1,6 +1,6 @@
 # FleetCheck: System Specification
 
-Version 0.8 (December 2026). Draft for review before implementation with Claude Code.
+Version 0.9 (December 2026). Draft for review before implementation with Claude Code.
 
 FleetCheck is a multi-tenant fleet compliance platform. It works out which compliance rules apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due. It is an independent portfolio project modelled on the problem BONNET describes, built on .NET, Vue 3 and PostgreSQL to show how I work with AI coding agents. It is not a commercial fleet system and is not presented as one.
 
@@ -22,7 +22,7 @@ This document is the full roadmap. The first goal is a much smaller **demo relea
 |---|---|---|
 | Demo release (iterations I0 to I6) | See 2.1 | A deployed, complete story for the BONNET application |
 | Release 2 (I7 to I9) | Maintenance, costs and usage; CSV import; announcements; log screens; full NSW rule pack; driver licence check | Broader fleet features |
-| Release 3 (I10 to I12) | Subscriptions and payments; Super Admin dashboard; database-driven menus and role editor; data dictionary UI; default class sync; PWA; i18n; map extras; large-fleet performance | Platform and polish |
+| Release 3 (I10 to I12) | Super Admin dashboard; database-driven menus and role editor; data dictionary UI; default class sync; PWA; i18n; map extras; large-fleet performance | Platform and polish |
 | Later | Adapters for real GPS providers, reminder emails, more jurisdictions, odometer replacement events, map for Org Users, geofences, report generation | Extensions |
 
 ### 2.1 Demo release scope
@@ -31,7 +31,8 @@ The demo release is judged on one story working end to end, not on the number of
 
 | Must be in the demo release | Later |
 |---|---|
-| Two organisations, each with an Org Admin and an Org User; a Super Admin | Subscriptions, payments, plan limits |
+| Two shared test organisations, each with an Org Admin and an Org User (FR-A4); the Super Admin, FleetAdmin, created from secrets | A payment gateway (payments are entered by hand, FR-T3) |
+| Organisations, subscriptions, payments and the user limit (FR-T1 to FR-T5, FR-U3) | |
 | Vehicle list and detail, three status dimensions (FR-V9) | Full drivers, maintenance, costs and usage modules |
 | A small set of verified NZ rules, plus NSW registration and safety check to show a state-level pack | Full NSW pack, more jurisdictions |
 | Due, overdue, missing data and unknown, each with a plain-language reason | Announcements, data dictionary screens |
@@ -77,7 +78,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 | Menu | Super Admin | Org Admin | Org User |
 |---|---|---|---|
 | Dashboard | Platform dashboard | Organisation dashboard | My dashboard |
-| To-do | Platform to-dos (e.g. subscriptions expiring) | All organisation to-dos | My to-dos |
+| To-do | Platform to-dos (e.g. subscriptions ending) | All organisation to-dos | My to-dos |
 | Organisations and subscriptions | Yes | No | No |
 | Vehicles | No | All, edit vehicle facts and records | Assigned: add records only; others: read |
 | Drivers | No | Read/write | Read |
@@ -96,30 +97,48 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 
 ### 4.1 Authentication
 - FR-A1 Login with email and password; passwords hashed with ASP.NET Core Identity's hasher. The password is at most 256 characters; a longer one gets 400 with the field named.
-  - **Rate limit:** at most 10 sign-in attempts a minute per client IP and email, and 30 a minute per client IP, in fixed one-minute windows; every attempt counts, successful or not. Over the limit, the API returns 429 with problem details and a `Retry-After` header. There is no limit per email alone, because then anyone could lock out a known account, and the demo accounts' emails are public. The client IP is the real one from the forwarded headers, so the limit needs the forwarded-headers task first.
-  - **Suspended organisation:** users of a suspended organisation (FR-T1) cannot sign in. The password is checked first, as for every sign-in: a wrong password or an unknown email gets the usual "email or password is incorrect" answer whatever the organisation's status, so the status is never revealed to someone without the password. Only with the right password, if the organisation is suspended, is the sign-in refused with 403 and problem details saying the organisation has been suspended; no tokens are issued. The sign-in page shows that message. The Super Admin belongs to no organisation and is not affected.
+  - **Rate limit:** at most 10 sign-in attempts a minute per client IP and email, and 30 a minute per client IP, in fixed one-minute windows; every attempt counts, successful or not. Over the limit, the API returns 429 with problem details and a `Retry-After` header. There is no limit per email alone, because then anyone could lock out a known account, and the shared accounts' emails are public (FR-A4). The client IP is the real one from the forwarded headers, so the limit needs the forwarded-headers task first.
+  - **Organisation not active:** users of a suspended or cancelled organisation (FR-T1), or of one whose subscription has ended (FR-T4), cannot sign in. The password is checked first, as for every sign-in: a wrong password or an unknown email gets the usual "email or password is incorrect" answer whatever the organisation's status, so the status is never revealed to someone without the password. Only with the right password is the sign-in refused, with 403 and problem details saying either that the organisation has been suspended (suspended or cancelled) or that its subscription has ended; no tokens are issued. The sign-in page shows that message. A trial organisation signs in as an active one. The Super Admin belongs to no organisation and is not affected.
+  - **Must change password:** an account marked "must change password" (set by a password reset or when an organisation's first Org Admin is created, FR-U1, FR-T5) signs in as usual, but every endpoint except `GET /api/auth/me`, change password, refresh and logout refuses it with 403 and problem details until it changes its password. The front end sends it to the change-password page. Changing the password clears the mark.
 - FR-A2 Short-lived JWT access token (15 minutes) plus a refresh token (7 days). See section 6.3 for storage.
   - **Absolute session lifetime:** a sign-in starts a token family, and the family ends 30 days after that first sign-in, however often it is refreshed. A refresh after that returns 401, and the user signs in again.
-  - **Suspended organisation:** a refresh by a user of a suspended organisation (FR-T1) is refused with 401, and that attempt revokes all the user's refresh tokens, as for a disabled account.
+  - **Organisation not active:** a refresh by a user of a suspended or cancelled organisation (FR-T1), or of one whose subscription has ended (FR-T4), is refused with 401, and that attempt revokes all the user's refresh tokens, as for a disabled account.
   - **Cleanup:** a daily job deletes refresh token rows 30 days after they expire or are revoked. It runs for each organisation inside that organisation's tenant scope (section 7.1 rule 4). Super Admin tokens (`platform_refresh_token`) belong to no organisation and are deleted in a separate step with no tenant scope.
 - FR-A3 Logout revokes the refresh token. Change password from the profile page.
-  - **Change password** (`POST /api/auth/change-password`) is for every signed-in account, organisation users and the Super Admin alike. Checks, in this order: first the request alone, with no account data: the current password is given and at most 256 characters (the sign-in cap, FR-A1), and the new password is 8 to 256 characters, with no rules on kinds of characters, and differs from the current password as sent, or 400 with the fields named; then a demo account is refused with 403 problem details (FR-A4); then the current password must be right, or 400 with the field named. The current password is checked last, so a right guess cannot be confirmed without changing the password and signing out every other session.
-  - **Rate limit:** at most 5 attempts a minute per account, in fixed one-minute windows. It is checked before the checks above, and every attempt counts, successful or not, a demo account's included. Over the limit, 429 with problem details and a `Retry-After` header. A stolen access token (15 minutes, FR-A2) so gives at most about 80 guesses at the current password, not thousands. This limit is separate from the sign-in limit (FR-A1).
-  - On success, every other refresh-token family of the account is revoked in the same transaction. The session that made the change is the family of the refresh cookie sent with the request; it stays signed in only if that cookie is a live refresh token of the same account (not revoked, not expired, and its family within the 30-day session lifetime, FR-A2), and otherwise every family is revoked. The other sessions' access tokens keep working until they expire (up to 15 minutes, FR-A2); this is accepted.
-- FR-A4 Seeded demo accounts for each role in two demo organisations, shown on the login page in demo mode. Their credentials are public, so a demo account, the Super Admin included, cannot do anything that locks other visitors out of the demo, including: change its password, delete or suspend an organisation, delete or disable a user, or change a demo account's roles, email or password (a password reset included). Business data (vehicles, records and the like) stays editable; the daily demo reset (I6) restores it.
+  - **Change password** (`POST /api/auth/change-password`) is for every signed-in account, organisation users and the Super Admin alike. Checks, in this order: first the request alone, with no account data: the current password is given and at most 256 characters (the sign-in cap, FR-A1), and the new password is 8 to 256 characters, with no rules on kinds of characters, and differs from the current password as sent, or 400 with the fields named; then a shared account is refused with 403 problem details (FR-A4); then the current password must be right, or 400 with the field named. The current password is checked last, so a right guess cannot be confirmed without changing the password and signing out every other session.
+  - **Rate limit:** at most 5 attempts a minute per account, in fixed one-minute windows. It is checked before the checks above, and every attempt counts, successful or not, a shared account's included. Over the limit, 429 with problem details and a `Retry-After` header. A stolen access token (15 minutes, FR-A2) so gives at most about 80 guesses at the current password, not thousands. This limit is separate from the sign-in limit (FR-A1).
+  - On success, "must change password" is cleared and "password changed at" set (FR-U1), and every other refresh-token family of the account is revoked in the same transaction. The session that made the change is the family of the refresh cookie sent with the request; it stays signed in only if that cookie is a live refresh token of the same account (not revoked, not expired, and its family within the 30-day session lifetime, FR-A2), and otherwise every family is revoked. The other sessions' access tokens keep working until they expire (up to 15 minutes, FR-A2); this is accepted.
+- FR-A4 Shared accounts and the platform administrator.
+  - **Shared accounts.** Two seeded test organisations, each with an Org Admin and an Org User, with fixed passwords, listed on the sign-in page when shared accounts are switched on. Their passwords are public, so each is flagged as shared (`is_shared` on `app_user`, renamed from `is_demo` by expand then contract, `docs/database.md`). Later, the Super Admin may mark a new organisation user as shared when creating it (FR-U1).
+  - **What may be done with a shared account:**
+    - A shared account cannot change its own password (FR-A3).
+    - A shared Org Admin may create, edit and disable the non-shared users of its own organisation, within the user limit (FR-U3), so visitors can try those features. It may not change, disable or reset the password of any shared account, its own included.
+    - Only the Super Admin may change a shared account: disable it, change its roles, rename it or reset its password. A reset of a shared account does not set "must change password", because the account could never change it.
+    - Nobody may change a shared account's email.
+    - These rules are enforced in Domain, where every such change passes, with a test for each action. Business data (vehicles, records and the like) stays editable. There is no automatic reset; whether to remove the test organisations is decided at the README and exit check task (I1).
+  - **FleetAdmin, the Super Admin.** No platform user is seeded with a password, and no fixed password for a platform user appears in the repository. At start-up the API creates FleetAdmin from two secrets, its email and initial password (GitHub and Container Apps secrets, section 11), when no platform user has that email.
+  - **The old public Super Admin goes**, in this order on the live site: FleetAdmin exists first; then a one-off step disables the old Super Admin and revokes its refresh tokens (no delete), so its public password stops working. It is removed from the seed, from `GET /api/auth/demo-accounts`, from the sign-in page and from the README.
 
 ### 4.2 Organisations and subscriptions (Super Admin)
-- FR-T1 Create, edit, suspend and reactivate organisations: name, legal name, country and state, contact person, email, phone, address, time zone, status.
-  - **Suspending** an organisation revokes all its users' refresh tokens in the same transaction, and its users cannot sign in or refresh (FR-A1, FR-A2). Access tokens already issued are not revoked; they expire within 15 minutes (FR-A2), which is accepted. **Reactivating** lets its users sign in again; tokens revoked by the suspension stay revoked. The Super Admin belongs to no organisation and is not affected.
-- FR-T2 Manage subscriptions per organisation: plan, start date, end date, fee, currency, billing cycle (monthly, yearly, one-off), maximum vehicles, maximum users, status (trial, active, expired, cancelled), notes.
-- FR-T3 Record payments against a subscription: date, amount, method, reference, notes. No real payment processing.
-- FR-T4 When a subscription expires, the organisation becomes read-only. A to-do is created for the Super Admin 30 days before expiry.
-- FR-T5 Creating an organisation also creates its first Organisation Admin user and copies the default vehicle classes for its jurisdiction.
+- FR-T1 Create, edit, suspend, cancel and reactivate organisations.
+  - **Attributes:** internal UUID and a readable code (`FC-0001`, unique, generated); trading name; legal name; NZBN (optional, 13 digits); GST number (optional); country and region; time zone; currency; status (trial, active, suspended, cancelled); internal notes (Super Admin only); primary contact name, email and phone; billing email; physical address; postal address.
+  - **Status:** trial works like active. **Suspending** or **cancelling** an organisation revokes all its users' refresh tokens in the same transaction, and its users cannot sign in or refresh (FR-A1, FR-A2). Access tokens already issued are not revoked; they expire within 15 minutes (FR-A2), which is accepted. Moving it back to trial or active lets its users sign in again; tokens revoked before stay revoked. The Super Admin belongs to no organisation and is not affected.
+- FR-T2 Each organisation has one subscription, managed by the Super Admin: plan name; start date and end date (optional: a subscription with no end date does not end); billing cycle (monthly or annual); user limit (default 10); vehicle limit; unit price excluding GST, per vehicle per month; GST rate; currency; auto-renew.
+  - **History:** every change adds a row to the subscription history (effective from and to, the limits, the price, changed by, reason); rows are never overwritten or deleted.
+  - **Who reads and writes:** the subscription, its history and its payments are tenant-owned (section 7.1). The Org Admin may only read their own organisation's, through the tenant filter. Every write needs a platform permission and is made by the Super Admin inside `TenantScope.For` that organisation; the Super Admin lists across organisations through `PlatformQuery`.
+  - The two test organisations (FR-A4) each have a seeded subscription with no end date.
+- FR-T3 Payments, entered by the Super Admin; there is no payment gateway. Each row: date received, amount, GST amount, currency, method, reference, invoice number, period covered, status (received, refunded), recorded by.
+  - **Append-only:** a row is never changed or deleted; a correction is a new row. A refund is a new row with status refunded, a positive amount and a link to the payment it refunds. The refunds linked to a payment may not add up to more than that payment.
+  - Money is `decimal` in C# and `numeric(12,2)` in PostgreSQL, never floating point (`docs/database.md`).
+- FR-T4 The end date is the last day of access, in the organisation's time zone (NFR-9a). From the day after it, the organisation is treated as suspended, with its own sign-in message, "subscription ended" (FR-A1, FR-A2). A to-do is created for the Super Admin 30 days before the end date.
+- FR-T5 Creating an organisation also creates its first Organisation Admin user, with a temporary password shown once and "must change password" set (FR-A1), and its first subscription with the defaults (user limit 10). Copying the default vehicle classes for its jurisdiction comes with the vehicle classes (I3).
 
 ### 4.3 Users (Super Admin, Org Admin)
-- FR-U1 Create, edit, disable users; assign roles; reset password (shows a one-time temporary password in the demo).
+- FR-U1 Create, edit and disable users; assign roles; reset password (shows a one-time temporary password and sets "must change password", except for a shared account, FR-A4). Users are disabled, never deleted. Disabling a user revokes all its refresh tokens in the same transaction.
+  - **Organisation users:** email, display name, phone (optional), job title (optional), status, roles, shared (FR-A4), must change password, password changed at, last signed in at, disabled at, disabled by.
+  - **Platform users:** email, display name, phone (optional), status, roles, must change password, password changed at, last signed in at.
 - FR-U2 An Org Admin can only manage users in their own organisation and cannot grant Super Admin.
-- FR-U3 Org Admins add Org Users to their own organisation (within the subscription's user limit) and assign vehicles to them. A vehicle can have one or more assigned users; assignments have start and end dates, and the history is kept.
+- FR-U3 Org Admins add Org Users to their own organisation and assign vehicles to them. The subscription's user limit (FR-T2) counts active users only. Creating a user locks the organisation's row, so two requests cannot both take the last place. A vehicle can have one or more assigned users; assignments have start and end dates, and the history is kept.
 
 ### 4.4 Jurisdictions and vehicle classes
 - FR-J1 Jurisdictions form a tree: country, then state or region (e.g. `NZ`, `AU`, `AU-QLD`). Rules and classes can be set at either level. A state inherits its country's rules. A state rule replaces a country rule only when it says so explicitly (see FR-C6); being at a lower level is not enough.
@@ -261,7 +280,7 @@ Vehicle data can be updated by hand or automatically from GPS and telematics dev
   - **Two tables, as for the security log.** A change to an organisation's own data (a tenant-owned entity) goes to `audit_log`, which is tenant-owned (section 7.1) and read through the tenant filter. A change to data that belongs to no organisation (organisations themselves, platform users, system roles and permissions) goes to `platform_audit_log`, which is not tenant-owned and only the Super Admin reads.
   - The rows are written in the same transaction as the change: no change is saved without its rows.
 - FR-L2 **Security log**: sign-ins (success and failure), sign-outs, password changes, role and permission changes, with IP address and user agent.
-  - **Events:** sign-in succeeded; sign-in refused (the request checks, no account with that email, an email found among both organisation users and platform users, wrong password, account not active, the password changed while signing in (FR-A3), the organisation suspended, or over the sign-in rate limit, FR-A1); refresh refused because the organisation is suspended (FR-A2); sign-out; password changed; password change refused (the request checks, the signed-in account not found, a demo account, a wrong current password, or over the change-password rate limit, FR-A3). Role and permission changes are recorded when those features are built (FR-U1, the role editor in Release 3).
+  - **Events:** sign-in succeeded; sign-in refused (the request checks, no account with that email, an email found among both organisation users and platform users, wrong password, account not active, the password changed while signing in (FR-A3), the organisation suspended or cancelled, its subscription ended, or over the sign-in rate limit, FR-A1); refresh refused because the organisation is suspended or cancelled or its subscription has ended (FR-A2); sign-out; password changed; password change refused (the request checks, the signed-in account not found, a shared account, a wrong current password, or over the change-password rate limit, FR-A3). Role and permission changes are recorded when those features are built (FR-U1, the role editor in Release 3).
   - **Each row:** when (UTC), the event, the reason for a refusal as a code from a fixed list (one per refusal named above, never text from the request), the user when known (by ID), the client IP (the real client's, through our own proxy only), and the user agent as sent, cut to 512 characters. No row stores a password, token, hash, or the email sent with a request.
   - **Two tables, as for refresh tokens.** An event of an organisation user goes to `security_log`, which is tenant-owned (section 7.1): written inside that organisation's tenant scope (for a sign-in, `TenantScope.For` the organisation of the account found), and read through the tenant filter, so an Org Admin sees only their own organisation's rows (FR-L5). An event with no organisation goes to `platform_security_log`, which is not tenant-owned and only the Super Admin reads: platform users' own events, and the sign-in refusals that come before an account is known or match no single account: the request checks, the rate limit, no account with that email, and an email found in both tables.
   - **Rate-limit refusals:** of the refusals by one rate limit for one key in one window, only the first is recorded, so requests over a limit add at most one row per key and window and stay cheap to refuse. The key may hold the email, which no row stores, so what was already recorded is kept in memory beside the limiter, per API instance, as the limits themselves are.
@@ -358,7 +377,8 @@ src/
 ### 6.3 Key behaviours
 - **Routing**: static routes for login and errors; protected routes added at login from the menu tree returned by the back end. A route guard checks login and permission, and sends users to `/403` if not allowed.
 - **Tokens**: the access token is kept in memory (Pinia) and sent in the `Authorization` header. The refresh token is set by the back end as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie, so JavaScript cannot read it. On a 401 the Axios interceptor calls `/auth/refresh` once, queues other requests while it refreshes, then retries them. This avoids storing tokens in `localStorage`, where any injected script could read them. It works because the front end and the API are served from the same origin (see section 11).
-- **Mock switch**: `VITE_USE_MOCK=true` starts MSW and serves mock data; `false` calls the real API at `VITE_API_BASE_URL`. A small badge shows "Mock data" when mock mode is on. Mock handlers use the same TypeScript types as the real API.
+- **Mock switch**: `VITE_USE_MOCK=true` starts MSW and serves mock data for every call; `false` calls the real API at `VITE_API_BASE_URL`. A small badge shows "Mock data" when mock mode is on. Mock handlers use the same TypeScript types as the real API.
+- **Mock first, then API**: for a feature whose API is not built yet, its API contract (paths, request and response fields, errors) is written in this SPEC first. The front end is built on MSW mocks of that contract, with hand-written temporary types marked as such (`docs/frontend.md`); when the API is built, the types are generated from OpenAPI and the temporary types deleted. On the live site, calls to built endpoints go to the server and only calls to endpoints not built yet are mocked. A page that uses any mocked call shows a banner: sample data, not yet connected to the server, changes are lost on reload.
 - **Theme**: Naive UI theme provider driven by a Pinia store; follows `prefers-color-scheme` until the user picks a theme; ECharts theme follows it.
 - **Responsive**: breakpoints from VueUse; `DataTable` renders a table on desktop and a card list on phones; forms open in a drawer that is full width on phones.
 
@@ -369,7 +389,7 @@ src/
 - **Tenant isolation**: see 7.1.
 - **Compliance engine**: pure functions of vehicle facts, records, rule pack and the evaluation date. No clock or database calls inside rules.
 - Background jobs: daily recalculation of due items and to-dos, subscription expiry checks, deletion of old refresh tokens (FR-A2) (a hosted service).
-- API documented with OpenAPI; the front end's TypeScript types are generated from it.
+- API documented with OpenAPI; the front end's TypeScript types are generated from it (until an endpoint is built, temporary types from its contract, 6.3).
 - Errors returned as RFC 7807 problem details.
 - SignalR hub `/api/hubs/fleet` for live vehicle updates, authorised with the same access token; one group per organisation.
 - The vehicle simulator runs as a separate hosted service (its own container in production) that calls the public webhook like an external provider.
@@ -402,7 +422,8 @@ PostgreSQL on Neon. Conventions:
 
 | Area | Tables |
 |---|---|
-| Platform | `tenant`, `subscription_plan`, `subscription`, `subscription_payment` |
+| Platform | `tenant` |
+| Subscriptions (tenant-owned, FR-T2, FR-T3) | `subscription`, `subscription_history`, `subscription_payment` |
 | Identity and RBAC | `app_user`, `platform_user`, `role`, `permission`, `role_permission`, `user_role`, `platform_user_role`, `menu`, `refresh_token`, `platform_refresh_token` |
 | Reference data | `jurisdiction` (tree), `dict_type`, `dict_item`, `system_parameter`, `tenant_setting` |
 | Vehicle classes | `vehicle_class_default` (per jurisdiction), `vehicle_class` (per tenant, with `source_default_id` and `is_customised`) |
@@ -430,7 +451,7 @@ A single data dictionary for everything is simple but loses type safety and rela
 | Kind of data | Where | Examples |
 |---|---|---|
 | Simple lists of values shown in drop-downs | Data dictionary: `dict_type` + `dict_item` (code, label, sort order, active, optional `jsonb` extra) | Fuel types, vehicle use, payment methods, licence classes, to-do priorities |
-| Settings with one value | `system_parameter` (key, typed value as `jsonb`, description) and `tenant_setting` (per organisation override) | Reminder thresholds, token lifetimes, default page size, demo mode |
+| Settings with one value | `system_parameter` (key, typed value as `jsonb`, description) and `tenant_setting` (per organisation override) | Reminder thresholds, token lifetimes, default page size, shared accounts switched on |
 | Business data with rules and relationships | Proper tables | Jurisdictions, vehicle classes, obligation types, rule versions, subscription plans |
 
 The front end loads dictionaries once through `useDict` and caches them; `DictSelect` renders a drop-down from a dictionary type code. Codes, not labels, are stored in business tables.
@@ -557,7 +578,8 @@ Each iteration is about one week of part-time work and ends with something that 
 **I1 Sign-in, roles and tenant isolation**
 - FR-A1 to FR-A4: login, access token in memory, refresh token cookie, logout.
 - Three seeded roles with fixed permissions and menus; `v-permission` and route guard; back-end policies.
-- Two seeded organisations with an Org Admin and an Org User each; a Super Admin.
+- Two shared test organisations with an Org Admin and an Org User each; FleetAdmin, the Super Admin, created from secrets (FR-A4).
+- Organisations, subscriptions and payments (FR-T1 to FR-T5); users with the user limit (FR-U1 to FR-U3, without vehicle assignment); each built on mock screens first (6.3).
 - Tenant isolation rules 1, 2, 3 and 7 from section 7.1, with the first acceptance tests (read and update another organisation's record).
 - Security log (FR-L2) and audit log interceptor (FR-L1), no screens yet.
 - Exit: each role signs in and sees its own menu; isolation tests pass in CI.
@@ -568,7 +590,6 @@ Each iteration is about one week of part-time work and ends with something that 
 - Assign vehicles to Org Users (FR-U3); an Org User sees and adds records only for assigned vehicles.
 - Compliance records (FR-V2) and manual odometer readings with the meter model (FR-V3, FR-V3a: lower readings rejected).
 - Drivers, basic (FR-V4).
-- Super Admin: organisation list and create (FR-T1, FR-T5, without subscriptions).
 - Isolation tests for links between records (rule 3).
 - Exit: an Org Admin adds a vehicle and a WoF record; the Org User can add a record to an assigned vehicle only.
 
@@ -600,7 +621,6 @@ Each iteration is about one week of part-time work and ends with something that 
 **I6 Demo release**
 - Playwright tests for the whole demo story; phone viewport check.
 - Seed data that sets up the story (one due soon, one overdue, one conflict).
-- Daily reset of the demo data: the demo accounts' credentials are public, so anyone can change the demo organisations' data.
 - README: what it is, architecture diagram, how to run it, screenshots, live link, test overview, the best agent-log entry.
 - A short video of the story.
 - Exit: the demo story runs end to end in under five minutes; this is the version linked in applications.
@@ -613,7 +633,7 @@ Each iteration is about one week of part-time work and ends with something that 
 
 ### Release 3
 
-- **I10** Subscriptions, payments and limits (FR-T2 to FR-T4); Super Admin dashboard.
+- **I10** Super Admin dashboard (subscriptions, payments and the user limit moved to I1).
 - **I11** Database-driven menus and role editor; data dictionary and system parameter screens (FR-S1, FR-S2); default class sync (FR-J5).
 - **I12** PWA (NFR-10); vue-i18n (NFR-9); map extras (clustering, filters, trails, follow, reverse geocoding: FR-D4); large-fleet seed and performance target (NFR-8); reports placeholder (FR-P1, FR-P2).
 
@@ -635,6 +655,8 @@ Each iteration is about one week of part-time work and ends with something that 
 14. Calendar dates are stored as dates; events as UTC timestamps; "today" uses the organisation's time zone.
 15. Printed certificate expiry dates are never changed by a rule change.
 16. Odometer readings, distance used and meter changes are kept apart; meter replacement is not supported in the demo release.
+17. The test organisations' accounts are shared, with public passwords and limits on what can be done with them; the Super Admin, FleetAdmin, is created from secrets (FR-A4).
+18. Payments are entered by the Super Admin; there is no payment gateway (FR-T3).
 
 ## 15. Coverage of the BONNET job ad
 

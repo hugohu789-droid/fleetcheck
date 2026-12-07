@@ -39,9 +39,17 @@ Then the remaining I1 tasks:
 - [x] Change password (FR-A3): `POST /api/auth/change-password`; refused for demo accounts (their password is public); the checks in SPEC's order, the per-account rate limit, and the other sessions signed out in the same transaction. Tests include the order: a request with an invalid new password gets 400 naming only the new-password field, the same whether the current password sent is right or wrong, and a demo account with a valid new password and a wrong current password gets 403.
 - [x] Security log (FR-L2): `security_log` (tenant-owned) and `platform_security_log` (no organisation), append-only; the events SPEC FR-L2 lists for now (sign-in succeeded and refused, sign-out, password changed and refused, rate-limit refusals included), with the reason, the real client IP and user agent; one row per rate-limit key and window; cross-tenant tests; no screen.
 - [x] Audit log interceptor (FR-L1): `audit_log`, an EF Core `SaveChanges` interceptor recording who, when, entity and changed fields with old and new values; password and token hashes never recorded; no screen.
-- [ ] View and edit users in the own organisation (FR-U1, FR-U2, partly): `GET /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}` (name) for the Org Admin; with the tenant isolation acceptance tests, SPEC 7.1 rules 1, 3 and 7: organisation A reads and updates organisation B's user with B's ID and gets 404, and B's row is unchanged; tests in `Integration.Tests/TenantIsolation`.
-- [ ] Profile page with change password (FR-A3; not offered to demo accounts).
-- [ ] README and docs: sign-in, demo accounts, roles; exit check on the live site for each of the five accounts.
+- [x] View and edit users in the own organisation (FR-U1, FR-U2, partly): `GET /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}` (name) for the Org Admin; with the tenant isolation acceptance tests, SPEC 7.1 rules 1, 3 and 7: organisation A reads and updates organisation B's user with B's ID and gets 404, and B's row is unchanged; tests in `Integration.Tests/TenantIsolation`.
+
+Then, in this order (plan change by Hugo, 2026-12-07: shared accounts, FleetAdmin, organisations, subscriptions and payments in I1, mock first; SPEC FR-A4, FR-T1 to FR-T5, FR-U1, FR-U3, 6.3):
+- [ ] FleetAdmin from secrets and removing the public Super Admin (FR-A4): FleetAdmin created at start-up from two new secrets (email and initial password) when no platform user has that email; then a one-off step disables the old public Super Admin and revokes its refresh tokens (no delete), and it is removed from the seed, `GET /api/auth/demo-accounts`, the sign-in page and the README. On the live site FleetAdmin exists before the old Super Admin is disabled. Hugo merges (secrets and infrastructure; a step that updates rows)
+- [ ] Profile page with change password (FR-A3; not offered to shared accounts). Hugo changes FleetAdmin's initial password here.
+- [ ] Mock screens for organisations, subscriptions, payments and users (SPEC 6.3): their API contracts written in SPEC first (rules PR, Hugo merges); the screens on MSW mocks with temporary types; on the live site only the endpoints not built yet are mocked, and pages using them show the sample-data banner.
+- [ ] Organisation management API (FR-T1, FR-T5 without vehicle classes): create, edit, suspend, cancel and reactivate, with the readable code; the first Org Admin with a temporary password and "must change password", and that check on every endpoint (FR-A1); the first subscription with the defaults; the sign-in and refresh refusals for a suspended or cancelled organisation and an ended subscription (FR-A1, FR-A2, FR-T4); then connect its screens. Design review first (security).
+- [ ] User management API (FR-U1, FR-U3, the shared-account rules of FR-A4): create within the user limit, with the organisation row locked (design review first: concurrency); edit; disable, revoking the user's refresh tokens; roles; reset password with "must change password"; the new user attributes; `is_demo` renamed to `is_shared` (expand then contract); `PUT /api/users/{id}` (#67) refuses an Org Admin's change to a shared account; then connect its screens.
+- [ ] Subscription and payment APIs (FR-T2 to FR-T4): the subscription and its append-only history, the seeded open-ended subscriptions of the test organisations, payments and refunds (the refunds of a payment never more than the payment; design review first: concurrency), read-only for the Org Admin; then connect their screens.
+- [ ] Mock pages for the vehicles list and detail, the Org Admin dashboard and to-dos (SPEC 6.3), with their contracts in SPEC first.
+- [ ] README and docs: sign-in, shared accounts, roles; exit check on the live site for each role; decide whether to remove the test organisations.
 
 ## Follow-ups (should-fix, fixed together in one PR before the iteration ends)
 
@@ -68,12 +76,17 @@ Then the remaining I1 tasks:
 - #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.
 - #66 design round 1 note: the default page size is the constant `ListUsersRequest.DefaultPageSize` (20) until SPEC 8.3's "default page size" system parameter exists (I11); replace it then.
 - #66 round 1: the published contract names the list's query parameters `Page` and `PageSize`, where docs/backend.md and docs/frontend.md say `page` and `pageSize`; bind them under the lower-case names and regenerate `openapi.json` and `schema.d.ts`.
+- #67 design round 1: `displayName` accepts a NUL character and unpaired surrogates, which PostgreSQL refuses, so the rename answers 500, not 400; refuse control characters (at least NUL) and unpaired surrogates in the validator and in `UserFields.DisplayName`, with a 400 test for each.
+- #67 design round 1: no test renames a user to the same name (also with spaces around it) with the current version, checking 200, the same `rowVersion` and no new audit row.
+- #67 design round 1: no test sends a 200-character name with spaces around it, so a validator that checked the raw length would pass every test; add one, checking the stored name is the 200 characters.
+- #67 design round 1: no Domain test for `AppUser.Rename`: it trims, and refuses null, empty, white space only and 201 characters.
+- #67 design round 1 and round 1: no test sends a malformed `rowVersion` (`-1`, `"abc"`, `4294967296`, or a number as a string such as `"5"`), which model binding refuses before the validator; add 400 tests naming the field key, and decide whether the contract should accept a version sent as a string (it is published as `integer | string`).
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1
 
 ## Open questions
 
@@ -81,15 +94,14 @@ Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, 
 
 ## Noted for later iterations
 
-- FR-T1 in I2, suspended organisations (decided by Hugo, 2026-12-06; SPEC FR-A1, FR-A2, FR-T1, FR-L2): the sign-in check (403 only after the right password), the refresh check (401, revoking all the user's refresh tokens) and the revocation of all the organisation's users' refresh tokens on suspend (same transaction) come with FR-T1, each with tests. These include a test showing that a wrong password for a suspended organisation's user gets the same answer as for an active organisation's user. The sign-in page shows the 403 message. The security log records the sign-in and refresh refusals with the reason "organisation suspended".
+- FR-T1, suspended organisations, now in I1's organisation management task, where the same checks also cover a cancelled organisation and an ended subscription (decided by Hugo, 2026-12-06; SPEC FR-A1, FR-A2, FR-T1, FR-L2): the sign-in check (403 only after the right password), the refresh check (401, revoking all the user's refresh tokens) and the revocation of all the organisation's users' refresh tokens on suspend (same transaction) come with FR-T1, each with tests. These include a test showing that a wrong password for a suspended organisation's user gets the same answer as for an active organisation's user. The sign-in page shows the 403 message. The security log records the sign-in and refresh refusals with the reason "organisation suspended".
 - FR-L6, log retention job: deletes audit and security log rows after 1 year and integration log rows after 90 days (system parameters), per organisation in its tenant scope, then `platform_security_log` with no tenant scope (`docs/database.md`). Not in I1.
 - FR-U1, when disabling a user is built: disabling an account revokes all its refresh tokens in the same transaction (decided for the refresh token task).
 - `family_started_at` on `refresh_token` and `platform_refresh_token` is nullable only for the deploy that added it (expand first). A later migration fills any nulls with the family's earliest start (not each token's own issue time, which is later for a rotated token) and makes it NOT NULL (contract), once no version that leaves it empty is running.
-- FR-A4, demo lock-out rule (the wording in rules PR #38): when FR-T1 and FR-U1 are built, a signed-in demo account (the acting account, the Super Admin included) is refused, in Domain (`DemoAccountRules`), applied where every such change passes, as `DemoDeleteInterceptor` does for deletes, with a test for each action: suspending any organisation (FR-T1); disabling any user (FR-U1); changing a demo account's roles, email or password, a reset included (FR-U1). If #38 is changed before merging, this note follows it.
+- FR-A4, shared accounts (Hugo, 2026-12-07): the shared-account rules in SPEC FR-A4 replace the demo lock-out rule of #38. They are built with the user management task, in Domain (`DemoAccountRules`, renamed with `is_shared`), applied where every such change passes, with a test for each action.
 - I3: the Vehicle classes and Compliance rules screens come with the compliance engine, so their Coming soon pages say I3. SPEC 13 places neither screen; Hugo decided this on 2026-12-05, in the layout and menu task (#48).
 - FR-L2, when the security log is built: a sign-in attempt refused by the rate limit never reaches the Login use case, so `LoginRateLimitFilter` records it (decided for the login rate limit task, #50). The same holds for a change-password attempt refused by its rate limit: `ChangePasswordRateLimitFilter` records it. Refused change attempts are recorded too (Hugo, 2026-12-06; SPEC FR-L2).
 - Sign-out (FR-A3, FR-L2): the refresh token's revocation and the SignedOut row are saved separately, so if the row's save fails after the revocation the client gets 500 and the refresh cookie is not deleted, though the session has ended. Accepted as is (Hugo, 2026-12-07, #62 round 1 note).
-- I6: daily reset of the demo data (the demo credentials are public, so anyone can change the demo organisations' data).
 
 ## Done: I0 Walking skeleton
 
