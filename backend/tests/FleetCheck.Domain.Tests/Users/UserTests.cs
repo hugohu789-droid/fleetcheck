@@ -69,7 +69,7 @@ public class UserTests
     [MemberData(nameof(Kinds))]
     public void ControlCharactersAndUnpairedSurrogatesInADisplayNameAreRejected(Func<string, string, string, IUserAccount> create)
     {
-        foreach (var name in BadNames)
+        foreach (var name in _badNames)
         {
             Assert.Throws<ArgumentException>(() => create("pat@example.com", name, _hash));
         }
@@ -84,7 +84,7 @@ public class UserTests
     {
         var user = new AppUser("pat@example.com", "Pat", _hash);
 
-        foreach (var name in BadNames)
+        foreach (var name in _badNames)
         {
             Assert.Throws<ArgumentException>(() => user.Rename(name));
         }
@@ -94,7 +94,7 @@ public class UserTests
 
     // NUL in the middle and at the end, tab, DEL, a C1 control, a lone high and a lone low surrogate (in the
     // middle and at the end), and a pair in the wrong order.
-    private static readonly string[] BadNames =
+    private static readonly string[] _badNames =
     [
         "Bad" + (char)0x00 + "Name",
         "Bad Name" + (char)0x00,
