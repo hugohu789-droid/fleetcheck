@@ -48,22 +48,13 @@ Then the bugs found in review (triage by Hugo, 2026-12-07; `CLAUDE.md`, How to w
 - [x] Query parameter names (#66 round 1): `GET /api/users` publishes its query parameters as `Page` and `PageSize`, where `docs/backend.md` and `docs/frontend.md` say `page` and `pageSize`; bind them under the lower-case names, with a test, and regenerate `openapi.json` and `schema.d.ts`.
 - [x] Names PostgreSQL refuses (#67 design round 1): `displayName` accepts a NUL character and unpaired surrogates, which PostgreSQL refuses, so the rename answers 500, not 400; refuse control characters (at least NUL) and unpaired surrogates in the validator and in `UserFields.DisplayName`, with a 400 test for each.
 - [x] Request-check refusals with 415 (#61 and #62 round 1): `RequestChecks.Refused` counts only a short-circuited 400, so a sign-in or change-password request with a missing or wrong Content-Type (415) uses a rate-limit permit and writes no security log row, though the remarks say the request checks' refusals are recorded; record it as InvalidRequest (or say that only 400s are request checks), with a test sending a non-JSON content type to each endpoint.
-- [ ] Validation error keys (decided by Hugo, 2026-12-08; SPEC 7, `docs/backend.md`): error keys are the C# property (`DisplayName`, `Page`) when the validator refuses a field and the JSON path (`$.displayName`) when the JSON reader does, where the rule docs now say the camelCase field path as published (`displayName`, `address.city`, `items[0].name`), the same either way. One place in Api sets the keys for every endpoint, with a test that fails if any error key is not camelCase or starts with `$.`; update the tests that expect the old keys.
-- [ ] No NUL in request strings (found while checking #74; decided by Hugo, 2026-12-08; SPEC 7, `docs/backend.md`): `POST /api/auth/login` with the JSON escape for NUL in the email answers 500, because PostgreSQL refuses it in the lookup. One guard where requests are read refuses NUL in every string, passwords included, with 400 and the field named; the field checks of #72 stay as defence in depth. Tests: NUL sent to every string the API description lists gets 400, never 500; an architecture test for the request types the guard does not see. Design review first (authentication): #75.
-- [ ] Rate-limit mark before the save (#61 and #62 round 1): the sign-in and change-password rate limits mark the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, with a test for each limit.
+- [x] Validation error keys (decided by Hugo, 2026-12-08; SPEC 7, `docs/backend.md`): error keys are the C# property (`DisplayName`, `Page`) when the validator refuses a field and the JSON path (`$.displayName`) when the JSON reader does, where the rule docs now say the camelCase field path as published (`displayName`, `address.city`, `items[0].name`), the same either way. One place in Api sets the keys for every endpoint, with a test that fails if any error key is not camelCase or starts with `$.`; update the tests that expect the old keys. (#77)
 
-Then the follow-up PRs now due, one area each (step 9; the items are under Follow-ups below): users (5 open items), security log (feature finished), audit log (feature finished), front-end tests (feature finished), comment and doc wording (8 open items).
-- [ ] Follow-ups: users.
-- [ ] Follow-ups: security log.
-- [ ] Follow-ups: audit log.
-- [ ] Follow-ups: front-end tests.
-- [ ] Follow-ups: comment and doc wording (docs and comments only).
-
-Then:
+Then, in this order (plan change by Hugo, 2026-12-08: features first, so the live site shows a working system soon; bugs are triaged by `CLAUDE.md`, Bug triage, and the rest wait on "Known issues (not fixed yet)" below):
 - [ ] FleetAdmin from secrets and removing the public Super Admin (FR-A4): FleetAdmin created at start-up from two new secrets (email and initial password) when no platform user has that email; then a one-off step disables the old public Super Admin and revokes its refresh tokens (no delete), and it is removed from the seed, `GET /api/auth/demo-accounts`, the sign-in page and the README. On the live site FleetAdmin exists before the old Super Admin is disabled. Hugo merges (secrets and infrastructure; a step that updates rows)
   - SPEC gaps to settle in its design review (#68 design rounds 1 and 2): what start-up does when a secret is missing; whether FleetAdmin gets "must change password"; what two replicas starting together do (one insert fails on the unique email); that changing the email secret creates a second Super Admin; and that the error logged when an organisation user has FleetAdmin's email must not contain the email (a secret). `docs/design-system.md` (around lines 79, 82, 85 and 143) still describes demo accounts: the "Demo" tag from `isDemo`, change password "not offered to demo accounts", and a "Platform" group for the Super Admin on the sign-in page; update it with FR-A4 (Hugo merges: rule doc).
 - [ ] Profile page with change password (FR-A3; not offered to shared accounts). Hugo changes FleetAdmin's initial password here.
-- [ ] Mock screens for organisations, subscriptions, payments and users (SPEC 6.3): their API contracts written in SPEC first (rules PR, Hugo merges); the screens on MSW mocks with temporary types; on the live site only the endpoints not built yet are mocked, and pages using them show the sample-data banner.
+- [ ] Mock screens for every main page (SPEC 6.3): organisations, users, subscriptions, payments, the vehicles list and detail, the Org Admin dashboard and to-dos. Their API contracts written in SPEC first (rules PR, Hugo merges); the screens on MSW mocks with temporary types; on the live site only the endpoints not built yet are mocked, and pages using them show the sample-data banner.
   - SPEC gap to settle in its rules PR, which is its design (#68 design round 1): SPEC 6.3's live mocking does not say how the live handler set is chosen, that built and auth endpoints are never mocked live, that unhandled requests go to the server, or how the service worker is removed when the last mock goes; add these, with a test that the live build mocks only the listed endpoints.
 - [ ] Organisation management API (FR-T1, FR-T5 without vehicle classes): create, edit, suspend, cancel and reactivate, with the readable code; the first Org Admin with a temporary password and "must change password", and that check on every endpoint (FR-A1); the first subscription with the defaults; the sign-in and refresh refusals for a suspended or cancelled organisation and an ended subscription (FR-A1, FR-A2, FR-T4); then connect its screens. Design review first (security).
   - SPEC gaps to settle in its design review (#68 design rounds 1 and 2):
@@ -79,12 +70,13 @@ Then:
     - SPEC does not say what a platform endpoint with `org_user:manage` does when pointed at a non-shared user; say it is 404 (or allowed on purpose), with a test.
 - [ ] Subscription and payment APIs (FR-T2 to FR-T4): the subscription and its append-only history, the seeded open-ended subscriptions of the test organisations, payments and refunds (the refunds of a payment never more than the payment; design review first: concurrency), read-only for the Org Admin; then connect their screens.
   - SPEC gaps to settle in its design review (#68 design round 1): SPEC 8.3 still lists "subscription plans" as a table, and the Super Admin dashboard (FR-D) says "subscriptions expiring" where 3.3 now says "ending"; align the wording. FR-T2's auto-renew has no behaviour and the vehicle limit is enforced nowhere; define both or mark them as stored only.
-- [ ] Mock pages for the vehicles list and detail, the Org Admin dashboard and to-dos (SPEC 6.3), with their contracts in SPEC first.
+- [ ] Renewal token feature: its rules PR first (Hugo merges), written from the decisions agreed in the comment on #68 (https://github.com/hugohu789-droid/fleetcheck/pull/68#issuecomment-7477735532); then the feature. Design review first (security).
+- [ ] Known issues fix pass: one PR per area of "Known issues (not fixed yet)" below, each item fixed or, where the fix is no longer wanted, removed with a reason.
 - [ ] README and docs: sign-in, shared accounts, roles; exit check on the live site for each role; decide whether to remove the test organisations.
 
-## Follow-ups (should-fix: missing tests and wording, by area)
+## Known issues (not fixed yet)
 
-Bugs become tasks above, and SPEC gaps go into the line of the task they affect (`CLAUDE.md`, How to work on a task, step 9). The rest are listed here by area. An area's items are fixed together in one PR, one area per PR, when the area has 5 open items or its feature is finished; that PR is then added to the task list.
+Logged, not fixed yet (`CLAUDE.md`, Bug triage and How to work on a task, step 9): bugs a visitor cannot hit by using the UI normally, missing tests and wording, grouped by area. No PR fixes them until the feature tasks above are done; then one fix pass per area, one area per PR, before the README and the exit check.
 
 ### Users
 - #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.
@@ -93,12 +85,17 @@ Bugs become tasks above, and SPEC gaps go into the line of the task they affect 
 - #67 design round 1: no Domain test for `AppUser.Rename`: it trims, and refuses null, empty, white space only and 201 characters.
 - #67 design round 1 and round 1: no test sends a malformed `rowVersion` (`-1`, `"abc"`, `4294967296`, or a number as a string such as `"5"`), which model binding refuses before the validator; add 400 tests naming the field key, and decide whether the contract should accept a version sent as a string (it is published as `integer | string`).
 
+### Requests and error keys
+- No NUL in request strings (found while checking #74; decided by Hugo, 2026-12-08; SPEC 7, `docs/backend.md`): `POST /api/auth/login` with the JSON escape for NUL in the email answers 500, because PostgreSQL refuses it in the lookup. One guard where requests are read refuses NUL in every string, passwords included, with 400 and the field named; the field checks of #72 stay as defence in depth. Tests: NUL sent to every string the API description lists gets 400, never 500; an architecture test for the request types the guard does not see. Design review first (authentication); the design is on draft #75, after design round 1. Parked by Hugo, 2026-12-08: a visitor cannot type NUL in the UI.
+- #77 round 1: `ErrorKeyTests` checks only that each key is shaped like a camelCase path, not that it is one of the operation's published fields (`request` or `query.page` would pass), and it passes for an operation that never answers 400 (a later Super Admin route, or a route parameter other than `{id}`); assert each key is a published field of the operation, and fail when an operation with fields never answers 400 with `errors`, or narrow its comments and the one in `PublishedErrorKeys.cs`.
+
 ### Security log
 - #59 round 1: no test aborts a request and checks that `ISecurityLog.RecordAsync`'s refusal row is still written (it saves with `CancellationToken.None` for that reason).
 - #61 round 1: `RateLimitRefusals` reads `Stopwatch` directly, against docs/backend.md's "inject `TimeProvider`", and its sweep has no test; inject `TimeProvider` and test that a mark stays within its window and goes after two.
 - #61 round 1: no cross-tenant test sends A's own access token with a sign-in refused by the validator or the rate limit; add both to `TenantIsolation/SecurityLogTenantTests`, checking the row is in `platform_security_log` with no tenant, user or `created_by`.
 - #62 round 1: no test that the Super Admin's InvalidRequest and RateLimited change-password refusals go to `platform_security_log`; and `SecurityLogPasswordAndSignOutTenantTests.APasswordChangeWithBsCookieAndIdsIsRecordedOnlyInAsLog` does not assert the response status.
 - #62 round 1: `ChangePassword` picks the DemoAccount reason by repeating `account.IsDemo` instead of taking it from the refusal `DemoAccountRules.EnsureMayChangePassword` throws; take the reason from the Domain refusal.
+- Rate-limit mark before the save (#61 and #62 round 1): the sign-in and change-password rate limits mark the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, with a test for each limit. (Moved from the task list by Hugo's triage, 2026-12-08: a missing log row.)
 
 ### Audit log
 - #64 round 1: an entity saved with `Update` or `Attach` gets every original value equal to its current one, so the save writes no audit row (`AuditLogInterceptor` remarks); no code does this today. Add a guard (an architecture or banned-API rule against `Update`/`Attach` on audited entities), or say plainly in the remarks that such a save is not audited and name what prevents it.
@@ -106,20 +103,24 @@ Bugs become tasks above, and SPEC gaps go into the line of the task they affect 
 
 ### Front-end tests
 - `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
+- #77 round 1: `LoginPage.spec.ts` (line 194) and `useForm.spec.ts` (lines 29, 41, 56) still give server errors under the old PascalCase keys (`Email`, `Organisation`, `Other`), passing only because `useForm` matches keys without case; use the published camelCase keys.
 
-### Comment and doc wording (one docs-only PR)
+### Comment and doc wording (docs and comments only)
 - #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.
 - #58 round 1: `SigningKeyTests` says a process still running after a minute "has started", but nothing checks that it started; say "did not exit within a minute".
 - #59 round 1: the comments on the log tables' user columns (`Domain/Logs/SecurityLog.cs`, `SecurityLogConfigurations.cs`) cite "docs/database.md, the user on a log row", which `main` did not have when they were reviewed (#60 added it afterwards); check the citation matches the merged exception's wording.
 - #59 round 1: `Login.cs` and `SecurityLogSignInTests` say every sign-in refusal writes a row, which holds only once the filter's refusals are recorded (PR B of the security log); say which refusals each records.
 - #69 round 1: `DemoAccountRules.EnsureOrganisationMayChange` (and the class summary) says only the Super Admin may change a shared account "through its own platform path, which does not call this rule", but no platform path exists and `AppUser.Rename` calls the rule unconditionally; say what the code does today.
 - #69 round 2: the XML doc on `UserUpdateTests.AnOrgAdminCannotRenameASharedAccount` says the email sent is ignored, but the test sees only refused (403) requests, where nothing is saved; say what it shows (the email guard is in `ASharedOrgAdminMayStillRenameANonSharedUser`).
+- #77 round 1: `useForm.ts` (line 7) says keys are matched without case "since the API names them as its C# properties"; since #77 the API publishes camelCase keys. Update the reason, or drop the case-insensitive match.
+- #77 round 1: the XML doc on `CamelCaseQueryParameters` says "the validation error keys stay as they are"; since #77 they are `page` and `pageSize`.
+- #77 round 1: `mvc.ImplementationType!` in `PublishedErrorKeys.cs` and two `GetString()!` in `ApiOperations.cs` use the null-forgiving operator with no comment saying why the value cannot be null (`docs/backend.md`, Nullability).
 
 ## Review rounds per PR
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1, #68 0+2, #69 2+1, #71 1, #72 1, #74 1+2
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1, #68 0+2, #69 2+1, #71 1, #72 1, #74 1+2, #77 1
 
 ## Open questions
 
