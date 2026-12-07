@@ -11,7 +11,9 @@ public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserReq
         RuleFor(r => r.DisplayName)
             .NotEmpty()
             .Must(name => name is null || name.Trim().Length <= UserFields.DisplayNameMaxLength)
-            .WithMessage($"A name can have at most {UserFields.DisplayNameMaxLength} characters.");
+            .WithMessage($"A name can have at most {UserFields.DisplayNameMaxLength} characters.")
+            .Must(name => name is null || UserFields.IsPlainText(name.Trim()))
+            .WithMessage(UserFields.PlainTextMessage);
 
         // A missing version is refused, not taken as 0.
         RuleFor(r => r.RowVersion).NotNull();

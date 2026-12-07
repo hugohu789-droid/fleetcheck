@@ -45,7 +45,7 @@ Then, in this order (plan change by Hugo, 2026-12-07: shared accounts, FleetAdmi
 - [x] Shared accounts cannot be renamed by an Org Admin (FR-A4): `PUT /api/users/{id}` (#67) refuses an Org Admin's change to a shared account (today `is_demo`) with 403 and leaves the name unchanged, with a test. First, because #67 is live.
 
 Then the bugs found in review (triage by Hugo, 2026-12-07; `CLAUDE.md`, How to work on a task, step 9), one small PR each, in this order, before any API contract for the mock screens is written:
-- [ ] Query parameter names (#66 round 1): `GET /api/users` publishes its query parameters as `Page` and `PageSize`, where `docs/backend.md` and `docs/frontend.md` say `page` and `pageSize`; bind them under the lower-case names, with a test, and regenerate `openapi.json` and `schema.d.ts`.
+- [x] Query parameter names (#66 round 1): `GET /api/users` publishes its query parameters as `Page` and `PageSize`, where `docs/backend.md` and `docs/frontend.md` say `page` and `pageSize`; bind them under the lower-case names, with a test, and regenerate `openapi.json` and `schema.d.ts`.
 - [ ] Names PostgreSQL refuses (#67 design round 1): `displayName` accepts a NUL character and unpaired surrogates, which PostgreSQL refuses, so the rename answers 500, not 400; refuse control characters (at least NUL) and unpaired surrogates in the validator and in `UserFields.DisplayName`, with a 400 test for each.
 - [ ] Request-check refusals with 415 (#61 and #62 round 1): `RequestChecks.Refused` counts only a short-circuited 400, so a sign-in or change-password request with a missing or wrong Content-Type (415) uses a rate-limit permit and writes no security log row, though the remarks say the request checks' refusals are recorded; record it as InvalidRequest (or say that only 400s are request checks), with a test sending a non-JSON content type to each endpoint.
 - [ ] Rate-limit mark before the save (#61 and #62 round 1): the sign-in and change-password rate limits mark the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, with a test for each limit.
@@ -117,12 +117,13 @@ Bugs become tasks above, and SPEC gaps go into the line of the task they affect 
 
 Every round of the `reviewer` on the code, the last clean one included (design-review rounds after a `+`), so we can see whether the process in `CLAUDE.md` (How to work on a task) converges. The counts before this process are from the round numbers in the PR comments. The author appends each PR in the next PR after it merges (step 11).
 
-Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1, #68 0+2, #69 2+1
+Rounds: #48 6, #51 9, #52 7, #53 3, #54 3, #58 1, #55 2, #59 1+2, #61 1, #62 1, #64 1+2, #66 1+2, #67 1+1, #68 0+2, #69 2+1, #71 1
 
 ## Open questions
 
 - #64 round 1 note: reference rows the migrations seed with `HasData` (roles, permissions, grants) get no audit row, while the demo seeder's rows get one with no user. SPEC FR-L1 mentions seed data with no user. Is migration-seeded reference data meant to stay unaudited? (Asked 2026-12-07.)
 - #59 round 1: the security log's user agent departs from SPEC FR-L2's "as sent, cut to 512 characters": every control character is removed, not only NUL, and the 512 counts UTF-16 units. Propose SPEC wording for what is stored, or clean only what PostgreSQL refuses? (Moved here from the follow-ups, 2026-12-07.)
+- #71 round 1 note: query parameters are now published in camelCase (`page`, `pageSize`), but validation errors are keyed by the C# property (`Page`, `DisplayName`), and a body the JSON reader refuses by its JSON path (`$.displayName`). Should every error key follow the published names? Worth deciding before the first screen shows errors by key (`docs/frontend.md`: the `errors` object is keyed by field name).
 
 ## Noted for later iterations
 

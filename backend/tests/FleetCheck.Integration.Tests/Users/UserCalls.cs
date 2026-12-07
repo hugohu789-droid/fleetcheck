@@ -41,6 +41,27 @@ internal static class UserCalls
         return await client.SendAsync(request);
     }
 
+    /// <summary>
+    /// PUT /api/users/{id} with the body as JSON text, sent as written, so a test can send a JSON escape for a
+    /// NUL or an unpaired surrogate exactly as a client could; the caller disposes the response.
+    /// </summary>
+    public static async Task<HttpResponseMessage> PutJsonAsync(HttpClient client, string? token, Guid id, string json)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, new Uri($"/api/users/{id}", UriKind.Relative))
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return await client.SendAsync(request);
+    }
+
+    /// <summary>The JSON escape a client writes for one UTF-16 code unit, such as a NUL or half a surrogate pair.</summary>
+    public static string JsonEscape(int codeUnit) => $"\\u{codeUnit:x4}";
+
     /// <summary>The user as GET /api/users/{id} answers it now.</summary>
     public static async Task<UserResponse> GetOneAsync(HttpClient client, string token, Guid id)
     {
