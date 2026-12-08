@@ -111,7 +111,7 @@ Read `docs/frontend.md` (coding standards: list pages, page states, forms, data 
 - Vue 3 `<script setup lang="ts">`, Composition API, strict TypeScript. No `any` unless commented why.
 - Each feature lives in `src/modules/<feature>`. A module may import from `shared/` but not from another module's internals.
 - API calls go through the typed client in `shared/api`. Types are generated from the OpenAPI document; do not hand-write duplicate DTO types. The one exception is an endpoint not built yet (mock first, SPEC 6.3): its contract is written in SPEC first, and its hand-written types live in the module's `types.ts`, marked as temporary, until the endpoint is built; then they are deleted and the generated types used (`docs/frontend.md`).
-- Every new API call needs an MSW handler in `src/mocks` using the same types, so mock mode keeps working. On the live site only calls to endpoints not built yet are mocked, and a page that uses one shows the sample-data banner (SPEC 6.3).
+- Every new API call needs an MSW handler in `src/mocks` using the same types, so mock mode keeps working. On the live site only calls to endpoints not built yet are mocked (and every endpoint of a resource listed whole, SPEC 6.3), and a page that uses one shows the sample-data banner (SPEC 6.3).
 - The access token is kept in memory only. Never store tokens in `localStorage` or `sessionStorage`.
 - Use Naive UI components and the shared components (`DataTable`, `PageHeader`, `FormDrawer`, `StatusTag`) before writing new ones. Colours come from the theme, so light and dark both work.
 - All UI text goes through vue-i18n keys from the start, even though only English exists.
