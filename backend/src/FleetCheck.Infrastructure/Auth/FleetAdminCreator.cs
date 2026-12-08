@@ -25,7 +25,6 @@ namespace FleetCheck.Infrastructure.Auth;
 /// </remarks>
 internal sealed partial class FleetAdminCreator(
     FleetCheckDbContext db,
-    IPlatformQuery platform,
     IPasswordHashing hashing,
     ILogger<FleetAdminCreator> logger) : IFleetAdminCreator
 {
@@ -65,8 +64,8 @@ internal sealed partial class FleetAdminCreator(
         }
 
         // Email is unique across both user tables (SPEC 3.2), and no index spans them: an organisation user,
-        // in any organisation, keeps it. The read gives only whether such a row exists.
-        if (await platform.AllTenants<AppUser>("FleetAdmin start-up: email in use by an organisation user").AnyAsync(u => u.Email == email, cancellationToken))
+        // in any organisation, keeps it.
+        if (await AnyOrganisationUserHasAsync(email, cancellationToken))
         {
             LogEmailTaken(logger);
             return;
@@ -95,6 +94,27 @@ internal sealed partial class FleetAdminCreator(
         {
             LogCreated(logger, user.Id);
         }
+    }
+
+    // Looks in each organisation inside its own tenant scope, with the tenant filter on, as the background jobs do
+    // (CLAUDE.md): the filter is never switched off, and the read gives only whether such a row exists. A start-up
+    // step is not a Super Admin action, so PlatformQuery is not for it (Architecture.Tests/PlatformQueryCallerTests).
+    // It runs only until FleetAdmin exists, and organisations are few.
+    private async Task<bool> AnyOrganisationUserHasAsync(string email, CancellationToken cancellationToken)
+    {
+        var tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        foreach (var tenantId in tenantIds)
+        {
+            using (TenantScope.For(tenantId))
+            {
+                if (await db.Set<AppUser>().AnyAsync(u => u.Email == email, cancellationToken))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "FleetAdmin created as user {UserId}")]
