@@ -90,6 +90,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 | Announcements | Manage (create, publish, archive) | Read | Read |
 | Reports | Yes (Coming soon) | Yes (Coming soon) | Yes (Coming soon) |
 | Users and roles | Platform users; shared accounts of any organisation (FR-A4) | Organisation users | No |
+| Subscription | No (under Organisations) | Read own subscription and payments (7.2) | No |
 | System settings | Data dictionary, system parameters | Organisation settings | No |
 | Profile | Yes | Yes | Yes |
 
@@ -117,7 +118,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
     - Only the Super Admin may change a shared account: disable it, change its roles, rename it or reset its password, through the platform endpoints of section 7.1 (rule 1, exception) with the platform permission `org_user:manage`. A reset of a shared account does not set "must change password", because the account could never change it.
     - Nobody may change a shared account's email.
     - These rules are enforced in Domain, where every such change passes, with a test for each action. Business data (vehicles, records and the like) stays editable. There is no automatic reset; whether to remove the test organisations is decided at the README and exit check task (I1).
-  - **FleetAdmin, the Super Admin.** No platform user is seeded with a password, and no fixed password for a platform user appears in the repository. At start-up the API creates FleetAdmin from two secrets, its email and initial password (GitHub and Container Apps secrets, section 11), when no platform user has that email. If an organisation user already has that email, start-up creates nothing and logs an error, because email is unique across both user tables (3.2).
+  - **FleetAdmin, the Super Admin.** No platform user is seeded with a password, and no fixed password for a platform user appears in the repository; the one exception is the mock-only Super Admin of 6.3, which never reaches the API or the live build. At start-up the API creates FleetAdmin from two secrets, its email and initial password (GitHub and Container Apps secrets, section 11), when no platform user has that email. If an organisation user already has that email, start-up creates nothing and logs an error, because email is unique across both user tables (3.2).
     - **The secrets.** A secret counts as set when it is not empty and not only white space.
       - Neither set (tests, local runs): nothing is created, and the API starts.
       - Only one set, or a bad value: the API does not start.
@@ -394,6 +395,8 @@ src/
 - **Tokens**: the access token is kept in memory (Pinia) and sent in the `Authorization` header. The refresh token is set by the back end as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie, so JavaScript cannot read it. On a 401 the Axios interceptor calls `/auth/refresh` once, queues other requests while it refreshes, then retries them. This avoids storing tokens in `localStorage`, where any injected script could read them. It works because the front end and the API are served from the same origin (see section 11).
 - **Mock switch**: `VITE_USE_MOCK=true` starts MSW and serves mock data for every call; `false` calls the real API at `VITE_API_BASE_URL`. A small badge shows "Mock data" when mock mode is on. Mock handlers use the same TypeScript types as the real API.
 - **Mock first, then API**: for a feature whose API is not built yet, its API contract (paths, request and response fields, errors) is written in this SPEC first. The front end is built on MSW mocks of that contract, with hand-written temporary types marked as such (`docs/frontend.md`); when the API is built, the types are generated from OpenAPI and the temporary types deleted. On the live site, calls to built endpoints go to the server and only calls to endpoints not built yet are mocked. A page that uses any mocked call shows a banner: sample data, not yet connected to the server, changes are lost on reload.
+- **Mocked calls on the live site**: one file in the front end lists the endpoints not built yet, by method and path, and on the live site MSW handles only those. Auth endpoints (`/api/auth/...`) and built endpoints are never mocked there, and any request not listed goes to the server. Writes to a mocked endpoint stay in the browser's memory. When the list is empty, the live build starts no MSW and unregisters the service worker an earlier build registered. A test checks that the live build mocks only the listed endpoints.
+- **The mock-only Super Admin**: in mock mode (`VITE_USE_MOCK=true`) only, `superadmin@mock.fleetcheck.test` signs in with the public mock password, so the Super Admin's mock screens can be reached; it is not listed on the sign-in page. It is the one exception to FR-A4's "no fixed password for a platform user": it exists only in the front end's mock handlers, never in the API, the seed or the live build, and a test checks that the live build does not contain it.
 - **Theme**: Naive UI theme provider driven by a Pinia store; follows `prefers-color-scheme` until the user picks a theme; ECharts theme follows it.
 - **Responsive**: breakpoints from VueUse; `DataTable` renders a table on desktop and a card list on phones; forms open in a drawer that is full width on phones.
 
@@ -424,6 +427,81 @@ A query filter alone is not enough. The rules:
 7. **Errors.** A record from another organisation returns 404, the same as a record that does not exist, so IDs cannot be probed.
 
 **Acceptance tests (integration, against real PostgreSQL):** with organisation A signed in and using organisation B's IDs, each of the following fails and B's data is unchanged: read a vehicle; update a vehicle; add a compliance record to B's vehicle; assign B's driver or device to A's vehicle; download B's attachment; join B's SignalR group; send a webhook with A's key for B's device. A background job run for A does not touch B's rows.
+
+### 7.2 API contracts for the mock screens
+
+The contracts the mock screens are built on (6.3, mock first). Each endpoint below is mocked in the front end until its task builds it (`docs/iterations.md`); the task that builds it follows the contract here, or changes this section first. A contract holds only what its screens use: the list (paging, filters, sort), the detail, create, edit and the status actions. The vehicles, dashboard and to-do contracts are added here by their own rules PR.
+
+**Conventions** (as `docs/backend.md`, Endpoints): JSON in camelCase; lists take `page` and `pageSize` (at most 100) and return `{ items, total, page, pageSize }`; errors are problem details (section 7), validation errors with `errors` keyed by field; a record not found, or of another organisation, is 404. In addition, for these contracts:
+- **IDs** are UUID strings. **Calendar dates** are `YYYY-MM-DD` strings; **event times** are ISO 8601 UTC strings (NFR-9a).
+- **Money** is a decimal string with two places (`"1234.50"`), never a JSON number, so no amount passes through floating point (FR-T3); a **rate** is a decimal string (`"0.15"` for 15% GST). Currency is an ISO 4217 code (`NZD`, `AUD`).
+- **Updates** send the record's `rowVersion` as read; a changed record gets 409.
+- **Statuses and other fixed lists** are lower-case codes (`in_service`, `due_soon`); the front end shows them through i18n.
+- **Temporary passwords** (FR-T5, FR-U1) are returned once, in the response that creates them, and never again; they are 16 characters, generated by the server, and never logged.
+- A **sort** is `sort=<field>` or `sort=-<field>` (descending), from the fields each list names; another field gets 400 on `sort`.
+- A **search** matches anywhere in the fields each list names, without case.
+
+#### Organisations (Super Admin; `tenant:manage`; FR-T1, FR-T5; 7.1 rule 1, exception)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/platform/organisations` | `page`, `pageSize`, `search` (code or trading name), `status`, `sort` (`code`, `tradingName`, `status`, `subscriptionEndDate`; default `code`) | List of organisation summaries |
+| `GET /api/platform/organisations/{organisationId}` | | Organisation |
+| `POST /api/platform/organisations` | Organisation fields, and `firstAdmin`: `email`, `displayName` | 201: `{ organisation, firstAdmin: { id, email, displayName, temporaryPassword } }` |
+| `PUT /api/platform/organisations/{organisationId}` | Organisation fields and `rowVersion` | Organisation |
+| `POST /api/platform/organisations/{organisationId}/status` | `status` (`trial`, `active`, `suspended`, `cancelled`), `reason` (optional, at most 500 characters), `rowVersion` | Organisation |
+
+- **Organisation summary:** `id`, `code`, `tradingName`, `status`, `jurisdictionCode`, `activeUserCount`, `userLimit`, `subscriptionEndDate` (null when the subscription does not end).
+- **Organisation:** `id`, `code` (`FC-0001`, generated, never sent), `tradingName` and `legalName` (each 1 to 200 characters), `nzbn` (null or 13 digits), `gstNumber` (null or at most 20 characters), `jurisdictionCode` (a country or state from the jurisdiction tree, FR-J1, such as `NZ` or `AU-NSW`; it gives the country and region), `timeZone` (an IANA name such as `Pacific/Auckland`), `currency`, `status`, `internalNotes` (at most 2000 characters), `primaryContact` (`name`, `email`, `phone`), `billingEmail`, `physicalAddress` and `postalAddress` (each `line1`, `line2`, `city`, `region`, `postcode`, `country`; `postalAddress` may be null), `rowVersion`.
+- **Creating** sets the status to `trial`, and creates the first Org Admin (must change password, FR-A1) and the first subscription with the defaults (FR-T2), in one transaction (FR-T5). The first Org Admin's email follows the email rules of 3.2 and FR-A4; an email already used gets 400 on `firstAdmin.email`.
+- **Status:** any status may be set from any other; setting the one it already has is 400 on `status`. Suspending or cancelling revokes the users' refresh tokens (FR-T1). The reason goes to the audit log.
+
+#### Users of the own organisation (Org Admin; `user:read`, `user:write`; FR-U1 to FR-U3, FR-A4)
+
+`GET /api/users`, `GET /api/users/{id}` and `PUT /api/users/{id}` exist (I1); this contract extends them.
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/users` | `page`, `pageSize`, `search` (name or email), `status`, `role`, `sort` (`displayName`, `email`, `lastSignedInAt`; default `displayName`) | List of users |
+| `GET /api/users/{id}` | | User |
+| `POST /api/users` | `email`, `displayName`, `phone`, `jobTitle`, `roles` | 201: `{ user, temporaryPassword }` |
+| `PUT /api/users/{id}` | `displayName`, `phone`, `jobTitle`, `roles`, `rowVersion` | User |
+| `POST /api/users/{id}/disable` | `rowVersion` | User |
+| `POST /api/users/{id}/enable` | `rowVersion` | User |
+| `POST /api/users/{id}/reset-password` | `rowVersion` | `{ user, temporaryPassword }` |
+
+- **User:** `id`, `email`, `displayName`, `phone` (null or at most 30 characters), `jobTitle` (null or at most 100 characters), `status` (`active`, `disabled`), `roles` (codes: `org_admin`, `org_user`), `isShared` (FR-A4; `isDemo` until the user management task renames it), `mustChangePassword`, `lastSignedInAt` (null until the first sign-in), `disabledAt` (null when active), `rowVersion`. The email is set when the user is created and not changed here.
+- `roles` holds at least one organisation role; a platform role gets 400 on `roles` (FR-U2).
+- **The user limit** (FR-U3): creating or enabling a user when the active users already reach the limit gets 409 with problem details saying so; both lock the organisation's row.
+- **Shared accounts** (FR-A4): changing, disabling, enabling, re-roling or resetting a shared account gets 403; a shared Org Admin's `email` must be on the test domain, or 400 on `email`.
+- An Org Admin cannot disable themselves or remove their own `org_admin` role (400), so an organisation always keeps its signed-in admin.
+- The Super Admin's endpoints for platform users and for shared accounts of any organisation come with the user management task, written here first.
+
+#### Subscription and payments (FR-T2 to FR-T4)
+
+Super Admin, `tenant:manage`, under one organisation (7.1 rule 1, exception):
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/platform/organisations/{organisationId}/subscription` | | Subscription |
+| `PUT /api/platform/organisations/{organisationId}/subscription` | Subscription fields, `reason` (required, at most 500 characters), `rowVersion` | Subscription |
+| `GET /api/platform/organisations/{organisationId}/subscription/history` | `page`, `pageSize` | List of history rows, newest first |
+| `GET /api/platform/organisations/{organisationId}/payments` | `page`, `pageSize` | List of payments, newest first |
+| `POST /api/platform/organisations/{organisationId}/payments` | Payment fields | 201: Payment |
+| `POST /api/platform/organisations/{organisationId}/payments/{paymentId}/refunds` | `dateRefunded`, `amount`, `gstAmount`, `reference`, `reason` | 201: Payment (the refund) |
+
+Org Admin, read only, their own organisation (`subscription:read`, a new organisation permission held by the Org Admin):
+
+| Method and path | Response |
+|---|---|
+| `GET /api/subscription` | Subscription |
+| `GET /api/subscription/history` | List of history rows |
+| `GET /api/subscription/payments` | List of payments |
+
+- **Subscription:** `planName`, `startDate`, `endDate` (null: does not end), `billingCycle` (`monthly`, `annual`), `userLimit`, `vehicleLimit`, `unitPrice` (excluding GST, per vehicle per month), `gstRate`, `currency`, `autoRenew`, `activeUserCount`, `vehicleCount`, `ended` (true from the day after `endDate`, FR-T4), `rowVersion`.
+- **History row:** `id`, `effectiveFrom`, `effectiveTo` (null for the current row), the subscription's fields as they were, `changedBy` (`{ id, displayName }`), `changedAt`, `reason`.
+- **Payment:** `id`, `kind` (`payment`, `refund`), `dateReceived` (for a refund, the date refunded), `amount` (including GST, positive), `gstAmount` (at most `amount`), `currency`, `method` (`bank_transfer`, `card`, `cash`, `other`; a dictionary later, 8.3), `reference`, `invoiceNumber`, `periodFrom`, `periodTo` (the period covered), `status` (`received`, `refunded`; a payment is `refunded` once its refunds reach its amount), `refundOf` (the payment's ID, for a refund), `refundedAmount` (for a payment, the sum of its refunds), `recordedBy` (`{ id, displayName }`), `recordedAt`.
+- A refund larger than what is left of its payment gets 400 on `amount` (FR-T3). Payments and refunds are never changed or deleted.
 
 ## 8. Database design
 
