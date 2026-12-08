@@ -45,7 +45,7 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
 ## Domain
 
 - **Entities have private setters** and change state through methods that keep their rules (e.g. `vehicle.SetOperationalStatus(...)`). **Checked**: `Architecture.Tests/DomainEntityTests` (no public or `init` setter on a Domain entity).
-- **Business errors are typed exceptions** from Domain or Application (e.g. a rule broken, a record not found, a conflict). One exception handler (`Api/ProblemExceptionHandler`) maps each type to problem details with the status code above: `NotFoundException` is 404. No `catch (Exception)` that swallows an error; catch only what you can handle, and log what you catch. (The health check catches every database error on purpose, logs it and reports `down`; that is the one exception, and it says so in a comment.)
+- **Business errors are typed exceptions** from Domain or Application (e.g. a rule broken, a record not found, a conflict). One exception handler (`Api/ProblemExceptionHandler`) maps each type to problem details with the status code above: `NotFoundException` is 404. No `catch (Exception)` that swallows an error; catch only what you can handle, and log what you catch. (The health check catches every database error on purpose, logs it and reports `down`, and says so in a comment. The two start-up steps of SPEC FR-A4, creating FleetAdmin and disabling the old Super Admin, catch database errors on purpose, log them and let the API start, because each tries again at the next start. These are the only exceptions.)
 
 ## Logging
 
