@@ -4,6 +4,15 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-08 Mock screen contracts: write requests that left open what the caller controls, and two holes in the fixes
+- What happened, in PR [#86](https://github.com/hugohu789-droid/fleetcheck/pull/86) (squashed as 3d5c950), a rules PR:
+  - The contracts said "Organisation fields", "Subscription fields" and "Payment fields" for the write requests without listing them, so a builder could have let an edit set an organisation's status (no token revocation) or a payment its `kind` and `refundOf` (no refund limit).
+  - The duplicate-email answer and the Org Admin's view of who on the platform changed a subscription were left undecided; both were decided by Hugo.
+  - The fix for the duplicate email relied on an order of checks it did not state, so the public shared Org Admin could have probed real emails; and the refund route did not refuse a refund's ID, so refunds could add up to more than their payment.
+- How it was caught: design review rounds 1 and 2 on #86 (must-fix); round 3, agreed by Hugo, was clean.
+- Fix: commits 7180d12 and ca42f59 on #86. The round 1 should-fixes are on the lines of the tasks they affect in `docs/iterations.md`.
+- Guard added: none new; the design review caught them. Proposed `CLAUDE.md` line (How to work on a task, step 3): "A contract for a write request lists its fields; every field it does not list is set by the server."
+
 ## 2026-12-08 Profile page: tests that read the answer before it came, and form rules that do not quite match the API
 - What happened, in PR [#84](https://github.com/hugohu789-droid/fleetcheck/pull/84) (squashed as df3821d):
   - The new profile tests checked the result after a single `flushPromises`, which was enough locally but not on the CI runner, where the MSW answer came later; 7 tests failed in CI on the first push.
