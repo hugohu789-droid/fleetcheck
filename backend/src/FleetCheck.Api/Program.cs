@@ -63,6 +63,12 @@ builder.Services.AddForwardedHeadersFromOurProxy();
 builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
 builder.Services.AddHostedService<RefreshTokenCleanupJob>();
 
+// FleetAdmin, the Super Admin (FR-A4), created at start-up from two secrets; registered before demo mode so it
+// is created first. A half-set or bad secret stops the API (FleetAdminOptions.Validator).
+builder.Services.AddOptions<FleetAdminOptions>().BindConfiguration(FleetAdminOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<FleetAdminOptions>, FleetAdminOptions.Validator>();
+builder.Services.AddHostedService<FleetAdminSetup>();
+
 // Demo mode (FR-A4): the demo organisations and accounts are written at start-up, and the login page lists
 // them. The use case takes the bound options object, so Application needs no options package.
 builder.Services.AddOptions<DemoOptions>().BindConfiguration(DemoOptions.Section).ValidateOnStart();

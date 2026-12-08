@@ -3,6 +3,7 @@
 //   - fleetcheck-api: the ASP.NET Core API, internal ingress only (not reachable from the internet).
 // Both scale to zero. Deployed into an existing resource group by .github/workflows/main.yml:
 //   az deployment group create -g rg-fleetcheck -f infra/main.bicep -p apiImage=... webImage=... databaseConnectionString=... jwtSigningKey=...
+//     fleetAdminEmail=... fleetAdminInitialPassword=...
 
 @description('Region. Defaults to the resource group\'s.')
 param location string = resourceGroup().location
@@ -20,6 +21,14 @@ param databaseConnectionString string
 @description('Access token signing key, base64, at least 32 bytes (FR-A2). Anyone with it can sign a token for any user, so it is stored only as a Container Apps secret.')
 @secure()
 param jwtSigningKey string
+
+@description('FleetAdmin\'s email (SPEC FR-A4): the Super Admin the API creates at start-up when no platform user has it. Treated as a secret, so stored only as a Container Apps secret.')
+@secure()
+param fleetAdminEmail string
+
+@description('FleetAdmin\'s initial password (SPEC FR-A4), used only when FleetAdmin is created; changed by Hugo on the profile page afterwards. Stored only as a Container Apps secret.')
+@secure()
+param fleetAdminInitialPassword string
 
 param environmentName string = 'fleetcheck-env'
 param logAnalyticsName string = 'fleetcheck-logs'
@@ -81,6 +90,14 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'jwt-signing-key'
           value: jwtSigningKey
         }
+        {
+          name: 'fleetadmin-email'
+          value: fleetAdminEmail
+        }
+        {
+          name: 'fleetadmin-initial-password'
+          value: fleetAdminInitialPassword
+        }
       ]
     }
     template: {
@@ -102,6 +119,16 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
               // Read by the API as Jwt:SigningKey; it does not start without a usable key.
               name: 'Jwt__SigningKey'
               secretRef: 'jwt-signing-key'
+            }
+            {
+              // Read by the API as FleetAdmin:Email and FleetAdmin:InitialPassword (FleetAdminOptions); it does not
+              // start if only one is set or a value is bad.
+              name: 'FleetAdmin__Email'
+              secretRef: 'fleetadmin-email'
+            }
+            {
+              name: 'FleetAdmin__InitialPassword'
+              secretRef: 'fleetadmin-initial-password'
             }
             {
               // Demo mode (FR-A4): this deployment is the public demo, so it seeds the demo accounts.

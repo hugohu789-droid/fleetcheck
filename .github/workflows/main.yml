@@ -102,6 +102,40 @@ jobs:
             exit 1
           fi
 
+      # Before anything changes, as for the signing key: a value the API would refuse (FleetAdminOptions.Validator,
+      # SPEC FR-A4) would stop the new revision only after the migrations had run. Does the same checks: both set
+      # (not empty, not only white space), the email trimmed and lower-cased has one '@' with text on both sides,
+      # is at most 254 characters and is not on the shared accounts' public domain, and the password is 8 to 256
+      # UTF-16 code units, as .NET counts them. An environment variable cannot hold NUL, so that check is the
+      # API's alone. The values are never printed.
+      - name: Check the FleetAdmin secrets
+        env:
+          FLEETADMIN_EMAIL: ${{ secrets.FLEETADMIN_EMAIL }}
+          FLEETADMIN_INITIAL_PASSWORD: ${{ secrets.FLEETADMIN_INITIAL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          email = os.environ.get("FLEETADMIN_EMAIL", "")
+          password = os.environ.get("FLEETADMIN_INITIAL_PASSWORD", "")
+          def fail(message):
+              print(f"::error::{message}")
+              sys.exit(1)
+          if not email.strip() or not password.strip():
+              fail("Set both GitHub secrets FLEETADMIN_EMAIL and FLEETADMIN_INITIAL_PASSWORD (SPEC FR-A4).")
+          address = email.strip().lower()
+          at = address.find("@")
+          if at <= 0 or at != address.rfind("@") or at == len(address) - 1:
+              fail("FLEETADMIN_EMAIL is not a valid email address.")
+          if len(address) > 254:
+              fail("FLEETADMIN_EMAIL can have at most 254 characters.")
+          if address.endswith("@demo.fleetcheck.test"):
+              fail("FLEETADMIN_EMAIL may not be on the shared accounts' domain demo.fleetcheck.test.")
+          length = len(password.encode("utf-16-le")) // 2
+          if length < 8 or length > 256:
+              fail("FLEETADMIN_INITIAL_PASSWORD must be 8 to 256 characters.")
+          PY
+
       - name: Image names
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
@@ -127,7 +161,7 @@ jobs:
           docker build backend --target migrations --tag fleetcheck-migrations
           docker run --rm -e ConnectionStrings__Default fleetcheck-migrations
 
-      # The connection string and the signing key reach Bicep only as @secure() parameters, which store
+      # The connection string, the signing key and FleetAdmin's secrets reach Bicep only as @secure() parameters, which store
       # them as Container Apps secrets. It is passed through the environment, never written into the script,
       # and GitHub masks the secret's value in the log. The Neon URL is passed as is; the API
       # converts it to Npgsql's format (PostgresConnectionString).
@@ -136,6 +170,8 @@ jobs:
         env:
           DATABASE_CONNECTION_STRING: ${{ secrets.NEON_CONNECTION_STRING }}
           JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
+          FLEETADMIN_EMAIL: ${{ secrets.FLEETADMIN_EMAIL }}
+          FLEETADMIN_INITIAL_PASSWORD: ${{ secrets.FLEETADMIN_INITIAL_PASSWORD }}
         run: |
           set -euo pipefail
           fqdn=$(az deployment group create \
@@ -144,7 +180,7 @@ jobs:
             --template-file infra/main.bicep \
             --parameters apiImage="$API_IMAGE" webImage="$WEB_IMAGE" \
                          databaseConnectionString="$DATABASE_CONNECTION_STRING" \
-                         jwtSigningKey="$JWT_SIGNING_KEY" \
+                         jwtSigningKey="$JWT_SIGNING_KEY"                          fleetAdminEmail="$FLEETADMIN_EMAIL"                          fleetAdminInitialPassword="$FLEETADMIN_INITIAL_PASSWORD" \
             --query properties.outputs.webFqdn.value \
             --output tsv)
           echo "fqdn=$fqdn" >> "$GITHUB_OUTPUT"

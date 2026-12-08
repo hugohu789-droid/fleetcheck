@@ -49,7 +49,7 @@ docker compose up --build
 
 Open http://localhost:8080 and sign in with a demo account (Docker Compose turns demo mode on). The dashboard shows the API version and whether the database is up.
 
-This starts PostgreSQL, applies the database migrations (the one-shot `migrate` service), then starts the API and Nginx. Only Nginx is published (port 8080), as in production; PostgreSQL is also on `127.0.0.1:5432` for local tools. The database password is a local-only default; set `POSTGRES_PASSWORD` in a `.env` file (git-ignored) to change it.
+This starts PostgreSQL, applies the database migrations (the one-shot `migrate` service), then starts the API and Nginx. Only Nginx is published (port 8080), as in production; PostgreSQL is also on `127.0.0.1:5432` for local tools. The database password is a local-only default; set `POSTGRES_PASSWORD` in a `.env` file (git-ignored) to change it. To have FleetAdmin, the Super Admin, locally, set `FLEETADMIN_EMAIL` and `FLEETADMIN_INITIAL_PASSWORD` there too (both or neither; see Deployment).
 
 ### Front end alone, on mock data
 
@@ -128,9 +128,15 @@ Every merge to `main` runs [`.github/workflows/main.yml`](.github/workflows/main
 3. **deploy**: signs in to Azure with OpenID Connect and deploys [`infra/main.bicep`](infra/main.bicep) to the resource group `rg-fleetcheck`: a Container Apps environment (consumption plan), `fleetcheck-web` (Nginx, public HTTPS) and `fleetcheck-api` (internal ingress only, reachable only from Nginx). Both scale to zero.
 4. **smoke test**: calls `https://<web app>/api/health` until it returns 200 with the database up and this commit's version, for up to 5 minutes.
 
-Secrets are GitHub Actions secrets and never in the repository: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for the OIDC sign-in (a federated credential for the `main` branch, Contributor on the resource group; GitHub's subject includes the account and repository IDs: `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`), `NEON_CONNECTION_STRING` and `JWT_SIGNING_KEY`. The connection string goes only into a Container Apps secret; the API accepts Neon's `postgresql://` URL as is.
+Secrets are GitHub Actions secrets and never in the repository: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for the OIDC sign-in (a federated credential for the `main` branch, Contributor on the resource group; GitHub's subject includes the account and repository IDs: `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`), `NEON_CONNECTION_STRING`, `JWT_SIGNING_KEY`, `FLEETADMIN_EMAIL` and `FLEETADMIN_INITIAL_PASSWORD`. The connection string goes only into a Container Apps secret; the API accepts Neon's `postgresql://` URL as is.
 
 `JWT_SIGNING_KEY` signs the access tokens (FR-A2). Anyone who has it can sign a token for any user, Super Admin included, so it exists only as this GitHub secret and as a Container Apps secret, read by the API as `Jwt__SigningKey`. Make it with `openssl rand -base64 48` (it must decode to at least 32 bytes). Changing it makes every access token invalid at once; clients with a refresh token then get a new access token signed with the new key, so it does not end their sessions. The deploy fails early if it is missing.
+
+`FLEETADMIN_EMAIL` and `FLEETADMIN_INITIAL_PASSWORD` are FleetAdmin's, the Super Admin (SPEC FR-A4). No platform user is seeded with a password: at start-up the API creates FleetAdmin from these two, read as `FleetAdmin__Email` and `FleetAdmin__InitialPassword`, when no platform user has that email.
+- **Rules.** Both or neither: with neither, nothing is created; with only one, or a bad value, the API does not start, and the deploy fails early with the same checks. The email may not be on `demo.fleetcheck.test`, the shared accounts' public domain, and the password is 8 to 256 characters.
+- **Once created,** start-up never changes it: the password is not reset from the secret, and a disabled FleetAdmin is not re-enabled. Change the initial password on the profile page. After that the initial-password secret is never used again while FleetAdmin exists, so it may hold any other valid value.
+- **Changing the email secret** creates a second Super Admin with the new email, with a warning in the log, and the first stays. That is also the way back in if FleetAdmin's password is lost.
+- **FleetAdmin is created at the first start that reaches the database.** If the database is slow to wake on the first deploy, it appears after the next restart.
 
 The images are public packages on ghcr.io, so Container Apps pulls them without registry credentials. New packages are private: after the first run pushes them, set each to public (package page, **Package settings**, **Change visibility**), then re-run the failed `deploy` job.
 

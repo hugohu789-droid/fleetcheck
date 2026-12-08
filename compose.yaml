@@ -43,6 +43,10 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       # Demo mode (FR-A4): seeds the demo organisations and accounts; off by default in appsettings.json.
       Demo__Enabled: 'true'
+      # FleetAdmin, the Super Admin (FR-A4): created at start-up when your shell or .env sets both. Empty means
+      # none is created; no password for a platform user is written in the repository.
+      FleetAdmin__Email: ${FLEETADMIN_EMAIL:-}
+      FleetAdmin__InitialPassword: ${FLEETADMIN_INITIAL_PASSWORD:-}
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fleetcheck;Username=fleetcheck;Password=${POSTGRES_PASSWORD:-local-dev-only}
     depends_on:
       migrate:
