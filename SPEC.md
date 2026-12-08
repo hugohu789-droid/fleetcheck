@@ -128,7 +128,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
     - **Two API instances starting together:** the unique email index (3.2) lets one insert win; the other creates nothing.
     - **Changing the email secret** creates another Super Admin with the new email, with a warning in the log; the first stays until it is disabled. This is accepted: whoever can change the secret can already read the database, and it is the way back in if FleetAdmin's password is lost.
     - **No application log contains either secret.** The error for an email already used by an organisation user names no email, user or organisation. The audit log (FR-L1) records FleetAdmin's row, email included, as for every platform user.
-    - Whether FleetAdmin gets "must change password" (FR-A1) is settled with the organisation management task, which adds the mark.
+    - **FleetAdmin does not get "must change password"** (FR-A1): only Hugo knows its initial password, and he changes it himself on the profile page (FR-A3).
   - **The old public Super Admin goes**, in this order on the live site: FleetAdmin exists first; then the API, at start-up, disables the old Super Admin and revokes its refresh tokens (no delete), so its public password stops working. It does so only once another active Super Admin exists, and tries again at each start until then. It is removed from the seed, from `GET /api/auth/demo-accounts`, from the sign-in page and from the README.
 
 ### 4.2 Organisations and subscriptions (Super Admin)
