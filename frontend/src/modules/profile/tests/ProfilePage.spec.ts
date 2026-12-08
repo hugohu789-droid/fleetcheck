@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { delay, http, HttpResponse } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { NDrawer } from 'naive-ui'
 import { createPinia } from 'pinia'
@@ -148,13 +148,13 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await fill('old-password', 'a new password')
     await submit()
 
-    // The confirmation is checked here only; the API gets the two fields its contract names.
-    expect(bodies).toEqual([{ currentPassword: 'old-password', newPassword: 'a new password' }])
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain(
         'Password changed. Your other sessions are signed out.',
       ),
     )
+    // The confirmation is checked here only; the API gets the two fields its contract names.
+    expect(bodies).toEqual([{ currentPassword: 'old-password', newPassword: 'a new password' }])
     expect(formDrawer(wrapper).props('show')).toBe(false)
     expect(auth.user).not.toBeNull()
   })
@@ -240,6 +240,8 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
       await openDrawer(wrapper)
       await fill('old-password', next)
       await submit()
+      // Accepted: the drawer closes once the answer is in.
+      await vi.waitFor(() => expect(formDrawer(wrapper).props('show')).toBe(false))
     }
 
     expect(bodies).toEqual([
@@ -265,7 +267,9 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await fill('wrong-password', 'a new password')
     await submit()
 
-    expect(feedback('current-password-item')).toBe('The current password is not correct.')
+    await vi.waitFor(() =>
+      expect(feedback('current-password-item')).toBe('The current password is not correct.'),
+    )
     // Still open, so the user can correct it.
     expect(formDrawer(wrapper).props('show')).toBe(true)
   })
@@ -284,7 +288,7 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await fill('old-password', 'a new password')
     await submit()
 
-    expect(text('[data-test="change-password-error"]')).toBe(message)
+    await vi.waitFor(() => expect(text('[data-test="change-password-error"]')).toBe(message))
     expect(formDrawer(wrapper).props('show')).toBe(true)
   })
 
@@ -295,8 +299,10 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await fill('old-password', 'a new password')
     await submit()
 
-    expect(text('[data-test="change-password-error"]')).toBe(
-      'This is a shared demo account, so its password cannot be changed.',
+    await vi.waitFor(() =>
+      expect(text('[data-test="change-password-error"]')).toBe(
+        'This is a shared demo account, so its password cannot be changed.',
+      ),
     )
   })
 
@@ -312,6 +318,8 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await fill('old-password', 'a new password')
 
     await submit()
+    // The request has reached the server, which holds its answer.
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
     const button = inBody('[data-test="change-password-submit"]') as HTMLButtonElement
     expect(button.disabled).toBe(true)
     button.click()
@@ -319,9 +327,7 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     expect(bodies).toHaveLength(1)
 
     release()
-    await delay(0)
-    await flushPromises()
-    expect(formDrawer(wrapper).props('show')).toBe(false)
+    await vi.waitFor(() => expect(formDrawer(wrapper).props('show')).toBe(false))
   })
 
   it('starts empty each time it opens, so no password stays in the page', async () => {
