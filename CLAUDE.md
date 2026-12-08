@@ -200,7 +200,7 @@ A task is done only when all of these hold:
 
 ## Never do this
 
-- Commit secrets, `.env` files or real customer data, or a fixed password for any platform user, in code, seed data or config (SPEC FR-A4).
+- Commit secrets, `.env` files or real customer data, or a fixed password for any platform user, in code, seed data or config (SPEC FR-A4); the mock-only Super Admin of SPEC 6.3 is the one exception.
 - Take `tenantId` from client input (outside the platform endpoints of SPEC 7.1 rule 1's exception), or use `IgnoreQueryFilters()` outside `PlatformQuery` and `SignInLookup`.
 - Call the system clock inside Domain.
 - Skip, delete or weaken a test, or mark one as flaky, to make CI pass.
