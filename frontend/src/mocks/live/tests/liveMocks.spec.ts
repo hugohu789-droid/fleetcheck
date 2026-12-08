@@ -14,7 +14,7 @@ import {
 } from '@/mocks/live/endpoints'
 import { liveCandidateHandlers } from '@/mocks/live/handlers'
 import type { LiveMockList } from '@/mocks/live/list'
-import { liveMockList } from '@/mocks/live/list'
+import { listedEndpoints, liveMockList } from '@/mocks/live/list'
 import { handlerEndpoint, liveHandlers } from '@/mocks/live/start'
 
 // The committed API description (Vitest runs from frontend/), kept current by the back end's OpenApiSnapshotTests (SPEC 6.3).
@@ -139,5 +139,17 @@ describe('live candidate handlers', () => {
     expect(
       liveCandidateHandlers.map(handlerEndpoint).filter((e) => e.segments[1] === 'auth'),
     ).toEqual([])
+  })
+
+  // The candidates are the handlers of contracts not fully built (SPEC 7.2). One whose endpoint is not
+  // listed means a contract endpoint was left off the list, and its call would reach the server while
+  // the rest of its screen is mocked. When an API task builds an endpoint, its handler leaves the
+  // candidates for src/mocks/handlers.ts (mock mode only).
+  it('are all on the list, so no contract endpoint is left off it', () => {
+    const listed = listedEndpoints(liveMockList).map(parseEndpoint)
+    const unlisted = liveCandidateHandlers
+      .map(handlerEndpoint)
+      .filter((h) => !listed.some((l) => sameEndpoint(l, h)))
+    expect(unlisted).toEqual([])
   })
 })
