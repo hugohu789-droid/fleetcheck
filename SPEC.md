@@ -118,7 +118,18 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
     - Nobody may change a shared account's email.
     - These rules are enforced in Domain, where every such change passes, with a test for each action. Business data (vehicles, records and the like) stays editable. There is no automatic reset; whether to remove the test organisations is decided at the README and exit check task (I1).
   - **FleetAdmin, the Super Admin.** No platform user is seeded with a password, and no fixed password for a platform user appears in the repository. At start-up the API creates FleetAdmin from two secrets, its email and initial password (GitHub and Container Apps secrets, section 11), when no platform user has that email. If an organisation user already has that email, start-up creates nothing and logs an error, because email is unique across both user tables (3.2).
-  - **The old public Super Admin goes**, in this order on the live site: FleetAdmin exists first; then a one-off step disables the old Super Admin and revokes its refresh tokens (no delete), so its public password stops working. It is removed from the seed, from `GET /api/auth/demo-accounts`, from the sign-in page and from the README.
+    - **The secrets.** A secret counts as set when it is not empty and not only white space.
+      - Neither set (tests, local runs): nothing is created, and the API starts.
+      - Only one set, or a bad value: the API does not start.
+      - The email must be a valid email (3.2) that is not on the reserved shared-account domain `@demo.fleetcheck.test`, in any case. A shared Org Admin may set emails on that domain, so FleetAdmin's email could otherwise be taken through the UI.
+      - The initial password follows FR-A3's rules for a new password.
+      - The deploy checks the same before the migrations, and stops if either secret is missing or bad.
+    - **Start-up never changes an existing platform user.** It never resets the password from the secret and never re-enables a disabled account, so once FleetAdmin exists the initial-password secret has no effect.
+    - **Two API instances starting together:** the unique email index (3.2) lets one insert win; the other creates nothing.
+    - **Changing the email secret** creates another Super Admin with the new email, with a warning in the log; the first stays until it is disabled. This is accepted: whoever can change the secret can already read the database, and it is the way back in if FleetAdmin's password is lost.
+    - **No application log contains either secret.** The error for an email already used by an organisation user names no email, user or organisation. The audit log (FR-L1) records FleetAdmin's row, email included, as for every platform user.
+    - Whether FleetAdmin gets "must change password" (FR-A1) is settled with the organisation management task, which adds the mark.
+  - **The old public Super Admin goes**, in this order on the live site: FleetAdmin exists first; then the API, at start-up, disables the old Super Admin and revokes its refresh tokens (no delete), so its public password stops working. It does so only once another active Super Admin exists, and tries again at each start until then. It is removed from the seed, from `GET /api/auth/demo-accounts`, from the sign-in page and from the README.
 
 ### 4.2 Organisations and subscriptions (Super Admin)
 - FR-T1 Create, edit, suspend, cancel and reactivate organisations.
