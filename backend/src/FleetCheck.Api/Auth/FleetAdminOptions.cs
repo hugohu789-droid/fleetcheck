@@ -33,8 +33,8 @@ internal sealed class FleetAdminOptions
     /// </summary>
     internal sealed class Validator : IValidateOptions<FleetAdminOptions>
     {
-        private const string EmailSetting = "FleetAdmin:Email (environment variable FleetAdmin__Email)";
-        private const string PasswordSetting = "FleetAdmin:InitialPassword (environment variable FleetAdmin__InitialPassword)";
+        private const string _emailSetting = "FleetAdmin:Email (environment variable FleetAdmin__Email)";
+        private const string _passwordSetting = "FleetAdmin:InitialPassword (environment variable FleetAdmin__InitialPassword)";
 
         public ValidateOptionsResult Validate(string? name, FleetAdminOptions options)
         {
@@ -47,7 +47,7 @@ internal sealed class FleetAdminOptions
 
             if (!emailSet || !passwordSet)
             {
-                return ValidateOptionsResult.Fail($"{(emailSet ? PasswordSetting : EmailSetting)} is not set: set both FleetAdmin secrets, or neither.");
+                return ValidateOptionsResult.Fail($"{(emailSet ? _passwordSetting : _emailSetting)} is not set: set both FleetAdmin secrets, or neither.");
             }
 
             string email;
@@ -57,7 +57,7 @@ internal sealed class FleetAdminOptions
             }
             catch (ArgumentException)
             {
-                return ValidateOptionsResult.Fail($"{EmailSetting} is not a valid email address.");
+                return ValidateOptionsResult.Fail($"{_emailSetting} is not a valid email address.");
             }
 
             // The shared accounts' domain is public, and a shared Org Admin may set emails on it (FR-A4), so
@@ -65,7 +65,7 @@ internal sealed class FleetAdminOptions
             // lower-cased it, so any case is caught.
             if (email.EndsWith("@" + DemoAccounts.Domain, StringComparison.Ordinal))
             {
-                return ValidateOptionsResult.Fail($"{EmailSetting} may not be on the shared accounts' domain {DemoAccounts.Domain}.");
+                return ValidateOptionsResult.Fail($"{_emailSetting} may not be on the shared accounts' domain {DemoAccounts.Domain}.");
             }
 
             // FR-A3's rules for a new password, and no NUL (SPEC 7): the length is of the value as given.
@@ -73,11 +73,11 @@ internal sealed class FleetAdminOptions
             if (password.Length is < ChangePasswordRequest.NewPasswordMinLength or > ChangePasswordRequest.PasswordMaxLength)
             {
                 return ValidateOptionsResult.Fail(
-                    $"{PasswordSetting} must be {ChangePasswordRequest.NewPasswordMinLength} to {ChangePasswordRequest.PasswordMaxLength} characters.");
+                    $"{_passwordSetting} must be {ChangePasswordRequest.NewPasswordMinLength} to {ChangePasswordRequest.PasswordMaxLength} characters.");
             }
 
             return password.Contains('\0', StringComparison.Ordinal)
-                ? ValidateOptionsResult.Fail($"{PasswordSetting} may not contain NUL.")
+                ? ValidateOptionsResult.Fail($"{_passwordSetting} may not contain NUL.")
                 : ValidateOptionsResult.Success;
         }
     }

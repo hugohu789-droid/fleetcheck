@@ -24,7 +24,7 @@ namespace FleetCheck.Integration.Tests.Auth;
 /// </summary>
 public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private const string Email = "fleetadmin@fleetcheck-tests.example";
+    private const string _email = "fleetadmin@fleetcheck-tests.example";
 
     // A new value per test run: no fixed password for a platform user appears in the repository (FR-A4).
     private readonly string _password = $"fa-{Guid.NewGuid():N}";
@@ -49,17 +49,17 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
     {
         var database = await NewDatabaseAsync();
 
-        await using var factory = Start(database, Secrets(Email, _password));
+        await using var factory = Start(database, Secrets(_email, _password));
 
         var users = await QueryAsync(database, "SELECT id, email, display_name, is_demo, status FROM platform_user");
         var user = Assert.Single(users);
-        Assert.Equal(Email, (string)user[1]);
+        Assert.Equal(_email, (string)user[1]);
         Assert.Equal("FleetAdmin", (string)user[2]);
         Assert.False((bool)user[3]);
         Assert.Equal("Active", (string)user[4]);
 
         using var client = factory.CreateClient();
-        var token = await SignInAsync(client, Email, _password);
+        var token = await SignInAsync(client, _email, _password);
         using var me = await AuthTestData.GetMeAsync(client, token);
         var signedIn = (await me.Content.ReadFromJsonAsync<SignedInUserResponse>())!;
         Assert.True(signedIn.IsPlatformUser);
@@ -78,14 +78,14 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
 
         await using var _ = Start(database, Secrets("  FleetAdmin@FleetCheck-Tests.Example ", _password));
 
-        Assert.Equal(Email, (string)Assert.Single(await QueryAsync(database, "SELECT email FROM platform_user"))[0]);
+        Assert.Equal(_email, (string)Assert.Single(await QueryAsync(database, "SELECT email FROM platform_user"))[0]);
     }
 
     [Fact]
     public async Task AnExistingPlatformUserWithTheEmailIsNeverChanged()
     {
         var database = await NewDatabaseAsync();
-        await using (Start(database, Secrets(Email, _password)))
+        await using (Start(database, Secrets(_email, _password)))
         {
         }
 
@@ -93,16 +93,16 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
 
         // A later start with another initial password neither resets the password nor re-enables the account.
         var other = $"fa-{Guid.NewGuid():N}";
-        await using (Start(database, Secrets(Email, other)))
+        await using (Start(database, Secrets(_email, other)))
         {
         }
 
         Assert.Equal("Disabled", (string)Assert.Single(await QueryAsync(database, "SELECT status FROM platform_user"))[0]);
         await ExecuteAsync(database, "UPDATE platform_user SET status = 'Active'");
-        await using var factory = Start(database, Secrets(Email, other));
+        await using var factory = Start(database, Secrets(_email, other));
         using var client = factory.CreateClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, Email, other)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(client, Email, _password)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, _email, other)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(client, _email, _password)).StatusCode);
         Assert.Equal(1L, await CountAsync(database, "platform_user"));
     }
 
@@ -123,17 +123,17 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
             await db.SaveChangesAsync();
             using (TenantScope.For(b.Id))
             {
-                db.Add(new AppUser(Email, "Pat Organisation", hashing.Hash("not-relevant-here")));
+                db.Add(new AppUser(_email, "Pat Organisation", hashing.Hash("not-relevant-here")));
                 await db.SaveChangesAsync();
             }
         }
 
         var logs = new CapturingLoggerProvider();
-        await using var _ = Start(database, Secrets(Email, _password), logs);
+        await using var _ = Start(database, Secrets(_email, _password), logs);
 
         Assert.Equal(0L, await CountAsync(database, "platform_user"));
         Assert.Single(logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("FleetAdmin not created", StringComparison.Ordinal));
-        AssertNoLogHolds(logs, Email, _password);
+        AssertNoLogHolds(logs, _email, _password);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
 
         // Both pass the "no platform user has the email" check before either saves, as two replicas starting
         // together can; the unique index on lower(email) lets one insert win.
-        await Task.WhenAll(creators.Select(c => c.CreateAsync(Email, _password, CancellationToken.None)));
+        await Task.WhenAll(creators.Select(c => c.CreateAsync(_email, _password, CancellationToken.None)));
 
         Assert.Equal(1L, await CountAsync(database, "platform_user"));
         Assert.Equal(1L, await CountAsync(database, "platform_user_role"));
@@ -163,7 +163,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
 
         // The email secret changed: a second Super Admin is created (FR-A4), with a Warning.
         var logs = new CapturingLoggerProvider();
-        await using var _ = Start(database, Secrets(Email, _password), logs);
+        await using var _ = Start(database, Secrets(_email, _password), logs);
 
         Assert.Equal(2L, await CountAsync(database, "platform_user"));
         Assert.Contains(logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("FleetAdmin created", StringComparison.Ordinal));
@@ -180,7 +180,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
         }
 
         var logs = new CapturingLoggerProvider();
-        await using var _ = Start(database, Secrets(Email, _password), logs);
+        await using var _ = Start(database, Secrets(_email, _password), logs);
 
         Assert.Contains(logs.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("FleetAdmin created", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Warning && e.Message.Contains("FleetAdmin", StringComparison.Ordinal));
@@ -196,21 +196,21 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
             """);
         var logs = new CapturingLoggerProvider();
 
-        await using var factory = Start(database, Secrets(Email, _password), logs);
+        await using var factory = Start(database, Secrets(_email, _password), logs);
 
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/api/health", UriKind.Relative))).StatusCode);
         Assert.Equal(0L, await CountAsync(database, "platform_user"));
         Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("FleetAdmin", StringComparison.Ordinal));
-        AssertNoLogHolds(logs, Email, _password);
+        AssertNoLogHolds(logs, _email, _password);
     }
 
     public static TheoryData<string, string, string> BadSecrets() => new()
     {
         // Only one set (the other absent, empty or only white space): set both or neither.
-        { Email, "", "FleetAdmin:InitialPassword" },
+        { _email, "", "FleetAdmin:InitialPassword" },
         { "", "fa-only-a-password-set", "FleetAdmin:Email" },
-        { Email, "   ", "FleetAdmin:InitialPassword" },
+        { _email, "   ", "FleetAdmin:InitialPassword" },
         // Not an email (UserFields.Email).
         { "fleetadmin.example", "fa-a-good-password", "FleetAdmin:Email" },
         { "a@b@example", "fa-a-good-password", "FleetAdmin:Email" },
@@ -218,9 +218,9 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
         { "fleetadmin@demo.fleetcheck.test", "fa-a-good-password", "FleetAdmin:Email" },
         { "  FleetAdmin@DEMO.FleetCheck.Test ", "fa-a-good-password", "FleetAdmin:Email" },
         // FR-A3's rules for a new password: 8 to 256 characters, no NUL (SPEC 7).
-        { Email, "seven77", "FleetAdmin:InitialPassword" },
-        { Email, new string('p', 257), "FleetAdmin:InitialPassword" },
-        { Email, "fa-pass" + (char)0 + "word", "FleetAdmin:InitialPassword" },
+        { _email, "seven77", "FleetAdmin:InitialPassword" },
+        { _email, new string('p', 257), "FleetAdmin:InitialPassword" },
+        { _email, "fa-pass" + (char)0 + "word", "FleetAdmin:InitialPassword" },
     };
 
     [Theory]
@@ -251,7 +251,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
         {
         }
 
-        await using var _ = Start(database, Secrets(Email, new string('p', 256)));
+        await using var _ = Start(database, Secrets(_email, new string('p', 256)));
         Assert.Equal(2L, await CountAsync(database, "platform_user"));
     }
 

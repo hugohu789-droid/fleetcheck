@@ -32,7 +32,7 @@ internal sealed partial class FleetAdminCreator(
     public const string DisplayName = "FleetAdmin";
 
     // The unique index on lower(email) of platform_user, created by the migration (UserConfigurations).
-    private const string EmailIndex = "ux_platform_user_lower_email";
+    private const string _emailIndex = "ux_platform_user_lower_email";
 
     public async Task CreateAsync(string email, string initialPassword, CancellationToken cancellationToken)
     {
@@ -41,7 +41,7 @@ internal sealed partial class FleetAdminCreator(
         {
             await CreateOrSkipAsync(address, initialPassword, cancellationToken);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: EmailIndex })
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: _emailIndex })
         {
             // Another instance starting at the same moment inserted it first: nothing to do. Only this index
             // counts; any other unique violation is a real error, below.
