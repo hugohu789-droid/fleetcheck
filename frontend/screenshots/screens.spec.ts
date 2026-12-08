@@ -97,6 +97,19 @@ for (const colorScheme of schemes) {
         await expect(page.locator('.n-drawer')).toHaveCount(0)
         await capture(page, `coming-soon-${suffix}`)
       })
+
+      test('profile', async ({ page }) => {
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        // Through the user menu: a reload would end the mock session.
+        await page.locator('[data-test="user-menu"]').click()
+        await page.locator('[data-test="profile"]').click()
+        await page.waitForURL('/profile')
+        // Every mock account is shared (FR-A4), so the page says why it offers no password change.
+        await expect(page.locator('[data-test="profile-shared"]')).toBeVisible()
+        await capture(page, `profile-${suffix}`)
+      })
     })
   }
 }
