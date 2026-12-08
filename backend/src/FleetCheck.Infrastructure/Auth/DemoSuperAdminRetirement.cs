@@ -5,6 +5,7 @@ using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace FleetCheck.Infrastructure.Auth;
@@ -30,11 +31,14 @@ namespace FleetCheck.Infrastructure.Auth;
 /// (FR-L1); no log line holds the email.
 /// </para>
 /// <para>
-/// A database error is logged and the API starts; the next start tries again (SPEC FR-A4, docs/backend.md).
+/// A database error is logged and the API starts; the next start tries again (SPEC FR-A4, docs/backend.md). That
+/// includes a missing, malformed or unreachable database: creating the context and opening its connection throw
+/// then, so both are done inside the guard, as the health check does (DatabaseStatus), and the API still starts
+/// and reports the database down. The exception is logged, never the connection string.
 /// </para>
 /// </remarks>
 internal sealed partial class DemoSuperAdminRetirement(
-    FleetCheckDbContext db,
+    IServiceProvider services,
     TimeProvider time,
     ILogger<DemoSuperAdminRetirement> logger) : IDemoSuperAdminRetirement
 {
@@ -43,23 +47,36 @@ internal sealed partial class DemoSuperAdminRetirement(
 
     public async Task RetireAsync(CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(db.Database.GetConnectionString()))
+        // The context's connection string is read and converted when it is created, and parsed when the connection
+        // opens: a missing or malformed one throws there, and an unreachable server fails the open.
+        FleetCheckDbContext db;
+        try
         {
-            return; // No database configured: nothing to retire (as DemoSeeder).
+            db = services.GetRequiredService<FleetCheckDbContext>();
+            await db.Database.OpenConnectionAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogNoDatabase(logger, exception);
+            return;
         }
 
         try
         {
-            await RetireOrSkipAsync(cancellationToken);
+            await RetireOrSkipAsync(db, cancellationToken);
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException || exception is InvalidOperationException { InnerException: DbException })
         {
             db.ChangeTracker.Clear();
             LogFailed(logger, exception);
         }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
-    private async Task RetireOrSkipAsync(CancellationToken cancellationToken)
+    private async Task RetireOrSkipAsync(FleetCheckDbContext db, CancellationToken cancellationToken)
     {
         // Disposed without a commit on every early return, which rolls back and releases the lock.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -126,6 +143,9 @@ internal sealed partial class DemoSuperAdminRetirement(
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "No old Super Admin; nothing to retire")]
     private static partial void LogNotThere(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Old Super Admin not retired: the database could not be reached; the next start tries again")]
+    private static partial void LogNoDatabase(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Old Super Admin not retired because of a database error; the next start tries again")]
     private static partial void LogFailed(ILogger logger, Exception exception);
