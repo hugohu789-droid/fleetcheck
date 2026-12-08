@@ -601,7 +601,7 @@ export interface components {
             email: string;
             displayName: string;
             role: string;
-            organisation: null | string;
+            organisation: string;
             password: string;
         };
         HealthDto: {

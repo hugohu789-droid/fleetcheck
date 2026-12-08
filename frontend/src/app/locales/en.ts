@@ -103,7 +103,6 @@ export default {
       failed: 'The demo accounts could not be loaded.',
       retry: 'Try again',
       selected: 'Selected',
-      platform: 'Platform',
       signIn: 'Sign in',
       signInAs: 'Sign in as {name}',
     },

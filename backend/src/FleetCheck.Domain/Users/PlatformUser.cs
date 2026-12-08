@@ -28,6 +28,12 @@ public sealed class PlatformUser : Entity, IUserAccount
 
     public bool IsDemo { get; private set; }
 
+    /// <summary>
+    /// Disables the account: sign-in and refresh refuse it (FR-A1, FR-A2). Today only the old public Super Admin's
+    /// retirement at start-up calls it (FR-A4); its refresh tokens are revoked by the caller, in the same transaction.
+    /// </summary>
+    public void Disable() => Status = UserStatus.Disabled;
+
     /// <summary>Replaces the password hash (FR-A3).</summary>
     /// <exception cref="DemoAccountRestrictedException">This is a demo account (FR-A4).</exception>
     public void ChangePassword(string passwordHash)

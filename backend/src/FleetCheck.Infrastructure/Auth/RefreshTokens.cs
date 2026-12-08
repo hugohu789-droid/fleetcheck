@@ -38,26 +38,34 @@ internal sealed partial class RefreshTokens(
     // retry needs another rotation to commit inside the few milliseconds between the load and the save.
     private const int _revokeAttempts = 10;
 
-    public async Task<IssuedRefreshToken?> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken)
+    public async Task<SignInIssue> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken)
     {
         using var _ = Scope(tenantId);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // FOR SHARE on the account row while its hash is the one verified: a password change holds FOR UPDATE on
-        // that row from before it checks the current password until it commits (PasswordChanges). If the change
-        // holds it, this waits, then reads the row again and finds the new hash, so the sign-in fails. If this
-        // holds it, the change waits until the new token is committed, and then revokes it with the others.
+        // FOR SHARE on the account row while its hash is the one verified and it is active: a password change holds
+        // FOR UPDATE on that row from before it checks the current password until it commits (PasswordChanges), and
+        // so does the old Super Admin's retirement (DemoSuperAdminRetirement) while it disables the account. If one
+        // of them holds it, this waits, then reads the committed row, finds the new hash or the Disabled status, and
+        // the sign-in fails. If this holds it, they wait until the new token is committed, and then revoke it with the
+        // others. The row is read without filtering on hash or status, so Login can record which check failed
+        // (FR-L2); a missing row or a changed hash is checked first, then the status.
         // (xmin is a system column, which * leaves out; the row version needs it.)
-        var unchanged = tenantId is null
+        var rows = tenantId is null
             ? await db.Set<PlatformUser>()
-                .FromSql($"SELECT *, xmin FROM platform_user WHERE id = {userId} AND password_hash = {verifiedPasswordHash} FOR SHARE")
-                .Select(u => u.Id).ToListAsync(cancellationToken)
+                .FromSql($"SELECT *, xmin FROM platform_user WHERE id = {userId} FOR SHARE")
+                .Select(u => new { u.PasswordHash, u.Status }).ToListAsync(cancellationToken)
             : await db.Set<AppUser>()
-                .FromSql($"SELECT *, xmin FROM app_user WHERE id = {userId} AND password_hash = {verifiedPasswordHash} FOR SHARE")
-                .Select(u => u.Id).ToListAsync(cancellationToken);
-        if (unchanged.Count == 0)
+                .FromSql($"SELECT *, xmin FROM app_user WHERE id = {userId} FOR SHARE")
+                .Select(u => new { u.PasswordHash, u.Status }).ToListAsync(cancellationToken);
+        if (rows is not [var row] || !string.Equals(row.PasswordHash, verifiedPasswordHash, StringComparison.Ordinal))
         {
-            return null;
+            return new SignInIssue.PasswordChanged();
+        }
+
+        if (row.Status != UserStatus.Active)
+        {
+            return new SignInIssue.AccountInactive();
         }
 
         // The sign-in's row in the security log (FR-L2), saved with the new token in this transaction: no session
@@ -66,7 +74,7 @@ internal sealed partial class RefreshTokens(
         securityLog.Add(new SecurityEvent(SecurityEventType.SignInSucceeded, Reason: null, userId, tenantId));
         var issued = await AddAsync(userId, tenantId, familyId: Guid.CreateVersion7(), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return issued;
+        return new SignInIssue.Issued(issued);
     }
 
     public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) =>

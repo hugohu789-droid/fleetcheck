@@ -18,9 +18,8 @@ The demo sleeps when nobody is using it, so the first request may take up to 20 
 | Oscar User | `orguser.a@demo.fleetcheck.test` | Organisation User | Kauri Freight |
 | Bella Admin | `orgadmin.b@demo.fleetcheck.test` | Organisation Admin | Harbour Rentals |
 | Ben User | `orguser.b@demo.fleetcheck.test` | Organisation User | Harbour Rentals |
-| Sam Super Admin | `superadmin@demo.fleetcheck.test` | Super Admin | All organisations |
 
-All five use the password `FleetCheck-demo-2026`. It is public on purpose: these accounts exist only in the demo (FR-A4). Each role sees its own menu (SPEC 3.3); pages not built yet say "Coming soon".
+All four use the password `FleetCheck-demo-2026`. It is public on purpose: these accounts exist only in the demo (FR-A4). The Super Admin is FleetAdmin, created from secrets (see Deployment); no Super Admin has a public password. Each role sees its own menu (SPEC 3.3); pages not built yet say "Coming soon".
 
 **Status:** iteration I1, sign-in, roles and tenant isolation. See [`docs/iterations.md`](docs/iterations.md).
 
@@ -75,13 +74,13 @@ ConnectionStrings__Default="Host=localhost;Port=5432;Database=fleetcheck;Usernam
 
 In PowerShell, set the variable first: `$env:ConnectionStrings__Default = "Host=localhost;..."`.
 
-Demo mode is off by default (`Demo:Enabled` in `appsettings.json`), so this API has no accounts to sign in with. To seed the five demo accounts, also set `Demo__Enabled=true`. Docker Compose and the live demo turn it on.
+Demo mode is off by default (`Demo:Enabled` in `appsettings.json`), so this API has no accounts to sign in with. To seed the four demo accounts, also set `Demo__Enabled=true`. Docker Compose and the live demo turn it on.
 
 Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so access tokens stop working when it restarts (the refresh token, stored in the database, gets a new one). In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
 
 Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. A sign-in lasts at most 30 days, however often it is refreshed; after that refresh returns 401 and the user signs in again. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
 
-Demo mode (`Demo__Enabled`: off in `appsettings.json`, on in `compose.yaml` and the live demo's Container Apps settings in `infra/main.bicep`) writes two demo organisations, each with an Org Admin and an Org User, and a Super Admin when the API starts, unless they are already there. All five share one public password, and `GET /api/auth/demo-accounts` lists them for the login page; both are in `backend/src/FleetCheck.Application/Demo/DemoAccounts.cs`. Their credentials are public, so demo accounts cannot change their password or delete organisations or users. Without the setting, nothing is written and the endpoint returns 404. Running the API with `dotnet run` uses `appsettings.Development.json`, which leaves demo mode off; set `Demo__Enabled=true` to try the demo accounts there.
+Demo mode (`Demo__Enabled`: off in `appsettings.json`, on in `compose.yaml` and the live demo's Container Apps settings in `infra/main.bicep`) writes two demo organisations, each with an Org Admin and an Org User, when the API starts, unless they are already there. All four share one public password, and `GET /api/auth/demo-accounts` lists them for the login page; both are in `backend/src/FleetCheck.Application/Demo/DemoAccounts.cs`. Their credentials are public, so demo accounts cannot change their password or delete organisations or users. Without the setting, nothing is written and the endpoint returns 404. Earlier versions also seeded a public Super Admin, `superadmin@demo.fleetcheck.test`: at every start, whatever the setting, the API disables it and revokes its refresh tokens once another active Super Admin (FleetAdmin) exists, and never deletes it (SPEC FR-A4). Running the API with `dotnet run` uses `appsettings.Development.json`, which leaves demo mode off; set `Demo__Enabled=true` to try the demo accounts there.
 
 Once a day the API deletes refresh token rows 30 days after they expired or were revoked: each organisation's rows inside that organisation's tenant scope, then the Super Admin's. It runs when the API starts and every 24 hours after; with scale to zero it runs at least on each start. `Jobs__Enabled=false` switches background jobs off (the integration tests do, except the one that tests the job).
 

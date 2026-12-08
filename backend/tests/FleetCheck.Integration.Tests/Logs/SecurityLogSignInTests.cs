@@ -160,6 +160,8 @@ public sealed class SecurityLogSignInTests(PostgresFixture postgres) : IClassFix
             ("inactive", _data.DisabledA.Email, AuthTestData.Password),
         };
 
+        // Started before counting: the start-up steps (DemoSuperAdminRetirement reads platform_user) are not a sign-in's work.
+        _ = factory.Server;
         var work = new List<(string Name, int Commands, int Saves)>();
         foreach (var (name, email, password) in attempts)
         {
@@ -268,7 +270,7 @@ public sealed class SecurityLogSignInTests(PostgresFixture postgres) : IClassFix
     // The real store, except that every sign-in is issued against a hash that is not the stored one.
     private sealed class ChangedBeforeIssue(IRefreshTokens inner) : IRefreshTokens
     {
-        public Task<IssuedRefreshToken?> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken) =>
+        public Task<SignInIssue> IssueForSignInAsync(Guid userId, Guid? tenantId, string verifiedPasswordHash, CancellationToken cancellationToken) =>
             inner.IssueForSignInAsync(userId, tenantId, AuthTestData.Hash("Changed-meanwhile-1"), cancellationToken);
 
         public Task<RefreshTokenMatch?> FindAsync(string value, CancellationToken cancellationToken) => inner.FindAsync(value, cancellationToken);

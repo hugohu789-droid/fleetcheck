@@ -7,7 +7,7 @@ import App from '@/App.vue'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
 import { useThemeStore } from '@/app/theme'
-import { mockDemoAccounts, mockUser } from '@/mocks/auth'
+import { mockDemoAccounts, mockSuperAdmin, mockUser } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
 import { resetMedia, setSystemPrefersDark, setViewport } from '@/shared/testing/matchMedia'
 
@@ -21,9 +21,9 @@ async function mountApp({
   const pinia = createPinia()
   pinia.use(piniaPluginPersistedstate)
   // The layout is only shown to a signed-in user (the route guard). Organisation A's accounts belong
-  // to Kauri Freight; the Super Admin to none.
-  const account = mockDemoAccounts.find((a) => a.role === role)!
-  useAuthStore(pinia).user = { ...mockUser(account), isDemo }
+  // to Kauri Freight; the Super Admin, FleetAdmin (FR-A4), to none.
+  const account = mockDemoAccounts.find((a) => a.role === role)
+  useAuthStore(pinia).user = { ...(account ? mockUser(account) : mockSuperAdmin), isDemo }
   const router = createAppRouter()
   await router.push(path)
   await router.isReady()

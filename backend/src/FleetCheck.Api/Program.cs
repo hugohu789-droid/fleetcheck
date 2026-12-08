@@ -69,6 +69,10 @@ builder.Services.AddOptions<FleetAdminOptions>().BindConfiguration(FleetAdminOpt
 builder.Services.AddSingleton<IValidateOptions<FleetAdminOptions>, FleetAdminOptions.Validator>();
 builder.Services.AddHostedService<FleetAdminSetup>();
 
+// The old public Super Admin is disabled once another active Super Admin exists (FR-A4); registered after FleetAdmin,
+// so FleetAdmin is created first in the same start.
+builder.Services.AddHostedService<DemoSuperAdminRetirementSetup>();
+
 // Demo mode (FR-A4): the demo organisations and accounts are written at start-up, and the login page lists
 // them. The use case takes the bound options object, so Application needs no options package.
 builder.Services.AddOptions<DemoOptions>().BindConfiguration(DemoOptions.Section).ValidateOnStart();

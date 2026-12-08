@@ -51,7 +51,7 @@ async function openApp(path: string) {
 
 async function signInAs(wrapper: Awaited<ReturnType<typeof openApp>>['wrapper'], role: string) {
   const index = mockDemoAccounts.findIndex((a) => a.role === role)
-  await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-sign-in"]')).toHaveLength(5))
+  await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-sign-in"]')).toHaveLength(4))
   await wrapper.findAll('[data-test="demo-sign-in"]')[index]!.trigger('click')
 }
 

@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { createAppI18n } from '@/app/i18n'
 import { menu, menuGroups, profileEntry, routedEntries, visibleMenu } from '@/app/menu'
 import { createAppRouter } from '@/app/router'
-import { mockDemoAccounts, mockUser } from '@/mocks/auth'
+import { mockDemoAccounts, mockSuperAdmin, mockUser } from '@/mocks/auth'
 
-// The mock users carry each role's permissions as SystemRoles.cs grants them (mocks/auth.ts).
+// The mock users carry each role's permissions as SystemRoles.cs grants them (mocks/auth.ts). The Super Admin
+// is FleetAdmin, not a shared account (FR-A4).
 function groupsFor(role: string) {
-  const account = mockDemoAccounts.find((a) => a.role === role)!
-  const permissions = new Set(mockUser(account).permissions)
+  const account = mockDemoAccounts.find((a) => a.role === role)
+  const permissions = new Set((account ? mockUser(account) : mockSuperAdmin).permissions)
   return visibleMenu((code) => permissions.has(code)).map((g) => [
     g.key,
     g.entries.map((e) => e.key),
