@@ -18,6 +18,12 @@ public static class DemoAccounts
     /// <summary>The one password of every demo account. Public, not a secret.</summary>
     public const string Password = "FleetCheck-demo-2026";
 
+    /// <summary>
+    /// The reserved test domain of the shared accounts (SPEC FR-A4). Public, so FleetAdmin's email may not be on it
+    /// (a shared Org Admin may later give users emails here, FR-A4).
+    /// </summary>
+    public const string Domain = "demo.fleetcheck.test";
+
     public const string OrganisationA = "Kauri Freight";
     public const string OrganisationB = "Harbour Rentals";
 
