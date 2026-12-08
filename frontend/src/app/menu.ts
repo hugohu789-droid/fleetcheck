@@ -225,7 +225,7 @@ export const profileEntry: Omit<MenuEntry, 'group'> = {
   path: '/profile',
   permissions: [],
   icon: User,
-  planned: demo('I1'),
+  component: () => import('@/modules/profile/pages/ProfilePage.vue'),
 }
 
 /** Every page the router builds from the menu: the sidebar entries and the profile. */

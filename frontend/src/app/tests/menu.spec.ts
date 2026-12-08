@@ -104,7 +104,6 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       users: undefined,
       logs: { release: 'release2', iteration: 'I9' },
       settings: { release: 'release3', iteration: 'I11' },
-      profile: { release: 'demo', iteration: 'I1' },
     })
   })
 
