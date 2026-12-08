@@ -474,7 +474,8 @@ The contracts the mock screens are built on (6.3, mock first). Each endpoint bel
 - `roles` holds at least one organisation role; a platform role gets 400 on `roles` (FR-U2).
 - **The user limit** (FR-U3): creating or enabling a user when the active users already reach the limit gets 409 with problem details saying so; both lock the organisation's row.
 - **Shared accounts** (FR-A4): changing, disabling, enabling, re-roling or resetting a shared account gets 403; a shared Org Admin's `email` must be on the test domain, or 400 on `email`.
-- An Org Admin cannot disable themselves or remove their own `org_admin` role (400), so an organisation always keeps its signed-in admin.
+- **An organisation always keeps at least one active Org Admin.** Disabling its last active Org Admin, or removing the `org_admin` role from them, gets 409 with problem details saying so. The check and the change run under the organisation's row lock, the same lock as the user limit, so two admins disabling each other at once cannot both succeed.
+- An Org Admin cannot disable themselves or remove their own `org_admin` role (400).
 - The Super Admin's endpoints for platform users and for shared accounts of any organisation come with the user management task, written here first.
 
 #### Subscription and payments (FR-T2 to FR-T4)
