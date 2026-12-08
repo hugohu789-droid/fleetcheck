@@ -4,6 +4,22 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-08 Profile page: tests that read the answer before it came, and form rules that do not quite match the API
+- What happened, in PR [#84](https://github.com/hugohu789-droid/fleetcheck/pull/84) (squashed as df3821d):
+  - The new profile tests checked the result after a single `flushPromises`, which was enough locally but not on the CI runner, where the MSW answer came later; 7 tests failed in CI on the first push.
+  - The change-password form's length rules use Naive UI's `min`/`max`, which count a surrogate pair as one character where the API counts UTF-16 units, while a comment says they are the API's rules.
+  - Every error but 400, 403 and 429, a 500 included, is shown as "could not be reached", and a test asserts it.
+  - A comment says no password stays in the page after the drawer closes, but the fields are emptied only when it opens; `useChangePassword` and the drawer's close paths have no tests of their own.
+- How it was caught: the CI frontend job (the timing); review round 1 on #84 (should-fix: bug, wording and missing test).
+- Fix: commit 615137d on #84 makes each test wait for the state it checks (`vi.waitFor`), with the same assertions; the review findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
+- Guard added: none new; CI caught the timing. Proposed `CLAUDE.md` line (Code style, front end): "A component test that waits for an HTTP answer waits for the state it checks (`vi.waitFor`), never for a fixed number of flushes."
+
+## 2026-12-08 #82 bookkeeping: an agent-log entry that undercounts
+- What happened, in PR [#83](https://github.com/hugohu789-droid/fleetcheck/pull/83) (squashed as e413b98): the #82 entry says one condition of the "another Super Admin" check has no test, where the review named two, and leaves out the design-round slips and the iterations line #82 promised but did not write.
+- How it was caught: review round 1 on #83 (should-fix: wording).
+- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md` (Comment and doc wording).
+- Guard added: none.
+
 ## 2026-12-08 Old Super Admin retirement: a wrong security log reason in the design, and a start-up step that stopped the API without a database
 - What happened, in PR [#82](https://github.com/hugohu789-droid/fleetcheck/pull/82) (squashed as 4ce5d6b):
   - The design closed the sign-in race by filtering `IssueForSignInAsync` on `status = 'Active'`, but a refused sign-in would still have been recorded as `PasswordChangedDuringSignIn`, wrong data in the security log (FR-L2).
