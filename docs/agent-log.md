@@ -4,6 +4,21 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-09 Live mock list rules: lines left contradicting the new rule, and a stale-list test that could not hold
+- What happened, in PR [#88](https://github.com/hugohu789-droid/fleetcheck/pull/88) (squashed as 260363a), a rules PR:
+  - The new SPEC 6.3 sub-bullets mock a resource listed whole, built endpoints included, but `CLAUDE.md`, the earlier SPEC 6.3 sentence, `docs/frontend.md` and the task line still said only unbuilt endpoints are mocked, and the kept `docs/iterations.md` lines still described the old test ("no listed endpoint in OpenAPI").
+  - The stale-list rule "a resource listed whole still misses at least one contract endpoint" compared paths only, so it could not see fields, filters or sort a contract adds, and nothing checked that every endpoint of a resource listed whole is on the list.
+  - The fix (f8bf578) left open whether entries match by method as well as path, and kept the sentence "the test fails until the list is updated", which no longer holds for a resource listed whole.
+- How it was caught: design review rounds 1 and 2 on #88 (should-fix; no must-fix).
+- Fix: commit f8bf578 on #88 (Hugo agreed to fold round 1's should-fixes in). Round 2's should-fixes are on the part 1 screens line and the known-issues list in `docs/iterations.md`; the problem `type` placement is on the Organisation management API line.
+- Guard added: none new; the design review caught them. Earlier proposed line (#77): "When a change alters behaviour, search comments, docs and test fixtures for the old behaviour."
+
+## 2026-12-09 #85 and #86 bookkeeping: an agent-log entry that leaves out two slips
+- What happened, in PR [#87](https://github.com/hugohu789-droid/fleetcheck/pull/87) (squashed as a6a6562): the #86 entry leaves out two doc defects (the Org Admin lists without paging; the `/status` wording that revoked tokens on every change) and says every round 1 should-fix is on a task line, where one is on the known-issues list.
+- How it was caught: review round 1 on #87 (should-fix: wording).
+- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md` (Comment and doc wording).
+- Guard added: none.
+
 ## 2026-12-08 Mock screen contracts: write requests that left open what the caller controls, and two holes in the fixes
 - What happened, in PR [#86](https://github.com/hugohu789-droid/fleetcheck/pull/86) (squashed as 3d5c950), a rules PR:
   - The contracts said "Organisation fields", "Subscription fields" and "Payment fields" for the write requests without listing them, so a builder could have let an edit set an organisation's status (no token revocation) or a payment its `kind` and `refundOf` (no refund limit).
