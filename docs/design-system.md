@@ -76,13 +76,13 @@ Rules from SPEC that the look must keep: `needs_review` is red on the vehicle li
 - **Header**, 56 px high:
   - Left: the menu button (below 1024 px only), then a breadcrumb from the current route (group, then page).
   - Right, in this order:
-    1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Demo" tag when the signed-in account is a demo account (`isDemo` on the signed-in user).
+    1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Shared" tag when the signed-in account is a shared account (FR-A4; `isDemo` on the signed-in user until the user management task renames it `isShared`).
     2. Theme menu: Light, Dark, System (the store already supports all three; the current two-way switch is replaced).
     3. Notification bell: **with its task** (to-dos, I4). Not in the design PRs.
-    4. User menu: name and role (role code translated through i18n), opening a dropdown with Profile and Sign out. Change password is on the profile page, not in this menu, and is not offered to demo accounts (profile page: FR-A3; demo accounts: FR-A4; **with its task**, I1).
+    4. User menu: name and role (role code translated through i18n), opening a dropdown with Profile and Sign out. Change password is on the profile page, not in this menu, and is not offered to shared accounts (profile page: FR-A3; shared accounts: FR-A4; **with its task**, I1).
 - **Content**: centred, at most 1440 px wide (the live map dashboard may use the full width, I5); padding 24 px on desktop, 12 px on a phone.
 
-The context pill and the demo check need two fields the signed-in user response does not have yet: the organisation name and whether the account is a demo account. They are added to `GET /api/auth/me` in their own small back-end PR before the layout PR (section 9), with tests.
+The context pill and the demo check need two fields the signed-in user response does not have yet: the organisation name and whether the account is a demo account (now a shared account, FR-A4). They are added to `GET /api/auth/me` in their own small back-end PR before the layout PR (section 9), with tests.
 
 ### 4.2 Breakpoints
 
@@ -140,7 +140,7 @@ Created by the first task that needs them, as `frontend.md` says, following SPEC
 `BlankLayout`, `src/modules/auth/pages/LoginPage.vue` and `components/DemoAccountList.vue`:
 
 - From 1024 px: two columns. Left, a brand panel: the FleetCheck name and three short lines on what it does (i18n). Right, the sign-in form. Below 1024 px: one column, form first.
-- Demo accounts (when `GET /api/auth/demo-accounts` returns them): grouped by `organisation` (Kauri Freight, Harbour Rentals) and "Platform" for the account with no organisation, as one-click cards. The Org Admin of organisation A stays pre-selected (SPEC 2.2).
+- Demo accounts (when `GET /api/auth/demo-accounts` returns them): grouped by `organisation` (Kauri Freight, Harbour Rentals), as one-click cards. Only shared accounts are listed: the Super Admin, FleetAdmin, is never listed and has no public password (FR-A4), so there is no "Platform" group. The Org Admin of organisation A stays pre-selected (SPEC 2.2).
 - The existing wake-up note stays, as an info alert.
 
 ### 7.2 Vehicles (with its task, I2 to I4)
