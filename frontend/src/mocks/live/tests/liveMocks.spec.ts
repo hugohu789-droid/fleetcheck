@@ -1,0 +1,143 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+
+import {
+  listProblems,
+  liveHandlerProblems,
+  openApiEndpoints,
+  openApiProblems,
+  parseEndpoint,
+  sameEndpoint,
+} from '@/mocks/live/endpoints'
+import { liveCandidateHandlers } from '@/mocks/live/handlers'
+import type { LiveMockList } from '@/mocks/live/list'
+import { liveMockList } from '@/mocks/live/list'
+import { handlerEndpoint, liveHandlers } from '@/mocks/live/start'
+
+// The committed API description (Vitest runs from frontend/), kept current by the back end's OpenApiSnapshotTests (SPEC 6.3).
+const openApi = JSON.parse(
+  readFileSync(resolve(process.cwd(), '../backend/openapi.json'), 'utf8'),
+) as { paths: Record<string, object> }
+const built = openApiEndpoints(openApi)
+
+const ok = () => HttpResponse.json({})
+
+describe('endpoint matching (SPEC 6.3; #88 design round 2)', () => {
+  const same = (a: string, b: string) => sameEndpoint(parseEndpoint(a), parseEndpoint(b))
+
+  it('matches the method as well as the path', () => {
+    expect(same('GET /api/users/{id}', 'GET /api/users/{id}')).toBe(true)
+    expect(same('GET /api/users/{id}', 'PUT /api/users/{id}')).toBe(false)
+  })
+
+  it('matches a parameter of any name, written as SPEC or as MSW writes it', () => {
+    expect(
+      same(
+        'GET /api/platform/organisations/{id}',
+        'get /api/platform/organisations/{organisationId}',
+      ),
+    ).toBe(true)
+    expect(same('GET /api/users/:id', 'GET /api/users/{id}')).toBe(true)
+  })
+
+  it('never matches a parameter with a fixed segment, or paths of other lengths', () => {
+    expect(same('GET /api/users/{id}', 'GET /api/users/me')).toBe(false)
+    expect(same('GET /api/users/{id}', 'GET /api/users')).toBe(false)
+    expect(same('POST /api/users/{id}/disable', 'POST /api/users/{id}/enable')).toBe(false)
+  })
+
+  it('ignores a trailing slash', () => {
+    expect(same('GET /api/users/', 'GET /api/users')).toBe(true)
+  })
+
+  it('refuses text that is not "METHOD /path"', () => {
+    expect(() => parseEndpoint('/api/users')).toThrow()
+    expect(() => parseEndpoint('GET api/users')).toThrow()
+  })
+})
+
+describe('the live mock list (src/mocks/live/list.ts)', () => {
+  it('is well formed: no auth endpoint, none twice, whole resources name what is still to build', () => {
+    expect(listProblems(liveMockList)).toEqual([])
+  })
+
+  it('lists no built endpoint, except of a resource listed whole, and every built endpoint of one', () => {
+    expect(openApiProblems(liveMockList, built)).toEqual([])
+  })
+
+  it('is what the live site starts: one handler per listed endpoint, none for another', () => {
+    expect(liveHandlerProblems(liveMockList, liveHandlers().map(handlerEndpoint))).toEqual([])
+  })
+
+  it('reads the API description, which has the built endpoints', () => {
+    expect(built.some((e) => sameEndpoint(e, parseEndpoint('PUT /api/users/{id}')))).toBe(true)
+  })
+})
+
+// The checks above on lists that break each rule, so a passing run on the real list means something.
+describe('the list checks', () => {
+  const whole = (endpoints: string[], notFinished = ['POST /api/users']): LiveMockList => ({
+    endpoints: [],
+    wholeResources: [{ path: '/api/users', notFinished, endpoints }],
+  })
+
+  it('refuses an auth endpoint, a duplicate, a bad entry and a whole resource with nothing left', () => {
+    expect(listProblems({ endpoints: ['POST /api/auth/login'], wholeResources: [] })).toHaveLength(
+      1,
+    )
+    expect(
+      listProblems({ endpoints: ['GET /api/a/{x}', 'GET /api/a/{y}'], wholeResources: [] }),
+    ).toHaveLength(1)
+    expect(listProblems({ endpoints: ['/api/a'], wholeResources: [] })).toHaveLength(1)
+    expect(listProblems(whole(['GET /api/users'], []))).toHaveLength(1)
+    expect(listProblems(whole(['GET /api/vehicles']))).toHaveLength(1)
+  })
+
+  it('finds a built endpoint left on the list', () => {
+    expect(openApiProblems({ endpoints: ['GET /api/health'], wholeResources: [] }, built)).toEqual([
+      'built, so no longer mocked: GET /api/health',
+    ])
+  })
+
+  it('does not call an unbuilt endpoint stale because another method on its path is built', () => {
+    expect(
+      openApiProblems({ endpoints: ['DELETE /api/users/{id}'], wholeResources: [] }, built),
+    ).toEqual([])
+  })
+
+  it('finds a built endpoint of a resource listed whole that is missing, by method', () => {
+    const list = whole(['GET /api/users', 'GET /api/users/{id}', 'POST /api/users'])
+    expect(openApiProblems(list, built)).toEqual([
+      'built under /api/users but not listed: PUT /api/users/{}',
+    ])
+    expect(
+      openApiProblems(whole([...list.wholeResources[0]!.endpoints, 'PUT /api/users/{id}']), built),
+    ).toEqual([])
+  })
+
+  it('finds a listed endpoint without its one handler, and a handler for an unlisted endpoint', () => {
+    const list: LiveMockList = { endpoints: ['GET /api/a', 'POST /api/a'], wholeResources: [] }
+    const handlers = [http.get('/api/a', ok), http.get('/api/b', ok)].map(handlerEndpoint)
+    expect(liveHandlerProblems(list, handlers)).toEqual([
+      'POST /api/a has 0 live handlers, not 1',
+      'live handler for an endpoint not on the list: GET /api/b',
+    ])
+  })
+
+  it('starts only the candidate handlers whose endpoint is listed', () => {
+    const list: LiveMockList = { endpoints: ['GET /api/a/{id}'], wholeResources: [] }
+    const started = liveHandlers([http.get('/api/a/:id', ok), http.put('/api/a/:id', ok)], list)
+    expect(started.map((h) => h.info.header)).toEqual(['GET /api/a/:id'])
+  })
+})
+
+describe('live candidate handlers', () => {
+  it('never include an auth endpoint, so its mocks are not in the live build', () => {
+    expect(
+      liveCandidateHandlers.map(handlerEndpoint).filter((e) => e.segments[1] === 'auth'),
+    ).toEqual([])
+  })
+})

@@ -16,5 +16,6 @@ vi.stubGlobal('matchMedia', (query: string) => ({
 }))
 
 afterEach(() => {
-  localStorage.clear()
+  // Not there in a test file that runs in the node environment (liveBuild.spec.ts).
+  globalThis.localStorage?.clear()
 })
