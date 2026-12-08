@@ -48,15 +48,16 @@ public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, I
         var accessToken = tokens.Issue(account.UserId, account.TenantId, grants.Permissions);
 
         // Each sign-in starts a new refresh token family, so reuse detected in one session (one device)
-        // does not end the others. Only while the password checked is still the stored one: a password changed
-        // since it was read (FR-A3) fails the sign-in, as a wrong password does.
-        var refreshToken = await refreshTokens.IssueForSignInAsync(account.UserId, account.TenantId, account.PasswordHash, cancellationToken);
-        if (refreshToken is null)
+        // does not end the others. Only while the password checked is still the stored one and the account is still
+        // active: a password changed (FR-A3) or an account disabled since it was read fails the sign-in, with the
+        // same 401 as every refusal and its own reason in the log (FR-L2).
+        return await refreshTokens.IssueForSignInAsync(account.UserId, account.TenantId, account.PasswordHash, cancellationToken) switch
         {
-            throw await RefusedAsync(SecurityEventReason.PasswordChangedDuringSignIn, account);
-        }
-
-        return new AuthSession(accessToken, refreshToken);
+            SignInIssue.Issued issued => new AuthSession(accessToken, issued.Token),
+            SignInIssue.AccountInactive => throw await RefusedAsync(SecurityEventReason.InactiveAccount, account),
+            SignInIssue.PasswordChanged => throw await RefusedAsync(SecurityEventReason.PasswordChangedDuringSignIn, account),
+            var other => throw new InvalidOperationException($"Unknown sign-in result {other.GetType().Name}."),
+        };
     }
 
     // Records the refusal and returns the one answer every refusal gets, for the caller to throw.

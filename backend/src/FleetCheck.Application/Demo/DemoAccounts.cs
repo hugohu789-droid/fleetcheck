@@ -3,12 +3,13 @@ using FleetCheck.Application.Authorization;
 namespace FleetCheck.Application.Demo;
 
 /// <summary>One seeded demo account (FR-A4).</summary>
-/// <param name="Organisation">The name of its demo organisation; null for the Super Admin, who belongs to none.</param>
-public sealed record DemoAccount(string Email, string DisplayName, string RoleCode, string? Organisation);
+/// <param name="Organisation">The name of its demo organisation.</param>
+public sealed record DemoAccount(string Email, string DisplayName, string RoleCode, string Organisation);
 
 /// <summary>
 /// The demo organisations and accounts (FR-A4): organisations A and B with an Org Admin and an Org User
-/// each, and a Super Admin. DEMO ONLY: the user names and the password are public by design (the login page
+/// each. No platform user is seeded with a password (FR-A4): the Super Admin is FleetAdmin, created from secrets, and
+/// the old public Super Admin is disabled at start-up (DemoSuperAdminRetirement). DEMO ONLY: the user names and the password are public by design (the login page
 /// shows them in demo mode), so these accounts may not change their password or delete organisations or
 /// users (Domain, DemoAccountRules). Seeded by the demo seeder when demo mode is on, never by a migration
 /// (docs/database.md, Seed data).
@@ -36,6 +37,5 @@ public static class DemoAccounts
         new("orguser.a@demo.fleetcheck.test", "Oscar User", SystemRoles.OrgUser, OrganisationA),
         new("orgadmin.b@demo.fleetcheck.test", "Bella Admin", SystemRoles.OrgAdmin, OrganisationB),
         new("orguser.b@demo.fleetcheck.test", "Ben User", SystemRoles.OrgUser, OrganisationB),
-        new("superadmin@demo.fleetcheck.test", "Sam Super Admin", SystemRoles.SuperAdmin, Organisation: null),
     ];
 }

@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenCleanup, RefreshTokenCleanup>();
         services.AddScoped<IDemoSeeder, DemoSeeder>();
         services.AddScoped<IFleetAdminCreator, FleetAdminCreator>();
+        services.AddScoped<IDemoSuperAdminRetirement, DemoSuperAdminRetirement>();
         services.AddScoped<ISecurityLog, SecurityLog>();
         return services;
     }

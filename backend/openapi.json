@@ -601,10 +601,7 @@
             "type": "string"
           },
           "organisation": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "password": {
             "type": "string"

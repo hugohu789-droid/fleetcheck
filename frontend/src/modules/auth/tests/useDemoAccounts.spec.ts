@@ -53,6 +53,6 @@ describe('useDemoAccounts', () => {
     await demo.load()
 
     expect(demo.failed.value).toBe(false)
-    expect(demo.accounts.value).toHaveLength(5)
+    expect(demo.accounts.value).toHaveLength(4)
   })
 })

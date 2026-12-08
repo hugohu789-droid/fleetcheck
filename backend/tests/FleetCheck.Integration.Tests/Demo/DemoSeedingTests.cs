@@ -14,18 +14,18 @@ namespace FleetCheck.Integration.Tests.Demo;
 
 /// <summary>
 /// Demo organisations and accounts (FR-A4): with demo mode on, the API writes organisations A and B with an
-/// Org Admin and an Org User each, and a Super Admin, all flagged is_demo, at start-up; each signs in with
-/// the public demo password and has its role. A second start writes nothing more, and the seed is all or
-/// nothing. GET /api/auth/demo-accounts lists the five accounts in demo mode only. Each test runs on a
+/// Org Admin and an Org User each, all flagged is_demo, at start-up, and no platform user (the Super Admin is
+/// FleetAdmin, from secrets); each signs in with the public demo password and has its role. A second start writes
+/// nothing more, also on a database the old version seeded with its public Super Admin, and the seed is all or
+/// nothing. GET /api/auth/demo-accounts lists the four accounts in demo mode only. Each test runs on a
 /// database of its own, migrated first, because the demo emails are fixed.
 /// </summary>
 public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private static readonly DemoAccount[] _organisationAccounts = [.. DemoAccounts.All.Where(a => a.Organisation is not null)];
-    private static readonly DemoAccount _superAdmin = DemoAccounts.All.Single(a => a.Organisation is null);
+    private static readonly DemoAccount[] _organisationAccounts = [.. DemoAccounts.All];
 
     [Fact]
-    public async Task DemoModeWritesTwoOrganisationsWithAnAdminAndAUserEachAndASuperAdmin()
+    public async Task DemoModeWritesTwoOrganisationsWithAnAdminAndAUserEachAndNoPlatformUser()
     {
         var database = await NewDatabaseAsync();
 
@@ -43,9 +43,9 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(2, users.Select(u => (Guid)u[3]).Distinct().Count());
         Assert.Equal(new[] { DemoAccounts.OrganisationA, DemoAccounts.OrganisationB }.Order(), (await QueryAsync(database, "SELECT name FROM tenant ORDER BY name")).Select(r => (string)r[0]));
 
-        var platformUsers = await QueryAsync(database, "SELECT email, is_demo FROM platform_user");
-        Assert.Equal([_superAdmin.Email], platformUsers.Select(u => (string)u[0]));
-        Assert.True((bool)platformUsers[0][1]);
+        // FR-A4: no platform user is seeded with a password.
+        Assert.Equal(4, DemoAccounts.All.Count);
+        Assert.Equal(0L, await CountAsync(database, "platform_user"));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             Assert.Equal(SystemRoles.All.Single(r => r.Code == account.RoleCode).Permissions.Order(), user.Permissions.Order());
             Assert.Equal(account.Organisation, user.OrganisationName);
             Assert.True(user.IsDemo);
-            Assert.Equal(account.Organisation is null, user.IsPlatformUser);
+            Assert.False(user.IsPlatformUser);
         }
     }
 
@@ -83,6 +83,36 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
 
         // The second start finds the demo data and skips the seed; it does not try again and fail on the
         // unique email index, which would also leave the counts unchanged.
+        var logs = new CapturingLoggerProvider();
+        await using (await StartAsync(database, demoEnabled: true, logs))
+        {
+        }
+
+        Assert.Contains("Demo data: already there", logs.Messages);
+        Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Warning && e.Category.Contains("Demo", StringComparison.Ordinal));
+        Assert.Equal(2L, await CountAsync(database, "tenant"));
+        Assert.Equal(4L, await CountAsync(database, "app_user"));
+        Assert.Equal(0L, await CountAsync(database, "platform_user"));
+    }
+
+    [Fact]
+    public async Task ADatabaseTheOldVersionSeededWritesNothingMore()
+    {
+        // The live site: the four accounts and the old public Super Admin, which the old version wrote last as its
+        // marker. The new marker is the organisation users, so the seed skips and no second set is tried.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        await ExecuteAsync(
+            database,
+            """
+            INSERT INTO platform_user (id, email, display_name, password_hash, status, is_demo, created_at, updated_at)
+            VALUES (@user, 'superadmin@demo.fleetcheck.test', 'Sam Super Admin', 'hash', 'Active', true, now(), now());
+            """,
+            new NpgsqlParameter("user", Guid.CreateVersion7()));
+
         var logs = new CapturingLoggerProvider();
         await using (await StartAsync(database, demoEnabled: true, logs))
         {
@@ -153,7 +183,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
-    public async Task TheLoginPageListsTheFiveDemoAccountsWithThePublicPassword()
+    public async Task TheLoginPageListsTheFourDemoAccountsWithThePublicPassword()
     {
         var database = await NewDatabaseAsync();
         await using var factory = await StartAsync(database, demoEnabled: true);
@@ -166,9 +196,9 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(DemoAccounts.All.Select(a => a.Email), accounts.Select(a => a.Email));
         Assert.All(accounts, a => Assert.Equal(DemoAccounts.Password, a.Password));
         Assert.Equal(
-            ["Organisation Admin", "Organisation User", "Organisation Admin", "Organisation User", "Super Admin"],
+            ["Organisation Admin", "Organisation User", "Organisation Admin", "Organisation User"],
             accounts.Select(a => a.Role));
-        Assert.Equal([DemoAccounts.OrganisationA, DemoAccounts.OrganisationA, DemoAccounts.OrganisationB, DemoAccounts.OrganisationB, null], accounts.Select(a => a.Organisation));
+        Assert.Equal([DemoAccounts.OrganisationA, DemoAccounts.OrganisationA, DemoAccounts.OrganisationB, DemoAccounts.OrganisationB], accounts.Select(a => a.Organisation));
     }
 
     [Fact]

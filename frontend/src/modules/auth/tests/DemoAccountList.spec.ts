@@ -5,7 +5,7 @@ import { createAppI18n } from '@/app/i18n'
 
 import DemoAccountList from '../components/DemoAccountList.vue'
 
-const account = (displayName: string, organisation: string | null) => ({
+const account = (displayName: string, organisation: string) => ({
   email: `${displayName.toLowerCase()}@example.test`,
   displayName,
   role: 'Organisation User',
@@ -14,10 +14,12 @@ const account = (displayName: string, organisation: string | null) => ({
 })
 
 describe('DemoAccountList (docs/design-system.md, section 7.1)', () => {
-  it('keeps an organisation named "Platform" apart from the account with no organisation', () => {
+  it('groups the accounts by organisation, in the order they are listed', () => {
+    // Every shared account belongs to an organisation (FR-A4); the case of an account with none, and its
+    // "Platform" group, went with the old public Super Admin.
     const wrapper = mount(DemoAccountList, {
       props: {
-        accounts: [account('Ada', 'Platform'), account('Sam', null)],
+        accounts: [account('Ada', 'Second'), account('Ben', 'First'), account('Cy', 'Second')],
         loading: false,
         failed: false,
         selectedEmail: null,
@@ -34,8 +36,8 @@ describe('DemoAccountList (docs/design-system.md, section 7.1)', () => {
         group.findAll('[data-test="demo-account"]').map((card) => card.find('.name').text()),
       ])
     expect(groups).toEqual([
-      ['Platform', ['Ada']],
-      ['Platform', ['Sam']],
+      ['Second', ['Ada', 'Cy']],
+      ['First', ['Ben']],
     ])
   })
 })

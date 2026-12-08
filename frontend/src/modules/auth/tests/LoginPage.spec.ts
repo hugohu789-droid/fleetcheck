@@ -81,9 +81,9 @@ describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
     expect(parts()).toEqual(['login-form', 'brand-panel'])
   })
 
-  it('groups the demo accounts by organisation, with "Platform" for the account with none', async () => {
+  it('groups the demo accounts by organisation, with no platform account (FR-A4)', async () => {
     const { wrapper } = await openLoginPage()
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
     const groups = wrapper
       .findAll('[data-test="demo-group"]')
@@ -94,7 +94,6 @@ describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
     expect(groups).toEqual([
       ['Kauri Freight', ['Olivia Admin', 'Oscar User']],
       ['Harbour Rentals', ['Bella Admin', 'Ben User']],
-      ['Platform', ['Sam Super Admin']],
     ])
     // The group says the organisation, so each card says only the role.
     expect(wrapper.findAll('[data-test="demo-account"]')[0]!.text()).toContain('Organisation Admin')
@@ -113,10 +112,10 @@ describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
 })
 
 describe('LoginPage', () => {
-  it('lists the five demo accounts with the Org Admin of the first organisation pre-selected', async () => {
+  it('lists the four demo accounts with the Org Admin of the first organisation pre-selected', async () => {
     const { wrapper } = await openLoginPage()
 
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
     expect(wrapper.text()).toContain('Kauri Freight')
     expect(inputValue(wrapper, 'email')).toBe(mockDemoAccounts[0]!.email)
     expect(inputValue(wrapper, 'password')).toBe(mockDemoPassword)
@@ -130,7 +129,7 @@ describe('LoginPage', () => {
   it('says the demo may take up to 20 seconds to wake up', async () => {
     const { wrapper } = await openLoginPage()
     // After the list has loaded: the note is for demo mode, not only for while the list loads.
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
     expect(wrapper.find('[data-test="wake-up-note"]').text()).toContain('20 seconds')
   })
@@ -145,7 +144,7 @@ describe('LoginPage', () => {
     const { wrapper } = await openLoginPage()
 
     await wrapper.find('[data-test="email"] input').setValue('typed@example.com')
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
     expect(inputValue(wrapper, 'email')).toBe('typed@example.com')
   })
@@ -153,7 +152,7 @@ describe('LoginPage', () => {
   it('signs in with one click on a demo account and opens the dashboard', async () => {
     const { wrapper, router, auth } = await openLoginPage()
     const ben = mockDemoAccounts[3]!
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
     await wrapper.findAll('[data-test="demo-sign-in"]')[3]!.trigger('click')
 
@@ -263,7 +262,7 @@ describe('LoginPage', () => {
       ),
     )
     const { wrapper, router } = await openLoginPage()
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
     await wrapper.find('[data-test="sign-in"]').trigger('click')
 
@@ -299,7 +298,7 @@ describe('LoginPage', () => {
 
   it('opens the login page when the session has ended and cannot be refreshed', async () => {
     const { wrapper, router, auth } = await openLoginPage()
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
     await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
     // The access token has expired and the refresh token is gone (revoked elsewhere).
@@ -324,7 +323,7 @@ describe('LoginPage', () => {
       }),
     )
     const { wrapper } = await openLoginPage()
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -365,7 +364,7 @@ describe('LoginPage', () => {
     fail = false
     await wrapper.find('[data-test="demo-retry"]').trigger('click')
 
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
   })
 })
 
@@ -383,7 +382,7 @@ async function signOutFromUserMenu(wrapper: {
 describe('Sign out', () => {
   it('keeps the session and says so when sign-out cannot reach the server', async () => {
     const { wrapper, router, auth } = await openLoginPage()
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
     await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
     await vi.waitFor(() => expect(wrapper.find('[data-test="user-menu"]').exists()).toBe(true))
     server.use(http.post('/api/auth/logout', () => HttpResponse.error()))
@@ -397,7 +396,7 @@ describe('Sign out', () => {
 
   it('signs out from the header and returns to the login page', async () => {
     const { wrapper, router, auth } = await openLoginPage()
-    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
     await wrapper.findAll('[data-test="demo-sign-in"]')[0]!.trigger('click')
     await vi.waitFor(() => expect(wrapper.find('[data-test="user-menu"]').exists()).toBe(true))
 

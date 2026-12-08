@@ -15,17 +15,17 @@ namespace FleetCheck.Infrastructure.Demo;
 /// <remarks>
 /// <para>
 /// A separate seeder, not a migration, so the demo data can be reset later (I6) without touching the schema
-/// (docs/database.md, Seed data). It writes everything or nothing, in one transaction, and only when the
-/// demo Super Admin is not there yet: that row is written last, so it marks a finished seed. Reading it
-/// needs no tenant filter (platform_user is not tenant-owned).
+/// (docs/database.md, Seed data). It writes everything or nothing, in one transaction, and only when no
+/// organisation user has a demo account's email yet: the seed is one transaction, so one of them found means the
+/// whole seed is there. Organisation users are tenant-owned, so each organisation is read inside its own tenant
+/// scope, with the filter on, and the read gives only whether such a row exists (as FleetAdminCreator).
+/// No platform user is seeded (FR-A4): earlier versions seeded a public Super Admin, which
+/// DemoSuperAdminRetirement now disables; on a database that has it, the four accounts are there too, so this skips.
 /// </para>
 /// <para>
 /// Emails are unique across both user tables (SPEC 3.2). Among organisation users the unique index on
-/// lower(email) covers every organisation, so a demo email already taken there, or a second replica seeding
-/// at the same moment, fails the save and rolls the whole seed back. The four organisation emails are
-/// checked against platform_user first. The one case left, the demo Super Admin's email on an organisation
-/// user, cannot arise while no feature creates users (FR-U1 will refuse it), and sign-in refuses an email
-/// found in both tables anyway.
+/// lower(email) covers every organisation, so a second replica seeding at the same moment fails the save and
+/// rolls the whole seed back. The four emails are checked against platform_user first.
 /// </para>
 /// <para>
 /// Database errors are logged and the API starts without the demo data, as the cleanup job does; the next
@@ -59,17 +59,16 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
     private async Task SeedOrSkipAsync(CancellationToken cancellationToken)
     {
         var emails = DemoAccounts.All.Select(a => a.Email).ToList();
-        var taken = await db.Set<PlatformUser>().AsNoTracking()
-            .Where(u => emails.Contains(u.Email))
-            .Select(u => u.Email)
-            .ToListAsync(cancellationToken);
-        var superAdmin = DemoAccounts.All.Single(a => a.Organisation is null);
-        if (taken.Contains(superAdmin.Email))
+        if (await AnyOrganisationUserHasAsync(emails, cancellationToken))
         {
             LogAlreadySeeded(logger);
             return;
         }
 
+        var taken = await db.Set<PlatformUser>().AsNoTracking()
+            .Where(u => emails.Contains(u.Email))
+            .Select(u => u.Email)
+            .ToListAsync(cancellationToken);
         if (taken.Count > 0)
         {
             LogEmailTaken(logger, taken.Count);
@@ -79,8 +78,7 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
         var passwordHash = hashing.Hash(DemoAccounts.Password);
         var roles = await db.Set<Role>().ToDictionaryAsync(r => r.Code, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        // The Where keeps only accounts with an organisation, so the key is never null.
-        foreach (var organisation in DemoAccounts.All.Where(a => a.Organisation is not null).GroupBy(a => a.Organisation!))
+        foreach (var organisation in DemoAccounts.All.GroupBy(a => a.Organisation))
         {
             var tenant = new Tenant(organisation.Key);
             db.Tenants.Add(tenant);
@@ -100,12 +98,28 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
             }
         }
 
-        var platformUser = new PlatformUser(superAdmin.Email, superAdmin.DisplayName, passwordHash, isDemo: true);
-        db.Add(platformUser);
-        db.Add(new PlatformUserRole(platformUser.Id, roles[superAdmin.RoleCode]));
-        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogSeeded(logger, DemoAccounts.All.Count);
+    }
+
+    // Whether any organisation has a user with one of these emails, read in each organisation inside its own tenant
+    // scope: the filter is never switched off, and the read gives only whether such a row exists. Organisations
+    // are few.
+    private async Task<bool> AnyOrganisationUserHasAsync(List<string> emails, CancellationToken cancellationToken)
+    {
+        var tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        foreach (var tenantId in tenantIds)
+        {
+            using (TenantScope.For(tenantId))
+            {
+                if (await db.Set<AppUser>().AnyAsync(u => emails.Contains(u.Email), cancellationToken))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: {Count} demo accounts and their organisations written")]

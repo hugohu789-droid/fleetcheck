@@ -15,12 +15,11 @@ export const mockDemoAccounts: DemoAccount[] = [
   ['orguser.a@demo.fleetcheck.test', 'Oscar User', 'Organisation User', 'Kauri Freight'],
   ['orgadmin.b@demo.fleetcheck.test', 'Bella Admin', 'Organisation Admin', 'Harbour Rentals'],
   ['orguser.b@demo.fleetcheck.test', 'Ben User', 'Organisation User', 'Harbour Rentals'],
-  ['superadmin@demo.fleetcheck.test', 'Sam Super Admin', 'Super Admin', null],
 ].map(([email, displayName, role, organisation]) => ({
   email: email as string,
   displayName: displayName as string,
   role: role as string,
-  organisation,
+  organisation: organisation as string,
   password: mockDemoPassword,
 }))
 
@@ -95,13 +94,29 @@ export function mockUser(account: DemoAccount): SignedInUser {
       '00000000-0000-7000-8000-' + String(mockDemoAccounts.indexOf(account) + 1).padStart(12, '0'),
     email: account.email,
     displayName: account.displayName,
-    isPlatformUser: account.organisation === null,
+    isPlatformUser: false, // Every shared account belongs to an organisation (FR-A4).
     roles: [account.role.toLowerCase().replace('organisation', 'org').replace(' ', '_')],
     permissions: mockPermissions[account.role] ?? [],
     organisationName: account.organisation,
     // Every mock account stands for a seeded demo account, as on the live demo.
     isDemo: true,
   }
+}
+
+/**
+ * The Super Admin as `/api/auth/me` describes FleetAdmin (FR-A4), for tests of the Super Admin's menu and layout.
+ * It has no password: mock mode cannot sign in as it. FleetAdmin's password is a secret, and a mock-only Super Admin
+ * to sign in with waits for the mock screens task's rules (docs/iterations.md).
+ */
+export const mockSuperAdmin: SignedInUser = {
+  id: '00000000-0000-7000-8000-000000000099',
+  email: 'fleetadmin@mock.fleetcheck.test',
+  displayName: 'FleetAdmin',
+  isPlatformUser: true,
+  roles: ['super_admin'],
+  permissions: mockPermissions['Super Admin']!,
+  organisationName: null,
+  isDemo: false,
 }
 
 // The mock "refresh-token cookie": who is signed in. It lives in the page's memory, so in mock mode a

@@ -37,7 +37,7 @@ export async function getMe(): Promise<SignedInUser> {
   return data
 }
 
-/** GET /api/auth/demo-accounts: the five demo accounts (FR-A4); 404 when demo mode is off. */
+/** GET /api/auth/demo-accounts: the four demo accounts (FR-A4); 404 when demo mode is off. */
 export async function getDemoAccounts(): Promise<DemoAccount[]> {
   const { data } = await http.get<DemoAccount[]>('/api/auth/demo-accounts', {
     timeout: wakeUpTimeout,

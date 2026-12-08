@@ -25,17 +25,19 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 // docs/design-system.md 7.1: grouped by organisation, in the order the API lists them (the account the
-// demo starts with first, SPEC 2.2), and "Platform" for the account with no organisation.
+// demo starts with first, SPEC 2.2). Every shared account belongs to an organisation (FR-A4): no platform
+// account is listed.
 const groups = computed(() => {
-  // Keyed by the organisation itself (null for none), so an organisation named "Platform" stays apart.
-  const byOrganisation = new Map<string | null, DemoAccount[]>()
+  const byOrganisation = new Map<string, DemoAccount[]>()
   for (const account of props.accounts) {
-    const key = account.organisation ?? null
-    byOrganisation.set(key, [...(byOrganisation.get(key) ?? []), account])
+    byOrganisation.set(account.organisation, [
+      ...(byOrganisation.get(account.organisation) ?? []),
+      account,
+    ])
   }
   return [...byOrganisation].map(([organisation, accounts]) => ({
-    key: organisation === null ? 'platform' : `organisation:${organisation}`,
-    name: organisation ?? t('auth.demo.platform'),
+    key: organisation,
+    name: organisation,
     accounts,
   }))
 })

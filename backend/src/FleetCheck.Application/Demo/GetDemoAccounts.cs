@@ -3,7 +3,7 @@ using FleetCheck.Application.Authorization;
 namespace FleetCheck.Application.Demo;
 
 /// <summary>
-/// Use case for <c>GET /api/auth/demo-accounts</c>: the five demo accounts for the login page (FR-A4), only
+/// Use case for <c>GET /api/auth/demo-accounts</c>: the four demo accounts for the login page (FR-A4), only
 /// in demo mode. Read from <see cref="DemoAccounts"/>, the list the seeder writes, not from the database:
 /// the accounts are fixed and public, and listing them reads no organisation's data.
 /// </summary>

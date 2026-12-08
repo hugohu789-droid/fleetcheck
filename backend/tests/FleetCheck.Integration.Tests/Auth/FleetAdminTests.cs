@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
@@ -173,10 +174,17 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task ADemoSuperAdminDoesNotCountAsAnotherSuperAdmin()
     {
         // The live site still has the public demo Super Admin when FleetAdmin is first created; that is expected,
-        // not the changed-email case.
+        // not the changed-email case. Written as earlier versions seeded it: the seed no longer writes it (FR-A4).
         var database = await NewDatabaseAsync();
-        await using (Start(database, [], demoEnabled: true))
+        await using (var setup = Start(database, []))
         {
+            await using var scope = setup.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+            var role = await db.Set<Role>().SingleAsync(r => r.Code == SystemRoles.SuperAdmin);
+            var demo = new PlatformUser("superadmin@demo.fleetcheck.test", "Sam Super Admin", AuthTestData.Hash(AuthTestData.Password), isDemo: true);
+            db.Add(demo);
+            db.Add(new PlatformUserRole(demo.Id, role));
+            await db.SaveChangesAsync();
         }
 
         var logs = new CapturingLoggerProvider();
@@ -273,7 +281,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     // Starts the API (start-up creates FleetAdmin before the first request) and returns it for requests.
-    private static ApiFactory Start(string database, Dictionary<string, string> settings, ILoggerProvider? logs = null, bool demoEnabled = false)
+    private static ApiFactory Start(string database, Dictionary<string, string> settings, ILoggerProvider? logs = null)
     {
         var factory = new ApiFactory(
             database,
@@ -284,7 +292,6 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
                     services.AddSingleton(logs);
                 }
             },
-            demoEnabled: demoEnabled,
             settings: settings);
         _ = factory.Services;
         return factory;

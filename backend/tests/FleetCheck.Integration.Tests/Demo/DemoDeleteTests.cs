@@ -9,7 +9,7 @@ using Npgsql;
 namespace FleetCheck.Integration.Tests.Demo;
 
 /// <summary>
-/// FR-A4: demo accounts cannot delete organisations or users, the demo Super Admin included. Checked on
+/// FR-A4: demo accounts cannot delete organisations or users, a demo platform user included. Checked on
 /// every save that deletes one (DemoDeleteInterceptor), so the delete features built later need not call
 /// the rule. Accounts that are not demo accounts, and code with nobody signed in, are not affected.
 /// </summary>
@@ -64,7 +64,7 @@ public sealed class DemoDeleteTests(PostgresFixture postgres) : IClassFixture<Po
     [Fact]
     public async Task TheDemoSuperAdminCannotDeleteAnOrganisation()
     {
-        _signedIn.UserId = await UserIdAsync("platform_user", "superadmin@demo.fleetcheck.test");
+        _signedIn.UserId = await AddDemoPlatformUserAsync();
         var empty = await AddOrganisationAsync();
 
         await Assert.ThrowsAsync<DemoAccountRestrictedException>(async () =>
@@ -82,7 +82,7 @@ public sealed class DemoDeleteTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task TheDemoSuperAdminCannotDeleteAUserFromInsideAnOrganisationsScope()
     {
         // As PlatformQuery does: the Super Admin works in an organisation's scope but is still a platform user.
-        _signedIn.UserId = await UserIdAsync("platform_user", "superadmin@demo.fleetcheck.test");
+        _signedIn.UserId = await AddDemoPlatformUserAsync();
         var target = await AddUserAsync(_organisationB, isDemo: false);
 
         await Assert.ThrowsAsync<DemoAccountRestrictedException>(() => DeleteUserAsync(_organisationB, target));
@@ -93,7 +93,7 @@ public sealed class DemoDeleteTests(PostgresFixture postgres) : IClassFixture<Po
     [Fact]
     public async Task TheDemoSuperAdminCannotDeleteAPlatformUser()
     {
-        _signedIn.UserId = await UserIdAsync("platform_user", "superadmin@demo.fleetcheck.test");
+        _signedIn.UserId = await AddDemoPlatformUserAsync();
         var target = Guid.CreateVersion7();
         await ExecuteAsync(
             """
@@ -188,6 +188,20 @@ public sealed class DemoDeleteTests(PostgresFixture postgres) : IClassFixture<Po
     {
         var id = Guid.CreateVersion7();
         await ExecuteAsync("INSERT INTO tenant (id, name, created_at, updated_at) VALUES (@id, 'Empty organisation', now(), now())", new NpgsqlParameter("id", id));
+        return id;
+    }
+
+    // A demo platform user, as earlier versions seeded the public Super Admin: DemoDeleteInterceptor still guards
+    // is_demo platform users (FR-A4), though the seed no longer writes one. Written with SQL, as above.
+    private async Task<Guid> AddDemoPlatformUserAsync()
+    {
+        var id = Guid.CreateVersion7();
+        await ExecuteAsync(
+            """
+            INSERT INTO platform_user (id, email, display_name, password_hash, status, is_demo, created_at, updated_at)
+            VALUES (@id, @email, 'Demo Super Admin', 'hash', 'Active', true, now(), now())
+            """,
+            new NpgsqlParameter("id", id), new NpgsqlParameter("email", $"demo-super-{id:N}@example.com"));
         return id;
     }
 

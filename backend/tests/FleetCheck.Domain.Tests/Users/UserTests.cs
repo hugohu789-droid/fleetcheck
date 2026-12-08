@@ -111,4 +111,17 @@ public class UserTests
     [MemberData(nameof(Kinds))]
     public void APasswordHashIsRequired(Func<string, string, string, IUserAccount> create) =>
         Assert.Throws<ArgumentException>(() => create("pat@example.com", "Pat", " "));
+
+    [Fact]
+    public void DisablingAPlatformUserLeavesItDisabledAndKeepsEverythingElse()
+    {
+        // FR-A4: the old public Super Admin is disabled at start-up, never deleted; a second call changes nothing.
+        var user = new PlatformUser("old@example.com", "Old", "hash", isDemo: true);
+
+        user.Disable();
+        user.Disable();
+
+        Assert.Equal(UserStatus.Disabled, user.Status);
+        Assert.Equal(("old@example.com", "Old", "hash", true), (user.Email, user.DisplayName, user.PasswordHash, user.IsDemo));
+    }
 }

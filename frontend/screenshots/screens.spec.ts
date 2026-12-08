@@ -40,7 +40,7 @@ for (const colorScheme of schemes) {
       test('sign-in and dashboard', async ({ page }) => {
         await page.goto('/login')
         const demoCards = page.locator('[data-test="demo-sign-in"]')
-        await expect(demoCards).toHaveCount(5)
+        await expect(demoCards).toHaveCount(4)
         await capture(page, `login-${suffix}`)
 
         await demoCards.first().click()
@@ -104,7 +104,7 @@ for (const colorScheme of schemes) {
 // main.ts loads the bundled fonts and theme.css; Vitest mounts App.vue without main.ts, so this checks them.
 test('bundled fonts and the shared type rules load', async ({ page }) => {
   await page.goto('/login')
-  await expect(page.locator('[data-test="demo-sign-in"]')).toHaveCount(5)
+  await expect(page.locator('[data-test="demo-sign-in"]')).toHaveCount(4)
   const result = await page.evaluate(async () => {
     await document.fonts.load('14px "Inter Variable"')
     await document.fonts.load('14px "JetBrains Mono"')
