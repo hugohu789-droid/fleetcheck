@@ -164,6 +164,24 @@ describe('startLiveMocksOrContinue (#90 round 1)', () => {
     error.mockRestore()
   })
 
+  it('resolves when the worker never finishes starting, once the time limit passes (#94 round 1)', async () => {
+    vi.useFakeTimers()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let settled = false
+    const started = startLiveMocksOrContinue(() => new Promise<void>(() => {}), 5000).then(() => {
+      settled = true
+    })
+
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await started
+    expect(settled).toBe(true)
+    expect(error).toHaveBeenCalledOnce()
+    error.mockRestore()
+    vi.useRealTimers()
+  })
+
   it('starts the live mocks when the worker can start', async () => {
     const start = vi.fn(() => Promise.resolve())
     await startLiveMocksOrContinue(start)

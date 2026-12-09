@@ -38,16 +38,30 @@ export async function startLiveMocks() {
   })
 }
 
+/** How long the live mocks may take to start before the app mounts without them. */
+export const liveStartTimeoutMs = 5000
+
 /**
  * Starts the live mocks without ever stopping the app from mounting. Where the service worker cannot
- * register (a browser policy, a browser without service workers, or a failed start), the app still
- * mounts: the listed calls then reach the server, and the page shows its error state for an endpoint
- * not built yet, instead of the visitor getting a blank page (#90 round 1).
+ * register (a browser policy, a browser without service workers, or a failed start), or does not finish
+ * starting in time (MSW waits without a limit for the worker to activate and answer, so a worker whose
+ * install fails would leave the start pending for ever), the app still mounts: the listed calls then
+ * reach the server, and the page shows its error state for an endpoint not built yet, instead of the
+ * visitor getting a blank page (#90 and #94 round 1).
  */
-export async function startLiveMocksOrContinue(start: () => Promise<void> = startLiveMocks) {
+export async function startLiveMocksOrContinue(
+  start: () => Promise<void> = startLiveMocks,
+  timeoutMs = liveStartTimeoutMs,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Not started within ${timeoutMs} ms`)), timeoutMs)
+  })
   try {
-    await start()
+    await Promise.race([start(), timedOut])
   } catch (error) {
     console.error('Sample data could not be started; calls go to the server.', error)
+  } finally {
+    clearTimeout(timer)
   }
 }
