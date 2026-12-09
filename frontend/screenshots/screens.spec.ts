@@ -155,6 +155,27 @@ for (const colorScheme of schemes) {
         ).toBeVisible()
         await expect(page.locator('.n-drawer')).toHaveCount(0)
         await capture(page, `organisations-${suffix}`)
+
+        if (viewport.width >= 768) {
+          // The keyboard reaches a column's sort and uses it (NFR-4): Tab to it, then Enter and Space.
+          const sort = page.locator('[data-test="sort-tradingName"]')
+          await page.locator('[data-test="organisation-search"] input').focus()
+          for (
+            let i = 0;
+            i < 10 && !(await sort.evaluate((b) => b === document.activeElement));
+            i++
+          ) {
+            await page.keyboard.press('Tab')
+          }
+          await expect(sort).toBeFocused()
+          await expect(sort).toHaveCSS('outline-style', 'solid')
+          await page.keyboard.press('Enter')
+          await page.waitForURL('/tenants?sort=tradingName')
+          await expect(page.locator('tbody tr').first()).toContainText('Bay of Plenty Buses')
+          await page.keyboard.press(' ')
+          await page.waitForURL('/tenants?sort=-tradingName')
+          await expect(page.locator('tbody tr').first()).toContainText('Wellington Electrical')
+        }
       })
     })
   }

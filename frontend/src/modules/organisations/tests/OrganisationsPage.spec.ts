@@ -110,6 +110,21 @@ describe('organisations list (SPEC 7.2, FR-T1)', () => {
     await vi.waitFor(() => expect(cellTexts(wrapper, 0)[0]).toBe('Wellington Electrical'))
   })
 
+  it('sorts from the header button, one sort per click (the way in for the keyboard, NFR-4)', async () => {
+    const { wrapper, router } = await openList()
+    const button = wrapper.find('thead [data-test="sort-tradingName"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.text()).toBe('Trading name')
+    await button.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ sort: 'tradingName' }))
+    await wrapper.find('thead [data-test="sort-tradingName"]').trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query).toEqual({ sort: '-tradingName' }),
+    )
+    // Columns that do not sort have no button.
+    expect(wrapper.find('thead [data-test="sort-jurisdiction"]').exists()).toBe(false)
+  })
+
   it('shows the empty state when nothing matches', async () => {
     const { wrapper } = await openList('/tenants?search=nothing-like-this')
     expect(wrapper.find('[data-test="empty-title"]').text()).toBe('No organisations match.')
