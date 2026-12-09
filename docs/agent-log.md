@@ -16,6 +16,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 - Fix: commit 5e7e1c2 on #91, with Hugo's answers (2026-12-09); the round 2 bug is on the part 2 screens line, the other findings on their task lines and under "Noted for later iterations".
 - Guard added: none new; the design review caught them. Proposed `CLAUDE.md` line (How to work on a task, step 3): "A contract names, for each role holding its permission, what that role gets."
 
+## 2026-12-09 #87 and #88 bookkeeping: an agent-log Fix line that claims too much
+- What happened, in PR [#89](https://github.com/hugohu789-droid/fleetcheck/pull/89) (squashed as a8a4828): the #88 entry's "Fix:" line says Hugo agreed to fold in round 1's should-fixes, where only the wording and test-rule ones were folded in.
+- How it was caught: review round 1 on #89 (should-fix: wording).
+- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md` (Comment and doc wording).
+- Guard added: none.
+
 ## 2026-12-09 Live mock list: a start-up that can blank the site, and untested start-up branches
 - What happened, in PR [#90](https://github.com/hugohu789-droid/fleetcheck/pull/90) (squashed as e5eb485): `main.ts` awaits the live MSW start unguarded, so a service worker that cannot register would stop the app mounting once the list has entries; the start-up branches and the "not finished" endpoints have no test; the tests' segment matching is stricter than MSW's runtime matching.
 - How it was caught: review round 1 on #90 (should-fix: bug, missing test).
