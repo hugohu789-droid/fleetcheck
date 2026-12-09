@@ -4,6 +4,30 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-09 Organisations list: mouse-only sorting, and tests that would not catch two breaks
+- What happened, in PR [#98](https://github.com/hugohu789-droid/fleetcheck/pull/98) (squashed as fec250c): the shared `DataTable` sorts through Naive UI's header cells, which only take a click, so a keyboard user cannot sort; its cards read their columns once, at setup; `dates.spec.ts` claims a time-zone check it never sets up; no test shows the sample-data banner hidden for an unlisted endpoint.
+- How it was caught: review round 1 on #98 (should-fix: bug, missing test).
+- Fix: the keyboard sort is a fix-now task right after the mock screens line in `docs/iterations.md`; the rest is under "Known issues (not fixed yet)".
+- Guard added: none yet; the fix task adds a keyboard test for the shared table.
+
+## 2026-12-09 Header long-name fix: a screenshot helper that raced the login page's prefill
+- What happened, in PR [#96](https://github.com/hugohu789-droid/fleetcheck/pull/96) (squashed as d83b012): the new `signInAsSuperAdmin` typed before the login page's demo-account prefill had run, so about one run in 40 the two addresses ran together and sign-in timed out; and its long-name check drives a name only just too long, and runs only in the local screenshot suite.
+- How it was caught: the race by running the screenshot suite for #98 (the failure's page snapshot showed both addresses in the email box); the weak check by review round 1 on #96 (should-fix: missing test).
+- Fix: the helper waits for the demo accounts, [#97](https://github.com/hugohu789-droid/fleetcheck/pull/97) (squashed as 682ff32); the weak check is under "Known issues (not fixed yet)".
+- Guard added: none new; the other sign-in tests already waited for the demo accounts, and the helper now does too.
+
+## 2026-12-09 Live mock start guard: a start that never finishes, and an untested default
+- What happened, in PR [#94](https://github.com/hugohu789-droid/fleetcheck/pull/94) (squashed as 037839b): the guard caught a start that fails but not one that never settles (MSW waits without a limit for the worker), so the app could still fail to mount; no test shows `main.ts` uses the guard. In PR [#95](https://github.com/hugohu789-droid/fleetcheck/pull/95) (squashed as b95cca6), which added the time limit: its comment says calls then go to the server, though a late activation still takes effect, and the default limit `main.ts` uses has no test.
+- How it was caught: review round 1 on #94 and on #95 (should-fix: bug, missing test, wording).
+- Fix: the never-finishing start in #95; the rest is under "Known issues (not fixed yet)".
+- Guard added: `liveMocks.spec.ts`, a start that never resolves still lets the call resolve once the limit passes.
+
+## 2026-12-09 #89 to #92 bookkeeping: a bug placed where it would be fixed too late
+- What happened, in PR [#93](https://github.com/hugohu789-droid/fleetcheck/pull/93) (squashed as 78a56cc): the #91 design round 1 `provisional` bug went on the known-issues list ("no screen is built on it yet"), though part 2 of the current task builds the vehicle detail screen on it; the #91 agent-log entry leaves that slip out; the four new entries are not newest first.
+- How it was caught: review round 1 on #93 (should-fix: bug, wording).
+- Fix: this PR moves the `provisional` bug to the mock screens line, to settle before the vehicle detail screen; the wording is under "Known issues (not fixed yet)".
+- Guard added: none. Proposed `CLAUDE.md` line (How to work on a task, step 9): "Before logging a bug as not fix-now, check that no task before the fix pass builds on it."
+
 ## 2026-12-09 Mock-only Super Admin: a wrong refusal message and comments left naming the old account
 - What happened, in PR [#92](https://github.com/hugohu789-droid/fleetcheck/pull/92) (squashed as 9c200b2): the mock-only Super Admin is not a shared account, so the profile page offers it change password, and the mock's 403 then shows the shared-account message; test comments in `menu.spec.ts`, `AdminLayout.spec.ts` and `ProfilePage.spec.ts` still describe the old password-less FleetAdmin or "every mock account is shared", and `setup.ts` names one of the two node-environment tests.
 - How it was caught: review round 1 on #92 (should-fix: bug, wording).
