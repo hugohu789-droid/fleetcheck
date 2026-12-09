@@ -71,8 +71,15 @@ async function onSelect(key: string | number) {
 <style scoped>
 /* NFR-1, 360 px: the user's name shrinks (as does the breadcrumb), so the header's buttons always fit. */
 .user-button {
+  flex-shrink: 1;
   min-width: 0;
   max-width: 220px;
+}
+
+/* Naive UI's button does not shrink (flex-shrink: 0), and its content box keeps its text's width, so
+   the name could not ellipsis and a long one ran past the window at 360 px. */
+.user-button :deep(.n-button__content) {
+  min-width: 0;
 }
 
 .user {
