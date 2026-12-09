@@ -1,7 +1,7 @@
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import type { OrganisationList } from '@/modules/organisations/types'
+import type { Organisation, OrganisationList } from '@/modules/organisations/types'
 import { http } from '@/shared/api/http'
 
 import { organisationHandlers, resetMockOrganisations } from '../organisations'
@@ -66,6 +66,33 @@ describe('organisations mock (SPEC 7.2)', () => {
     expect(firstNull).toBeGreaterThan(0)
     expect(ends.slice(firstNull).every((d) => d === null)).toBe(true)
     expect(ends.slice(0, firstNull)).toEqual([...ends.slice(0, firstNull)].sort())
+  })
+
+  it('gives one organisation by its ID, with the fields the list does not have', async () => {
+    const id = (await list('?search=harbour')).body.items[0]!.id
+    const { status, data } = await http.get<Organisation>(`/api/platform/organisations/${id}`)
+    expect(status).toBe(200)
+    expect(data).toMatchObject({
+      id,
+      code: 'FC-0002',
+      tradingName: 'Harbour Rentals',
+      legalName: 'Harbour Rentals Limited',
+      jurisdictionCode: 'NZ',
+      timeZone: 'Pacific/Auckland',
+      currency: 'NZD',
+      rowVersion: 1,
+    })
+    expect(data.nzbn).toMatch(/^\d{13}$/)
+  })
+
+  it('answers 404 for an organisation that does not exist', async () => {
+    const response = await http.get(
+      '/api/platform/organisations/00000000-0000-7000-9000-999999999999',
+      {
+        validateStatus: () => true,
+      },
+    )
+    expect(response.status).toBe(404)
   })
 
   it('refuses a bad page, page size, sort or status with the fields named', async () => {

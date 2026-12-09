@@ -49,3 +49,48 @@ export const organisationSortFields = [
   'status',
   'subscriptionEndDate',
 ] as const
+
+// Temporary: replace with the generated type when GET /api/platform/organisations/{organisationId} is
+// built (SPEC 7.2).
+export interface Address {
+  line1: string
+  line2: string | null
+  city: string
+  region: string | null
+  postcode: string
+  country: string
+}
+
+// Temporary: replace with the generated type when GET /api/platform/organisations/{organisationId} is
+// built (SPEC 7.2).
+export interface Contact {
+  name: string
+  email: string
+  phone: string | null
+}
+
+// Temporary: replace with the generated type when GET /api/platform/organisations/{organisationId} is
+// built (SPEC 7.2).
+export interface Organisation {
+  id: string
+  code: string
+  tradingName: string
+  legalName: string
+  /** Null, or 13 digits. */
+  nzbn: string | null
+  gstNumber: string | null
+  /** A country or state of the jurisdiction tree (FR-J1), such as `NZ` or `AU-NSW`. */
+  jurisdictionCode: string
+  /** An IANA name, such as `Pacific/Auckland`. */
+  timeZone: string
+  /** ISO 4217, such as `NZD`. */
+  currency: string
+  status: OrganisationStatus
+  internalNotes: string
+  primaryContact: Contact
+  billingEmail: string
+  physicalAddress: Address
+  /** Null when the postal address is the physical one. */
+  postalAddress: Address | null
+  rowVersion: number
+}

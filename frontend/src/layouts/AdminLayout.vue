@@ -42,12 +42,14 @@ const context = computed(() =>
   auth.user ? (auth.user.organisationName ?? t('layout.platform')) : '',
 )
 
-// Header left: the group, then the page (the profile has no group).
+// Header left: the group, then the page (the profile has no group); a page under an entry
+// (app/menu.ts, subPages) has the entry between them.
 const breadcrumb = computed(() => {
-  const entry = menu.find((e) => e.key === route.name)
+  const entry = menu.find((e) => e.key === (route.meta.menuKey ?? route.name))
   const group = entry && menuGroups.find((g) => g.key === entry.group)
   const page = route.meta.titleKey ? t(route.meta.titleKey) : ''
-  return group ? [t(group.labelKey), page] : [page]
+  const parent = route.meta.menuKey && entry ? [t(entry.labelKey)] : []
+  return group ? [t(group.labelKey), ...parent, page] : [page]
 })
 
 // Header right, 1: one mode badge. Mock mode wins: every mock account is a demo account too.
@@ -140,6 +142,19 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* Its items shrink inside it, so a long breadcrumb (a page under an entry has three crumbs) stays
+   within the header instead of running past the window, clipped, at 360 px. */
+.breadcrumb :deep(ul) {
+  display: flex;
+  min-width: 0;
+}
+
+.breadcrumb :deep(li) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .spacer {

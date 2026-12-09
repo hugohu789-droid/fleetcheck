@@ -229,6 +229,32 @@ export const profileEntry: Omit<MenuEntry, 'group'> = {
   component: () => import('@/modules/profile/pages/ProfilePage.vue'),
 }
 
+/**
+ * A page under a menu entry, such as one organisation under Organisations. It has its parent's
+ * permissions, so the guard checks what the menu shows; the sidebar marks the parent and the breadcrumb
+ * names it.
+ */
+export interface SubPage {
+  /** Route name. */
+  key: string
+  /** The menu entry it is under. */
+  parent: string
+  /** vue-i18n key of the page title. */
+  labelKey: string
+  path: string
+  component: NonNullable<MenuEntry['component']>
+}
+
+export const subPages: SubPage[] = [
+  {
+    key: 'organisation',
+    parent: 'tenants',
+    labelKey: 'organisations.detail.title',
+    path: '/tenants/:organisationId',
+    component: () => import('@/modules/organisations/pages/OrganisationPage.vue'),
+  },
+]
+
 /** Every page the router builds from the menu: the sidebar entries and the profile. */
 export const routedEntries: Omit<MenuEntry, 'group'>[] = [...menu, profileEntry]
 

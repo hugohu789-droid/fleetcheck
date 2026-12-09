@@ -32,6 +32,7 @@ export const liveMockList: LiveMockList = {
   endpoints: [
     // Organisations (SPEC 7.2), until the Organisation management API task builds them.
     'GET /api/platform/organisations',
+    'GET /api/platform/organisations/{organisationId}',
   ],
   wholeResources: [],
 }

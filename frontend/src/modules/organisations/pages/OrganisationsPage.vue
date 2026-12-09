@@ -4,6 +4,7 @@ import { Building2 } from 'lucide-vue-next'
 import { NInput, NSelect } from 'naive-ui'
 import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
@@ -42,7 +43,16 @@ const columns = computed<DataColumn<OrganisationSummary>[]>(() => [
     key: 'tradingName',
     title: t('organisations.columns.tradingName'),
     sortField: 'tradingName',
-    render: (o) => o.tradingName,
+    // The name opens the organisation: a link, so the keyboard and a new tab both work.
+    render: (o) =>
+      h(
+        RouterLink,
+        {
+          to: { name: 'organisation', params: { organisationId: o.id } },
+          'data-test': 'organisation-link',
+        },
+        () => o.tradingName,
+      ),
   },
   {
     key: 'code',
