@@ -432,7 +432,7 @@ A query filter alone is not enough. The rules:
 
 ### 7.2 API contracts for the mock screens
 
-The contracts the mock screens are built on (6.3, mock first). Each endpoint below is mocked in the front end until its task builds it (`docs/iterations.md`); the task that builds it follows the contract here, or changes this section first. A contract holds only what its screens use: the list (paging, filters, sort), the detail, create, edit and the status actions. The vehicles, dashboard and to-do contracts are added here by their own rules PR.
+The contracts the mock screens are built on (6.3, mock first). Each endpoint below is mocked in the front end until its task builds it (`docs/iterations.md`); the task that builds it follows the contract here, or changes this section first. A contract holds only what its screens use: the list (paging, filters, sort), the detail, create, edit and the status actions. Part 2 (below) adds the vehicles list and detail, the Org Admin dashboard and to-dos.
 
 **Conventions** (as `docs/backend.md`, Endpoints): JSON in camelCase; lists take `page` and `pageSize` (at most 100) and return `{ items, total, page, pageSize }`; errors are problem details (section 7), validation errors with `errors` keyed by field; a record not found, or of another organisation, is 404. In addition, for these contracts:
 - **IDs** are UUID strings. **Calendar dates** are `YYYY-MM-DD` strings; **event times** are ISO 8601 UTC strings (NFR-9a).
@@ -513,6 +513,47 @@ The Org Admin's history rows and payments leave out who on the platform changed 
 - **History row:** `id`, `effectiveFrom`, `effectiveTo` (null for the current row), the subscription's fields as they were, `changedBy` (`{ id, displayName }`), `changedAt`, `reason`.
 - **Payment:** `id`, `kind` (`payment`, `refund`), `dateReceived` (for a refund, the date refunded), `amount` (including GST, positive), `gstAmount` (at most `amount`), `currency`, `method` (`bank_transfer`, `card`, `cash`, `other`; a dictionary later, 8.3), `reference`, `invoiceNumber`, `periodFrom`, `periodTo` (the period covered), `status` (`received`, `refunded`; a payment is `refunded` once its refunds reach its amount), `refundOf` (the payment's ID, for a refund), `refundedAmount` (for a payment, the sum of its refunds), `recordedBy` (`{ id, displayName }`), `recordedAt`.
 - A refund larger than what is left of its payment gets 400 on `amount` (FR-T3). Payments and refunds are never changed or deleted.
+
+#### Vehicles, read (FR-V0, FR-V1, FR-V7, FR-V9, FR-C2, FR-C3, FR-C3a; `vehicle:read`)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/vehicles` | `page`, `pageSize`, `search` (plate, make or model), `assetType`, `operationalStatus`, `complianceStatus`, `reviewStatus`, `notRoadLegal` (`true`), `assignedToMe` (`true`), `sort` (`plate`, `nextDueDate`, `complianceStatus`; default `plate`) | List of vehicle summaries |
+| `GET /api/vehicles/{id}` | | Vehicle |
+
+- **Vehicle summary:** `id`, `plate`, `assetType` (`vehicle`, `trailer`, `plant`), `make`, `model`, `year`, `jurisdictionCode`, `className`, `operationalStatus` (`in_service`, `off_road`, `archived`), `complianceStatus` (`ok`, `due_soon`, `overdue`, `unknown`), `reviewStatus` (`clear`, `needs_review`), `notRoadLegal` (FR-V7, worked out by the server), `nextDue` (the due item that falls due first: `obligationName`, `status`, `dueDate`, `dueOdometerKm`; or null), `assignedUsers` (`[{ id, displayName }]`), `assignedToMe`.
+- **Vehicle:** the summary's fields, and `vin`, `use` (`private`, `rental`, `commercial`), `gvmKg`, `fuelType`, `firstRegisteredNz`, `firstRegisteredAnywhere`, `driver` (`{ id, name }` or null), `odometer` (`{ readingKm, source, recordedAt }` or null; `source` is `manual`, `telematics` or `import`, FR-G5), `extraAttributes` (an object, 8.4), `dueItems`, `rowVersion`.
+- **Due item:** `id`, `obligationCode`, `obligationName`, `status` (`overdue`, `due_soon`, `ok`, `not_applicable`, `missing_data`), `dueDate`, `dueOdometerKm`, `dueEngineHours` (each null when the item has no such limit; never combined, FR-C3a), `reason` (plain language), `missingFact` (the fact to enter, for `missing_data`; otherwise null), `rule` (`{ code, version, sourceUrl, sourceCheckedOn }`), `provisional` (true while the vehicle needs review, FR-C6).
+- `nextDueDate` sorts by the summary's `nextDue.dueDate`, with vehicles that have none last.
+- An Org User reads every vehicle of the organisation; only the vehicles assigned to them take their records (3.3; Hugo, 2026-12-09). `assignedToMe` tells the screen which.
+
+#### Organisation dashboard (Org Admin and Org User; `dashboard:read`; 4.7)
+
+| Method and path | Response |
+|---|---|
+| `GET /api/dashboard` | The organisation dashboard (Org Admin), or My dashboard (Org User) |
+
+- **Response:** `needsReviewCount`; `complianceCounts` (`ok`, `dueSoon`, `overdue`, `unknown`); `notRoadLegalCount`; `dueByObligation` (`[{ obligationCode, obligationName, dueSoon, overdue }]`); `vehiclesByClass` (`[{ className, count }]`); `next30Days` (`[{ date, vehicleId, plate, obligationName, status }]`, by date, from the organisation's today, `IBusinessDate`); `subscription` (`planName`, `endDate`, `activeUserCount`, `userLimit`, `vehicleCount`, `vehicleLimit`).
+- Archived vehicles are left out of every count and list.
+- **Who gets what** (Hugo, 2026-12-09): an Org Admin gets the whole organisation. An Org User gets the same response with every count and list covering only the vehicles assigned to them (4.7, My dashboard). `subscription` is filled only for a caller with `subscription:read` (the Org Admin) and is null otherwise, so an Org User never sees the subscription (3.3). A platform user belongs to no organisation and gets 403. Tests: an Org User's token gets only its assigned vehicles' counts and `subscription` null; a platform user's token gets 403.
+- The dashboard's to-do lists ("to-dos and recently done", 4.7) come from `GET /api/todos` (below).
+- Not in this response, being later features: costs this month (Release 2), vehicles not reporting telematics and the live map (I5), announcements (Release 2). The Super Admin's platform dashboard gets its contract with its own task.
+
+#### To-dos (FR-R1 to FR-R3; `todo:read`, `todo:write`)
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/todos` | `page`, `pageSize`, `status` (`open`, `done`, `dismissed`; default `open`), `priority`, `assignedToMe` (`true`), `sort` (`dueDate`, `priority`, `completedAt`; default `dueDate`) | List of to-dos |
+| `POST /api/todos` | `title` (1 to 200 characters), `dueDate`, `priority`, `vehicleId` (optional), `assigneeId` (optional) | 201: To-do |
+| `POST /api/todos/{id}/done` | `rowVersion` | To-do |
+| `POST /api/todos/{id}/dismiss` | `rowVersion` | To-do |
+
+- **To-do:** `id`, `title`, `source` (`due_item`, `manual`), `priority` (`high`, `normal`, `low`), `status` (`open`, `done`, `dismissed`), `dueDate`, `vehicle` (`{ id, plate }` or null), `assignee` (`{ id, displayName }` or null), `completedBy` (`{ id, displayName }` or null), `completedAt` (null while open), `rowVersion`.
+- `vehicleId` and `assigneeId` are loaded through the tenant filter; another organisation's gets 404 (7.1 rule 3). The assignee must be an active user of the organisation, or 400 on `assigneeId`.
+- **Creating:** an Org Admin may link any vehicle of the organisation and assign any active user. An Org User may link only a vehicle assigned to them, or none (an unassigned vehicle of the organisation gets 403), and may assign only themselves, or no one (another user gets 400 on `assigneeId`), so every to-do an Org User creates is one they can see. Tests for both, next to the cross-tenant tests.
+- The Org Admin sees and closes every to-do of the organisation. An Org User sees and closes the to-dos of their assigned vehicles and those assigned to them (3.3, "My to-dos"); any other gets 404.
+- Closing a to-do with a stale `rowVersion`, or one that is no longer open, gets 409 `row-changed` (a to-do closed since it was read has a new `rowVersion`). A to-do from a due item closes itself when a record meets the obligation (FR-R3); closing it by hand is allowed too.
+- The Super Admin's platform to-dos (FR-R1, subscriptions ending) come with the subscription task.
 
 ## 8. Database design
 
@@ -693,7 +734,7 @@ Each iteration is about one week of part-time work and ends with something that 
 **I2 Vehicles and records**
 - Vehicle list (server-side paging and filters) and detail page; create and edit by Org Admin (FR-V1).
 - Three status dimensions (FR-V9); operational status set by Org Admin.
-- Assign vehicles to Org Users (FR-U3); an Org User sees and adds records only for assigned vehicles.
+- Assign vehicles to Org Users (FR-U3); an Org User reads every vehicle and adds records only for assigned vehicles (3.3).
 - Compliance records (FR-V2) and manual odometer readings with the meter model (FR-V3, FR-V3a: lower readings rejected).
 - Drivers, basic (FR-V4).
 - Isolation tests for links between records (rule 3).
