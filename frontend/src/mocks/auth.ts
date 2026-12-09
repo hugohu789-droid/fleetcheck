@@ -104,14 +104,15 @@ export function mockUser(account: DemoAccount): SignedInUser {
 }
 
 /**
- * The Super Admin as `/api/auth/me` describes FleetAdmin (FR-A4), for tests of the Super Admin's menu and layout.
- * It has no password: mock mode cannot sign in as it. FleetAdmin's password is a secret, and a mock-only Super Admin
- * to sign in with waits for the mock screens task's rules (docs/iterations.md).
+ * The mock-only Super Admin (SPEC 6.3): signs in with the public mock password, so the Super Admin's mock
+ * screens can be reached. It is the one exception to FR-A4's "no fixed password for a platform user": it lives
+ * only here, in the mock-mode handlers, which the live build never loads (main.ts imports them only when
+ * VITE_USE_MOCK is true; tests/liveBundle.spec.ts checks the built files). It is not on the sign-in page.
  */
 export const mockSuperAdmin: SignedInUser = {
   id: '00000000-0000-7000-8000-000000000099',
-  email: 'fleetadmin@mock.fleetcheck.test',
-  displayName: 'FleetAdmin',
+  email: 'superadmin@mock.fleetcheck.test',
+  displayName: 'Mock Super Admin',
   isPlatformUser: true,
   roles: ['super_admin'],
   permissions: mockPermissions['Super Admin']!,
@@ -139,9 +140,17 @@ function token(email: string): ApiSchema<'AccessTokenResponse'> {
   }
 }
 
+/** The signed-in user for an email: a shared account or the mock-only Super Admin. */
+function userByEmail(email: string | undefined): SignedInUser | undefined {
+  if (email === mockSuperAdmin.email) {
+    return mockSuperAdmin
+  }
+  const account = mockDemoAccounts.find((a) => a.email === email)
+  return account ? mockUser(account) : undefined
+}
+
 function accountFromHeader(request: Request) {
-  const email = request.headers.get('Authorization')?.replace('Bearer mock-access-token:', '')
-  return mockDemoAccounts.find((a) => a.email === email)
+  return userByEmail(request.headers.get('Authorization')?.replace('Bearer mock-access-token:', ''))
 }
 
 export const authHandlers = [
@@ -149,7 +158,7 @@ export const authHandlers = [
 
   http.post('/api/auth/login', async ({ request }) => {
     const body = (await request.json()) as ApiSchema<'LoginRequest'>
-    const account = mockDemoAccounts.find((a) => a.email === body.email.trim().toLowerCase())
+    const account = userByEmail(body.email.trim().toLowerCase())
     if (!account || body.password !== mockDemoPassword) {
       return HttpResponse.json<ProblemDetails>(
         { status: 401, title: 'Unauthorized', detail: 'The email or password is not correct.' },
@@ -172,8 +181,9 @@ export const authHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  // FR-A3. The request checks come first, as in the API (ChangePasswordRequestValidator); then every mock
-  // account is a demo account, so a valid request is refused with 403 (FR-A4), as on the live demo.
+  // FR-A3. The request checks come first, as in the API (ChangePasswordRequestValidator); then the password
+  // cannot change: a shared account is refused with 403 (FR-A4), as on the live demo, and so is the mock-only
+  // Super Admin, whose password is public and fixed (SPEC 6.3).
   http.post('/api/auth/change-password', async ({ request }) => {
     if (!accountFromHeader(request)) {
       return unauthorized()
@@ -202,7 +212,7 @@ export const authHandlers = [
   }),
 
   http.get('/api/auth/me', ({ request }) => {
-    const account = accountFromHeader(request)
-    return account ? HttpResponse.json(mockUser(account)) : unauthorized()
+    const user = accountFromHeader(request)
+    return user ? HttpResponse.json(user) : unauthorized()
   }),
 ]
