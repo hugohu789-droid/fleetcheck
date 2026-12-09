@@ -189,16 +189,6 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(crumbs(wrapper)).toEqual(['Fleet', 'Vehicles'])
     })
 
-    it('leaves the breadcrumb out on a phone, where it has no room, and shows it from 768 px', async () => {
-      setViewport(360)
-      expect(
-        (await mountApp({ path: '/vehicles' })).wrapper.find('[data-test="breadcrumb"]').exists(),
-      ).toBe(false)
-      document.body.innerHTML = ''
-      setViewport(768)
-      expect(crumbs((await mountApp({ path: '/vehicles' })).wrapper)).toEqual(['Fleet', 'Vehicles'])
-    })
-
     it('shows only the page in the breadcrumb for the profile, which has no group', async () => {
       const { wrapper } = await mountApp({ path: '/profile' })
 

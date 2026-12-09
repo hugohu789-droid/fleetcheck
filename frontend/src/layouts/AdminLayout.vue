@@ -85,9 +85,7 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
             <NIcon><MenuIcon /></NIcon>
           </template>
         </NButton>
-        <!-- On a phone the breadcrumb has no room (it gives way first, below); it is left out rather
-             than kept as clipped text past the window. -->
-        <NBreadcrumb v-if="!phone" class="breadcrumb" data-test="breadcrumb">
+        <NBreadcrumb class="breadcrumb" data-test="breadcrumb">
           <NBreadcrumbItem v-for="(item, i) in breadcrumb" :key="i" :clickable="false">
             {{ item }}
           </NBreadcrumbItem>
@@ -144,6 +142,19 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* Its items shrink inside it, so a long breadcrumb (a page under an entry has three crumbs) stays
+   within the header instead of running past the window, clipped, at 360 px. */
+.breadcrumb :deep(ul) {
+  display: flex;
+  min-width: 0;
+}
+
+.breadcrumb :deep(li) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .spacer {
