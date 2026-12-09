@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   listProblems,
@@ -15,7 +15,7 @@ import {
 import { liveCandidateHandlers } from '@/mocks/live/handlers'
 import type { LiveMockList } from '@/mocks/live/list'
 import { listedEndpoints, liveMockList } from '@/mocks/live/list'
-import { handlerEndpoint, liveHandlers } from '@/mocks/live/start'
+import { handlerEndpoint, liveHandlers, startLiveMocksOrContinue } from '@/mocks/live/start'
 
 // The committed API description (Vitest runs from frontend/), kept current by the back end's OpenApiSnapshotTests (SPEC 6.3).
 const openApi = JSON.parse(
@@ -151,5 +151,22 @@ describe('live candidate handlers', () => {
       .map(handlerEndpoint)
       .filter((h) => !listed.some((l) => sameEndpoint(l, h)))
     expect(unlisted).toEqual([])
+  })
+})
+
+describe('startLiveMocksOrContinue (#90 round 1)', () => {
+  it('resolves when the worker cannot start, so the app still mounts', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(
+      startLiveMocksOrContinue(() => Promise.reject(new Error('Service workers are blocked'))),
+    ).resolves.toBeUndefined()
+    expect(error).toHaveBeenCalledOnce()
+    error.mockRestore()
+  })
+
+  it('starts the live mocks when the worker can start', async () => {
+    const start = vi.fn(() => Promise.resolve())
+    await startLiveMocksOrContinue(start)
+    expect(start).toHaveBeenCalledOnce()
   })
 })

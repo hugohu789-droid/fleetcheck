@@ -37,3 +37,17 @@ export async function startLiveMocks() {
     quiet: true,
   })
 }
+
+/**
+ * Starts the live mocks without ever stopping the app from mounting. Where the service worker cannot
+ * register (a browser policy, a browser without service workers, or a failed start), the app still
+ * mounts: the listed calls then reach the server, and the page shows its error state for an endpoint
+ * not built yet, instead of the visitor getting a blank page (#90 round 1).
+ */
+export async function startLiveMocksOrContinue(start: () => Promise<void> = startLiveMocks) {
+  try {
+    await start()
+  } catch (error) {
+    console.error('Sample data could not be started; calls go to the server.', error)
+  }
+}
