@@ -100,7 +100,6 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       reports: { release: 'release3', iteration: 'I12' },
       // No screen named in SPEC 13 or docs/iterations.md.
       telematics: undefined,
-      tenants: { release: 'demo', iteration: 'I2' },
       users: undefined,
       logs: { release: 'release2', iteration: 'I9' },
       settings: { release: 'release3', iteration: 'I11' },

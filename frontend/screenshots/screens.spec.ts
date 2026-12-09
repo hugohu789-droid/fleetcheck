@@ -141,6 +141,21 @@ for (const colorScheme of schemes) {
         await expect(page.locator('[data-test="user-name"]')).toHaveText('Mock Super Admin')
         await capture(page, `long-name-${suffix}`)
       })
+
+      test('organisations list', async ({ page }) => {
+        await signInAsSuperAdmin(page)
+        if (viewport.width < 1024) {
+          await page.locator('[data-test="open-menu"]').click()
+        }
+        await page.getByRole('menuitem', { name: 'Organisations' }).click()
+        await page.waitForURL('/tenants')
+        await expect(page.locator('[data-test="sample-data-banner"]')).toBeVisible()
+        await expect(
+          page.locator('[data-test="data-table"], [data-test="data-cards"]'),
+        ).toBeVisible()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `organisations-${suffix}`)
+      })
     })
   }
 }

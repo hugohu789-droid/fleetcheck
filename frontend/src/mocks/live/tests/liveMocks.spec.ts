@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  isLiveMocked,
   listProblems,
   liveHandlerProblems,
   openApiEndpoints,
@@ -186,5 +187,24 @@ describe('startLiveMocksOrContinue (#90 round 1)', () => {
     const start = vi.fn(() => Promise.resolve())
     await startLiveMocksOrContinue(start)
     expect(start).toHaveBeenCalledOnce()
+  })
+})
+
+describe('isLiveMocked (the sample-data banner, SPEC 6.3)', () => {
+  const list = {
+    endpoints: ['GET /api/platform/organisations'],
+    wholeResources: [
+      { path: '/api/users', notFinished: ['users'], endpoints: ['GET /api/users/{id}'] },
+    ],
+  }
+
+  it('is true for a listed endpoint, and for one listed under a whole resource', () => {
+    expect(isLiveMocked('GET /api/platform/organisations', list)).toBe(true)
+    expect(isLiveMocked('GET /api/users/{userId}', list)).toBe(true)
+  })
+
+  it('is false for another method or an endpoint not listed', () => {
+    expect(isLiveMocked('POST /api/platform/organisations', list)).toBe(false)
+    expect(isLiveMocked('GET /api/health', list)).toBe(false)
   })
 })
