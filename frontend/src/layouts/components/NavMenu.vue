@@ -55,7 +55,8 @@ const menuOptions = computed<MenuOption[]>(() => {
     children: group.entries,
   }))
 })
-const activeKey = computed(() => String(route.name ?? ''))
+// A page under an entry (app/menu.ts, subPages) marks that entry.
+const activeKey = computed(() => String(route.meta.menuKey ?? route.name ?? ''))
 
 // A click anywhere on the row navigates, not only on the link. Ctrl, Cmd or Shift with the click means
 // a new tab or window, which the browser opens from the link: this tab stays where it is. Naive UI

@@ -2,7 +2,7 @@ import * as lucide from 'lucide-vue-next'
 import { describe, expect, it } from 'vitest'
 
 import { createAppI18n } from '@/app/i18n'
-import { menu, menuGroups, profileEntry, routedEntries, visibleMenu } from '@/app/menu'
+import { menu, menuGroups, profileEntry, routedEntries, subPages, visibleMenu } from '@/app/menu'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, mockSuperAdmin, mockUser } from '@/mocks/auth'
 
@@ -116,6 +116,21 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       expect(route.meta.titleKey).toBe(entry.labelKey)
     }
     expect(new Set(routedEntries.map((e) => e.key)).size).toBe(routedEntries.length)
+  })
+
+  it('gives a page under an entry the permissions of its parent, so the guard checks what the menu shows', () => {
+    const router = createAppRouter()
+    expect(subPages.length).toBeGreaterThan(0)
+    for (const page of subPages) {
+      const parent = menu.find((e) => e.key === page.parent)!
+      const route = router.resolve({ name: page.key, params: { organisationId: 'x' } })
+      expect(route.meta.permissions).toEqual(parent.permissions)
+      expect(route.meta.menuKey).toBe(parent.key)
+      expect(route.meta.titleKey).toBe(page.labelKey)
+      // Under its parent's address, and not a key the menu already uses.
+      expect(page.path.startsWith(`${parent.path}/`)).toBe(true)
+      expect(routedEntries.some((e) => e.key === page.key)).toBe(false)
+    }
   })
 
   it('keeps Profile out of the sidebar: it is in the user menu, for every signed-in user', () => {

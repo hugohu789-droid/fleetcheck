@@ -43,6 +43,16 @@ describe('route guard (SPEC 6.3)', () => {
     expect(router.currentRoute.value.path).toBe('/403')
   })
 
+  it('checks a page under an entry with the permissions of the entry (one organisation needs tenant:manage)', async () => {
+    const orgAdmin = setup({ isSignedIn: () => true, permissions: ['vehicle:read', 'user:read'] })
+    await orgAdmin.push('/tenants/00000000-0000-7000-9000-000000000001')
+    expect(orgAdmin.currentRoute.value.name).toBe('forbidden')
+
+    const superAdmin = setup({ isSignedIn: () => true, permissions: ['tenant:manage'] })
+    await superAdmin.push('/tenants/00000000-0000-7000-9000-000000000001')
+    expect(superAdmin.currentRoute.value.name).toBe('organisation')
+  })
+
   it('opens a page when the user has any one of its permissions', async () => {
     const router = setup({ isSignedIn: () => true, permissions: ['device:manage'] })
 

@@ -4,7 +4,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import BlankLayout from '@/layouts/BlankLayout.vue'
 
-import { routedEntries, type Planned } from './menu'
+import { routedEntries, subPages, type Planned } from './menu'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -18,6 +18,8 @@ declare module 'vue-router' {
     icon?: Component
     /** For a page not built yet: when it is planned, shown on the Coming soon page. */
     planned?: Planned
+    /** For a page under a menu entry (app/menu.ts, subPages): that entry's key. */
+    menuKey?: string
   }
 }
 
@@ -40,17 +42,34 @@ export const routes: RouteRecordRaw[] = [
     // (app/guard.ts).
     path: '/',
     component: AdminLayout,
-    children: routedEntries.map((entry) => ({
-      path: entry.path.slice(1),
-      name: entry.key,
-      component: entry.component ?? comingSoon,
-      meta: {
-        permissions: entry.permissions,
-        titleKey: entry.labelKey,
-        icon: entry.icon,
-        planned: entry.planned,
-      },
-    })),
+    children: [
+      ...routedEntries.map((entry) => ({
+        path: entry.path.slice(1),
+        name: entry.key,
+        component: entry.component ?? comingSoon,
+        meta: {
+          permissions: entry.permissions,
+          titleKey: entry.labelKey,
+          icon: entry.icon,
+          planned: entry.planned,
+        },
+      })),
+      // A page under a menu entry takes the entry's permissions (and icon), so the guard checks the same.
+      ...subPages.map((page) => {
+        const parent = routedEntries.find((e) => e.key === page.parent)!
+        return {
+          path: page.path.slice(1),
+          name: page.key,
+          component: page.component,
+          meta: {
+            permissions: parent.permissions,
+            titleKey: page.labelKey,
+            icon: parent.icon,
+            menuKey: parent.key,
+          },
+        }
+      }),
+    ],
   },
   blankPage('/:pathMatch(.*)*', 'notFound', () => import('./pages/NotFoundPage.vue')),
 ]

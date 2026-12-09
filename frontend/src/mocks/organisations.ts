@@ -1,6 +1,7 @@
 import { http, HttpResponse, type PathParams } from 'msw'
 
 import type {
+  Organisation,
   OrganisationList,
   OrganisationStatus,
   OrganisationSummary,
@@ -38,22 +39,87 @@ const names: [string, string, OrganisationStatus][] = [
   ['Wellington Electrical', 'NZ', 'active'],
 ]
 
-function seed(): OrganisationSummary[] {
+// What the summary adds to the organisation: its users and subscription, kept beside it until the users
+// and subscription mocks hold them.
+interface MockOrganisation {
+  organisation: Organisation
+  activeUserCount: number
+  userLimit: number
+  subscriptionEndDate: string | null
+}
+
+const cities = {
+  NZ: ['Auckland', 'Wellington', 'Christchurch', 'Hamilton', 'Tauranga', 'Dunedin'],
+  'AU-NSW': ['Sydney', 'Newcastle', 'Wollongong', 'Parramatta', 'Penrith', 'Gosford'],
+} as const
+
+const contacts = ['Aroha Ngata', 'James Wilson', 'Mere Tane', 'Sophie Chen', 'Liam Patel']
+
+function seed(): MockOrganisation[] {
   return names.map(([tradingName, jurisdictionCode, status], i) => {
     const userLimit = [5, 10, 25, 50][i % 4]!
+    const nz = jurisdictionCode === 'NZ'
+    const slug = tradingName.toLowerCase().replace(/[^a-z]+/g, '')
+    const city = cities[jurisdictionCode as keyof typeof cities][i % 6]!
+    const physicalAddress = {
+      line1: `${((i * 17) % 300) + 1} ${nz ? 'Great South Road' : 'Parramatta Road'}`,
+      line2: i % 5 === 0 ? 'Unit 4' : null,
+      city,
+      region: nz ? null : 'NSW',
+      postcode: nz ? String(1010 + i * 37) : String(2000 + i * 11),
+      country: nz ? 'NZ' : 'AU',
+    }
+    const phoneTail = String(1000 + i).slice(-4)
     return {
-      id: `00000000-0000-7000-9000-${String(i + 1).padStart(12, '0')}`,
-      code: `FC-${String(i + 1).padStart(4, '0')}`,
-      tradingName,
-      status,
-      jurisdictionCode,
-      // Never above the limit: an organisation cannot have more active users than its user limit (FR-T2, FR-U3).
+      organisation: {
+        id: `00000000-0000-7000-9000-${String(i + 1).padStart(12, '0')}`,
+        code: `FC-${String(i + 1).padStart(4, '0')}`,
+        tradingName,
+        legalName: `${tradingName} ${nz ? 'Limited' : 'Pty Ltd'}`,
+        // Made-up numbers in the right shape; only New Zealand organisations have an NZBN.
+        nzbn: nz ? `94290${String(10000000 + i * 7919).slice(0, 8)}` : null,
+        gstNumber: i % 4 === 3 ? null : `${100 + i}-${200 + i * 3}-${300 + i * 7}`,
+        jurisdictionCode,
+        timeZone: nz ? 'Pacific/Auckland' : 'Australia/Sydney',
+        currency: nz ? 'NZD' : 'AUD',
+        status,
+        internalNotes: i % 3 === 1 ? 'Asked about telematics in the first call.' : '',
+        primaryContact: {
+          name: contacts[i % 5]!,
+          email: `contact@${slug}.example`,
+          phone: i % 6 === 5 ? null : nz ? `+64 9 555 ${phoneTail}` : `+61 2 5550 ${phoneTail}`,
+        },
+        billingEmail: `accounts@${slug}.example`,
+        physicalAddress,
+        // Every other organisation has a separate postal address.
+        postalAddress:
+          i % 2 === 0
+            ? null
+            : { ...physicalAddress, line1: `PO Box ${1000 + i * 13}`, line2: null },
+        rowVersion: 1,
+      },
+      // Never above the limit: an organisation cannot have more active users than its user limit
+      // (FR-T2, FR-U3).
       activeUserCount: (i * 7) % (userLimit + 1),
       userLimit,
       // Every third has an open-ended subscription; the others end on a calendar date (YYYY-MM-DD).
       subscriptionEndDate: i % 3 === 0 ? null : `2027-${String((i % 12) + 1).padStart(2, '0')}-28`,
     }
   })
+}
+
+function summary(o: MockOrganisation): OrganisationSummary {
+  const { id, code, tradingName, status, jurisdictionCode } = o.organisation
+  return {
+    id,
+    code,
+    tradingName,
+    status,
+    jurisdictionCode,
+    activeUserCount: o.activeUserCount,
+    userLimit: o.userLimit,
+    subscriptionEndDate: o.subscriptionEndDate,
+  }
 }
 
 let organisations = seed()
@@ -64,6 +130,11 @@ export function resetMockOrganisations() {
 }
 
 type ValidationProblemDetails = ApiSchema<'ValidationProblemDetails'>
+type ProblemDetails = ApiSchema<'ProblemDetails'>
+
+function notFound() {
+  return HttpResponse.json<ProblemDetails>({ status: 404, title: 'Not Found' }, { status: 404 })
+}
 
 function badRequest(errors: Record<string, string[]>) {
   return HttpResponse.json<ValidationProblemDetails>(
@@ -110,6 +181,7 @@ export const organisationHandlers = [
 
       const key = field as (typeof organisationSortFields)[number]
       const matching = organisations
+        .map(summary)
         .filter(
           (o) =>
             !search ||
@@ -125,6 +197,14 @@ export const organisationHandlers = [
         page,
         pageSize,
       })
+    },
+  ),
+
+  http.get<{ organisationId: string }, never, Organisation | ProblemDetails>(
+    '/api/platform/organisations/:organisationId',
+    ({ params }) => {
+      const found = organisations.find((o) => o.organisation.id === params.organisationId)
+      return found ? HttpResponse.json(found.organisation) : notFound()
     },
   ),
 ]

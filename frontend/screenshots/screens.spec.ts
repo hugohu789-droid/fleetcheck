@@ -142,6 +142,22 @@ for (const colorScheme of schemes) {
         await capture(page, `long-name-${suffix}`)
       })
 
+      test('organisation page', async ({ page }) => {
+        await signInAsSuperAdmin(page)
+        if (viewport.width < 1024) {
+          await page.locator('[data-test="open-menu"]').click()
+        }
+        await page.getByRole('menuitem', { name: 'Organisations' }).click()
+        await page.waitForURL('/tenants')
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        // Through the list's link, not page.goto: a reload ends the mock session.
+        await page
+          .locator('[data-test="organisation-link"]', { hasText: 'Harbour Rentals' })
+          .click()
+        await expect(page.locator('[data-test="organisation-detail"]')).toBeVisible()
+        await capture(page, `organisation-${suffix}`)
+      })
+
       test('organisations list', async ({ page }) => {
         await signInAsSuperAdmin(page)
         if (viewport.width < 1024) {
