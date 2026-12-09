@@ -4,6 +4,24 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-09 Organisation page: a layout change beyond the task, a meaning SPEC did not give, and two loose tests
+- What happened, in PR [#101](https://github.com/hugohu789-droid/fleetcheck/pull/101) (squashed as 6d04a62): to get a three-crumb breadcrumb past the 360 px overflow check, the header left the breadcrumb out on every phone page, against `docs/design-system.md` 4.1; the `postalAddress` type comment and the page gave a null postal address a meaning SPEC 7.2 did not state; the 360 px test does not check the column count, and `useOrganisation`'s latest-answer guard has no test.
+- How it was caught: review round 1 on #101 (should-fix: bug as work beyond the task, SPEC gap, missing test).
+- Fix: commit 8688fc9 on #101 (the breadcrumb's items shrink instead); the meaning settled by Hugo and written in SPEC 7.2 by #102; the tests are under "Known issues (not fixed yet)".
+- Guard added: none new. Proposed `CLAUDE.md` line (Front-end rules): "A layout fix for one page changes only that page, or is a design-system change proposed first."
+
+## 2026-12-09 Keyboard sort: tests that CI does not run or cannot see the fault
+- What happened, in PR [#100](https://github.com/hugohu789-droid/fleetcheck/pull/100) (squashed as 6e5d319): the keyboard test is only in the screenshot suite, which CI does not run, and the click test cannot tell one sort from two.
+- How it was caught: review round 1 on #100 (should-fix: missing test).
+- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md`.
+- Guard added: none.
+
+## 2026-12-09 #93 to #98 bookkeeping: an entry for two PRs, an item in the wrong area
+- What happened, in PR [#99](https://github.com/hugohu789-droid/fleetcheck/pull/99) (squashed as 9b8fcce): one agent-log entry covers #94 and #95; the #98 cards-columns bug was filed under "Front-end tests" rather than its own area; the #93 entry says "this PR" for a move #99 made.
+- How it was caught: review round 1 on #99 (should-fix: wording).
+- Fix: the #99 to #101 bookkeeping PR moves the cards-columns item to "Shared list components"; the entry wording is under "Known issues (not fixed yet)".
+- Guard added: none.
+
 ## 2026-12-09 Organisations list: mouse-only sorting, and tests that would not catch two breaks
 - What happened, in PR [#98](https://github.com/hugohu789-droid/fleetcheck/pull/98) (squashed as fec250c): the shared `DataTable` sorts through Naive UI's header cells, which only take a click, so a keyboard user cannot sort; its cards read their columns once, at setup; `dates.spec.ts` claims a time-zone check it never sets up; no test shows the sample-data banner hidden for an unlisted endpoint.
 - How it was caught: review round 1 on #98 (should-fix: bug, missing test).
