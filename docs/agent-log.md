@@ -4,6 +4,24 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-09 Mock-only Super Admin: a wrong refusal message and comments left naming the old account
+- What happened, in PR [#92](https://github.com/hugohu789-droid/fleetcheck/pull/92) (squashed as 9c200b2): the mock-only Super Admin is not a shared account, so the profile page offers it change password, and the mock's 403 then shows the shared-account message; test comments in `menu.spec.ts`, `AdminLayout.spec.ts` and `ProfilePage.spec.ts` still describe the old password-less FleetAdmin or "every mock account is shared", and `setup.ts` names one of the two node-environment tests.
+- How it was caught: review round 1 on #92 (should-fix: bug, wording).
+- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md`.
+- Guard added: none new. Earlier proposed line (#77): "When a change alters behaviour, search comments, docs and test fixtures for the old behaviour."
+
+## 2026-12-09 Part 2 contracts: permission scope left open for the Org User
+- What happened, in PR [#91](https://github.com/hugohu789-droid/fleetcheck/pull/91) (squashed as 5b89286), a rules PR: `GET /api/dashboard` was labelled Org Admin but guarded by `dashboard:read`, which the Org User holds, so an Org User would have read the subscription that SPEC 3.3 hides from them; `POST /api/todos` limited what an Org User sees but not what they create; the contract picked a side of the SPEC 3.3 against SPEC 13 question on which vehicles an Org User reads while leaving it open. The round 1 fix still left an Org User's to-do with no vehicle and no assignee unseen by its creator.
+- How it was caught: design review rounds 1 (must-fix) and 2 (should-fix) on #91.
+- Fix: commit 5e7e1c2 on #91, with Hugo's answers (2026-12-09); the round 2 bug is on the part 2 screens line, the other findings on their task lines and under "Noted for later iterations".
+- Guard added: none new; the design review caught them. Proposed `CLAUDE.md` line (How to work on a task, step 3): "A contract names, for each role holding its permission, what that role gets."
+
+## 2026-12-09 Live mock list: a start-up that can blank the site, and untested start-up branches
+- What happened, in PR [#90](https://github.com/hugohu789-droid/fleetcheck/pull/90) (squashed as e5eb485): `main.ts` awaits the live MSW start unguarded, so a service worker that cannot register would stop the app mounting once the list has entries; the start-up branches and the "not finished" endpoints have no test; the tests' segment matching is stricter than MSW's runtime matching.
+- How it was caught: review round 1 on #90 (should-fix: bug, missing test).
+- Fix: the start-up guard is a fix-now task right after the mock screens line in `docs/iterations.md`; the rest is under "Known issues (not fixed yet)".
+- Guard added: none yet; the fix PR adds the test.
+
 ## 2026-12-09 Live mock list rules: lines left contradicting the new rule, and a stale-list test that could not hold
 - What happened, in PR [#88](https://github.com/hugohu789-droid/fleetcheck/pull/88) (squashed as 260363a), a rules PR:
   - The new SPEC 6.3 sub-bullets mock a resource listed whole, built endpoints included, but `CLAUDE.md`, the earlier SPEC 6.3 sentence, `docs/frontend.md` and the task line still said only unbuilt endpoints are mocked, and the kept `docs/iterations.md` lines still described the old test ("no listed endpoint in OpenAPI").
