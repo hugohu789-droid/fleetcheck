@@ -187,7 +187,8 @@ export const menu: MenuEntry[] = [
     permissions: ['tenant:manage'],
     group: 'administration',
     icon: Building2,
-    planned: demo('I2'),
+    // SPEC 7.2, on sample data until the Organisation management API task (SPEC 6.3).
+    component: () => import('@/modules/organisations/pages/OrganisationsPage.vue'),
   },
   {
     key: 'users',

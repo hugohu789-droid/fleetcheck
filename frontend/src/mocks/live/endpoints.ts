@@ -1,5 +1,5 @@
 import type { LiveMockList } from './list'
-import { listedEndpoints } from './list'
+import { listedEndpoints, liveMockList } from './list'
 
 /** An endpoint as "METHOD /path", split into its method and path segments. */
 export interface Endpoint {
@@ -140,4 +140,10 @@ export function liveHandlerProblems(list: LiveMockList, handlers: Endpoint[]): s
     }
   }
   return problems
+}
+
+/** True when `endpoint` ("METHOD /path") is on the live mock list, so MSW answers it on the live site. */
+export function isLiveMocked(endpoint: string, list: LiveMockList = liveMockList): boolean {
+  const wanted = parseEndpoint(endpoint)
+  return listedEndpoints(list).some((l) => sameEndpoint(parseEndpoint(l), wanted))
 }
