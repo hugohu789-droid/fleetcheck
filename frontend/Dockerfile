@@ -7,7 +7,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Type check, then a normal (non-mock) build: no MSW code or worker in the output.
+# Type check, then a normal (non-mock) build. It has MSW and its worker only while the live mock list
+# (src/mocks/live/list.ts) has entries, answering just those (SPEC 6.3).
 RUN npm run build
 
 # ---- runtime ----

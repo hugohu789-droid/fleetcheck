@@ -1,0 +1,143 @@
+import type { LiveMockList } from './list'
+import { listedEndpoints } from './list'
+
+/** An endpoint as "METHOD /path", split into its method and path segments. */
+export interface Endpoint {
+  method: string
+  segments: string[]
+}
+
+const parameter = /^(\{[^/{}]+\}|:[^/]+)$/
+
+/**
+ * Parses "METHOD /path". A path parameter may be written as SPEC and OpenAPI write it (`{id}`) or as
+ * MSW does (`:id`); both become "a parameter", so the name does not matter.
+ */
+export function parseEndpoint(text: string): Endpoint {
+  const [method, path, ...rest] = text.trim().split(/\s+/)
+  if (!method || !path || rest.length > 0 || !path.startsWith('/')) {
+    throw new Error(`Not "METHOD /path": ${text}`)
+  }
+  return { method: method.toUpperCase(), segments: segmentsOf(path) }
+}
+
+function segmentsOf(path: string) {
+  return path
+    .replace(/\/+$/, '')
+    .split('/')
+    .filter((s) => s !== '')
+    .map((s) => (parameter.test(s) ? '{}' : s))
+}
+
+/**
+ * The same endpoint: the same method, and the same path segment by segment, where a parameter matches
+ * only a parameter. So `GET /api/users/{id}` is not `PUT /api/users/{id}`, and `{id}` does not match a
+ * fixed segment such as `me` (#88 design round 2).
+ */
+export function sameEndpoint(a: Endpoint, b: Endpoint) {
+  return (
+    a.method === b.method &&
+    a.segments.length === b.segments.length &&
+    a.segments.every((s, i) => s === b.segments[i])
+  )
+}
+
+/** True when `endpoint` is the resource at `path` or below it (by segment). */
+export function underResource(endpoint: Endpoint, path: string) {
+  const resource = segmentsOf(path)
+  return resource.every((s, i) => endpoint.segments[i] === s)
+}
+
+const show = (e: Endpoint) => `${e.method} /${e.segments.join('/')}`
+
+/** Every operation of an OpenAPI document, as endpoints. */
+export function openApiEndpoints(document: { paths: Record<string, object> }): Endpoint[] {
+  const methods = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options']
+  return Object.entries(document.paths).flatMap(([path, item]) =>
+    Object.keys(item)
+      .filter((key) => methods.includes(key))
+      .map((method) => parseEndpoint(`${method} ${path}`)),
+  )
+}
+
+/**
+ * What is wrong with the list itself: an entry that does not parse, an auth endpoint, an entry listed
+ * twice, or a whole resource with an endpoint outside its path or nothing left to build.
+ */
+export function listProblems(list: LiveMockList): string[] {
+  const problems: string[] = []
+  const seen: Endpoint[] = []
+  for (const text of listedEndpoints(list)) {
+    let endpoint: Endpoint
+    try {
+      endpoint = parseEndpoint(text)
+    } catch {
+      problems.push(`not "METHOD /path": ${text}`)
+      continue
+    }
+    if (underResource(endpoint, '/api/auth')) {
+      problems.push(`auth endpoints are never mocked on the live site: ${text}`)
+    }
+    if (seen.some((e) => sameEndpoint(e, endpoint))) {
+      problems.push(`listed twice: ${text}`)
+    }
+    seen.push(endpoint)
+  }
+  for (const resource of list.wholeResources) {
+    if (resource.notFinished.length === 0) {
+      problems.push(`${resource.path} is listed whole but names nothing still to build`)
+    }
+    for (const text of resource.endpoints) {
+      if (!underResource(parseEndpoint(text), resource.path)) {
+        problems.push(`${text} is not under ${resource.path}`)
+      }
+    }
+  }
+  return problems
+}
+
+/**
+ * The list against the built API (`backend/openapi.json`):
+ * - a listed endpoint that is built is stale, unless its resource is listed whole;
+ * - a built endpoint under a resource listed whole that is not listed would reach the server while the
+ *   rest of the resource is mocked.
+ */
+export function openApiProblems(list: LiveMockList, built: Endpoint[]): string[] {
+  const problems: string[] = []
+  for (const text of list.endpoints) {
+    const endpoint = parseEndpoint(text)
+    if (built.some((b) => sameEndpoint(b, endpoint))) {
+      problems.push(`built, so no longer mocked: ${text}`)
+    }
+  }
+  for (const resource of list.wholeResources) {
+    const listed = resource.endpoints.map(parseEndpoint)
+    for (const b of built.filter((e) => underResource(e, resource.path))) {
+      if (!listed.some((l) => sameEndpoint(l, b))) {
+        problems.push(`built under ${resource.path} but not listed: ${show(b)}`)
+      }
+    }
+  }
+  return problems
+}
+
+/**
+ * The handlers the live site starts against the list: each listed endpoint has exactly one handler, and
+ * no handler answers an endpoint that is not listed.
+ */
+export function liveHandlerProblems(list: LiveMockList, handlers: Endpoint[]): string[] {
+  const problems: string[] = []
+  const listed = listedEndpoints(list).map(parseEndpoint)
+  for (const l of listed) {
+    const count = handlers.filter((h) => sameEndpoint(h, l)).length
+    if (count !== 1) {
+      problems.push(`${show(l)} has ${count} live handlers, not 1`)
+    }
+  }
+  for (const h of handlers) {
+    if (!listed.some((l) => sameEndpoint(l, h))) {
+      problems.push(`live handler for an endpoint not on the list: ${show(h)}`)
+    }
+  }
+  return problems
+}

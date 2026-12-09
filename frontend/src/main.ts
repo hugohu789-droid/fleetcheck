@@ -19,6 +19,16 @@ async function bootstrap() {
   if (import.meta.env.VITE_USE_MOCK === 'true') {
     const { startMockWorker } = await import('./mocks/browser')
     await startMockWorker()
+  } else if (import.meta.env.VITE_LIVE_MOCKS === 'true') {
+    // The live site mocks only the endpoints on the list (SPEC 6.3); the flag is set by vite.config.ts
+    // from that list, so a live build with nothing listed has no MSW code.
+    const { startLiveMocks } = await import('./mocks/live/start')
+    await startLiveMocks()
+  } else {
+    // Nothing is mocked: remove the worker an earlier build registered. Not awaited: the MSW worker
+    // passes through every request of a page that has not started MSW, as this one has not.
+    const { removeMockWorker } = await import('./mocks/live/worker')
+    void removeMockWorker(navigator.serviceWorker)
   }
 
   const pinia = createPinia()
