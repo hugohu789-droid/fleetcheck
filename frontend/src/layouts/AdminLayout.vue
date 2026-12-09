@@ -134,7 +134,9 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
   padding: 0 16px;
 }
 
+/* When the header is short of room the breadcrumb gives way first, before the user's name (UserMenu). */
 .breadcrumb {
+  flex-shrink: 100;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;

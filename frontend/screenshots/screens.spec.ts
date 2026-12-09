@@ -30,6 +30,26 @@ async function capture(page: Page, name: string) {
   })
 }
 
+// The mock-only Super Admin (SPEC 6.3), signed in with the form; the demo cards are organisation users.
+// Its details are read from the mock module in the page (served by the Vite dev server), so they are
+// written in one place only.
+async function signInAsSuperAdmin(page: Page) {
+  await page.goto('/login')
+  const account = await page.evaluate(async () => {
+    // A URL the browser loads, not a module of this test, so a string the type checker does not follow.
+    const url = '/src/mocks/auth.ts'
+    const auth = (await import(/* @vite-ignore */ url)) as {
+      mockSuperAdmin: { email: string }
+      mockDemoPassword: string
+    }
+    return { email: auth.mockSuperAdmin.email, password: auth.mockDemoPassword }
+  })
+  await page.locator('input[type="email"]').fill(account.email)
+  await page.locator('input[type="password"]').fill(account.password)
+  await page.locator('form button[type="submit"]').click()
+  await page.waitForURL('/')
+}
+
 for (const colorScheme of schemes) {
   for (const viewport of widths) {
     test.describe(`${colorScheme} ${viewport.width}`, () => {
@@ -109,6 +129,14 @@ for (const colorScheme of schemes) {
         // Every mock account is shared (FR-A4), so the page says why it offers no password change.
         await expect(page.locator('[data-test="profile-shared"]')).toBeVisible()
         await capture(page, `profile-${suffix}`)
+      })
+
+      test('a long name in the header', async ({ page }) => {
+        // "Mock Super Admin" is longer than the demo accounts' names: at 360 px it must shrink, not
+        // reach past the window (capture checks that).
+        await signInAsSuperAdmin(page)
+        await expect(page.locator('[data-test="user-name"]')).toHaveText('Mock Super Admin')
+        await capture(page, `long-name-${suffix}`)
       })
     })
   }
