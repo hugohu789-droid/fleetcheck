@@ -35,6 +35,9 @@ async function capture(page: Page, name: string) {
 // written in one place only.
 async function signInAsSuperAdmin(page: Page) {
   await page.goto('/login')
+  // The page fills the form with the first demo account once the list loads, if the email box is still
+  // empty. Typing before then raced it, and the two addresses ran together; wait for the list first.
+  await expect(page.locator('[data-test="demo-sign-in"]')).toHaveCount(4)
   const account = await page.evaluate(async () => {
     // A URL the browser loads, not a module of this test, so a string the type checker does not follow.
     const url = '/src/mocks/auth.ts'
