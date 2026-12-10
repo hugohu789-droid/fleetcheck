@@ -34,7 +34,7 @@ If the PR number, the refs or the task line is missing, or the design text in a 
 
 ## Steps
 
-1. Read `CLAUDE.md`, `SPEC.md` (at least the sections the task names), `docs/backend.md`, `docs/frontend.md` and `docs/database.md`.
+1. Read `CLAUDE.md`, `docs/process.md`, `SPEC.md` (the index) and the files in `specs/` that hold the sections the task names, `docs/backend.md`, `docs/frontend.md` and `docs/database.md`.
 2. Round 1: read the full diff, `git diff <base>...<head>`. Rounds 2 and later: see "Round 2 and later" above instead. Use `git log <base>..<head>` for the commits. For every changed file, read enough of the whole file to understand the change, not only the hunk.
 3. Check each area below.
 4. Run the tests that cover the change. Report what you ran and the result. A run that fails, or one you could not do, is a finding.
