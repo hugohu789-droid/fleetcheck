@@ -542,6 +542,182 @@
           }
         }
       }
+    },
+    "/api/vehicles": {
+      "get": {
+        "tags": [
+          "Vehicles"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "operationalStatus",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "complianceStatus",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "notRoadLegal",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfVehicleSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/vehicles/{id}": {
+      "get": {
+        "tags": [
+          "Vehicles"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -581,6 +757,59 @@
           }
         }
       },
+      "ComplianceRecordResponse": {
+        "required": [
+          "id",
+          "obligationCode",
+          "issuedOn",
+          "expiryDate",
+          "endOdometerKm",
+          "certificateNumber",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "obligationCode": {
+            "type": "string"
+          },
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endOdometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "certificateNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DemoAccountResponse": {
         "required": [
           "email",
@@ -605,6 +834,92 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "DueItemResponse": {
+        "required": [
+          "id",
+          "obligationCode",
+          "obligationName",
+          "status",
+          "dueDate",
+          "dueOdometerKm",
+          "reason",
+          "missingFact",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "obligationCode": {
+            "type": "string"
+          },
+          "obligationName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueOdometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "missingFact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rule": {
+            "$ref": "#/components/schemas/DueItemRuleResponse"
+          }
+        }
+      },
+      "DueItemRuleResponse": {
+        "required": [
+          "code",
+          "version",
+          "sourceUrl",
+          "sourceCheckedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "sourceCheckedOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -642,6 +957,69 @@
           }
         }
       },
+      "NextDueResponse": {
+        "required": [
+          "obligationName",
+          "status",
+          "dueDate",
+          "dueOdometerKm"
+        ],
+        "type": "object",
+        "properties": {
+          "obligationName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueOdometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "OdometerReadingResponse": {
+        "required": [
+          "id",
+          "readingKm",
+          "source",
+          "recordedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readingKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PagedResponseOfUserResponse": {
         "required": [
           "items",
@@ -655,6 +1033,47 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UserResponse"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResponseOfVehicleSummaryResponse": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleSummaryResponse"
             }
           },
           "total": {
@@ -884,6 +1303,207 @@
             }
           }
         }
+      },
+      "VehicleResponse": {
+        "required": [
+          "id",
+          "plate",
+          "make",
+          "model",
+          "year",
+          "jurisdictionCode",
+          "operationalStatus",
+          "complianceStatus",
+          "notRoadLegal",
+          "nextDue",
+          "vin",
+          "use",
+          "gvmKg",
+          "fuelType",
+          "firstRegisteredNz",
+          "firstRegisteredAnywhere",
+          "odometer",
+          "dueItems",
+          "records",
+          "odometerReadings",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "jurisdictionCode": {
+            "type": "string"
+          },
+          "operationalStatus": {
+            "type": "string"
+          },
+          "complianceStatus": {
+            "type": "string"
+          },
+          "notRoadLegal": {
+            "type": "boolean"
+          },
+          "nextDue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NextDueResponse"
+              }
+            ]
+          },
+          "vin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "use": {
+            "type": "string"
+          },
+          "gvmKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fuelType": {
+            "type": "string"
+          },
+          "firstRegisteredNz": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "firstRegisteredAnywhere": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "odometer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OdometerReadingResponse"
+              }
+            ]
+          },
+          "dueItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DueItemResponse"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplianceRecordResponse"
+            }
+          },
+          "odometerReadings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OdometerReadingResponse"
+            }
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "uint32"
+          }
+        }
+      },
+      "VehicleSummaryResponse": {
+        "required": [
+          "id",
+          "plate",
+          "make",
+          "model",
+          "year",
+          "jurisdictionCode",
+          "operationalStatus",
+          "complianceStatus",
+          "notRoadLegal",
+          "nextDue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "jurisdictionCode": {
+            "type": "string"
+          },
+          "operationalStatus": {
+            "type": "string"
+          },
+          "complianceStatus": {
+            "type": "string"
+          },
+          "notRoadLegal": {
+            "type": "boolean"
+          },
+          "nextDue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NextDueResponse"
+              }
+            ]
+          }
+        }
       }
     }
   },
@@ -896,6 +1516,9 @@
     },
     {
       "name": "Users"
+    },
+    {
+      "name": "Vehicles"
     }
   ]
 }

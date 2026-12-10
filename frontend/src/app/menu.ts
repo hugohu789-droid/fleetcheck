@@ -104,7 +104,7 @@ export const menu: MenuEntry[] = [
     permissions: ['vehicle:read'],
     group: 'fleet',
     icon: Truck,
-    planned: demo('I2'),
+    component: () => import('@/modules/vehicles/pages/VehiclesPage.vue'),
   },
   {
     key: 'drivers',
@@ -252,6 +252,13 @@ export const subPages: SubPage[] = [
     labelKey: 'organisations.detail.title',
     path: '/tenants/:organisationId',
     component: () => import('@/modules/organisations/pages/OrganisationPage.vue'),
+  },
+  {
+    key: 'vehicle',
+    parent: 'vehicles',
+    labelKey: 'vehicles.detail.title',
+    path: '/vehicles/:vehicleId',
+    component: () => import('@/modules/vehicles/pages/VehiclePage.vue'),
   },
 ]
 

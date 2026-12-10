@@ -1,0 +1,99 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { vi } from 'vitest'
+
+import App from '@/App.vue'
+import { createAppI18n } from '@/app/i18n'
+import { createAppRouter } from '@/app/router'
+import { mockDemoAccounts, mockUser } from '@/mocks/auth'
+import { useAuthStore } from '@/modules/auth'
+import { installAuth } from '@/shared/api/http'
+import type { ApiSchema } from '@/shared/api/types'
+
+/** The app at `path`, signed in as the shared Org Admin of Kauri Freight, once the page has loaded. */
+export async function openAsOrgAdmin(path: string, loaded: string) {
+  const pinia = createPinia()
+  const auth = useAuthStore(pinia)
+  const admin = mockDemoAccounts.find((a) => a.role === 'Organisation Admin')!
+  auth.user = mockUser(admin)
+  auth.accessToken = 'test-access-token'
+  installAuth({
+    accessToken: () => auth.accessToken,
+    refresh: () => auth.refresh(),
+    sessionEnded: () => auth.clear(),
+  })
+  const router = createAppRouter()
+  await router.push(path)
+  await router.isReady()
+  const wrapper = mount(App, {
+    global: { plugins: [pinia, router, createAppI18n()] },
+    attachTo: document.body,
+  })
+  await vi.waitFor(() => {
+    if (!wrapper.find(loaded).exists()) throw new Error('not loaded')
+  })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+export const vehicleId = '01937000-0000-7000-8000-000000000001'
+
+export function summary(
+  overrides: Partial<ApiSchema<'VehicleSummaryResponse'>> = {},
+): ApiSchema<'VehicleSummaryResponse'> {
+  return {
+    id: vehicleId,
+    plate: 'KFT101',
+    make: 'Isuzu',
+    model: 'FVR 900',
+    year: 2019,
+    jurisdictionCode: 'NZ',
+    operationalStatus: 'in_service',
+    complianceStatus: 'unknown',
+    notRoadLegal: false,
+    nextDue: null,
+    ...overrides,
+  }
+}
+
+export function vehicle(
+  overrides: Partial<ApiSchema<'VehicleResponse'>> = {},
+): ApiSchema<'VehicleResponse'> {
+  return {
+    ...summary(),
+    vin: 'JALFVR34L7000001',
+    use: 'commercial',
+    gvmKg: 15000,
+    fuelType: 'diesel',
+    firstRegisteredNz: '2019-03-14',
+    firstRegisteredAnywhere: null,
+    odometer: { id: 'r2', readingKm: 409350, source: 'manual', recordedAt: '2026-12-01T22:30:00Z' },
+    dueItems: [],
+    records: [
+      {
+        id: 'c1',
+        obligationCode: 'cof',
+        issuedOn: '2026-06-02',
+        expiryDate: '2026-12-02',
+        endOdometerKm: null,
+        certificateNumber: 'COF-20431',
+        notes: 'Brake adjusters replaced',
+      },
+      {
+        id: 'c2',
+        obligationCode: 'ruc',
+        issuedOn: '2026-03-01',
+        expiryDate: null,
+        endOdometerKm: 412000,
+        certificateNumber: null,
+        notes: null,
+      },
+    ],
+    odometerReadings: [
+      { id: 'r2', readingKm: 409350, source: 'manual', recordedAt: '2026-12-01T22:30:00Z' },
+      { id: 'r1', readingKm: 405900, source: 'import', recordedAt: '2026-11-01T01:00:00Z' },
+    ],
+    rowVersion: 7,
+    ...overrides,
+  }
+}

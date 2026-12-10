@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-11 Vehicles list and detail: line endings changed by a script, caught by the format check
+- What happened, while building Demo v1 task 1 (before its PR was opened): files edited with Python scripts on Windows were written in text mode, which turns every line ending into CRLF; the repository uses LF (`.gitattributes`, `dotnet format`'s ENDOFLINE).
+- How it was caught: the local check chain, at `dotnet format --verify-no-changes`, before any push.
+- Fix: the same branch; every changed and new file converted back to LF before the commit.
+- Guard added: none new; the format check is the guard. Habit: write files from a script with `newline='\n'`, or use the edit tools.
+
 ## 2026-12-09 Organisation page: a layout change beyond the task, a meaning SPEC did not give, and two loose tests
 - What happened, in PR [#101](https://github.com/hugohu789-droid/fleetcheck/pull/101) (squashed as 6d04a62): to get a three-crumb breadcrumb past the 360 px overflow check, the header left the breadcrumb out on every phone page, against `docs/design-system.md` 4.1; the `postalAddress` type comment and the page gave a null postal address a meaning SPEC 7.2 did not state; the 360 px test does not check the column count, and `useOrganisation`'s latest-answer guard has no test.
 - How it was caught: review round 1 on #101 (should-fix: bug as work beyond the task, SPEC gap, missing test).
@@ -134,11 +140,3 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 - How it was caught: review round 1 on #77 (should-fix: missing test and wording).
 - Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md`, for the fix pass after the features.
 - Guard added: none. Proposed `CLAUDE.md` line (Code style): "When a change alters behaviour, search the comments, docs and test fixtures for statements of the old behaviour, and update them in the same PR."
-
-## 2026-12-08 415 request checks: the design misread which rate limits an unread sign-in body uses
-- What happened, in PR [#74](https://github.com/hugohu789-droid/fleetcheck/pull/74) (squashed as a8fc8d3): the design said a sign-in refused with 415 counts only on the client IP's limit of 30, because no email is read, and planned a test of 30 attempts. An unread body passes no email, which `LoginRateLimiter` turns into the IP's shared empty-email key with 10 permits, so the 11th attempt gets 429 and the planned test could not have passed; the stated bound on security log rows was wrong too.
-- How it was caught: design review round 1 on #74 (must-fix), before any code.
-- Fix: the design and the test were corrected before the code (the test now expects 415 ten times, then 429, then the IP's 30).
-- Guard added: none new; `LoginRateLimitTests.UnreadableBodiesCountTowardsTheIpLimit` already pinned this behaviour, and the design review step (`CLAUDE.md`, step 3) caught the misreading.
-
-Older entries: [docs/archive/agent-log-2026-12.md](archive/agent-log-2026-12.md).

@@ -22,7 +22,7 @@ async function open(path: string) {
 describe('Coming soon page (design-system section 6)', () => {
   // The icon is the entry's own (app/menu.ts), named by lucide's class.
   it.each([
-    ['/vehicles', 'Vehicles', 'lucide-truck', 'Planned for the demo release, iteration I2.'],
+    ['/drivers', 'Drivers', 'lucide-id-card', 'Planned for the demo release, iteration I2.'],
     ['/maintenance', 'Maintenance', 'lucide-wrench', 'Planned for Release 2, iteration I7.'],
     ['/settings', 'Settings', 'lucide-settings', 'Planned for Release 3, iteration I11.'],
   ])(

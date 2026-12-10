@@ -96,6 +96,38 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
+    public async Task EachDemoOrganisationGetsAFewVehiclesOnceAlsoOnADatabaseSeededBeforeVehiclesExisted()
+    {
+        // specs/vehicles.md, Demo v1, part 1: a few vehicles per shared test organisation, so the pages show data.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var perOrganisation = "SELECT t.name, count(*) FROM vehicle v JOIN tenant t ON t.id = v.tenant_id GROUP BY t.name ORDER BY t.name";
+        var first = (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])).ToList();
+        Assert.Equal([DemoAccounts.OrganisationB, DemoAccounts.OrganisationA], first.Select(r => r.Item1));
+        Assert.All(first, r => Assert.InRange(r.Item2, 2L, 10L));
+        Assert.True(await CountAsync(database, "compliance_record") > 0);
+        Assert.True(await CountAsync(database, "odometer_reading") > 0);
+
+        // A second start adds nothing.
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
+
+        // The live site's database was seeded before vehicles existed: its organisations get them at the next start.
+        await ExecuteAsync(database, "DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
+    }
+
+    [Fact]
     public async Task ADatabaseTheOldVersionSeededWritesNothingMore()
     {
         // The live site: the four accounts and the old public Super Admin, which the old version wrote last as its
