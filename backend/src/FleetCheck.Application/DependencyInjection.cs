@@ -1,4 +1,5 @@
 using FleetCheck.Application.Users;
+using FleetCheck.Application.Vehicles;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,6 +15,8 @@ public static class DependencyInjection
         services.AddScoped<ListUsers>();
         services.AddScoped<GetUser>();
         services.AddScoped<UpdateUser>();
+        services.AddScoped<ListVehicles>();
+        services.AddScoped<GetVehicle>();
         return services;
     }
 }

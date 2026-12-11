@@ -583,6 +583,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number | string;
+                    pageSize?: number | string;
+                    search?: string;
+                    operationalStatus?: string;
+                    complianceStatus?: string;
+                    notRoadLegal?: boolean;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResponseOfVehicleSummaryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VehicleResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -597,12 +737,47 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        ComplianceRecordResponse: {
+            /** Format: uuid */
+            id: string;
+            obligationCode: string;
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: int32 */
+            endOdometerKm: null | number | string;
+            certificateNumber: null | string;
+            notes: null | string;
+        };
         DemoAccountResponse: {
             email: string;
             displayName: string;
             role: string;
             organisation: string;
             password: string;
+        };
+        DueItemResponse: {
+            /** Format: uuid */
+            id: string;
+            obligationCode: string;
+            obligationName: string;
+            status: string;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: int32 */
+            dueOdometerKm: null | number | string;
+            reason: string;
+            missingFact: null | string;
+            rule: components["schemas"]["DueItemRuleResponse"];
+        };
+        DueItemRuleResponse: {
+            code: string;
+            /** Format: int32 */
+            version: number | string;
+            sourceUrl: string;
+            /** Format: date */
+            sourceCheckedOn: string;
         };
         HealthDto: {
             status: string;
@@ -613,8 +788,34 @@ export interface components {
             email: string;
             password: string;
         };
+        NextDueResponse: {
+            obligationName: string;
+            status: string;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: int32 */
+            dueOdometerKm: null | number | string;
+        };
+        OdometerReadingResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            readingKm: number | string;
+            source: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
         PagedResponseOfUserResponse: {
             items: components["schemas"]["UserResponse"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+        };
+        PagedResponseOfVehicleSummaryResponse: {
+            items: components["schemas"]["VehicleSummaryResponse"][];
             /** Format: int32 */
             total: number | string;
             /** Format: int32 */
@@ -667,6 +868,49 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        VehicleResponse: {
+            /** Format: uuid */
+            id: string;
+            plate: string;
+            make: string;
+            model: string;
+            /** Format: int32 */
+            year: number | string;
+            jurisdictionCode: string;
+            operationalStatus: string;
+            complianceStatus: string;
+            notRoadLegal: boolean;
+            nextDue: null | components["schemas"]["NextDueResponse"];
+            vin: null | string;
+            use: string;
+            /** Format: int32 */
+            gvmKg: number | string;
+            fuelType: string;
+            /** Format: date */
+            firstRegisteredNz: null | string;
+            /** Format: date */
+            firstRegisteredAnywhere: null | string;
+            odometer: null | components["schemas"]["OdometerReadingResponse"];
+            dueItems: components["schemas"]["DueItemResponse"][];
+            records: components["schemas"]["ComplianceRecordResponse"][];
+            odometerReadings: components["schemas"]["OdometerReadingResponse"][];
+            /** Format: uint32 */
+            rowVersion: number | string;
+        };
+        VehicleSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            plate: string;
+            make: string;
+            model: string;
+            /** Format: int32 */
+            year: number | string;
+            jurisdictionCode: string;
+            operationalStatus: string;
+            complianceStatus: string;
+            notRoadLegal: boolean;
+            nextDue: null | components["schemas"]["NextDueResponse"];
         };
     };
     responses: never;

@@ -1769,6 +1769,257 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.ToTable("user_role", (string)null);
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Vehicles.ComplianceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CertificateNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("certificate_number");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("EndOdometerKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_odometer_km");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<DateOnly>("IssuedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("issued_on");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("ObligationCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("obligation_code");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_compliance_record");
+
+                    b.HasIndex("TenantId", "VehicleId", "ObligationCode", "IssuedOn")
+                        .HasDatabaseName("ix_compliance_record_tenant_id_vehicle_id_obligation_code_issu");
+
+                    b.ToTable("compliance_record", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_compliance_record_limit", "(obligation_code = 'Ruc' AND expiry_date IS NULL AND end_odometer_km IS NOT NULL) OR (obligation_code <> 'Ruc' AND expiry_date IS NOT NULL AND end_odometer_km IS NULL AND expiry_date >= issued_on)");
+
+                            t.HasCheckConstraint("ck_compliance_record_obligation_code", "obligation_code IN ('Wof', 'Cof', 'Rego', 'Ruc')");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Vehicles.OdometerReading", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("ReadingKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("reading_km");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_odometer_reading");
+
+                    b.HasIndex("TenantId", "VehicleId", "RecordedAt")
+                        .HasDatabaseName("ix_odometer_reading_tenant_id_vehicle_id_recorded_at");
+
+                    b.ToTable("odometer_reading", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_odometer_reading_source", "source IN ('Manual', 'Import')");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Vehicles.Vehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("FirstRegisteredAnywhere")
+                        .HasColumnType("date")
+                        .HasColumnName("first_registered_anywhere");
+
+                    b.Property<DateOnly?>("FirstRegisteredNz")
+                        .HasColumnType("date")
+                        .HasColumnName("first_registered_nz");
+
+                    b.Property<string>("FuelType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fuel_type");
+
+                    b.Property<int>("GvmKg")
+                        .HasColumnType("integer")
+                        .HasColumnName("gvm_kg");
+
+                    b.Property<string>("JurisdictionCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("jurisdiction_code");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("make");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<string>("OperationalStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("operational_status");
+
+                    b.Property<string>("Plate")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("plate");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Use")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("use");
+
+                    b.Property<string>("Vin")
+                        .HasColumnType("text")
+                        .HasColumnName("vin");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_vehicle_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Plate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_vehicle_tenant_id_plate");
+
+                    b.ToTable("vehicle", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicle_fuel_type", "fuel_type IN ('Petrol', 'Diesel', 'Electric', 'Hybrid', 'Other')");
+
+                            t.HasCheckConstraint("ck_vehicle_jurisdiction_code", "jurisdiction_code IN ('NZ', 'AU-NSW')");
+
+                            t.HasCheckConstraint("ck_vehicle_operational_status", "operational_status IN ('InService', 'OffRoad', 'Archived')");
+
+                            t.HasCheckConstraint("ck_vehicle_use", "use IN ('Private', 'Rental', 'Commercial')");
+                        });
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Authorization.RolePermission", b =>
                 {
                     b.HasOne("FleetCheck.Domain.Authorization.Permission", null)
@@ -1912,6 +2163,52 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_role_app_user_tenant_id_app_user_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Vehicles.ComplianceRecord", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_compliance_record_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_compliance_record_vehicle_tenant_id_vehicle_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Vehicles.OdometerReading", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_odometer_reading_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_odometer_reading_vehicle_tenant_id_vehicle_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Vehicles.Vehicle", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_tenant_tenant_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>

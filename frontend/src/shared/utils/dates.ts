@@ -16,3 +16,27 @@ export function formatDate(date: string, locale = 'en-NZ'): string {
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)))
 }
+
+/**
+ * Display text for an event time sent as an ISO 8601 UTC string (docs/frontend.md, Dates), in the
+ * organisation's time zone. Until the organisation's time zone reaches the front end (Demo v1, task 3),
+ * this is Pacific/Auckland, which both shared test organisations use.
+ */
+export function formatDateTime(
+  instant: string,
+  timeZone = 'Pacific/Auckland',
+  locale = 'en-NZ',
+): string {
+  const date = new Date(instant)
+  if (Number.isNaN(date.getTime())) {
+    return instant
+  }
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).format(date)
+}

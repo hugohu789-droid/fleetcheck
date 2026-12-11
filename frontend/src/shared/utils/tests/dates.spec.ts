@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDate } from '../dates'
+import { formatDate, formatDateTime } from '../dates'
 
 describe('formatDate (docs/frontend.md, Dates)', () => {
   it('shows a calendar date as day, short month and year', () => {
@@ -15,5 +15,17 @@ describe('formatDate (docs/frontend.md, Dates)', () => {
 
   it('shows anything that is not YYYY-MM-DD as it came', () => {
     expect(formatDate('soon')).toBe('soon')
+  })
+})
+
+describe('formatDateTime (docs/frontend.md, Dates)', () => {
+  it('shows an event time in New Zealand time, summer and winter', () => {
+    // NZDT is UTC+13 in December, NZST UTC+12 in June: the day moves forward across midnight.
+    expect(formatDateTime('2026-12-01T22:30:00Z')).toBe('2 Dec 2026, 11:30 am')
+    expect(formatDateTime('2026-06-30T12:15:00Z')).toBe('1 Jul 2026, 12:15 am')
+  })
+
+  it('shows anything that is not a time as it came', () => {
+    expect(formatDateTime('later')).toBe('later')
   })
 })

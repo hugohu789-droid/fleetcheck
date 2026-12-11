@@ -8,9 +8,9 @@ Goal: an Org Admin signs in on the live site, sees vehicles with their WoF, CoF,
 
 Exit check: on the live site, signed in as each shared test organisation's Org Admin, the walkthrough in `specs/demo-data.md` works end to end.
 
-One task is one PR: API, UI and tests together (`docs/process.md`). Before each task, its spec file is written or updated and Hugo reviews it once. Tasks proposed on 2026-12-10, awaiting Hugo's approval:
+One task is one PR: API, UI and tests together (`docs/process.md`). Before each task, its spec file is written or updated and Hugo reviews it once. Tasks proposed on 2026-12-10 and approved by Hugo on 2026-12-11:
 
-- [ ] 1. Vehicles list and detail: vehicle, compliance record and odometer reading tables; `GET /api/vehicles`, `GET /api/vehicles/{id}`; the Vehicles page and the vehicle page with its records and readings. Spec: `specs/vehicles.md`, Demo v1, part 1.
+- [x] 1. Vehicles list and detail: vehicle, compliance record and odometer reading tables; `GET /api/vehicles`, `GET /api/vehicles/{id}`; the Vehicles page and the vehicle page with its records and readings. Spec: `specs/vehicles.md`, Demo v1, part 1.
 - [ ] 2. Create and edit a vehicle, add compliance records and odometer readings, change the operational status. Spec: `specs/vehicles.md`, Demo v1, part 2.
 - [ ] 3. Compliance engine for WoF, CoF, RUC and registration (NZ, and NSW registration): due items, compliance status, not road legal, recalculated on every change and daily; shown on the list and vehicle page. Spec: `specs/compliance-engine.md`, Demo v1.
 - [ ] 4. Dashboard and to-dos on real data: `GET /api/dashboard`, to-dos created and closed from due items, the dashboard and To-dos pages. Specs: `specs/dashboard.md` and `specs/todos.md`, Demo v1.

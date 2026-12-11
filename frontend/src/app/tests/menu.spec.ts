@@ -89,7 +89,6 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
     expect(planned).toEqual({
       todos: { release: 'demo', iteration: 'I4' },
       announcements: { release: 'release2', iteration: 'I9' },
-      vehicles: { release: 'demo', iteration: 'I2' },
       drivers: { release: 'demo', iteration: 'I2' },
       maintenance: { release: 'release2', iteration: 'I7' },
       costs: { release: 'release2', iteration: 'I7' },
@@ -123,7 +122,9 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
     expect(subPages.length).toBeGreaterThan(0)
     for (const page of subPages) {
       const parent = menu.find((e) => e.key === page.parent)!
-      const route = router.resolve({ name: page.key, params: { organisationId: 'x' } })
+      // Each parameter the path names, such as :organisationId or :vehicleId.
+      const params = Object.fromEntries([...page.path.matchAll(/:(\w+)/g)].map((m) => [m[1], 'x']))
+      const route = router.resolve({ name: page.key, params })
       expect(route.meta.permissions).toEqual(parent.permissions)
       expect(route.meta.menuKey).toBe(parent.key)
       expect(route.meta.titleKey).toBe(page.labelKey)

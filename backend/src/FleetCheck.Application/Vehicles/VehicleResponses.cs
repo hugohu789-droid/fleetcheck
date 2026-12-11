@@ -1,0 +1,92 @@
+namespace FleetCheck.Application.Vehicles;
+
+/// <summary>A vehicle in the list (specs/vehicles.md, Demo v1, part 1).</summary>
+/// <param name="OperationalStatus"><c>in_service</c>, <c>off_road</c> or <c>archived</c>.</param>
+/// <param name="ComplianceStatus"><c>ok</c>, <c>due_soon</c>, <c>overdue</c> or <c>unknown</c>.</param>
+/// <param name="NotRoadLegal">An overdue registration, WoF or CoF (FR-V7).</param>
+/// <param name="NextDue">The due item that falls due first, or null.</param>
+public sealed record VehicleSummaryResponse(
+    Guid Id,
+    string Plate,
+    string Make,
+    string Model,
+    int Year,
+    string JurisdictionCode,
+    string OperationalStatus,
+    string ComplianceStatus,
+    bool NotRoadLegal,
+    NextDueResponse? NextDue);
+
+/// <summary>The due item that falls due first (specs/vehicles.md, 7.2).</summary>
+/// <param name="Status"><c>overdue</c>, <c>due_soon</c>, <c>ok</c> or <c>missing_data</c>.</param>
+public sealed record NextDueResponse(string ObligationName, string Status, DateOnly? DueDate, int? DueOdometerKm);
+
+/// <summary>One vehicle with its facts, due items and history (specs/vehicles.md, Demo v1, part 1).</summary>
+/// <param name="Use"><c>private</c>, <c>rental</c> or <c>commercial</c>.</param>
+/// <param name="FuelType"><c>petrol</c>, <c>diesel</c>, <c>electric</c>, <c>hybrid</c> or <c>other</c>.</param>
+/// <param name="Odometer">The latest reading, or null when there is none.</param>
+/// <param name="Records">Every compliance record, newest <c>issuedOn</c> first.</param>
+/// <param name="OdometerReadings">The latest 20 readings, newest first.</param>
+/// <param name="RowVersion">The row's version; an edit sends back the one it read, and a stale one gets 409.</param>
+public sealed record VehicleResponse(
+    Guid Id,
+    string Plate,
+    string Make,
+    string Model,
+    int Year,
+    string JurisdictionCode,
+    string OperationalStatus,
+    string ComplianceStatus,
+    bool NotRoadLegal,
+    NextDueResponse? NextDue,
+    string? Vin,
+    string Use,
+    int GvmKg,
+    string FuelType,
+    DateOnly? FirstRegisteredNz,
+    DateOnly? FirstRegisteredAnywhere,
+    OdometerReadingResponse? Odometer,
+    IReadOnlyList<DueItemResponse> DueItems,
+    IReadOnlyList<ComplianceRecordResponse> Records,
+    IReadOnlyList<OdometerReadingResponse> OdometerReadings,
+    uint RowVersion);
+
+/// <summary>
+/// A due item (specs/vehicles.md, 7.2; specs/compliance-engine.md, Demo v1). Calculated from task 3 of Demo v1;
+/// until then a vehicle has none.
+/// </summary>
+/// <param name="ObligationCode"><c>wof</c>, <c>cof</c>, <c>rego</c> or <c>ruc</c>.</param>
+/// <param name="Status"><c>overdue</c>, <c>due_soon</c>, <c>ok</c> or <c>missing_data</c>.</param>
+/// <param name="Reason">One plain-language sentence saying why.</param>
+/// <param name="MissingFact">The fact to enter, for <c>missing_data</c>; otherwise null.</param>
+public sealed record DueItemResponse(
+    Guid Id,
+    string ObligationCode,
+    string ObligationName,
+    string Status,
+    DateOnly? DueDate,
+    int? DueOdometerKm,
+    string Reason,
+    string? MissingFact,
+    DueItemRuleResponse Rule);
+
+/// <summary>The rule a due item comes from, with its cited source (CLAUDE.md, Compliance engine).</summary>
+public sealed record DueItemRuleResponse(string Code, int Version, string SourceUrl, DateOnly SourceCheckedOn);
+
+/// <summary>A compliance record as issued (FR-C4a: its expiry is never recalculated).</summary>
+/// <param name="ObligationCode"><c>wof</c>, <c>cof</c>, <c>rego</c> or <c>ruc</c>.</param>
+/// <param name="ExpiryDate">The printed expiry; null for RUC.</param>
+/// <param name="EndOdometerKm">The RUC licence's end reading; null for the others.</param>
+public sealed record ComplianceRecordResponse(
+    Guid Id,
+    string ObligationCode,
+    DateOnly IssuedOn,
+    DateOnly? ExpiryDate,
+    int? EndOdometerKm,
+    string? CertificateNumber,
+    string? Notes);
+
+/// <summary>An odometer reading.</summary>
+/// <param name="Source"><c>manual</c> or <c>import</c>.</param>
+/// <param name="RecordedAt">When the server took it, UTC.</param>
+public sealed record OdometerReadingResponse(Guid Id, int ReadingKm, string Source, DateTimeOffset RecordedAt);

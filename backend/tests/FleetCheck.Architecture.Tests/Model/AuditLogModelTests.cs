@@ -14,7 +14,8 @@ public class AuditLogModelTests
     // until it does (SPEC FR-L1, business data).
     private static readonly string[] _audited =
     [
-        "app_user", "permission", "platform_user", "platform_user_role", "role", "role_permission", "tenant", "user_role",
+        "app_user", "compliance_record", "odometer_reading", "permission", "platform_user", "platform_user_role", "role",
+        "role_permission", "tenant", "user_role", "vehicle",
     ];
 
     // The exceptions (AuditPolicy): the log tables themselves, and refresh tokens (sessions, which the security log

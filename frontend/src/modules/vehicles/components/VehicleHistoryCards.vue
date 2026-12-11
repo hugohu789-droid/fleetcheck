@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { NCard } from 'naive-ui'
+import { useI18n } from 'vue-i18n'
+
+import StatusTag from '@/shared/components/StatusTag.vue'
+import { formatDate, formatDateTime } from '@/shared/utils/dates'
+
+import { formatDue, formatKm } from '../format'
+import { complianceStatusType } from '../status'
+import type { Vehicle } from '../types'
+
+defineProps<{ vehicle: Vehicle }>()
+const { t } = useI18n()
+</script>
+
+<template>
+  <NCard :title="t('vehicles.detail.sections.dueItems')" size="small">
+    <p v-if="vehicle.dueItems.length === 0" class="none" data-test="no-due-items">
+      {{ t('vehicles.detail.noDueItems') }}
+    </p>
+    <ul v-else class="list" data-test="due-items">
+      <li v-for="item in vehicle.dueItems" :key="item.id" class="item">
+        <div class="line">
+          <strong>{{ item.obligationName }}</strong>
+          <StatusTag
+            :label="t(`vehicles.complianceStatuses.${item.status}`)"
+            :type="complianceStatusType[item.status] ?? 'default'"
+          />
+          <span class="num">{{ formatDue(t, item) }}</span>
+        </div>
+        <p class="secondary">{{ item.reason }}</p>
+        <a :href="item.rule.sourceUrl" target="_blank" rel="noopener noreferrer">
+          {{ t('vehicles.detail.due.source') }}
+        </a>
+      </li>
+    </ul>
+  </NCard>
+
+  <NCard :title="t('vehicles.detail.sections.records')" size="small">
+    <p v-if="vehicle.records.length === 0" class="none" data-test="no-records">
+      {{ t('vehicles.detail.noRecords') }}
+    </p>
+    <ul v-else class="list" data-test="records">
+      <li v-for="record in vehicle.records" :key="record.id" class="item" data-test="record">
+        <div class="line">
+          <strong>{{ t(`vehicles.obligations.${record.obligationCode}`) }}</strong>
+          <span v-if="record.certificateNumber" class="mono">{{ record.certificateNumber }}</span>
+        </div>
+        <div class="line secondary">
+          <span class="num">
+            {{ t('vehicles.detail.record.issuedOn', { date: formatDate(record.issuedOn) }) }}
+          </span>
+          <!-- RUC ends at an odometer reading; the others at a printed expiry date (FR-C3a). -->
+          <span v-if="record.expiryDate" class="num">
+            {{ t('vehicles.detail.record.expires', { date: formatDate(record.expiryDate) }) }}
+          </span>
+          <span v-else-if="record.endOdometerKm !== null" class="num">
+            {{ t('vehicles.detail.record.endsAt', { km: formatKm(t, record.endOdometerKm) }) }}
+          </span>
+        </div>
+        <p v-if="record.notes" class="notes">{{ record.notes }}</p>
+      </li>
+    </ul>
+  </NCard>
+
+  <NCard :title="t('vehicles.detail.sections.readings')" size="small">
+    <p v-if="vehicle.odometerReadings.length === 0" class="none" data-test="no-readings">
+      {{ t('vehicles.detail.noReadings') }}
+    </p>
+    <ul v-else class="list" data-test="readings">
+      <li
+        v-for="reading in vehicle.odometerReadings"
+        :key="reading.id"
+        class="line item"
+        data-test="reading"
+      >
+        <strong class="num">{{ formatKm(t, reading.readingKm) }}</strong>
+        <span class="num secondary">{{ formatDateTime(reading.recordedAt) }}</span>
+        <span class="secondary">{{ t(`vehicles.readingSources.${reading.source}`) }}</span>
+      </li>
+    </ul>
+  </NCard>
+</template>
+
+<style scoped>
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item + .item {
+  padding-top: 12px;
+  border-top: 1px solid var(--fc-border);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.secondary,
+.none {
+  color: var(--fc-text-secondary);
+}
+
+.none,
+.secondary,
+.notes {
+  margin: 0;
+}
+
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--fc-font-mono);
+}
+
+.num {
+  white-space: nowrap;
+}
+</style>

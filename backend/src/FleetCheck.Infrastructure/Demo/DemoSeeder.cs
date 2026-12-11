@@ -5,6 +5,7 @@ using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
+using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -32,7 +33,8 @@ namespace FleetCheck.Infrastructure.Demo;
 /// start tries again.
 /// </para>
 /// </remarks>
-internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashing hashing, ILogger<DemoSeeder> logger) : IDemoSeeder
+internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashing hashing, TimeProvider time, ILogger<DemoSeeder> logger)
+    : IDemoSeeder
 {
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
@@ -45,6 +47,7 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
         try
         {
             await SeedOrSkipAsync(cancellationToken);
+            await SeedVehiclesAsync(cancellationToken);
         }
         catch (Exception exception) when (IsDatabaseError(exception))
         {
@@ -102,6 +105,58 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
         LogSeeded(logger, DemoAccounts.All.Count);
     }
 
+    // A few vehicles for each demo organisation that has none yet (DemoVehicles), so a database seeded before vehicles
+    // existed gets them too. Each organisation is found by its demo accounts, read inside its own tenant scope, and
+    // written in one transaction.
+    private async Task SeedVehiclesAsync(CancellationToken cancellationToken)
+    {
+        var tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        foreach (var organisation in DemoAccounts.All.GroupBy(a => a.Organisation))
+        {
+            var emails = organisation.Select(a => a.Email).ToList();
+            foreach (var tenantId in tenantIds)
+            {
+                using (TenantScope.For(tenantId))
+                {
+                    if (!await db.Set<AppUser>().AnyAsync(u => u.IsDemo && emails.Contains(u.Email), cancellationToken)
+                        || await db.Set<Vehicle>().AnyAsync(cancellationToken))
+                    {
+                        continue;
+                    }
+
+                    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                    var seeds = DemoVehicles.For(organisation.Key);
+                    foreach (var seed in seeds)
+                    {
+                        db.Add(seed.Vehicle);
+                    }
+
+                    // Saved first, so each vehicle has its key for its records and readings.
+                    await db.SaveChangesAsync(cancellationToken);
+                    var now = time.GetUtcNow();
+                    foreach (var seed in seeds)
+                    {
+                        foreach (var r in seed.Records)
+                        {
+                            db.Add(new ComplianceRecord(seed.Vehicle.Id, r.Code, r.IssuedOn, r.ExpiryDate, r.EndOdometerKm, r.CertificateNumber, null));
+                        }
+
+                        // A month apart, the latest now.
+                        for (var i = 0; i < seed.ReadingsKm.Count; i++)
+                        {
+                            var recordedAt = now.AddDays(-30 * (seed.ReadingsKm.Count - 1 - i));
+                            db.Add(new OdometerReading(seed.Vehicle.Id, seed.ReadingsKm[i], recordedAt, OdometerSource.Manual));
+                        }
+                    }
+
+                    await db.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    LogVehiclesSeeded(logger, seeds.Count);
+                }
+            }
+        }
+    }
+
     // Whether any organisation has a user with one of these emails, read in each organisation inside its own tenant
     // scope: the filter is never switched off, and the read gives only whether such a row exists. Organisations
     // are few.
@@ -124,6 +179,9 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: {Count} demo accounts and their organisations written")]
     private static partial void LogSeeded(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: {Count} vehicles written for a demo organisation")]
+    private static partial void LogVehiclesSeeded(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: already there")]
     private static partial void LogAlreadySeeded(ILogger logger);

@@ -57,14 +57,14 @@ async function signInAs(wrapper: Awaited<ReturnType<typeof openApp>>['wrapper'],
 
 describe('navigation', () => {
   it('a visitor opening a page signs in and lands on that page, with their own menu', async () => {
-    const { wrapper, router } = await openApp('/vehicles')
+    const { wrapper, router } = await openApp('/drivers')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
 
     await signInAs(wrapper, 'Organisation User')
 
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('vehicles'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('drivers'))
     await flushPromises()
-    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Vehicles')
+    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Drivers')
     expect(wrapper.find('[data-test="coming-soon"]').text()).toContain('Coming soon')
     const menu = wrapper.find('[data-test="sidebar"]').text()
     expect(menu).toContain('Vehicles')
