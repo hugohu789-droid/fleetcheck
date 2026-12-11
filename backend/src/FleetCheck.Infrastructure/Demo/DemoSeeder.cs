@@ -4,6 +4,7 @@ using FleetCheck.Application.Common;
 using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
@@ -13,12 +14,15 @@ using Microsoft.Extensions.Logging;
 
 namespace FleetCheck.Infrastructure.Demo;
 
-/// <summary>Writes the demo organisations and accounts (FR-A4); see <see cref="IDemoSeeder"/>.</summary>
+/// <summary>
+/// Writes the demo organisations and accounts (FR-A4), and the demo organisations' vehicles (specs/demo-data.md); see
+/// <see cref="IDemoSeeder"/>.
+/// </summary>
 /// <remarks>
 /// <para>
 /// A separate seeder, not a migration, so the demo data can be reset later (I6) without touching the schema
-/// (docs/database.md, Seed data). It writes everything or nothing, in one transaction, and only when no
-/// organisation user has a demo account's email yet: the seed is one transaction, so one of them found means the
+/// (docs/database.md, Seed data). The organisations and accounts are written everything or nothing, in one
+/// transaction, and only when no organisation user has a demo account's email yet: the seed is one transaction, so one of them found means the
 /// whole seed is there. Organisation users are tenant-owned, so each organisation is read inside its own tenant
 /// scope, with the filter on, and the read gives only whether such a row exists (as FleetAdminCreator).
 /// No platform user is seeded (FR-A4): earlier versions seeded a public Super Admin, which
@@ -30,6 +34,11 @@ namespace FleetCheck.Infrastructure.Demo;
 /// rolls the whole seed back. The four emails are checked against platform_user first.
 /// </para>
 /// <para>
+/// The vehicles come after, in a separate transaction per demo organisation, at every start that finds them missing,
+/// older than 7 days or an older version of the set (SeedVehiclesAsync), so one organisation can be reseeded while the
+/// other's fails.
+/// </para>
+/// <para>
 /// Database errors are logged and the API starts without the demo data, as the cleanup job does; the next
 /// start tries again.
 /// </para>
@@ -38,10 +47,14 @@ internal sealed partial class DemoSeeder(
     FleetCheckDbContext db,
     IPasswordHashing hashing,
     TimeProvider time,
+    IBusinessDate businessDate,
     IComplianceRecalculation recalculation,
     ILogger<DemoSeeder> logger)
     : IDemoSeeder
 {
+    // How long a seed of the demo vehicles lasts before the next start writes it again (specs/demo-data.md, Data).
+    internal static readonly TimeSpan VehicleSeedLifetime = TimeSpan.FromDays(7);
+
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(db.Database.GetConnectionString()))
@@ -111,9 +124,12 @@ internal sealed partial class DemoSeeder(
         LogSeeded(logger, DemoAccounts.All.Count);
     }
 
-    // A few vehicles for each demo organisation that has none yet (DemoVehicles), so a database seeded before vehicles
-    // existed gets them too. Each organisation is found by its demo accounts, read inside its own tenant scope, and
-    // written in one transaction.
+    // The vehicles of each demo organisation (DemoVehicles, specs/demo-data.md), with dates counted from the
+    // organisation's today. Written when the organisation has no seeded vehicles yet (also a database seeded before
+    // vehicles existed) or fewer than the current set (an older version), and written again when the last seed is
+    // more than 7 days old, so the live site does not drift into everything overdue. Only an organisation holding one
+    // of its group's demo accounts (is_demo) qualifies, so no other organisation is ever touched. Each organisation is found by its demo accounts, read inside its own tenant
+    // scope, and replaced in one transaction: a failure keeps the old vehicles.
     private async Task SeedVehiclesAsync(CancellationToken cancellationToken)
     {
         var tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
@@ -125,46 +141,79 @@ internal sealed partial class DemoSeeder(
                 using (TenantScope.For(tenantId))
                 {
                     if (!await db.Set<AppUser>().AnyAsync(u => u.IsDemo && emails.Contains(u.Email), cancellationToken)
-                        || await db.Set<Vehicle>().AnyAsync(cancellationToken))
+                        || await IsCurrentSeedAsync(organisation.Key, cancellationToken))
                     {
                         continue;
                     }
 
-                    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-                    var seeds = DemoVehicles.For(organisation.Key);
-                    foreach (var seed in seeds)
-                    {
-                        db.Add(seed.Vehicle);
-                    }
-
-                    // Saved first, so each vehicle has its key for its records and readings.
-                    await db.SaveChangesAsync(cancellationToken);
-                    var now = time.GetUtcNow();
-                    foreach (var seed in seeds)
-                    {
-                        foreach (var r in seed.Records)
-                        {
-                            db.Add(new ComplianceRecord(seed.Vehicle.Id, r.Code, r.IssuedOn, r.ExpiryDate, r.EndOdometerKm, r.CertificateNumber, null));
-                        }
-
-                        // A month apart, the latest now.
-                        for (var i = 0; i < seed.ReadingsKm.Count; i++)
-                        {
-                            var recordedAt = now.AddDays(-30 * (seed.ReadingsKm.Count - 1 - i));
-                            db.Add(new OdometerReading(seed.Vehicle.Id, seed.ReadingsKm[i], recordedAt, OdometerSource.Manual));
-                        }
-                    }
-
-                    await db.SaveChangesAsync(cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-                    LogVehiclesSeeded(logger, seeds.Count);
-
-                    // Their due items now, rather than at the daily job's next run (each vehicle in its own
-                    // transaction, as the job does it).
-                    await recalculation.RecalculateOrganisationAsync(cancellationToken);
+                    await ReplaceVehiclesAsync(organisation.Key, cancellationToken);
                 }
             }
         }
+    }
+
+    // Whether the organisation holds the current demo set, seeded within the lifetime. A seeded vehicle is one written
+    // with nobody signed in (created_by null); vehicles added by a visitor have their author. The newest seeded
+    // vehicle's created_at is when the organisation was last seeded. Fewer seeded vehicles than the current set means
+    // an older version of the demo data (task 1 wrote three each), which is replaced at once. The count, not the
+    // plates, is compared: a visitor may edit a seeded vehicle's plate, but cannot add a seeded vehicle or delete one.
+    private async Task<bool> IsCurrentSeedAsync(string organisation, CancellationToken cancellationToken)
+    {
+        var seeded = await db.Set<Vehicle>()
+            .Where(v => EF.Property<Guid?>(v, AuditColumns.CreatedBy) == null)
+            .Select(v => EF.Property<DateTimeOffset>(v, AuditColumns.CreatedAt))
+            .ToListAsync(cancellationToken);
+        return seeded.Count >= DemoVehicles.For(organisation, businessDate.Today).Count
+            && time.GetUtcNow() - seeded.Max() <= VehicleSeedLifetime;
+    }
+
+    // Inside the organisation's tenant scope: its vehicles, records and readings (visitors' ones too, which the shared
+    // test organisations do not keep) are deleted, through the tenant filter, and the demo set written.
+    // Foreign keys are ON DELETE RESTRICT, so every table that refers to a vehicle is emptied here first: a new one
+    // (to-dos, Demo v1 task 4) is added to this list, or the reseed fails and keeps the old data.
+    private async Task ReplaceVehiclesAsync(string organisation, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var old = await db.Set<Vehicle>().CountAsync(cancellationToken);
+        db.RemoveRange(await db.Set<DueItem>().ToListAsync(cancellationToken));
+        db.RemoveRange(await db.Set<OdometerReading>().ToListAsync(cancellationToken));
+        db.RemoveRange(await db.Set<ComplianceRecord>().ToListAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+        db.RemoveRange(await db.Set<Vehicle>().ToListAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+
+        var seeds = DemoVehicles.For(organisation, businessDate.Today);
+        foreach (var seed in seeds)
+        {
+            db.Add(seed.Vehicle);
+        }
+
+        // Saved first, so each vehicle has its key for its records and readings.
+        await db.SaveChangesAsync(cancellationToken);
+        var now = time.GetUtcNow();
+        foreach (var seed in seeds)
+        {
+            foreach (var r in seed.Records)
+            {
+                db.Add(new ComplianceRecord(seed.Vehicle.Id, r.Code, r.IssuedOn, r.ExpiryDate, r.EndOdometerKm, r.CertificateNumber, null));
+            }
+
+            // A month apart, the latest now.
+            for (var i = 0; i < seed.ReadingsKm.Count; i++)
+            {
+                var recordedAt = now.AddDays(-30 * (seed.ReadingsKm.Count - 1 - i));
+                db.Add(new OdometerReading(seed.Vehicle.Id, seed.ReadingsKm[i], recordedAt, OdometerSource.Manual));
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+        LogVehiclesSeeded(logger, seeds.Count, old);
+
+        // Their due items now, rather than at the daily job's next run (each vehicle in its own transaction, as the
+        // job does it).
+        await recalculation.RecalculateOrganisationAsync(cancellationToken);
     }
 
     // Whether any organisation has a user with one of these emails, read in each organisation inside its own tenant
@@ -190,8 +239,8 @@ internal sealed partial class DemoSeeder(
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: {Count} demo accounts and their organisations written")]
     private static partial void LogSeeded(ILogger logger, int count);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: {Count} vehicles written for a demo organisation")]
-    private static partial void LogVehiclesSeeded(ILogger logger, int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: {Count} vehicles written for a demo organisation, replacing {Old}")]
+    private static partial void LogVehiclesSeeded(ILogger logger, int count, int old);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: already there")]
     private static partial void LogAlreadySeeded(ILogger logger);

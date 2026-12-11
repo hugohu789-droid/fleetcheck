@@ -21,7 +21,23 @@ The demo sleeps when nobody is using it, so the first request may take up to 20 
 
 All four use the password `FleetCheck-demo-2026`. It is public on purpose: these accounts exist only in the demo (FR-A4). The Super Admin is FleetAdmin, created from secrets (see Deployment); no Super Admin has a public password. Each role sees its own menu (SPEC 3.3); pages not built yet say "Coming soon".
 
-**Status:** iteration I1, sign-in, roles and tenant isolation. See [`docs/iterations.md`](docs/iterations.md).
+**Status:** Demo v1 (target 17 December 2026). Built so far: sign-in, roles and tenant isolation, vehicles with their records and readings (list, page, add and edit), and the compliance engine (each vehicle's due items, compliance status and not road legal). Next: the dashboard and to-dos on real data. See [`docs/iterations.md`](docs/iterations.md).
+
+## What the demo shows
+
+Each organisation has a small fleet whose dates are counted from the day it was seeded. The seed is written again at the first API start after it is 7 days old, so the statuses keep reading right ([`specs/demo-data.md`](specs/demo-data.md)). Plates, makes, models and numbers are made up.
+
+- **Kauri Freight** (NZ freight, 8 vehicles): two heavy trucks on CoF and road user charges, one with its RUC licence 650 km from its end; a ute with everything OK; a van whose WoF ran out 9 days ago, so it is not road legal; a car whose registration is due in 13 days; a new EV with no WoF yet, as it was first registered on or after 1 November 2026; a ute with no registration record (missing data); and an archived truck.
+- **Harbour Rentals** (NZ rentals and a Sydney branch, 7 vehicles): rental cars on CoF A instead of a WoF, one due in 18 days; a rental van and a rental EV on road user charges; two Sydney (`AU-NSW`) cars with registration only, one due in 21 days; and a van off the road since its CoF ran out.
+
+**Walkthrough** (the Demo v1 exit check):
+1. Sign in as Olivia Admin (Kauri Freight). The dashboard shows the overdue, due soon and not road legal counts, and the next 30 days.
+2. Open the overdue van, KFT215, from the dashboard: its WoF due item says why (rule, date and source).
+3. Add a new WoF record to it: the item turns OK, the vehicle's status changes and its to-do closes.
+4. On the Vehicles list, filter by not road legal and by due soon, and sort by next due date.
+5. Sign in as Bella Admin (Harbour Rentals): the rental cars show a CoF instead of a WoF, the EV shows RUC by distance, and the Sydney cars show registration only.
+
+The dashboard and to-dos in steps 1 and 3 are still being built. Until then, open the van from the Vehicles list: its due items, status and the WoF record you add already work.
 
 ## Stack
 
@@ -80,7 +96,7 @@ Access tokens need no signing key in Development, here or in Docker Compose: the
 
 Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. A sign-in lasts at most 30 days, however often it is refreshed; after that refresh returns 401 and the user signs in again. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
 
-Demo mode (`Demo__Enabled`: off in `appsettings.json`, on in `compose.yaml` and the live demo's Container Apps settings in `infra/main.bicep`) writes two demo organisations, each with an Org Admin and an Org User, when the API starts, unless they are already there. All four share one public password, and `GET /api/auth/demo-accounts` lists them for the login page; both are in `backend/src/FleetCheck.Application/Demo/DemoAccounts.cs`. Their credentials are public, so demo accounts cannot change their password or delete organisations or users. Without the setting, nothing is written and the endpoint returns 404. Earlier versions also seeded a public Super Admin, `superadmin@demo.fleetcheck.test`: at every start, whatever the setting, the API disables it and revokes its refresh tokens once another active Super Admin (FleetAdmin) exists, and never deletes it (SPEC FR-A4). Running the API with `dotnet run` uses `appsettings.Development.json`, which leaves demo mode off; set `Demo__Enabled=true` to try the demo accounts there.
+Demo mode (`Demo__Enabled`: off in `appsettings.json`, on in `compose.yaml` and the live demo's Container Apps settings in `infra/main.bicep`) writes two demo organisations, each with an Org Admin and an Org User, when the API starts, unless they are already there. It also writes each organisation's demo vehicles, with their records and readings, when it has none written by the seed, has fewer of them than the current demo set (an older version), or the last seed is more than 7 days old; that replaces all of the organisation's vehicles, including any a visitor added. All four share one public password, and `GET /api/auth/demo-accounts` lists them for the login page; both are in `backend/src/FleetCheck.Application/Demo/DemoAccounts.cs`. Their credentials are public, so demo accounts cannot change their password or delete organisations or users. Without the setting, nothing is written and the endpoint returns 404. Earlier versions also seeded a public Super Admin, `superadmin@demo.fleetcheck.test`: at every start, whatever the setting, the API disables it and revokes its refresh tokens once another active Super Admin (FleetAdmin) exists, and never deletes it (SPEC FR-A4). Running the API with `dotnet run` uses `appsettings.Development.json`, which leaves demo mode off; set `Demo__Enabled=true` to try the demo accounts there.
 
 Once a day the API deletes refresh token rows 30 days after they expired or were revoked: each organisation's rows inside that organisation's tenant scope, then the Super Admin's. It runs when the API starts and every 24 hours after; with scale to zero it runs at least on each start. `Jobs__Enabled=false` switches background jobs off (the integration tests do, except the one that tests the job).
 
