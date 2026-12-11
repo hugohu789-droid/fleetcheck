@@ -1,4 +1,4 @@
-# Organisations, subscriptions and payments (frozen until Demo v1 is live)
+# Organisations, subscriptions and payments (organisations: current task 1; subscriptions and payments: frozen)
 
 Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
@@ -14,7 +14,8 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - **Append-only:** a row is never changed or deleted; a correction is a new row. A refund is a new row with status refunded, a positive amount and a link to the payment it refunds. The refunds linked to a payment may not add up to more than that payment.
   - Money is `decimal` in C# and `numeric(12,2)` in PostgreSQL, never floating point (`docs/database.md`).
 - FR-T4 The end date is the last day of access, in the organisation's time zone (NFR-9a). From the day after it, the organisation is treated as suspended, with its own sign-in message, "subscription ended" (FR-A1, FR-A2). A to-do is created for the Super Admin 30 days before the end date.
-- FR-T5 Creating an organisation also creates its first Organisation Admin user, with a temporary password shown once and "must change password" set (FR-A1), and its first subscription with the defaults (user limit 10). Copying the default vehicle classes for its jurisdiction comes with the vehicle classes (I3).
+- FR-T5 Creating an organisation also creates its first Organisation Admin user, with a temporary password shown once and "must change password" set (FR-A1), and its first subscription with the defaults (user limit 10). Copying the default vehicle classes for its jurisdiction comes with the vehicle classes (I3). It also copies the organisation role templates into the organisation's own roles (3.4), once task 4 adds them; until then the first admin gets the system `org_admin` role.
+- **Until subscriptions are built** (Hugo, 2026-12-12; `docs/iterations.md`, Later): creating an organisation makes no subscription. An organisation without one has no user limit (FR-U3) and is never "subscription ended" (FR-T4); `subscriptionEndDate` and `userLimit` in the organisation summary are null. The subscription and payment endpoints and screens are not built; the organisation page shows no subscription section.
 
 #### Organisations (Super Admin; `tenant:manage`; FR-T1, FR-T5; 7.1 rule 1, exception)
 

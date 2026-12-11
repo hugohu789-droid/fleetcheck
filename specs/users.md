@@ -1,4 +1,4 @@
-# Users (frozen until Demo v1 is live)
+# Users (current: tasks 2, 3 and 5)
 
 Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
@@ -9,7 +9,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - **Organisation users:** email, display name, phone (optional), job title (optional), status, roles, shared (FR-A4), must change password, password changed at, last signed in at, disabled at, disabled by.
   - **Platform users:** email, display name, phone (optional), status, roles, must change password, password changed at, last signed in at.
 - FR-U2 An Org Admin can only manage users in their own organisation and cannot grant Super Admin.
-- FR-U3 Org Admins add Org Users to their own organisation and assign vehicles to them. The subscription's user limit (FR-T2) counts active users only. Creating a user locks the organisation's row, so two requests cannot both take the last place. A vehicle can have one or more assigned users; assignments have start and end dates, and the history is kept.
+- FR-U3 Org Admins add Org Users to their own organisation and assign vehicles to them. The subscription's user limit (FR-T2) counts active users only; an organisation without a subscription has no limit (4.2, until subscriptions are built). Creating a user locks the organisation's row, so two requests cannot both take the last place. A vehicle can have one or more assigned users; assignments have start and end dates, and the history is kept.
 
 #### Users of the own organisation (Org Admin; `user:read`, `user:write`; FR-U1 to FR-U3, FR-A4)
 
