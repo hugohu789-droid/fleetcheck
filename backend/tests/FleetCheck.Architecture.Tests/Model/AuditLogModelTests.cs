@@ -31,7 +31,10 @@ public class AuditLogModelTests
     private static readonly string[] _secretWords = ["hash", "token", "secret", "password", "key"];
 
     // Columns whose name has one of those words but whose values are not secret. Entries are "table.column": reason.
-    private static readonly Dictionary<string, string> _reviewedNotSecret = [];
+    private static readonly Dictionary<string, string> _reviewedNotSecret = new()
+    {
+        ["app_user.must_change_password"] = "A true or false flag (FR-A1, FR-T5): whether the user still has a temporary password, never the password.",
+    };
 
     [Fact]
     public void EveryEntityIsEitherAuditedOrOnTheListOfExceptions()

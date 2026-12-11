@@ -50,7 +50,8 @@ public sealed class RefreshSession(
 
         // A disabled account loses every refresh token, not only this one (reviewer note on #26).
         var account = await accounts.FindAsync(token.UserId, token.TenantId, cancellationToken);
-        if (account is null || !account.IsActive)
+        // So does a user of a suspended or cancelled organisation (FR-A2).
+        if (account is null || !account.IsActive || !await accounts.IsOrganisationOpenAsync(token.TenantId, cancellationToken))
         {
             await refreshTokens.RevokeAllAsync(token.UserId, token.TenantId, cancellationToken);
             throw Refused();

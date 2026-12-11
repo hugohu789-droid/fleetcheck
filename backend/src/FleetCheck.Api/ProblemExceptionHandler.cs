@@ -20,6 +20,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
     /// <summary>A refusal the screens tell apart: the record changed since it was read (specs/backend-architecture.md).</summary>
     public const string RowChangedType = "urn:fleetcheck:problem:row-changed";
 
+    /// <summary>Sign-in refused because the organisation is suspended or cancelled (specs/auth.md, FR-A1).</summary>
+    public const string OrganisationSuspendedType = "urn:fleetcheck:problem:organisation-suspended";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = exception switch
@@ -64,6 +67,15 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Status = StatusCodes.Status403Forbidden,
                 Title = "Forbidden",
                 Detail = forbidden.Message,
+            },
+
+            // The right password, but the organisation is suspended or cancelled: its own type, for the sign-in page.
+            OrganisationSuspendedException suspended => new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Forbidden",
+                Type = OrganisationSuspendedType,
+                Detail = suspended.Message,
             },
 
             // One message whatever went wrong (unknown email, wrong password, disabled account), so the

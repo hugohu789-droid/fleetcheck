@@ -34,4 +34,10 @@ public interface IUserAccounts
 
     /// <summary>The roles and permissions of the user, looked up in the same place as <see cref="FindAsync"/>.</summary>
     Task<AccountGrants> GetGrantsAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the users of organisation <paramref name="tenantId"/> may sign in and refresh: trial or active (FR-T1).
+    /// Always true for a platform user (null), who belongs to no organisation.
+    /// </summary>
+    Task<bool> IsOrganisationOpenAsync(Guid? tenantId, CancellationToken cancellationToken);
 }

@@ -74,6 +74,36 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
+    public async Task TheDemoOrganisationsGetTheirDetailsOnceAndKeepTheSuperAdminsChanges()
+    {
+        // The organisation fields (FR-T1) came after the demo organisations: their details are filled in at start
+        // while the legal name is empty, so the Super Admin's edit form has every required field.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var rows = await QueryAsync(database, "SELECT name, legal_name, jurisdiction_code, billing_email, physical_line1, status, code FROM tenant ORDER BY name");
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r =>
+        {
+            Assert.Equal($"{r[0]} Limited", r[1]);
+            Assert.Equal(("NZ", "Active"), ((string)r[2], (string)r[5]));
+            Assert.EndsWith($"@{DemoAccounts.Domain}", (string)r[3], StringComparison.Ordinal);
+            Assert.NotNull(r[4]);
+            Assert.Matches("^FC-\\d{4}$", (string)r[6]);
+        });
+
+        await ExecuteAsync(database, "UPDATE tenant SET legal_name = 'Changed by the Super Admin';");
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var after = await QueryAsync(database, "SELECT DISTINCT legal_name FROM tenant");
+        Assert.Equal("Changed by the Super Admin", (string)Assert.Single(after)[0]);
+    }
+
+    [Fact]
     public async Task ASecondStartWritesNothingMore()
     {
         var database = await NewDatabaseAsync();

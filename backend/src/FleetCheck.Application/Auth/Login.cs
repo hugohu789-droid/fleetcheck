@@ -17,6 +17,7 @@ namespace FleetCheck.Application.Auth;
 public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, IAccessTokenIssuer tokens, IRefreshTokens refreshTokens, ISecurityLog securityLog)
 {
     /// <exception cref="AuthenticationFailedException">No such account, a wrong password, or a disabled account.</exception>
+    /// <exception cref="OrganisationSuspendedException">The right password, but the organisation is suspended or cancelled.</exception>
     public async Task<AuthSession> ExecuteAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         // Stored emails are trimmed and lower case (UserFields.Email), and the unique indexes are on
@@ -42,6 +43,13 @@ public sealed class Login(IUserAccounts accounts, IPasswordVerifier passwords, I
         if (!account.IsActive)
         {
             throw await RefusedAsync(SecurityEventReason.InactiveAccount, account);
+        }
+
+        // Only with the right password, so the organisation's status is not told to someone without it (FR-A1).
+        if (!await accounts.IsOrganisationOpenAsync(account.TenantId, cancellationToken))
+        {
+            await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.SignInRefused, SecurityEventReason.OrganisationInactive, account.UserId, account.TenantId));
+            throw new OrganisationSuspendedException();
         }
 
         var grants = await accounts.GetGrantsAsync(account.UserId, account.TenantId, cancellationToken);

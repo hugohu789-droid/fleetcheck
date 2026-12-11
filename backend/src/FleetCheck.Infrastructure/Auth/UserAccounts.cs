@@ -1,6 +1,7 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,10 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
                 new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, t.Name))
             .SingleOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<bool> IsOrganisationOpenAsync(Guid? tenantId, CancellationToken cancellationToken) =>
+        tenantId is null
+        || await db.Tenants.AnyAsync(t => t.Id == tenantId && (t.Status == TenantStatus.Trial || t.Status == TenantStatus.Active), cancellationToken);
 
     public async Task<AccountGrants> GetGrantsAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
     {

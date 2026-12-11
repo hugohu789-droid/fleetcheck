@@ -1,24 +1,18 @@
-// Hand-written from the SPEC 7.2 contract (Organisations) because the endpoints are not built yet
-// (mock first, SPEC 6.3; docs/frontend.md). The Organisation management API task deletes them and uses
-// the generated types.
+import type { ApiSchema } from '@/shared/api/types'
 
-// Temporary: replace with the generated type when GET /api/platform/organisations is built (SPEC 7.2).
-export type OrganisationStatus = 'trial' | 'active' | 'suspended' | 'cancelled'
+/** The organisation types come from the API contract (docs/frontend.md); the code unions narrow its strings. */
+export type OrganisationSummary = ApiSchema<'OrganisationSummaryResponse'>
+export type Organisation = ApiSchema<'OrganisationResponse'>
+export type OrganisationList = ApiSchema<'PagedResponseOfOrganisationSummaryResponse'>
+export type Address = ApiSchema<'AddressResponse'>
+export type CreatedOrganisation = ApiSchema<'CreatedOrganisationResponse'>
+export type CreateOrganisationRequest = ApiSchema<'CreateOrganisationRequest'>
+export type UpdateOrganisationRequest = ApiSchema<'UpdateOrganisationRequest'>
+export type ChangeOrganisationStatusRequest = ApiSchema<'ChangeOrganisationStatusRequest'>
 
-// Temporary: replace with the generated type when GET /api/platform/organisations is built (SPEC 7.2).
-export interface OrganisationSummary {
-  id: string
-  code: string
-  tradingName: string
-  status: OrganisationStatus
-  jurisdictionCode: string
-  activeUserCount: number
-  userLimit: number
-  /** Null when the subscription does not end. */
-  subscriptionEndDate: string | null
-}
+export const organisationStatuses = ['trial', 'active', 'suspended', 'cancelled'] as const
+export type OrganisationStatus = (typeof organisationStatuses)[number]
 
-// Temporary: replace with the generated type when GET /api/platform/organisations is built (SPEC 7.2).
 export interface OrganisationListQuery {
   page: number
   pageSize: number
@@ -28,69 +22,32 @@ export interface OrganisationListQuery {
   sort?: string
 }
 
-// Temporary: replace with the generated type when GET /api/platform/organisations is built (SPEC 7.2).
-export interface OrganisationList {
-  items: OrganisationSummary[]
-  total: number
-  page: number
-  pageSize: number
+/**
+ * The choices of the demo release (specs/organisations-and-subscriptions.md, Organisations). Choosing a
+ * jurisdiction fills in its time zone and currency, which can still be changed.
+ */
+export const jurisdictions = ['NZ', 'AU-NSW'] as const
+export const timeZones = ['Pacific/Auckland', 'Pacific/Chatham', 'Australia/Sydney'] as const
+export const currencies = ['NZD', 'AUD'] as const
+export const countries = ['NZ', 'AU'] as const
+export const jurisdictionDefaults: Record<
+  (typeof jurisdictions)[number],
+  { timeZone: string; currency: string; country: string }
+> = {
+  NZ: { timeZone: 'Pacific/Auckland', currency: 'NZD', country: 'NZ' },
+  'AU-NSW': { timeZone: 'Australia/Sydney', currency: 'AUD', country: 'AU' },
 }
 
-export const organisationStatuses: OrganisationStatus[] = [
-  'trial',
-  'active',
-  'suspended',
-  'cancelled',
-]
-
-export const organisationSortFields = [
-  'code',
-  'tradingName',
-  'status',
-  'subscriptionEndDate',
-] as const
-
-// Temporary: replace with the generated type when GET /api/platform/organisations/{organisationId} is
-// built (SPEC 7.2).
-export interface Address {
-  line1: string
-  line2: string | null
-  city: string
-  region: string | null
-  postcode: string
-  country: string
-}
-
-// Temporary: replace with the generated type when GET /api/platform/organisations/{organisationId} is
-// built (SPEC 7.2).
-export interface Contact {
-  name: string
-  email: string
-  phone: string | null
-}
-
-// Temporary: replace with the generated type when GET /api/platform/organisations/{organisationId} is
-// built (SPEC 7.2).
-export interface Organisation {
-  id: string
-  code: string
-  tradingName: string
-  legalName: string
-  /** Null, or 13 digits. */
-  nzbn: string | null
-  gstNumber: string | null
-  /** A country or state of the jurisdiction tree (FR-J1), such as `NZ` or `AU-NSW`. */
-  jurisdictionCode: string
-  /** An IANA name, such as `Pacific/Auckland`. */
-  timeZone: string
-  /** ISO 4217, such as `NZD`. */
-  currency: string
-  status: OrganisationStatus
-  internalNotes: string
-  primaryContact: Contact
-  billingEmail: string
-  physicalAddress: Address
-  /** Null when the postal address is the physical one. */
-  postalAddress: Address | null
-  rowVersion: number
-}
+/** The API's lengths (OrganisationRules). */
+export const limits = {
+  name: 200,
+  nzbn: 13,
+  gstNumber: 20,
+  internalNotes: 2000,
+  contactName: 200,
+  email: 254,
+  phone: 30,
+  addressLine: 100,
+  postcode: 10,
+  reason: 500,
+} as const

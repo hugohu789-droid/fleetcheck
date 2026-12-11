@@ -37,6 +37,15 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
     public bool IsDemo { get; private set; }
 
     /// <summary>
+    /// Set for a user given a temporary password (FR-A1, FR-T5); cleared when they choose their own.
+    /// </summary>
+    public bool MustChangePassword { get; private set; }
+
+    /// <summary>A new user with a temporary password (FR-T5): they must change it (FR-A1).</summary>
+    public static AppUser WithTemporaryPassword(string email, string displayName, string passwordHash) =>
+        new(email, displayName, passwordHash) { MustChangePassword = true };
+
+    /// <summary>
     /// Changes the name shown for the user (FR-U1), through the organisation (the Org Admin). A shared account is
     /// refused whatever the name, the same name included: only the Super Admin may rename it (FR-A4).
     /// </summary>
@@ -53,5 +62,6 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
     {
         DemoAccountRules.EnsureMayChangePassword(this);
         PasswordHash = UserFields.PasswordHash(passwordHash);
+        MustChangePassword = false;
     }
 }
