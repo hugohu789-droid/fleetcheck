@@ -263,6 +263,260 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(0L, await CountAsync(database, "platform_user"));
     }
 
+    [Fact]
+    public async Task TheDemoVehiclesTellTheDemoStoryWithDatesCountedFromToday()
+    {
+        // specs/demo-data.md, Data and criterion 2: each status the Demo v1 rules give (specs/compliance-engine.md)
+        // is there on the day of the seed. Due soon is within 30 days or 1,000 km; overdue is after the expiry day.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(TimeProvider.System.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("Pacific/Auckland")).DateTime);
+        var vehicles = (await QueryAsync(database, "SELECT v.plate, t.name, v.operational_status, v.jurisdiction_code, v.first_registered_nz FROM vehicle v JOIN tenant t ON t.id = v.tenant_id"))
+            .ToDictionary(r => (string)r[0], r => (Organisation: (string)r[1], Status: (string)r[2], Jurisdiction: (string)r[3], FirstRegisteredNz: r[4] as DateOnly?));
+        var latest = (await QueryAsync(
+                database,
+                """
+                SELECT DISTINCT ON (v.plate, r.obligation_code) v.plate, r.obligation_code, r.expiry_date, r.end_odometer_km
+                FROM compliance_record r JOIN vehicle v ON v.id = r.vehicle_id
+                ORDER BY v.plate, r.obligation_code, r.issued_on DESC
+                """))
+            .ToDictionary(r => ((string)r[0], (string)r[1]), r => (Expiry: r[2] as DateOnly?, EndKm: r[3] as int?));
+        var odometer = (await QueryAsync(database, "SELECT DISTINCT ON (v.plate) v.plate, o.reading_km FROM odometer_reading o JOIN vehicle v ON v.id = o.vehicle_id ORDER BY v.plate, o.recorded_at DESC"))
+            .ToDictionary(r => (string)r[0], r => (int)r[1]);
+
+        Assert.Equal(8, vehicles.Count(v => v.Value.Organisation == DemoAccounts.OrganisationA));
+        Assert.Equal(7, vehicles.Count(v => v.Value.Organisation == DemoAccounts.OrganisationB));
+
+        // Kauri Freight: overdue and not road legal (van's WoF), due soon by date and by distance, unknown (no
+        // registration record), a new EV without a WoF record, one archived vehicle.
+        Assert.Equal(today.AddDays(-9), latest[("KFT215", "Wof")].Expiry);
+        Assert.InRange(latest[("KFT303", "Rego")].Expiry!.Value.DayNumber - today.DayNumber, 1, 30);
+        Assert.InRange(latest[("KFT101", "Ruc")].EndKm!.Value - odometer["KFT101"], 1, 1_000);
+        Assert.False(latest.ContainsKey(("KFT520", "Rego")));
+        Assert.False(latest.ContainsKey(("KFT404", "Wof")));
+        Assert.True(vehicles["KFT404"].FirstRegisteredNz >= new DateOnly(2026, 11, 1));
+        Assert.Equal("Archived", vehicles["KFT099"].Status);
+
+        // Every other obligation of an in-service Kauri Freight vehicle is OK: more than 30 days or 1,000 km away.
+        var dueSoonOrWorse = new HashSet<(string, string)> { ("KFT215", "Wof"), ("KFT303", "Rego"), ("KFT101", "Ruc") };
+        foreach (var ((plate, code), item) in latest.Where(l => vehicles[l.Key.Item1] is { Organisation: DemoAccounts.OrganisationA, Status: "InService" }))
+        {
+            if (!dueSoonOrWorse.Contains((plate, code)))
+            {
+                Assert.True(item.Expiry is { } expiry ? expiry > today.AddDays(30) : item.EndKm - odometer[plate] > 1_000, $"{plate} {code}");
+            }
+        }
+
+        // Harbour Rentals: CoF due soon, Sydney registration due soon, an off-road van whose CoF is overdue, and the
+        // Sydney vehicles with registration records only.
+        Assert.InRange(latest[("HBR411", "Cof")].Expiry!.Value.DayNumber - today.DayNumber, 1, 30);
+        Assert.InRange(latest[("NSW2CD", "Rego")].Expiry!.Value.DayNumber - today.DayNumber, 1, 30);
+        Assert.True(latest[("HBR300", "Cof")].Expiry < today);
+        Assert.Equal("OffRoad", vehicles["HBR300"].Status);
+        Assert.Equal(["Rego"], latest.Keys.Where(k => vehicles[k.Item1].Jurisdiction == "AU-NSW").Select(k => k.Item2).Distinct());
+
+        // The engine's own answer (specs/compliance-engine.md, Demo v1), calculated at the seed: the story's items have
+        // the status it tells, every other item of an in-service Kauri Freight vehicle is OK, and each organisation has
+        // OK, due soon and overdue items (Harbour Rentals has no vehicle with missing data, by the spec's list).
+        var statuses = (await QueryAsync(database, "SELECT v.plate, d.obligation_code, d.status FROM due_item d JOIN vehicle v ON v.id = d.vehicle_id"))
+            .ToDictionary(r => ((string)r[0], (string)r[1]), r => (string)r[2]);
+        Assert.Equal("Overdue", statuses[("KFT215", "Wof")]);
+        Assert.Equal("DueSoon", statuses[("KFT303", "Rego")]);
+        Assert.Equal("DueSoon", statuses[("KFT101", "Ruc")]);
+        Assert.Equal("MissingData", statuses[("KFT520", "Rego")]);
+        Assert.Equal("Ok", statuses[("KFT404", "Wof")]);
+        Assert.Equal("DueSoon", statuses[("HBR411", "Cof")]);
+        Assert.Equal("DueSoon", statuses[("NSW2CD", "Rego")]);
+        Assert.Equal("Overdue", statuses[("HBR300", "Cof")]);
+        Assert.All(
+            statuses.Where(d => vehicles[d.Key.Item1] is { Organisation: DemoAccounts.OrganisationA, Status: "InService" } && !dueSoonOrWorse.Contains(d.Key) && d.Key != ("KFT520", "Rego")),
+            d => Assert.Equal("Ok", d.Value));
+        foreach (var organisation in new[] { DemoAccounts.OrganisationA, DemoAccounts.OrganisationB })
+        {
+            var present = statuses.Where(d => vehicles[d.Key.Item1].Organisation == organisation).Select(d => d.Value).ToHashSet();
+            Assert.Superset(new HashSet<string> { "Ok", "DueSoon", "Overdue" }, present);
+        }
+
+        // Real history: two or three records per obligation (the new EV has one), and several readings.
+        var perObligation = await QueryAsync(database, "SELECT v.plate, count(*) FROM compliance_record r JOIN vehicle v ON v.id = r.vehicle_id GROUP BY v.plate, r.obligation_code");
+        Assert.All(perObligation.Where(r => (string)r[0] != "KFT404"), r => Assert.InRange((long)r[1], 2L, 3L));
+        Assert.All(await QueryAsync(database, "SELECT count(*) FROM odometer_reading GROUP BY vehicle_id"), r => Assert.InRange((long)r[0], 3L, 5L));
+    }
+
+    [Fact]
+    public async Task TheDemoVehiclesAreWrittenAgainOnlyWhenTheLastSeedIsMoreThanSevenDaysOld()
+    {
+        // specs/demo-data.md, criterion 1 and Data: a start within 7 days changes nothing; after that, the demo
+        // organisations' vehicles (visitors' ones too) are replaced, with dates counted from the new today.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        const string Ids = "SELECT v.id FROM vehicle v ORDER BY v.id";
+        var seeded = (await QueryAsync(database, Ids)).Select(r => (Guid)r[0]).ToList();
+
+        // A visitor's vehicle in Kauri Freight: written by a signed-in user, so not a seeded one.
+        var visitorsVehicle = Guid.CreateVersion7();
+        await ExecuteAsync(
+            database,
+            """
+            INSERT INTO vehicle (id, tenant_id, plate, make, model, year, jurisdiction_code, use, gvm_kg, fuel_type, operational_status, created_at, updated_at, created_by)
+            SELECT @id, u.tenant_id, 'VIS123', 'Suzuki', 'Swift', 2020, 'NZ', 'Private', 1000, 'Petrol', 'InService', now(), now(), u.id
+            FROM app_user u WHERE u.email = @email;
+            UPDATE vehicle SET created_at = created_at - interval '6 days 23 hours' WHERE created_by IS NULL;
+            """,
+            new NpgsqlParameter("id", visitorsVehicle), new NpgsqlParameter("email", DemoAccounts.All.First(a => a.Organisation == DemoAccounts.OrganisationA).Email));
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal([.. seeded, visitorsVehicle], (await QueryAsync(database, Ids)).Select(r => (Guid)r[0]).Order());
+
+        // Past 7 days for Kauri Freight only: its vehicles are replaced, Harbour Rentals' are not.
+        await ExecuteAsync(
+            database,
+            "UPDATE vehicle v SET created_at = v.created_at - interval '2 hours' FROM tenant t WHERE t.id = v.tenant_id AND t.name = @name",
+            new NpgsqlParameter("name", DemoAccounts.OrganisationA));
+        var harbour = await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationB}' ORDER BY v.id");
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var kauri = (await QueryAsync(database, $"SELECT v.id, v.plate, v.created_at FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationA}'"))
+            .Select(r => (Id: (Guid)r[0], Plate: (string)r[1], CreatedAt: (DateTime)r[2])).ToList();
+        Assert.Equal(8, kauri.Count);
+        Assert.DoesNotContain(kauri, v => seeded.Contains(v.Id) || v.Id == visitorsVehicle || v.Plate == "VIS123");
+        Assert.All(kauri, v => Assert.True(TimeProvider.System.GetUtcNow() - new DateTimeOffset(v.CreatedAt.ToUniversalTime()) < TimeSpan.FromMinutes(5)));
+        Assert.Equal(harbour.Select(r => (Guid)r[0]), (await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationB}' ORDER BY v.id")).Select(r => (Guid)r[0]));
+
+        Assert.Equal(15L, await CountAsync(database, "vehicle"));
+    }
+
+    [Fact]
+    public async Task AnOlderDemoSetIsReplacedAtOnceEvenWithinSevenDays()
+    {
+        // The live site holds task 1's three seeded vehicles per organisation, seeded today: the next start replaces
+        // them with the current set instead of waiting a week.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        await ExecuteAsync(database, "DELETE FROM due_item WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM odometer_reading WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM compliance_record WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM vehicle WHERE plate = 'KFT112';");
+        var harbour = await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationB}' ORDER BY v.id");
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal(1L, (long)(await QueryAsync(database, "SELECT count(*) FROM vehicle WHERE plate = 'KFT112'"))[0][0]);
+        Assert.Equal(15L, await CountAsync(database, "vehicle"));
+        Assert.Equal(harbour.Select(r => (Guid)r[0]), (await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationB}' ORDER BY v.id")).Select(r => (Guid)r[0]));
+    }
+
+    [Fact]
+    public async Task AVisitorEditingASeededVehiclesPlateDoesNotSetOffAReseed()
+    {
+        // A visitor signed in with a public demo account may edit a seeded vehicle, plate included: within 7 days the
+        // next start keeps every vehicle (specs/demo-data.md, criterion 1).
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        await ExecuteAsync(database, "UPDATE vehicle SET plate = 'EDIT01' WHERE plate = 'KFT112'; UPDATE vehicle SET plate = 'EDIT02' WHERE plate = 'HBR410';");
+        const string Ids = "SELECT id, plate FROM vehicle ORDER BY id";
+        var before = (await QueryAsync(database, Ids)).Select(r => ((Guid)r[0], (string)r[1])).ToList();
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal(before, (await QueryAsync(database, Ids)).Select(r => ((Guid)r[0], (string)r[1])));
+    }
+
+    [Fact]
+    public async Task TheReseedLeavesAnOrganisationWithoutItsDemoAccountsAlone()
+    {
+        // A customer organisation whose vehicles look like an old seed (created_by null, over 7 days old) and whose
+        // user is not a demo account: no start deletes or writes anything there (tenant isolation).
+        var database = await NewDatabaseAsync();
+        var tenant = Guid.CreateVersion7();
+        var vehicle = Guid.CreateVersion7();
+        await ExecuteAsync(
+            database,
+            """
+            INSERT INTO tenant (id, name, created_at, updated_at) VALUES (@tenant, 'Customer Ltd', now(), now());
+            INSERT INTO app_user (id, tenant_id, email, display_name, password_hash, status, is_demo, created_at, updated_at)
+            VALUES (@user, @tenant, 'fleet@customer.example.com', 'Customer Admin', 'hash', 'Active', false, now(), now());
+            INSERT INTO vehicle (id, tenant_id, plate, make, model, year, jurisdiction_code, use, gvm_kg, fuel_type, operational_status, created_at, updated_at)
+            VALUES (@vehicle, @tenant, 'KFT101', 'Isuzu', 'Elf', 2015, 'NZ', 'Commercial', 4500, 'Diesel', 'InService', now() - interval '30 days', now());
+            INSERT INTO compliance_record (id, tenant_id, vehicle_id, obligation_code, issued_on, expiry_date, created_at, updated_at)
+            VALUES (@record, @tenant, @vehicle, 'Cof', '2026-01-01', '2026-07-01', now() - interval '30 days', now());
+            INSERT INTO odometer_reading (id, tenant_id, vehicle_id, reading_km, recorded_at, source, created_at, updated_at)
+            VALUES (@reading, @tenant, @vehicle, 123456, now() - interval '30 days', 'Manual', now() - interval '30 days', now());
+            """,
+            new("tenant", tenant), new("user", Guid.CreateVersion7()), new("vehicle", vehicle), new("record", Guid.CreateVersion7()), new("reading", Guid.CreateVersion7()));
+
+        // Twice: the first start seeds the demo organisations, the second finds them current.
+        for (var i = 0; i < 2; i++)
+        {
+            await using (await StartAsync(database, demoEnabled: true))
+            {
+            }
+        }
+
+        Assert.Equal(
+            [(object)vehicle, "KFT101", "Elf"],
+            (await QueryAsync(database, $"SELECT id, plate, model FROM vehicle WHERE tenant_id = '{tenant}'")).Single());
+        Assert.Equal(1L, (long)(await QueryAsync(database, $"SELECT count(*) FROM compliance_record WHERE tenant_id = '{tenant}'"))[0][0]);
+        Assert.Equal(1L, (long)(await QueryAsync(database, $"SELECT count(*) FROM odometer_reading WHERE tenant_id = '{tenant}'"))[0][0]);
+        Assert.Equal(16L, await CountAsync(database, "vehicle"));
+    }
+
+    [Fact]
+    public async Task AReseedThatFailsHalfwayKeepsTheOldVehiclesAndTheApiStarts()
+    {
+        // The old vehicles are deleted and the new ones written in one transaction: a failure after the deletes (here a
+        // test trigger refusing one of the new vehicles) leaves the old set as it was.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        const string Rows = "SELECT (SELECT count(*) FROM vehicle), (SELECT count(*) FROM compliance_record), (SELECT count(*) FROM odometer_reading), (SELECT string_agg(id::text, ',' ORDER BY id) FROM vehicle)";
+        await ExecuteAsync(
+            database,
+            """
+            UPDATE vehicle SET created_at = created_at - interval '8 days';
+            CREATE FUNCTION refuse_kft520() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'test: refused'; END $$;
+            CREATE TRIGGER refuse_kft520 BEFORE INSERT ON vehicle FOR EACH ROW WHEN (NEW.plate = 'KFT520') EXECUTE FUNCTION refuse_kft520();
+            """);
+        var before = (await QueryAsync(database, Rows)).Single();
+        var kauri = $"SELECT string_agg(v.id::text, ',' ORDER BY v.id) FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationA}'";
+        var kauriBefore = (string)(await QueryAsync(database, kauri))[0][0];
+
+        await using (var factory = await StartAsync(database, demoEnabled: true))
+        {
+            using var client = factory.CreateClient();
+            using var health = await client.GetAsync(new Uri("/api/health", UriKind.Relative));
+            Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        }
+
+        // Kauri Freight's reseed failed and kept its old rows; Harbour Rentals comes after it and waits for the next
+        // start, so the totals are unchanged too.
+        Assert.Equal(kauriBefore, (string)(await QueryAsync(database, kauri))[0][0]);
+        var after = (await QueryAsync(database, Rows)).Single();
+        Assert.Equal(before, after);
+    }
+
     // A new, migrated database in the class's container.
     private async Task<string> NewDatabaseAsync()
     {
