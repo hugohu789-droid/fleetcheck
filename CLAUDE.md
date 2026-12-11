@@ -2,11 +2,11 @@
 
 Instructions for AI coding agents working on FleetCheck. Read this file, then only the spec file and docs your task touches. If they disagree, stop and ask.
 
-## Goal now: Demo v1 (target 2026-12-17)
+## Goal now: Organisations, users and roles
 
-An Org Admin signs in on the live site, sees vehicles with their WoF, CoF, RUC and registration status, sees what is due soon on the dashboard and to-dos, and opens a vehicle to see its dates and history. Nothing else until that works on the live site. Tasks: `docs/iterations.md`.
+Demo v1 is live (exit check passed 2026-12-12). Now: the Super Admin manages organisations and their Org Admins; an Org Admin manages their organisation's people and roles; permissions are given by menu and function; a driver sees only their assigned vehicles. Tasks: `docs/iterations.md`.
 
-Platform work is frozen until then: no auth, security-log, edge-case or admin features (organisations, subscriptions, payments, renewal tokens, visit statistics). They wait in "After Demo v1" in `docs/iterations.md`.
+Still frozen: subscriptions, payments, renewal tokens, visit statistics, and auth or security-log work beyond what these tasks need. They wait in "Later" in `docs/iterations.md`.
 
 ## Project
 

@@ -21,7 +21,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 - The front end builds the sidebar and adds routes from that menu tree. A `v-permission` directive hides buttons the user cannot use.
 - **The back end is the real gate.** Every API endpoint checks the permission with a policy (`[Authorize(Policy = "vehicle:write")]`). Hiding a menu is only for usability.
 - Organisation users can only reach data in their own organisation (tenant isolation, see section 7.1).
-- In the demo release, the three roles, their permissions and the menu per role are seeded and fixed. The role editor and database-driven menus come in Release 3; the permission checks on the back end are the same in both.
+- In the demo release, the three roles, their permissions and the menu per role are seeded and fixed. The role editor comes with organisation roles (3.4, task 4, moved forward from Release 3 by Hugo on 2026-12-12); database-driven menus stay in Release 3, since menus in code tied to permissions give the same control. The permission checks on the back end are the same throughout.
 
 ### 3.3 Menu per role (Releases 1 to 3)
 
@@ -43,3 +43,32 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 | Subscription | No (under Organisations) | Read own subscription and payments (7.2) | No |
 | System settings | Data dictionary, system parameters | Organisation settings | No |
 | Profile | Yes | Yes | Yes |
+
+### 3.4 Organisation roles, templates and data scope (tasks 4 and 5; Hugo, 2026-12-12)
+
+Built in the iteration after Demo v1 (`docs/iterations.md`). Where this differs from 3.1 to 3.3, this section wins. Patterns borrowed, not code: Samsara, Geotab and Fleetio (built-in roles plus custom roles made of per-module view and edit, and a separate limit on which vehicles); RuoYi's role to menu and button permission tree, and its multi-tenant "tenant package" (templates that bound what a tenant can grant).
+
+**Permissions by menu and function.**
+- The permission catalogue stays in code. Each permission belongs to a menu (Vehicles, Drivers, To-dos, Users and roles, ...) and is one function on it: view, create, edit, disable or delete, export. Codes keep their present form (`vehicle:read`, `vehicle:write`); new functions get new codes when a screen needs them.
+- `GET /api/permissions` (signed in) returns the catalogue as a tree, menu then functions, each with its code, name and scope (platform or organisation). The role editor shows it as a tree of checkboxes.
+- Menus stay in code (`menu.ts`), each entry shown by its view permission; buttons are hidden by the `v-permission` directive. The back end checks every endpoint, as before.
+
+**Role templates and organisation roles.**
+- **Platform roles** (`super_admin`) stay as they are: platform-scope, for platform users only (FR-U2).
+- **Role templates** (Super Admin, `role_template:manage`): organisation-scope roles kept by the platform. Seeded templates:
+  - **Organisation Admin** (`org_admin`): every organisation permission, users and roles included.
+  - **Fleet Manager** (`fleet_manager`): vehicles, records, readings, drivers, to-dos, maintenance, costs, usage, classes read; no users or roles, no settings.
+  - **Compliance Auditor** (`compliance_auditor`): every organisation view permission, the organisation's logs and reports; nothing that writes.
+  - **Driver** (`driver`): vehicle view, odometer readings and records on assigned vehicles, to-dos; vehicle scope `assigned` (task 5).
+  - **Organisation User** (`org_user`): as today, kept for existing accounts.
+- **Organisation roles** are tenant-owned (`ITenantOwned`, section 7.1). Creating an organisation copies every template into it, with its permissions and a link to the template it came from. A migration does the same for the existing organisations and moves each `user_role` row onto the copy of the role it held. A template changed later affects organisations created afterwards only; an organisation keeps its own copies (as vehicle classes do, FR-J5).
+- **The Org Admin edits their own organisation's roles** (`role:read`, `role:write`): rename, change permissions and vehicle scope, add a role (empty or copied from another), disable a role no active user holds (409 otherwise). Only organisation-scope permissions can be chosen; a platform one gets 400.
+- **The Organisation Admin role is protected** in every organisation: it cannot be disabled, and its users and roles permissions cannot be removed (400), so an organisation can always manage itself. "At least one active Org Admin" (FR-U1) means at least one active user holding this role.
+- **A user's roles** are organisation roles of the user's own organisation, loaded through the tenant filter; another organisation's role ID is 400 on `roles`, the same as one that does not exist.
+- **When changes take effect:** the access token carries the user's permission codes, so a role change reaches a signed-in user at their next refresh, within 15 minutes (FR-A2). Disabling a user still revokes their refresh tokens at once (FR-U1).
+- **Audit:** organisation roles and their permissions are audited like other business data; templates go to the platform audit log.
+
+**Vehicle scope (task 5).**
+- A role has a vehicle scope, `all` or `assigned`. A user whose roles are all `assigned` sees only the vehicles assigned to them (FR-U3): the Vehicles list and page, their records and readings, their due items, the dashboard and the to-dos. Another vehicle is 404, as for another organisation's. Any role with `all` gives all vehicles.
+- Vehicle assignments (FR-U3): a vehicle has one or more assigned users, each with a start and end date; the history is kept. The Org Admin assigns from the vehicle page or the user page.
+- This replaces the stand-in of the Demo v1 to-dos and dashboard, where `vehicle:write` told the whole organisation from an Org User (specs/todos.md, specs/dashboard.md).

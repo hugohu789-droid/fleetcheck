@@ -4,15 +4,15 @@ FleetCheck is a multi-tenant fleet compliance platform. It works out which compl
 
 The spec is split into one short file per feature under `specs/` (Hugo, 2026-12-10), so an agent reads only what its task needs. Section numbers and requirement IDs are unchanged, so "SPEC 7.1" or "FR-C4a" still names the same text; this table says which file holds it.
 
-**Current goal: Demo v1** (`docs/iterations.md`). Its features have a "Demo v1" part in their file: what it does, the API and the acceptance criteria. Where that part differs from older text in the same file, the Demo v1 part wins.
+**Current goal: organisations, users and roles** (`docs/iterations.md`), after Demo v1. Demo v1's features have a "Demo v1" part in their file: what it does, the API and the acceptance criteria. Where that part differs from older text in the same file, the Demo v1 part wins.
 
 | Section | File |
 |---|---|
 | 1 Business problem, 2 Scope and phases (2.1 demo release scope, 2.2 demo story), 14 Decisions, 15 Coverage of the job ad | [specs/overview.md](specs/overview.md) |
-| 3 Roles and permissions | [specs/roles-and-permissions.md](specs/roles-and-permissions.md) |
+| 3 Roles and permissions (3.4 organisation roles) | [specs/roles-and-permissions.md](specs/roles-and-permissions.md) |
 | 4.1 Authentication | [specs/auth.md](specs/auth.md) (frozen) |
-| 4.2 Organisations and subscriptions; 7.2 contracts for organisations, subscription and payments | [specs/organisations-and-subscriptions.md](specs/organisations-and-subscriptions.md) (frozen) |
-| 4.3 Users; 7.2 contract for users | [specs/users.md](specs/users.md) (frozen) |
+| 4.2 Organisations and subscriptions; 7.2 contracts for organisations, subscription and payments | [specs/organisations-and-subscriptions.md](specs/organisations-and-subscriptions.md) (organisations: current; subscriptions and payments: frozen) |
+| 4.3 Users; 7.2 contract for users | [specs/users.md](specs/users.md) (current) |
 | 4.4 Jurisdictions and vehicle classes; 8.2 class defaults and copies | [specs/jurisdictions-and-classes.md](specs/jurisdictions-and-classes.md) |
 | 4.5 Vehicles and drivers; 7.2 vehicles contract; 8.4 extra attributes | [specs/vehicles.md](specs/vehicles.md) (Demo v1) |
 | 4.6 Compliance engine; 9 Rule packs (9.0 NZ, 9.1 NSW) | [specs/compliance-engine.md](specs/compliance-engine.md) (Demo v1) |
@@ -31,4 +31,4 @@ The spec is split into one short file per feature under `specs/` (Hugo, 2026-12-
 | 10 Testing, 11 Deployment and CI/CD, 12 How the agents are kept on track | [specs/testing-and-deployment.md](specs/testing-and-deployment.md) |
 | 13 Iteration plan | [specs/releases.md](specs/releases.md) |
 
-"Frozen" files describe platform work that waits until Demo v1 is live (`docs/iterations.md`, After Demo v1).
+"Frozen" parts describe platform work not planned yet (`docs/iterations.md`, Later).
