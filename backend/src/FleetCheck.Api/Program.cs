@@ -82,6 +82,14 @@ builder.Services.AddHostedService<DemoSeeding>();
 
 var app = builder.Build();
 
+// The ValidateOnStart checks above (a bad or half-set FleetAdmin secret, Jobs:Enabled, Demo, Jwt) run here, before
+// app.Run(), so a bad setting throws before the host starts. The host's own start would run them too, but there a
+// failure makes Run() dispose the host on this thread while WebApplicationFactory's deferred host, on the test's
+// thread, may still be resolving services from it: the test then sometimes got ObjectDisposedException instead of
+// the OptionsValidationException (FleetAdminTests). Thrown here, the host is never started or disposed, and the
+// factory gets the real error from the entry point.
+app.Services.GetRequiredService<IStartupValidator>().Validate();
+
 // First, so everything after it (rate limit, logging, security log) sees the real client.
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
