@@ -2,6 +2,15 @@
 
 Entries moved from `docs/agent-log.md`, which keeps only the latest 20 (trimmed on 2026-12-10, then one at a time). Newest first.
 
+## 2026-12-08 FleetAdmin from secrets: a design that broke the PlatformQuery rule, a push with failing checks, and tests that prove less than they say
+- What happened, in PR [#79](https://github.com/hugohu789-droid/fleetcheck/pull/79) (squashed as ba294f0):
+  - The design (and the #80 rules text) had the start-up step look for an organisation user with FleetAdmin's email through `PlatformQuery`, which only handlers reached from Super-Admin-only actions may take; the first code failed `PlatformQueryCallerTests`. The code now checks each organisation inside `TenantScope.For`, but the `CLAUDE.md` line #80 added still names the old use.
+  - Private constants were named without the `_` prefix (IDE1006), so `dotnet format --verify-no-changes` failed; the PR was marked ready before the failed check chain was read.
+  - `TwoCreatorsAtOnceWriteOneRowAndNeitherFails` does not show that the unique-violation branch runs, the log test does not read exception text, and the deploy check's comment claims the same checks as the validator for every value.
+- How it was caught: `PlatformQueryCallerTests` and `dotnet format` in the local checks before the push; the rest by review round 1 on #79 (should-fix: missing test and wording).
+- Fix: commits 59ddfe0 (tenant-scope check) and 44df789 (names) on #79; the review findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
+- Guard added: none new; `PlatformQueryCallerTests` and IDE1006 (`dotnet format` in CI) caught the first two before merge.
+
 ## 2026-12-08 Validation error keys: comments describing the old keys were left in place, and a test comment claimed more than it checks
 - What happened, in PR [#77](https://github.com/hugohu789-droid/fleetcheck/pull/77) (squashed as 82583e0): the change made every error key camelCase but left two comments stating the old behaviour: `CamelCaseQueryParameters` ("the validation error keys stay as they are") and `useForm.ts` (keys matched without case "since the API names them as its C# properties"). The front-end test fixtures still sent PascalCase keys. `ErrorKeyTests` and `PublishedErrorKeys` said the test fails if any endpoint answers another key, though it checks only the key's shape, and skips an operation that never answers 400. Three null-forgiving operators had no comment saying why.
 - How it was caught: review round 1 on #77 (should-fix: missing test and wording).

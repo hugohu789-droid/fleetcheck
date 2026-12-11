@@ -6,6 +6,7 @@ using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Tenants;
+using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
@@ -170,11 +171,13 @@ internal sealed partial class DemoSeeder(
     // Inside the organisation's tenant scope: its vehicles, records and readings (visitors' ones too, which the shared
     // test organisations do not keep) are deleted, through the tenant filter, and the demo set written.
     // Foreign keys are ON DELETE RESTRICT, so every table that refers to a vehicle is emptied here first: a new one
-    // (to-dos, Demo v1 task 4) is added to this list, or the reseed fails and keeps the old data.
+    // is added to this list, or the reseed fails and keeps the old data. The recalculation after the commit makes the
+    // new set's due items and to-dos.
     private async Task ReplaceVehiclesAsync(string organisation, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var old = await db.Set<Vehicle>().CountAsync(cancellationToken);
+        db.RemoveRange(await db.Set<Todo>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<DueItem>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<OdometerReading>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<ComplianceRecord>().ToListAsync(cancellationToken));
