@@ -40,3 +40,17 @@ export function formatDateTime(
     timeZone,
   }).format(date)
 }
+
+/**
+ * Today's calendar date as `YYYY-MM-DD` in the organisation's time zone (Pacific/Auckland until it
+ * reaches the front end, as for `formatDateTime`). `now` is for tests.
+ */
+export function today(timeZone = 'Pacific/Auckland', now: Date = new Date()): string {
+  // en-CA writes dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}

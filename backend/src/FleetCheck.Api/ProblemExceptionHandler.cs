@@ -1,7 +1,9 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
+using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Users;
+using FleetCheck.Domain.Vehicles;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -15,6 +17,9 @@ namespace FleetCheck.Api;
 /// </summary>
 internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDetails, ProblemDetailsFactory factory) : IExceptionHandler
 {
+    /// <summary>A refusal the screens tell apart: the record changed since it was read (specs/backend-architecture.md).</summary>
+    public const string RowChangedType = "urn:fleetcheck:problem:row-changed";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = exception switch
@@ -32,6 +37,7 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
             {
                 Status = StatusCodes.Status409Conflict,
                 Title = "Conflict",
+                Type = RowChangedType,
                 Detail = conflict.Message,
             },
 
@@ -64,6 +70,12 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
             // same 400 shape as a validator failure, naming the field. Built by the factory, so the key is published
             // as every other error key is (PublishedErrorKeys).
             FieldInvalidException invalid => FieldProblem(httpContext, invalid),
+
+            // Domain rules on one request field (specs/vehicles.md, Demo v1, part 2): the same 400 shape, naming it.
+            ReturnToServiceBlockedException blocked =>
+                FieldProblem(httpContext, new FieldInvalidException(nameof(ChangeVehicleStatusRequest.OperationalStatus), blocked.Message)),
+            OdometerReadingTooLowException tooLow =>
+                FieldProblem(httpContext, new FieldInvalidException(nameof(AddOdometerReadingRequest.ReadingKm), tooLow.Message)),
             _ => null,
         };
 

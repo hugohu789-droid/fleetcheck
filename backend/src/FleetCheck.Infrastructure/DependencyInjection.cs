@@ -10,6 +10,7 @@ using FleetCheck.Infrastructure.Demo;
 using FleetCheck.Infrastructure.Health;
 using FleetCheck.Infrastructure.Logs;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Time;
 using FleetCheck.Infrastructure.Users;
 using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +64,8 @@ public static class DependencyInjection
         services.AddScoped<IUsers, UserQueries>();
         services.AddScoped<IUserUpdates, UserUpdates>();
         services.AddScoped<IVehicles, VehicleQueries>();
+        services.AddScoped<IVehicleUpdates, VehicleUpdates>();
+        services.AddSingleton<IBusinessDate, BusinessDate>();
         services.AddScoped<IRefreshTokens, RefreshTokens>();
         services.AddScoped<IPasswordChanges, PasswordChanges>();
         services.AddScoped<IRefreshTokenCleanup, RefreshTokenCleanup>();

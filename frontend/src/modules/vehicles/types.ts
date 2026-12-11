@@ -7,10 +7,42 @@ export type ComplianceRecord = ApiSchema<'ComplianceRecordResponse'>
 export type OdometerReading = ApiSchema<'OdometerReadingResponse'>
 export type DueItem = ApiSchema<'DueItemResponse'>
 export type VehicleList = ApiSchema<'PagedResponseOfVehicleSummaryResponse'>
+export type CreateVehicleRequest = ApiSchema<'CreateVehicleRequest'>
+export type UpdateVehicleRequest = ApiSchema<'UpdateVehicleRequest'>
+export type ChangeVehicleStatusRequest = ApiSchema<'ChangeVehicleStatusRequest'>
+export type AddComplianceRecordRequest = ApiSchema<'AddComplianceRecordRequest'>
+export type AddOdometerReadingRequest = ApiSchema<'AddOdometerReadingRequest'>
 
 /** The codes the API sends (specs/vehicles.md, Demo v1). */
 export const operationalStatuses = ['in_service', 'off_road', 'archived'] as const
 export type OperationalStatus = (typeof operationalStatuses)[number]
+
+/** A new vehicle starts in service or off the road; it is archived later (specs/vehicles.md, part 2). */
+export const startStatuses = [
+  'in_service',
+  'off_road',
+] as const satisfies readonly OperationalStatus[]
+
+export const jurisdictions = ['NZ', 'AU-NSW'] as const
+export const vehicleUses = ['private', 'rental', 'commercial'] as const
+export const fuelTypes = ['petrol', 'diesel', 'electric', 'hybrid', 'other'] as const
+export const obligationCodes = ['wof', 'cof', 'rego', 'ruc'] as const
+export type ObligationCode = (typeof obligationCodes)[number]
+
+/**
+ * The limits of the API's validators (specs/vehicles.md, Demo v1, Data), mirrored by the forms
+ * (docs/frontend.md, Forms).
+ */
+export const limits = {
+  plate: 10,
+  vin: 17,
+  makeModel: 50,
+  minYear: 1900,
+  maxGvmKg: 100_000,
+  certificateNumber: 50,
+  notes: 1000,
+  maxReadingKm: 2_000_000,
+} as const
 
 export const complianceStatuses = ['ok', 'due_soon', 'overdue', 'unknown'] as const
 export type ComplianceStatus = (typeof complianceStatuses)[number]

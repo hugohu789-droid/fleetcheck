@@ -1,0 +1,93 @@
+namespace FleetCheck.Application.Vehicles;
+
+/// <summary>
+/// The vehicle's facts, as <c>POST /api/vehicles</c> and <c>PUT /api/vehicles/{id}</c> both take them, checked by
+/// <see cref="VehicleFieldsValidator"/> (specs/vehicles.md, Demo v1, Data). Every property is nullable so a missing
+/// field is refused by the validator, naming it, rather than read as a default.
+/// </summary>
+public interface IVehicleFields
+{
+    /// <summary>1 to 10 characters, trimmed; stored upper case, unique in the organisation without case.</summary>
+    string? Plate { get; }
+
+    /// <summary>17 characters, or blank or null for none.</summary>
+    string? Vin { get; }
+
+    string? Make { get; }
+
+    string? Model { get; }
+
+    /// <summary>1900 to next year.</summary>
+    int? Year { get; }
+
+    /// <summary><c>NZ</c> or <c>AU-NSW</c>.</summary>
+    string? JurisdictionCode { get; }
+
+    /// <summary><c>private</c>, <c>rental</c> or <c>commercial</c>.</summary>
+    string? Use { get; }
+
+    /// <summary>1 to 100,000.</summary>
+    int? GvmKg { get; }
+
+    /// <summary><c>petrol</c>, <c>diesel</c>, <c>electric</c>, <c>hybrid</c> or <c>other</c>.</summary>
+    string? FuelType { get; }
+
+    DateOnly? FirstRegisteredNz { get; }
+
+    DateOnly? FirstRegisteredAnywhere { get; }
+}
+
+/// <summary>The body of <c>POST /api/vehicles</c>: the facts, and the operational status it starts with.</summary>
+/// <param name="OperationalStatus"><c>in_service</c> or <c>off_road</c>.</param>
+public sealed record CreateVehicleRequest(
+    string? Plate,
+    string? Vin,
+    string? Make,
+    string? Model,
+    int? Year,
+    string? JurisdictionCode,
+    string? Use,
+    int? GvmKg,
+    string? FuelType,
+    DateOnly? FirstRegisteredNz,
+    DateOnly? FirstRegisteredAnywhere,
+    string? OperationalStatus) : IVehicleFields;
+
+/// <summary>The body of <c>PUT /api/vehicles/{id}</c>: the facts, and the row version the caller read.</summary>
+/// <param name="RowVersion">From <see cref="VehicleResponse.RowVersion"/>; required.</param>
+public sealed record UpdateVehicleRequest(
+    string? Plate,
+    string? Vin,
+    string? Make,
+    string? Model,
+    int? Year,
+    string? JurisdictionCode,
+    string? Use,
+    int? GvmKg,
+    string? FuelType,
+    DateOnly? FirstRegisteredNz,
+    DateOnly? FirstRegisteredAnywhere,
+    uint? RowVersion) : IVehicleFields;
+
+/// <summary>The body of <c>POST /api/vehicles/{id}/status</c>.</summary>
+/// <param name="OperationalStatus"><c>in_service</c>, <c>off_road</c> or <c>archived</c>.</param>
+/// <param name="RowVersion">From <see cref="VehicleResponse.RowVersion"/>; required.</param>
+public sealed record ChangeVehicleStatusRequest(string? OperationalStatus, uint? RowVersion);
+
+/// <summary>The body of <c>POST /api/vehicles/{id}/records</c> (FR-V2).</summary>
+/// <param name="ObligationCode"><c>wof</c>, <c>cof</c>, <c>rego</c> or <c>ruc</c>.</param>
+/// <param name="ExpiryDate">Required for <c>wof</c>, <c>cof</c> and <c>rego</c>, on or after the issue date; none for <c>ruc</c>.</param>
+/// <param name="EndOdometerKm">Required for <c>ruc</c> only: the reading the licence runs to.</param>
+/// <param name="CertificateNumber">At most 50 characters, trimmed; blank is none.</param>
+/// <param name="Notes">At most 1000 characters, trimmed; blank is none.</param>
+public sealed record AddComplianceRecordRequest(
+    string? ObligationCode,
+    DateOnly? IssuedOn,
+    DateOnly? ExpiryDate,
+    int? EndOdometerKm,
+    string? CertificateNumber,
+    string? Notes);
+
+/// <summary>The body of <c>POST /api/vehicles/{id}/odometer-readings</c> (FR-V3); the time is the server's.</summary>
+/// <param name="ReadingKm">0 to 2,000,000, and not lower than the vehicle's latest reading (FR-V3a).</param>
+public sealed record AddOdometerReadingRequest(int? ReadingKm);

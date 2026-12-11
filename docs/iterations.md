@@ -11,7 +11,7 @@ Exit check: on the live site, signed in as each shared test organisation's Org A
 One task is one PR: API, UI and tests together (`docs/process.md`). Before each task, its spec file is written or updated and Hugo reviews it once. Tasks proposed on 2026-12-10 and approved by Hugo on 2026-12-11:
 
 - [x] 1. Vehicles list and detail: vehicle, compliance record and odometer reading tables; `GET /api/vehicles`, `GET /api/vehicles/{id}`; the Vehicles page and the vehicle page with its records and readings. Spec: `specs/vehicles.md`, Demo v1, part 1.
-- [ ] 2. Create and edit a vehicle, add compliance records and odometer readings, change the operational status. Spec: `specs/vehicles.md`, Demo v1, part 2.
+- [x] 2. Create and edit a vehicle, add compliance records and odometer readings, change the operational status. Spec: `specs/vehicles.md`, Demo v1, part 2.
 - [ ] 3. Compliance engine for WoF, CoF, RUC and registration (NZ, and NSW registration): due items, compliance status, not road legal, recalculated on every change and daily; shown on the list and vehicle page. Spec: `specs/compliance-engine.md`, Demo v1.
 - [ ] 4. Dashboard and to-dos on real data: `GET /api/dashboard`, to-dos created and closed from due items, the dashboard and To-dos pages. Specs: `specs/dashboard.md` and `specs/todos.md`, Demo v1.
 - [ ] 5. Realistic demo data and README: vehicles and records for both shared test organisations that tell the demo story, the walkthrough, and the README. Spec: `specs/demo-data.md`.
@@ -93,6 +93,10 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - `AdminLayout.spec.ts`, "names each entry in a tooltip while collapsed": took 1.7 s against `vi.waitFor`'s 1 s default once, in a full run right after the back-end tests (seen while checking #97), and passed on every rerun; like the `navigation.spec.ts` item below, find why it is slow then rather than raise the timeout.
 - `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
 - #77 round 1: `LoginPage.spec.ts` (line 194) and `useForm.spec.ts` (lines 29, 41, 56) still give server errors under the old PascalCase keys (`Email`, `Organisation`, `Other`), passing only because `useForm` matches keys without case; use the published camelCase keys.
+
+### Vehicles
+- #111 round 1: `VehicleWriteTests.TwoReadingsAtOnceAreBothCheckedAgainstTheLatest` passes without the `FOR UPDATE` lock in `VehicleUpdates.AddReadingAsync` (both requests then see no latest reading, and the test accepts two 201s); make the race deterministic (hold the vehicle row lock from the test while both requests start) and assert a lower reading never lands after a higher one.
+- #111 round 1: a reading lower than the latest is refused with 400 but not logged, as FR-V3a and `docs/core-rules.md` (Telematics) ask; log the refusal with the vehicle ID and both readings, with a test of the line.
 
 ### Comment and doc wording (docs and comments only)
 - #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.

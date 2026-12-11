@@ -21,3 +21,14 @@ export function fieldErrors(error: unknown): Record<string, string> {
     ]),
   )
 }
+
+/**
+ * The problem `type` of a refusal the screens tell apart (`urn:fleetcheck:problem:<code>`,
+ * docs/frontend.md), as its code: `row-changed` for a record changed since it was read. Undefined for
+ * any other error.
+ */
+export function problemCode(error: unknown): string | undefined {
+  const type: unknown = error instanceof AxiosError ? error.response?.data?.type : undefined
+  const prefix = 'urn:fleetcheck:problem:'
+  return typeof type === 'string' && type.startsWith(prefix) ? type.slice(prefix.length) : undefined
+}
