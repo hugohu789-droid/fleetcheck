@@ -83,11 +83,23 @@ const server = setupServer(
     return HttpResponse.json(current, { status: params.write === 'status' ? 200 : 201 })
   }),
 )
+// Writes answered so far in this test. A test that sends waits for its answers (`settle`) before checking,
+// since on a slower machine the request is still on its way when the click's promises have run; a late
+// request would also land in the next test's `sent`.
+let writesAnswered = 0
+server.events.on('response:mocked', ({ request }) => {
+  if (request.method !== 'GET') writesAnswered++
+})
+async function settle(writes: number) {
+  await vi.waitFor(() => expect(writesAnswered).toBe(writes))
+  await flushPromises()
+}
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   current = writable()
   sent = []
+  writesAnswered = 0
   reply = undefined
   uninstallAuth()
   resetMedia()
@@ -171,6 +183,7 @@ describe('adding a vehicle (specs/vehicles.md, Demo v1, part 2)', () => {
     await date(wrapper, 'first-registered-nz', '2023-02-01')
     await select(wrapper, 'start-status', 'off_road')
     await click('[data-test="submit"]')
+    await settle(1)
 
     expect(sent).toEqual([
       {
@@ -224,9 +237,12 @@ describe('adding a vehicle (specs/vehicles.md, Demo v1, part 2)', () => {
     await click('[data-test="add-vehicle"]', wrapper)
     await fillVehicle(wrapper)
     await click('[data-test="submit"]')
+    await settle(1)
 
-    expect(feedback('plate')).toBe(
-      'This plate is already used by another vehicle of the organisation.',
+    await vi.waitFor(() =>
+      expect(feedback('plate')).toBe(
+        'This plate is already used by another vehicle of the organisation.',
+      ),
     )
     expect(inBody('[data-test="submit"]')).not.toBeNull()
   })
@@ -263,6 +279,7 @@ describe('editing a vehicle and its status', () => {
     expect((inBody('[data-test="plate"] input') as HTMLInputElement).value).toBe('KFT101')
     await type('model', ' FVR 1000 ')
     await click('[data-test="submit"]')
+    await settle(1)
 
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({
@@ -270,7 +287,7 @@ describe('editing a vehicle and its status', () => {
       body: { plate: 'KFT101', model: 'FVR 1000', rowVersion: 7 },
     })
     expect(sent[0]!.body).not.toHaveProperty('operationalStatus')
-    expect(wrapper.text()).toContain('Isuzu FVR 1000 (2019)')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Isuzu FVR 1000 (2019)'))
   })
 
   it('says the vehicle changed when the row version is stale, and reads it again', async () => {
@@ -279,23 +296,27 @@ describe('editing a vehicle and its status', () => {
     current = vehicle({ vin: 'JALFVR34L70000012', model: 'Changed elsewhere', rowVersion: 9 })
     await click('[data-test="edit-vehicle"]', wrapper)
     await click('[data-test="submit"]')
+    await settle(1)
 
-    expect(inBody('[data-test="form-error"]')?.textContent).toContain(
-      'Someone else changed this vehicle',
+    await vi.waitFor(() =>
+      expect(inBody('[data-test="form-error"]')?.textContent).toContain(
+        'Someone else changed this vehicle',
+      ),
     )
-    await flushPromises()
-    expect(wrapper.text()).toContain('Isuzu Changed elsewhere (2019)')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Isuzu Changed elsewhere (2019)'))
   })
 
   it('changes the operational status with the row version read', async () => {
     const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
     statusMenu(wrapper).vm.$emit('select', 'off_road')
-    await flushPromises()
+    await settle(1)
 
     expect(sent).toEqual([
       { method: 'POST', path: 'status', body: { operationalStatus: 'off_road', rowVersion: 7 } },
     ])
-    expect(wrapper.find('[data-test="vehicle-tags"]').text()).toContain('Off road')
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="vehicle-tags"]').text()).toContain('Off road'),
+    )
   })
 
   it('disables returning to service, and says why, while the vehicle is not road legal', async () => {
@@ -336,6 +357,7 @@ describe('adding records and readings', () => {
     await date(wrapper, 'expiry', '2027-06-10')
     await type('certificate', ' W-1 ')
     await click('[data-test="submit"]')
+    await settle(1)
 
     expect(sent).toEqual([
       {
@@ -351,8 +373,8 @@ describe('adding records and readings', () => {
         },
       },
     ])
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="record"]')).toHaveLength(3))
     const records = wrapper.findAll('[data-test="record"]')
-    expect(records).toHaveLength(3)
     expect(records[0]!.text()).toContain('WoF')
     expect(records[0]!.text()).toContain('W-1')
   })
@@ -369,6 +391,7 @@ describe('adding records and readings', () => {
 
     await number(wrapper, 'end-odometer', 420_000)
     await click('[data-test="submit"]')
+    await settle(1)
     expect(sent[0]!.body).toMatchObject({
       obligationCode: 'ruc',
       expiryDate: null,
@@ -394,11 +417,14 @@ describe('adding records and readings', () => {
     expect(inBody('[data-test="latest-reading"]')?.textContent).toContain('409,350 km')
     await number(wrapper, 'reading', 410_000)
     await click('[data-test="submit"]')
+    await settle(1)
 
     expect(sent).toEqual([
       { method: 'POST', path: 'odometer-readings', body: { readingKm: 410_000 } },
     ])
-    expect(wrapper.findAll('[data-test="reading"]')[0]!.text()).toContain('410,000 km')
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-test="reading"]')[0]!.text()).toContain('410,000 km'),
+    )
     expect(wrapper.find('[data-test="odometer"]').text()).toBe('410,000 km')
   })
 
@@ -415,6 +441,11 @@ describe('adding records and readings', () => {
       fieldProblem('readingKm', 'A reading cannot be lower than the latest one, 409,500 km.')
     await number(wrapper, 'reading', 409_400)
     await click('[data-test="submit"]')
-    expect(feedback('readingKm')).toBe('A reading cannot be lower than the latest one, 409,500 km.')
+    await settle(1)
+    await vi.waitFor(() =>
+      expect(feedback('readingKm')).toBe(
+        'A reading cannot be lower than the latest one, 409,500 km.',
+      ),
+    )
   })
 })
