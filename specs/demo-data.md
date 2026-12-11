@@ -10,7 +10,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Proposed 2026-12-10, for Hugo's 
 - **Harbour Rentals** (NZ rentals and a Sydney branch, about 7 vehicles): light rental cars on CoF A (one due soon), a rental EV with RUC, two `AU-NSW` vehicles (registration, one due soon), and one `off_road` vehicle.
 - Each vehicle has a record history of two or three records per obligation and a handful of odometer readings, so the vehicle page shows real history. Plates, makes and models are realistic but invented.
 
-Changes a visitor makes, the walkthrough's own included (step 3's WoF record), stay until the next reseed (Hugo, 2026-12-11, #113).
+Changes a visitor makes, the walkthrough's own included (step 4's WoF record), stay until the next reseed (Hugo, 2026-12-11, #113), which is now the next start after the visit (Data, above).
 
 **Walkthrough** (the Demo v1 exit check, in the README):
 1. Sign in as Kauri Freight's Org Admin. The dashboard shows overdue, due soon and not road legal counts, and the next 30 days.
