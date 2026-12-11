@@ -205,10 +205,14 @@ describe('adding a vehicle (specs/vehicles.md, Demo v1, part 2)', () => {
         },
       },
     ])
-    await vi.waitFor(() =>
-      expect(router.currentRoute.value.params.vehicleId).toBe(
-        '01937000-0000-7000-8000-000000000009',
-      ),
+    // The vehicle page is loaded on demand, and the route changes only once it has loaded: the first time in a
+    // full parallel run that takes over waitFor's default second. It still ends as soon as the route has changed.
+    await vi.waitFor(
+      () =>
+        expect(router.currentRoute.value.params.vehicleId).toBe(
+          '01937000-0000-7000-8000-000000000009',
+        ),
+      { timeout: 10_000 },
     )
   })
 
