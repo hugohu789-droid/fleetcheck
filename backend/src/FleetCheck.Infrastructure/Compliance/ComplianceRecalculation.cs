@@ -15,8 +15,9 @@ namespace FleetCheck.Infrastructure.Compliance;
 /// </summary>
 /// <remarks>
 /// Each vehicle is recalculated with its row locked (<c>FOR UPDATE</c>), inside the caller's transaction or one of its
-/// own, so a write and the daily job, or two writes, recalculating the same vehicle at once take turns instead of both
-/// inserting its due items. Every read goes through the tenant filter; the lock is taken only on a vehicle already
+/// own, and its facts are read from the locked row. A write and the daily job, or two writes, recalculating the same
+/// vehicle at once therefore take turns, and the one that waited works from the facts the other committed, not from a
+/// copy read before it waited. Every read goes through the tenant filter; the lock is taken only on a vehicle already
 /// found through it.
 /// </remarks>
 internal sealed partial class ComplianceRecalculation(
@@ -99,11 +100,19 @@ internal sealed partial class ComplianceRecalculation(
 
     private async Task RecalculateAsync(Guid vehicleId, DateOnly today, CancellationToken cancellationToken)
     {
-        var vehicle = await db.Set<Vehicle>().AsNoTracking().SingleOrDefaultAsync(v => v.Id == vehicleId, cancellationToken)
-            ?? throw new NotFoundException("Vehicle", vehicleId);
+        // Found through the tenant filter first, so the lock below is only ever taken on this organisation's row.
+        if (!await db.Set<Vehicle>().AnyAsync(v => v.Id == vehicleId, cancellationToken))
+        {
+            throw new NotFoundException("Vehicle", vehicleId);
+        }
 
-        // Found through the tenant filter above, so the lock is only ever on this organisation's row.
-        await db.Set<Vehicle>().FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicle.Id} FOR UPDATE").AsNoTracking().SingleAsync(cancellationToken);
+        // The facts come from the locked row: FOR UPDATE waits for a write to the vehicle still in progress and then
+        // returns the row as that write committed it (READ COMMITTED). Reading them before the lock would let a
+        // recalculation that waited apply results built from the facts the write replaced.
+        var vehicle = await db.Set<Vehicle>()
+            .FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicleId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleAsync(cancellationToken);
 
         var results = await EvaluateAsync(vehicle, today, cancellationToken);
         var stored = await db.Set<DueItem>().Where(d => d.VehicleId == vehicle.Id).ToListAsync(cancellationToken);

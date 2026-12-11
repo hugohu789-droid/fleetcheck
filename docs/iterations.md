@@ -36,6 +36,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.
+- #112 round 1: while the first version with due items deploys, the old revision still takes writes and does not recalculate, so a vehicle it creates has no due items (listed as `ok`) and a record it adds leaves them stale until the next daily run, up to about a day. Recalculate once all traffic is on the new revision (for example a run triggered after the revision switch), with a test of a vehicle written without due items.
+- #112 round 1: `docs/backend.md` lists the health check and the two FR-A4 start-up steps as the only places that catch database errors; `ComplianceRecalculation.RunDailyAsync` (like `RefreshTokenCleanup`) catches and logs them per organisation. Add the background jobs to that list in the weekly rule-change PR.
 
 ### Users
 - #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.

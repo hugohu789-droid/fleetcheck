@@ -7,6 +7,7 @@ using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Users;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Vehicles;
 
@@ -132,6 +133,32 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task ARecalculationThatWaitedOnAWriteUsesTheFactsTheWriteCommitted()
+    {
+        var vehicle = await CreateAsync("RACE1");
+        Assert.Contains(vehicle.DueItems, d => d.ObligationCode == "ruc");
+
+        // Another write holds the vehicle's row and changes it from diesel to petrol, which pays no RUC.
+        await using var writer = new NpgsqlConnection(postgres.ConnectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await using (var update = new NpgsqlCommand("UPDATE vehicle SET fuel_type = 'Petrol' WHERE id = @id", writer, transaction))
+        {
+            update.Parameters.AddWithValue("id", vehicle.Id);
+            await update.ExecuteNonQueryAsync();
+        }
+
+        // The daily run reaches the vehicle and waits for its lock; then the write commits.
+        var run = RunDailyAsync();
+        await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, "FOR UPDATE");
+        await transaction.CommitAsync();
+        await run;
+
+        // Facts read before the wait would still be diesel and keep the RUC item.
+        Assert.Equal(["rego", "wof"], (await GetAsync(vehicle.Id)).DueItems.Select(d => d.ObligationCode));
+    }
+
+    [Fact]
     public async Task ANotRoadLegalVehicleCannotBeMovedToInService()
     {
         var vehicle = await CreateAsync("NRL1", "off_road");
@@ -208,6 +235,21 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(new DateOnly(2027, 1, 12), Assert.Single(after.Records).ExpiryDate);
     }
 
+    [Fact]
+    public async Task TheDueItemsUseTheOrganisationsOwnTimeZone()
+    {
+        var vehicle = await CreateAsync("TZ1");
+        await AddRecordAsync(vehicle.Id, "rego", "2026-06-13", "2026-12-12", null, null);
+
+        // Recalculated by the real IBusinessDate at 11:30 UTC on 12 December: already the 13th in Auckland (UTC+13),
+        // the day after the expiry; still the 12th in Sydney (UTC+11), the expiry day itself.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 11, 30, 0, TimeSpan.Zero));
+        using var factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<TimeProvider>(clock));
+
+        Assert.Equal("overdue", await RegoAfterDailyRunInAsync(factory, vehicle.Id, "Pacific/Auckland"));
+        Assert.Equal("due_soon", await RegoAfterDailyRunInAsync(factory, vehicle.Id, "Australia/Sydney"));
+    }
+
     [Theory]
     [InlineData("2026-12-11T10:59:59Z", "2026-12-11")] // 23:59:59 on 11 December in Auckland (NZDT, UTC+13).
     [InlineData("2026-12-11T11:00:00Z", "2026-12-12")] // Midnight: the 12th has started in Auckland.
@@ -246,6 +288,21 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IComplianceRecalculation>().RunDailyAsync(CancellationToken.None);
+    }
+
+    private async Task<string> RegoAfterDailyRunInAsync(ApiFactory factory, Guid vehicleId, string timeZone)
+    {
+        await TestDatabases.ExecuteAsync(
+            postgres.ConnectionString,
+            "UPDATE tenant SET time_zone = @zone WHERE id = @id",
+            new NpgsqlParameter("zone", timeZone),
+            new NpgsqlParameter("id", _data.TenantA));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IComplianceRecalculation>().RunDailyAsync(CancellationToken.None);
+        }
+
+        return Assert.Single((await GetAsync(vehicleId)).DueItems, d => d.ObligationCode == "rego").Status;
     }
 
     // A light diesel commercial vehicle (VehicleTestData.VehicleBody): registration, WoF and RUC apply.

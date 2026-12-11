@@ -10,8 +10,8 @@ namespace FleetCheck.Api.Jobs;
 /// </summary>
 /// <remarks>
 /// The API scales to zero, so the run at start-up keeps statuses current even when no replica lives a whole day.
-/// Two replicas running at once is safe: each vehicle is recalculated with its row locked, and the result depends only
-/// on the stored data and the date.
+/// Two replicas running at once, or a run and a write, are safe: each vehicle is recalculated with its row locked and
+/// its facts read from the locked row (ComplianceRecalculation), so the last to run works from what the other committed.
 /// </remarks>
 internal sealed class ComplianceRecalculationJob(
     IServiceScopeFactory scopes,

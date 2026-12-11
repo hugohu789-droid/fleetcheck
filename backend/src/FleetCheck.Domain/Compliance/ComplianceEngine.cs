@@ -34,8 +34,8 @@ public sealed record VehicleFacts(
         new(vehicle.JurisdictionCode, vehicle.Use, vehicle.GvmKg, vehicle.FuelType, vehicle.FirstRegisteredNz, vehicle.FirstRegisteredAnywhere);
 
     /// <summary>
-    /// The first registration a WoF interval counts from: here or overseas (NZTA, WoF page), so the earliest known;
-    /// the NZ date only when the other is not known (Hugo, 2026-12-11).
+    /// The first registration a WoF interval counts from: the first registration anywhere, here or overseas (NZTA, WoF
+    /// page); the NZ date only when that is not known (Hugo, 2026-12-11).
     /// </summary>
     public DateOnly? FirstRegistered => FirstRegisteredAnywhere ?? FirstRegisteredNz;
 }
@@ -75,8 +75,9 @@ public static class ComplianceEngine
     public const int DueSoonKm = 1_000;
 
     /// <summary>
-    /// The light vehicle inspection changes take effect on this date (9.0): a light vehicle first registered in NZ on
-    /// or after it, with no WoF record, has its second WoF due 4 years after first registration.
+    /// The light vehicle inspection changes take effect on this date (9.0): a light vehicle first registered (here or
+    /// overseas, <see cref="VehicleFacts.FirstRegistered"/>) on or after it, with no WoF record, has its second WoF due 4
+    /// years after first registration.
     /// </summary>
     public static readonly DateOnly NewVehicleWofRuleFrom = new(2026, 11, 1);
 
