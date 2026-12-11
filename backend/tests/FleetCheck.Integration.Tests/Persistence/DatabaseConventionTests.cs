@@ -59,6 +59,7 @@ public class DatabaseConventionTests(PostgresFixture postgres) : IClassFixture<P
                 "created_by uuid null",
                 "updated_at timestamp with time zone not null",
                 "updated_by uuid null",
+                "time_zone text not null",
             ],
             columns);
     }

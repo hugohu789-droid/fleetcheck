@@ -18,7 +18,7 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -907,6 +907,98 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Compliance.DueItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<int?>("DueOdometerKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_odometer_km");
+
+                    b.Property<string>("MissingFact")
+                        .HasColumnType("text")
+                        .HasColumnName("missing_fact");
+
+                    b.Property<string>("ObligationCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("obligation_code");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("RuleCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rule_code");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("rule_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_due_item");
+
+                    b.HasIndex("TenantId", "Status", "DueDate")
+                        .HasDatabaseName("ix_due_item_tenant_id_status_due_date");
+
+                    b.HasIndex("TenantId", "VehicleId", "ObligationCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_due_item_tenant_id_vehicle_id_obligation_code");
+
+                    b.ToTable("due_item", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_due_item_obligation_code", "obligation_code IN ('Wof', 'Cof', 'Rego', 'Ruc')");
+
+                            t.HasCheckConstraint("ck_due_item_status", "status IN ('Ok', 'DueSoon', 'Overdue', 'MissingData')");
+                        });
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1360,6 +1452,13 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Pacific/Auckland")
+                        .HasColumnName("time_zone");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2035,6 +2134,24 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_role_permission_role_role_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Compliance.DueItem", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_due_item_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_due_item_vehicle_tenant_id_vehicle_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>

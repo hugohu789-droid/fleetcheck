@@ -98,6 +98,13 @@ Proposed 2026-12-10, for Hugo's review. Task 3. Where this part differs from the
 
 **Storage and recalculation** (FR-C5). Due items are stored in `due_item` (tenant-owned), so lists can filter and sort in the database. A vehicle's due items are recalculated in the same transaction when the vehicle is created or edited, or a record or reading is added. A daily background job recalculates every vehicle of every organisation, each inside `TenantScope.For` that organisation, so statuses move as days pass. The engine itself is pure Domain code: facts, records, latest reading and today in; due items out.
 
+Decided while building task 3:
+- **Next due** (`nextDue` on the list and the vehicle): the due item with the earliest `dueDate`; of two on the same day, the worse status. An item with no due date (a RUC licence, or missing data) is never the next due, since a distance is never compared with a date (FR-C3a); its status still counts towards the vehicle's.
+- **RUC with an end reading but no odometer reading** keeps `dueOdometerKm` as its limit while its status is `missing_data`.
+- **A WoF with no record** for a vehicle first registered in NZ before 2026-11-01, or with no first registration date, is `missing_data`.
+- **Due items are not in the audit log**: they are calculated from the vehicle and its records, which are, and the daily job rewrites them as days pass. An obligation that stops applying (the fuel type or use changed) has its item deleted.
+- `IBusinessDate.TodayIn(timeZone)` gives the organisation's date; `Today` stays for checks where a day either way does not matter (the latest model year).
+
 **Shown on:** the Vehicles list (status tag, not road legal in red, next due), the vehicle page's due items card (each limit separately, the reason and the source link) and the status filters and sorts of `specs/vehicles.md`.
 
 **Acceptance criteria** (Domain tests from the table, integration tests for recalculation)

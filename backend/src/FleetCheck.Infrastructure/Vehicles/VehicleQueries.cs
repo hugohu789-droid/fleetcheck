@@ -1,4 +1,5 @@
 using FleetCheck.Application.Vehicles;
+using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -6,50 +7,78 @@ using Microsoft.EntityFrameworkCore;
 namespace FleetCheck.Infrastructure.Vehicles;
 
 /// <summary>
-/// Every query here runs through the tenant filter (SPEC 7.1 rule 2): <c>vehicle</c>, <c>compliance_record</c> and
-/// <c>odometer_reading</c> are tenant-owned, so another organisation's vehicles are neither listed, counted nor found.
+/// Every query here runs through the tenant filter (SPEC 7.1 rule 2): <c>vehicle</c>, <c>compliance_record</c>,
+/// <c>odometer_reading</c> and <c>due_item</c> are tenant-owned, so another organisation's vehicles are neither
+/// listed, counted nor found.
 /// </summary>
 /// <remarks>
-/// Due items are calculated from task 3 of Demo v1 (specs/vehicles.md, part 1). Until then every vehicle is
-/// <c>unknown</c>, road legal as far as the server knows, with no next due item; the compliance filters and sorts
-/// work on those values: <c>complianceStatus=unknown</c> keeps every vehicle, any other status and
-/// <c>notRoadLegal=true</c> keep none, and both sorts leave the plate order.
+/// The compliance status, not road legal and the next due item are worked out from the stored due items
+/// (specs/compliance-engine.md, Demo v1), in the database, so the list can filter and sort on them.
 /// </remarks>
 internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
 {
     // The latest readings shown on the vehicle page (specs/vehicles.md, Demo v1, part 1).
     private const int _readingsShown = 20;
 
-    private static readonly string _unknown = ApiCodes.Of(ComplianceStatus.Unknown);
-
     public async Task<(IReadOnlyList<VehicleSummaryResponse> Items, int Total)> ListAsync(ListVehiclesRequest request, CancellationToken cancellationToken)
     {
-        var query = db.Set<Vehicle>().AsNoTracking();
+        var vehicles = db.Set<Vehicle>().AsNoTracking();
 
         // Archived vehicles are left out unless asked for.
         var status = ApiCodes.Parse<OperationalStatus>(request.OperationalStatus);
-        query = status is { } wanted
-            ? query.Where(v => v.OperationalStatus == wanted)
-            : query.Where(v => v.OperationalStatus != OperationalStatus.Archived);
+        vehicles = status is { } wanted
+            ? vehicles.Where(v => v.OperationalStatus == wanted)
+            : vehicles.Where(v => v.OperationalStatus != OperationalStatus.Archived);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var pattern = $"%{EscapeLike(request.Search.Trim())}%";
-            query = query.Where(v =>
+            vehicles = vehicles.Where(v =>
                 EF.Functions.ILike(v.Plate, pattern, "\\")
                 || EF.Functions.ILike(v.Make, pattern, "\\")
                 || EF.Functions.ILike(v.Model, pattern, "\\"));
         }
 
-        if ((request.ComplianceStatus is not null && request.ComplianceStatus != _unknown) || request.NotRoadLegal == true)
+        // Rank is the vehicle's compliance status as a number, worst highest (ComplianceEngine.VehicleStatus): any
+        // overdue item 3, else due soon 2, else missing data (unknown) 1, else ok 0, which a vehicle with no items is.
+        var items = db.Set<DueItem>().AsNoTracking();
+        var query = vehicles.Select(v => new
         {
-            query = query.Where(_ => false);
+            Vehicle = v,
+            Rank = items.Any(d => d.VehicleId == v.Id && d.Status == DueItemStatus.Overdue) ? 3
+                : items.Any(d => d.VehicleId == v.Id && d.Status == DueItemStatus.DueSoon) ? 2
+                : items.Any(d => d.VehicleId == v.Id && d.Status == DueItemStatus.MissingData) ? 1
+                : 0,
+            NotRoadLegal = items.Any(d => d.VehicleId == v.Id
+                && d.Status == DueItemStatus.Overdue
+                && (d.ObligationCode == ObligationCode.Rego || d.ObligationCode == ObligationCode.Wof || d.ObligationCode == ObligationCode.Cof)),
+            NextDueDate = items.Where(d => d.VehicleId == v.Id).Min(d => d.DueDate),
+        });
+
+        if (ApiCodes.Parse<ComplianceStatus>(request.ComplianceStatus) is { } compliance)
+        {
+            var rank = Rank(compliance);
+            query = query.Where(r => r.Rank == rank);
         }
 
-        // Plate is unique in the organisation, so the order is total and pages neither overlap nor skip a vehicle.
-        // Until task 3, nextDueDate and complianceStatus are the same for every vehicle, so the plate order decides;
-        // a descending sort of those reverses nothing.
-        query = request.Sort == "-plate" ? query.OrderByDescending(v => v.Plate) : query.OrderBy(v => v.Plate);
+        if (request.NotRoadLegal == true)
+        {
+            query = query.Where(r => r.NotRoadLegal);
+        }
+
+        // Each sort ends with the plate, unique in the organisation, so the order is total and pages neither overlap
+        // nor skip a vehicle. Vehicles with no next due date come last either way (specs/vehicles.md, 7.2).
+        var descending = request.Sort.StartsWith('-');
+        query = request.Sort.TrimStart('-') switch
+        {
+            "nextDueDate" => descending
+                ? query.OrderBy(r => r.NextDueDate == null).ThenByDescending(r => r.NextDueDate).ThenBy(r => r.Vehicle.Plate)
+                : query.OrderBy(r => r.NextDueDate == null).ThenBy(r => r.NextDueDate).ThenBy(r => r.Vehicle.Plate),
+            "complianceStatus" => descending
+                ? query.OrderByDescending(r => r.Rank).ThenBy(r => r.Vehicle.Plate)
+                : query.OrderBy(r => r.Rank).ThenBy(r => r.Vehicle.Plate),
+            _ => descending ? query.OrderByDescending(r => r.Vehicle.Plate) : query.OrderBy(r => r.Vehicle.Plate),
+        };
 
         // The count and the page are two queries with no transaction between them, as for users: a vehicle added in
         // between can make the total one off for that answer.
@@ -57,14 +86,36 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
         var rows = await query
             .Skip((request.Page - 1) * request.PageSize) // The validator keeps this within an int.
             .Take(request.PageSize)
-            .Select(v => new { v.Id, v.Plate, v.Make, v.Model, v.Year, v.JurisdictionCode, v.OperationalStatus })
+            .Select(r => new
+            {
+                r.Vehicle.Id,
+                r.Vehicle.Plate,
+                r.Vehicle.Make,
+                r.Vehicle.Model,
+                r.Vehicle.Year,
+                r.Vehicle.JurisdictionCode,
+                r.Vehicle.OperationalStatus,
+                r.Rank,
+                r.NotRoadLegal,
+            })
             .ToListAsync(cancellationToken);
 
-        var items = rows
+        var ids = rows.Select(r => r.Id).ToList();
+        var pageItems = await items.Where(d => ids.Contains(d.VehicleId)).ToListAsync(cancellationToken);
+        var summaries = rows
             .Select(v => new VehicleSummaryResponse(
-                v.Id, v.Plate, v.Make, v.Model, v.Year, v.JurisdictionCode, ApiCodes.Of(v.OperationalStatus), _unknown, false, null))
+                v.Id,
+                v.Plate,
+                v.Make,
+                v.Model,
+                v.Year,
+                v.JurisdictionCode,
+                ApiCodes.Of(v.OperationalStatus),
+                ApiCodes.Of(Status(v.Rank)),
+                v.NotRoadLegal,
+                NextDue(pageItems.Where(d => d.VehicleId == v.Id))))
             .ToList();
-        return (items, total);
+        return (summaries, total);
     }
 
     public async Task<VehicleResponse?> FindAsync(Guid id, CancellationToken cancellationToken)
@@ -94,6 +145,13 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
             .Take(_readingsShown)
             .ToListAsync(cancellationToken);
 
+        // Ordered as the engine lists them: registration first, then WoF or CoF, then RUC.
+        var dueItems = await db.Set<DueItem>()
+            .AsNoTracking()
+            .Where(d => d.VehicleId == id)
+            .ToListAsync(cancellationToken);
+        dueItems = dueItems.OrderBy(d => DisplayOrder(d.ObligationCode)).ToList();
+
         var v = vehicle.Vehicle;
         var readingResponses = readings.Select(ToResponse).ToList();
         return new VehicleResponse(
@@ -104,9 +162,9 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
             v.Year,
             v.JurisdictionCode,
             ApiCodes.Of(v.OperationalStatus),
-            _unknown,
-            NotRoadLegal: false,
-            NextDue: null,
+            ApiCodes.Of(ComplianceEngine.VehicleStatus(dueItems.Select(d => d.Status))),
+            ComplianceEngine.NotRoadLegal(dueItems.Select(d => (d.ObligationCode, d.Status))),
+            NextDue(dueItems),
             v.Vin,
             ApiCodes.Of(v.Use),
             v.GvmKg,
@@ -114,12 +172,79 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
             v.FirstRegisteredNz,
             v.FirstRegisteredAnywhere,
             readingResponses.FirstOrDefault(),
-            DueItems: [],
+            dueItems.Select(ToResponse).ToList(),
             records.Select(r => new ComplianceRecordResponse(
                 r.Id, ApiCodes.Of(r.ObligationCode), r.IssuedOn, r.ExpiryDate, r.EndOdometerKm, r.CertificateNumber, r.Notes)).ToList(),
             readingResponses,
             vehicle.RowVersion);
     }
+
+    /// <summary>
+    /// The due item that falls due first (specs/vehicles.md, 7.2): the earliest due date; of two on the same day, the
+    /// worse status. Only a date can say which falls due first: a distance limit is never compared with a date
+    /// (FR-C3a), so an item with no due date is never the next due.
+    /// </summary>
+    private static NextDueResponse? NextDue(IEnumerable<DueItem> items) =>
+        items
+            .Where(d => d.DueDate is not null)
+            .OrderBy(d => d.DueDate)
+            .ThenByDescending(d => Rank(d.Status))
+            .ThenBy(d => DisplayOrder(d.ObligationCode))
+            .Select(d => new NextDueResponse(Rule(d).ObligationName, ApiCodes.Of(d.Status), d.DueDate, d.DueOdometerKm))
+            .FirstOrDefault();
+
+    private static DueItemResponse ToResponse(DueItem d)
+    {
+        var rule = Rule(d);
+        return new DueItemResponse(
+            d.Id,
+            ApiCodes.Of(d.ObligationCode),
+            rule.ObligationName,
+            ApiCodes.Of(d.Status),
+            d.DueDate,
+            d.DueOdometerKm,
+            d.Reason,
+            d.MissingFact,
+            new DueItemRuleResponse(rule.Code, d.RuleVersion, rule.SourceUrl, rule.SourceCheckedOn));
+    }
+
+    // Every stored code is one of the rules': items are written only from ComplianceRules, and a rule removed later
+    // is removed together with a recalculation that replaces its items.
+    private static ComplianceRule Rule(DueItem item) =>
+        ComplianceRules.Find(item.RuleCode) ?? throw new InvalidOperationException($"Unknown rule {item.RuleCode}.");
+
+    // The vehicle's compliance status as a number, worst highest, as the list query works it out in the database.
+    private static int Rank(ComplianceStatus status) => status switch
+    {
+        ComplianceStatus.Overdue => 3,
+        ComplianceStatus.DueSoon => 2,
+        ComplianceStatus.Unknown => 1,
+        _ => 0,
+    };
+
+    private static int Rank(DueItemStatus status) => status switch
+    {
+        DueItemStatus.Overdue => 3,
+        DueItemStatus.DueSoon => 2,
+        DueItemStatus.MissingData => 1,
+        _ => 0,
+    };
+
+    private static ComplianceStatus Status(int rank) => rank switch
+    {
+        3 => ComplianceStatus.Overdue,
+        2 => ComplianceStatus.DueSoon,
+        1 => ComplianceStatus.Unknown,
+        _ => ComplianceStatus.Ok,
+    };
+
+    private static int DisplayOrder(ObligationCode code) => code switch
+    {
+        ObligationCode.Rego => 0,
+        ObligationCode.Wof => 1,
+        ObligationCode.Cof => 2,
+        _ => 3,
+    };
 
     private static OdometerReadingResponse ToResponse(OdometerReading r) =>
         new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt);

@@ -1,3 +1,4 @@
+using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Vehicles;
 using FluentValidation;
 

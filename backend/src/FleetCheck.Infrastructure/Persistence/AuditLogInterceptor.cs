@@ -1,6 +1,7 @@
 using System.Globalization;
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Common;
+using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Logs;
 using FleetCheck.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -14,12 +15,15 @@ namespace FleetCheck.Infrastructure.Persistence;
 public static class AuditPolicy
 {
     /// <summary>
-    /// The exceptions, kept in this one place: the log tables themselves (the security log and the audit tables)
-    /// and refresh tokens, which are sessions the security log covers. Architecture.Tests/Model pins this list
-    /// and the audited one, so a new entity is on one of them on purpose.
+    /// The exceptions, kept in this one place: the log tables themselves (the security log and the audit tables),
+    /// refresh tokens, which are sessions the security log covers, and due items, which the engine calculates from
+    /// the vehicle and its records (both audited) and the daily job rewrites as days pass, so nobody's change is lost.
+    /// Architecture.Tests/Model pins this list and the audited one, so a new entity is on one of them on purpose.
     /// </summary>
     public static bool IsAudited(Type entityType) =>
-        !typeof(ILogEntry).IsAssignableFrom(entityType) && !typeof(RefreshTokenBase).IsAssignableFrom(entityType);
+        !typeof(ILogEntry).IsAssignableFrom(entityType)
+        && !typeof(RefreshTokenBase).IsAssignableFrom(entityType)
+        && entityType != typeof(DueItem);
 }
 
 /// <summary>

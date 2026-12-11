@@ -19,7 +19,8 @@ const { t } = useI18n()
       {{ t('vehicles.detail.noDueItems') }}
     </p>
     <ul v-else class="list" data-test="due-items">
-      <li v-for="item in vehicle.dueItems" :key="item.id" class="item">
+      <!-- Each limit on its own: a date or a reading, never compared with each other (FR-C3a). -->
+      <li v-for="item in vehicle.dueItems" :key="item.id" class="item" data-test="due-item">
         <div class="line">
           <strong>{{ item.obligationName }}</strong>
           <StatusTag
@@ -29,8 +30,13 @@ const { t } = useI18n()
           <span class="num">{{ formatDue(t, item) }}</span>
         </div>
         <p class="secondary">{{ item.reason }}</p>
-        <a :href="item.rule.sourceUrl" target="_blank" rel="noopener noreferrer">
-          {{ t('vehicles.detail.due.source') }}
+        <a
+          :href="item.rule.sourceUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="due-source"
+        >
+          {{ t('vehicles.detail.due.source', { date: formatDate(item.rule.sourceCheckedOn) }) }}
         </a>
       </li>
     </ul>

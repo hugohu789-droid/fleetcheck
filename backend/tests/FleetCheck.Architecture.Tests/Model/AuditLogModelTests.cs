@@ -18,11 +18,11 @@ public class AuditLogModelTests
         "role_permission", "tenant", "user_role", "vehicle",
     ];
 
-    // The exceptions (AuditPolicy): the log tables themselves, and refresh tokens (sessions, which the security log
-    // covers).
+    // The exceptions (AuditPolicy): the log tables themselves, refresh tokens (sessions, which the security log
+    // covers), and due items (calculated from audited rows, never entered).
     private static readonly string[] _notAudited =
     [
-        "audit_log", "audit_log_field", "platform_audit_log", "platform_audit_log_field",
+        "audit_log", "audit_log_field", "due_item", "platform_audit_log", "platform_audit_log_field",
         "platform_refresh_token", "platform_security_log", "refresh_token", "security_log",
     ];
 

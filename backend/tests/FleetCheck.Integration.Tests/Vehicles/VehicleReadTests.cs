@@ -53,7 +53,8 @@ public sealed class VehicleReadTests(PostgresFixture postgres) : IClassFixture<P
         // Stored upper-case, as the plate rule says.
         Assert.Equal("CCC300", page.Items[2].Plate);
 
-        // No due items before the engine (task 3): unknown, not marked not road legal, nothing next.
+        // No records yet: registration, WoF and RUC each miss their data, so unknown, not marked not road legal, and
+        // nothing has a due date to be next (specs/compliance-engine.md, Demo v1).
         Assert.All(page.Items, v => Assert.Equal(("unknown", false, null), (v.ComplianceStatus, v.NotRoadLegal, v.NextDue)));
     }
 
@@ -98,7 +99,7 @@ public sealed class VehicleReadTests(PostgresFixture postgres) : IClassFixture<P
     [InlineData("complianceStatus=due_soon", 0)]
     [InlineData("complianceStatus=overdue", 0)]
     [InlineData("notRoadLegal=true", 0)]
-    public async Task BeforeTheEngineEveryVehicleIsUnknownAndNoneIsNotRoadLegal(string query, int count)
+    public async Task AVehicleWithNoRecordsIsUnknownAndNotMarkedNotRoadLegal(string query, int count)
     {
         await AddAsync("AAA1");
         await AddAsync("BBB2");
@@ -111,8 +112,8 @@ public sealed class VehicleReadTests(PostgresFixture postgres) : IClassFixture<P
     [Theory]
     [InlineData("sort=plate", new[] { "AAA1", "BBB2", "CCC3" })]
     [InlineData("sort=-plate", new[] { "CCC3", "BBB2", "AAA1" })]
-    [InlineData("sort=nextDueDate", new[] { "AAA1", "BBB2", "CCC3" })] // No vehicle has a next due item yet.
-    [InlineData("sort=-complianceStatus", new[] { "AAA1", "BBB2", "CCC3" })] // Every vehicle is unknown yet.
+    [InlineData("sort=nextDueDate", new[] { "AAA1", "BBB2", "CCC3" })] // No vehicle has a record, so none has a due date.
+    [InlineData("sort=-complianceStatus", new[] { "AAA1", "BBB2", "CCC3" })] // Every vehicle misses its records: unknown.
     public async Task EachSortIsAccepted(string query, string[] plates)
     {
         await AddAsync("BBB2");
@@ -195,7 +196,10 @@ public sealed class VehicleReadTests(PostgresFixture postgres) : IClassFixture<P
         // The latest 20 of 22 readings, newest first; the odometer is the latest.
         Assert.Equal(Enumerable.Range(2, 20).Reverse().Select(i => 80_000 + (i * 100)), vehicle.OdometerReadings.Select(r => r.ReadingKm));
         Assert.Equal((82_100, "manual", _noon.AddDays(21)), (vehicle.Odometer?.ReadingKm, vehicle.Odometer?.Source, vehicle.Odometer?.RecordedAt));
-        Assert.Empty(vehicle.DueItems);
+        // Its due items come from the latest WoF and the RUC licence; no registration record yet.
+        Assert.Equal(
+            [("rego", null, null, "registration expiry date"), ("wof", new DateOnly(2027, 8, 20), null, null), ("ruc", null, 96_000, null)],
+            vehicle.DueItems.Select(d => (d.ObligationCode, d.DueDate, d.DueOdometerKm, d.MissingFact)));
         Assert.NotEqual(0u, vehicle.RowVersion);
     }
 
