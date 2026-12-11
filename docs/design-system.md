@@ -18,7 +18,7 @@ FleetCheck is used by fleet managers in logistics, construction, trades and rent
 
 ### 2.1 Where colours live
 
-All colours are defined in one place, `src/app/theme.ts`, as Naive UI `GlobalThemeOverrides` for light and dark, plus a small set of extra tokens that Naive UI has no slot for (status backgrounds now; map markers with their task, I5). Components read them through Naive UI component types (`type="error"`), `useThemeVars()`, or the CSS custom properties the theme sets on the app root. **No hex values, colour names or `rgb()` anywhere else** (`frontend.md`, Statuses and colours).
+All colours are defined in one place, `src/app/theme.ts`, as Naive UI `GlobalThemeOverrides` for light and dark, plus a small set of extra tokens that Naive UI has no slot for (status backgrounds now; map markers with their task, I5). Components read them through Naive UI component types (`type="error"`), `useThemeVars()`, or the CSS custom properties the theme sets on the app root. **No hex values, colour names or `rgb()` anywhere else in application code** (`frontend.md`, Statuses and colours); test files may hold them as expected results.
 
 The theme store in `src/app/theme.ts` already follows the system setting until the user picks one, and remembers the pick with `pinia-plugin-persistedstate` (it is on the allow-list in `eslint.config.js`). The overrides are added next to it; the store does not change.
 
