@@ -131,8 +131,8 @@ const item = (path: (typeof fields)[number]) => ({
       }}</NAlert>
       <NFormItem :label="t('vehicles.write.obligation')" v-bind="item('obligationCode')">
         <NSelect
-          placeholder=""
           v-model:value="form.obligationCode"
+          placeholder=""
           :options="obligationOptions"
           data-test="obligation"
         />
@@ -140,8 +140,8 @@ const item = (path: (typeof fields)[number]) => ({
       <div class="pair">
         <NFormItem :label="t('vehicles.write.issuedOn')" v-bind="item('issuedOn')">
           <NDatePicker
-            placeholder=""
             v-model:formatted-value="form.issuedOn"
+            placeholder=""
             value-format="yyyy-MM-dd"
             type="date"
             data-test="issued-on"
@@ -153,8 +153,8 @@ const item = (path: (typeof fields)[number]) => ({
           v-bind="item('endOdometerKm')"
         >
           <NInputNumber
-            placeholder=""
             v-model:value="form.endOdometerKm"
+            placeholder=""
             :show-button="false"
             :input-props="{ name: 'endOdometerKm' }"
             data-test="end-odometer"
@@ -162,8 +162,8 @@ const item = (path: (typeof fields)[number]) => ({
         </NFormItem>
         <NFormItem v-else :label="t('vehicles.write.expiryDate')" v-bind="item('expiryDate')">
           <NDatePicker
-            placeholder=""
             v-model:formatted-value="form.expiryDate"
+            placeholder=""
             value-format="yyyy-MM-dd"
             type="date"
             data-test="expiry"
@@ -172,16 +172,16 @@ const item = (path: (typeof fields)[number]) => ({
       </div>
       <NFormItem :label="t('vehicles.write.certificateNumber')" v-bind="item('certificateNumber')">
         <NInput
-          placeholder=""
           v-model:value="form.certificateNumber"
+          placeholder=""
           :input-props="{ name: 'certificateNumber' }"
           data-test="certificate"
         />
       </NFormItem>
       <NFormItem :label="t('vehicles.write.notes')" v-bind="item('notes')">
         <NInput
-          placeholder=""
           v-model:value="form.notes"
+          placeholder=""
           type="textarea"
           :input-props="{ name: 'notes' }"
           data-test="notes"

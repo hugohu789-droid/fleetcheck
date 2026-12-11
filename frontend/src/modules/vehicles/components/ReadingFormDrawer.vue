@@ -90,8 +90,8 @@ async function submit() {
         data-test="readingKm-item"
       >
         <NInputNumber
-          placeholder=""
           v-model:value="form.readingKm"
+          placeholder=""
           :show-button="false"
           :input-props="{ name: 'readingKm' }"
           data-test="reading"

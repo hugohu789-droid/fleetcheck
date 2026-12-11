@@ -95,6 +95,10 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
 - #77 round 1: `LoginPage.spec.ts` (line 194) and `useForm.spec.ts` (lines 29, 41, 56) still give server errors under the old PascalCase keys (`Email`, `Organisation`, `Other`), passing only because `useForm` matches keys without case; use the published camelCase keys.
 
+### Vehicles
+- #111 round 1: `VehicleWriteTests.TwoReadingsAtOnceAreBothCheckedAgainstTheLatest` passes without the `FOR UPDATE` lock in `VehicleUpdates.AddReadingAsync` (both requests then see no latest reading, and the test accepts two 201s); make the race deterministic (hold the vehicle row lock from the test while both requests start) and assert a lower reading never lands after a higher one.
+- #111 round 1: a reading lower than the latest is refused with 400 but not logged, as FR-V3a and `docs/core-rules.md` (Telematics) ask; log the refusal with the vehicle ID and both readings, with a test of the line.
+
 ### Comment and doc wording (docs and comments only)
 - #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.
 - #58 round 1: `SigningKeyTests` says a process still running after a minute "has started", but nothing checks that it started; say "did not exit within a minute".

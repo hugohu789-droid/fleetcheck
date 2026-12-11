@@ -94,16 +94,16 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
       }}</NAlert>
       <NFormItem :label="t('vehicles.columns.plate')" v-bind="item('plate')">
         <NInput
-          placeholder=""
           v-model:value="form.plate"
+          placeholder=""
           :input-props="{ name: 'plate', autocomplete: 'off' }"
           data-test="plate"
         />
       </NFormItem>
       <NFormItem :label="t('vehicles.detail.fields.vin')" v-bind="item('vin')">
         <NInput
-          placeholder=""
           v-model:value="form.vin"
+          placeholder=""
           :input-props="{ name: 'vin', autocomplete: 'off' }"
           data-test="vin"
         />
@@ -111,16 +111,16 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
       <div class="pair">
         <NFormItem :label="t('vehicles.write.make')" v-bind="item('make')">
           <NInput
-            placeholder=""
             v-model:value="form.make"
+            placeholder=""
             :input-props="{ name: 'make' }"
             data-test="make"
           />
         </NFormItem>
         <NFormItem :label="t('vehicles.write.model')" v-bind="item('model')">
           <NInput
-            placeholder=""
             v-model:value="form.model"
+            placeholder=""
             :input-props="{ name: 'model' }"
             data-test="model"
           />
@@ -129,8 +129,8 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
       <div class="pair">
         <NFormItem :label="t('vehicles.write.year')" v-bind="item('year')">
           <NInputNumber
-            placeholder=""
             v-model:value="form.year"
+            placeholder=""
             :show-button="false"
             :input-props="{ name: 'year' }"
             data-test="year"
@@ -138,8 +138,8 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
         </NFormItem>
         <NFormItem :label="t('vehicles.write.gvmKg')" v-bind="item('gvmKg')">
           <NInputNumber
-            placeholder=""
             v-model:value="form.gvmKg"
+            placeholder=""
             :show-button="false"
             :input-props="{ name: 'gvmKg' }"
             data-test="gvm"
@@ -151,8 +151,8 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
         v-bind="item('jurisdictionCode')"
       >
         <NSelect
-          placeholder=""
           v-model:value="form.jurisdictionCode"
+          placeholder=""
           :options="jurisdictionOptions"
           data-test="jurisdiction"
         />
@@ -160,16 +160,16 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
       <div class="pair">
         <NFormItem :label="t('vehicles.detail.fields.use')" v-bind="item('use')">
           <NSelect
-            placeholder=""
             v-model:value="form.use"
+            placeholder=""
             :options="options(vehicleUses, 'uses')"
             data-test="use"
           />
         </NFormItem>
         <NFormItem :label="t('vehicles.detail.fields.fuelType')" v-bind="item('fuelType')">
           <NSelect
-            placeholder=""
             v-model:value="form.fuelType"
+            placeholder=""
             :options="options(fuelTypes, 'fuelTypes')"
             data-test="fuel"
           />
@@ -181,8 +181,8 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
           v-bind="item('firstRegisteredNz')"
         >
           <NDatePicker
-            placeholder=""
             v-model:formatted-value="form.firstRegisteredNz"
+            placeholder=""
             value-format="yyyy-MM-dd"
             type="date"
             clearable
@@ -194,8 +194,8 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
           v-bind="item('firstRegisteredAnywhere')"
         >
           <NDatePicker
-            placeholder=""
             v-model:formatted-value="form.firstRegisteredAnywhere"
+            placeholder=""
             value-format="yyyy-MM-dd"
             type="date"
             clearable
@@ -209,8 +209,8 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
         v-bind="item('operationalStatus')"
       >
         <NSelect
-          placeholder=""
           v-model:value="form.operationalStatus"
+          placeholder=""
           :options="options(startStatuses, 'operationalStatuses')"
           data-test="start-status"
         />
