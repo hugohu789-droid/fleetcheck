@@ -7,7 +7,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 PostgreSQL on Neon. Conventions:
 - Primary keys are UUIDs; tables and columns in `snake_case`.
 - Every table has `created_at`, `created_by`, `updated_at`, `updated_by`.
-- No physical delete of business data: records are archived with a status; there is no generic soft-delete column (`docs/database.md`).
+- No physical delete of business data: records are archived with a status; there is no generic soft-delete column (`docs/database.md`). The one exception is the demo reseed of the shared test organisations (`specs/demo-data.md`).
 - Tenant-owned tables have `tenant_id` with an index.
 - Optimistic concurrency with a row version column.
 - Extensible attributes in `jsonb` columns, validated against a schema stored with the vehicle class.

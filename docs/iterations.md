@@ -18,7 +18,7 @@ One task is one PR: API, UI and tests together (`docs/process.md`). Before each 
 
 ## Rule changes for this week
 
-Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude/` and the rule docs, sent together in one PR a week (`docs/process.md`, Rule changes). None yet.
+Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude/` and the rule docs, sent together in one PR a week (`docs/process.md`, Rule changes). Week of 2026-12-12: the rules PR after #113 (demo reseed exception, record permissions, stale facts).
 
 ## After Demo v1 (frozen)
 

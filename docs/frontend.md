@@ -12,7 +12,7 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
   - The page, page size, sort and filters are kept in the URL query, so a list can be bookmarked, shared and restored with the back button.
   - `DataTable` shows a table on desktop and cards on a phone (SPEC 6.3).
 - Pages work at 360 px wide (NFR-1).
-- From the layout PR (`docs/design-system.md`, section 9, item 4), the sidebar becomes a drawer below 1024 px (the `lg` breakpoint); until then it switches below 768 px (`md`).
+- The sidebar becomes a drawer below 1024 px (the `lg` breakpoint; `docs/design-system.md`, 4.2).
 
 ## Forms
 
@@ -45,7 +45,7 @@ Shared components and composables named here (`PageState`, `EmptyState`, `Status
   | OK | green (`success`) |
   | Unknown (missing data) | grey (`default`) |
 
-- **No hard-coded colours in pages or components** (`#c00`, `red`, `rgb(...)`). Use the theme (Naive UI component types, `useThemeVars()`). Only the theme file defines colours.
+- **No hard-coded colours in pages or components** (`#c00`, `red`, `rgb(...)`). Use the theme (Naive UI component types, `useThemeVars()`). Only the theme file defines colours. Test files may hold hex values as expected results (Hugo, 2026-12-05); the rule is for application code.
 
 ## Security
 

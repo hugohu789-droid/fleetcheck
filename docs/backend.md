@@ -5,7 +5,7 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
 ## Endpoints
 
 - **Authorization by default.** A fallback policy requires an authenticated user on every endpoint. An endpoint that must be open has `[AllowAnonymous]` with a comment saying why. Every other endpoint has `[Authorize(Policy = Permissions.<Code>)]`: one policy per permission code in `Application/Authorization/Permissions.cs` (SPEC 3.2), met by a signed-in user whose token carries a `permission` claim with that code. A policy name that is not a code fails `Architecture.Tests/PermissionPolicyNameTests`. **Checked**: `Integration.Tests/Architecture/AuthorizationTests` (the fallback policy is set) and `Architecture.Tests/EndpointTests` (every action has one of the two attributes).
-- **Exception: signed-in only.** An endpoint that any signed-in user calls about their own account, where no permission code fits, has plain `[Authorize]` (a valid access token) and an entry with its reason on the signed-in-only allow-list in `Architecture.Tests/EndpointTests`. Today that is `GET /api/auth/me`. Anything that reads or changes other records needs a permission. **Checked**: an action with plain `[Authorize]` that is not on the list fails, and so does a list entry that is not such an action.
+- **Exception: signed-in only.** An endpoint that any signed-in user calls about their own account, where no permission code fits, has plain `[Authorize]` (a valid access token) and an entry with its reason on the signed-in-only allow-list in `Architecture.Tests/EndpointTests`. Today that is `GET /api/auth/me`, `POST /api/auth/logout` and `POST /api/auth/change-password` (the list in `EndpointTests` holds each reason). Anything that reads or changes other records needs a permission. **Checked**: an action with plain `[Authorize]` that is not on the list fails, and so does a list entry that is not such an action.
 - **Controllers, not minimal APIs.** The API already uses controllers. They keep each resource's routes, attributes and `[ProducesResponseType]` (which feeds the OpenAPI contract and the generated front-end types) in one class, and the architecture tests can find every endpoint by scanning controller actions. One style only.
 - **Routes** are `/api/<plural-resource>`, e.g. `/api/vehicles`, `/api/vehicles/{id}`.
 - **Status codes:**
@@ -15,7 +15,9 @@ How back-end code is written. `CLAUDE.md` says what must never happen (tenant is
   | Create | 201 with a `Location` header |
   | Delete | 204 |
   | Record not found, or another organisation's record | 404 (never 403; SPEC 7.1 rule 7) |
-  | Concurrency conflict (row version, `xmin`) | 409 |
+  | Concurrency conflict (row version, `xmin`) | 409 with type `urn:fleetcheck:problem:row-changed` |
+  | Allowed account, but a business rule refuses the action (a demo account deleting a user) | 403 |
+  | Too many sign-in attempts | 429 with problem details and `Retry-After` |
   | Validation error | 400 with problem details listing the fields (error keys below) |
 
 - **Validation error keys** (SPEC 7): the `errors` object is keyed by each field's path as the API description publishes it, in camelCase: `displayName`, `page`, a nested field `address.city`, an array item `items[0].name`. The key is the same whether the validator or the JSON reader refused the field, and never starts with `$.`. One place in Api sets the keys for every endpoint; no validator or controller names a key itself.
