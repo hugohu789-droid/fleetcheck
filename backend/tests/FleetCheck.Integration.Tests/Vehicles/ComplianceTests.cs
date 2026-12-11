@@ -57,7 +57,7 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
             vehicle.DueItems.Select(d => (d.ObligationCode, d.Status, d.MissingFact)));
         var rego = vehicle.DueItems[0];
         Assert.Equal(
-            ("Registration", "nz.rego", 1, "https://www.nzta.govt.nz/vehicles/licensing-rego/"),
+            ("Registration", "nz.rego", 1, "https://www.nzta.govt.nz/vehicles/licensing-rego/getting-your-vehicle-licence-rego"),
             (rego.ObligationName, rego.Rule.Code, rego.Rule.Version, rego.Rule.SourceUrl));
     }
 

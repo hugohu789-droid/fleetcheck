@@ -16,7 +16,8 @@ public class ComplianceEngineTests
 {
     private static readonly DateOnly _today = new(2026, 12, 12);
 
-    private static readonly VehicleFacts _car = new(Jurisdictions.NewZealand, VehicleUse.Private, 2_000, FuelType.Petrol, new DateOnly(2018, 1, 22));
+    private static readonly VehicleFacts _car = new(
+        Jurisdictions.NewZealand, VehicleUse.Private, 2_000, FuelType.Petrol, new DateOnly(2018, 1, 22), new DateOnly(2018, 1, 22));
 
     [Fact]
     public void RegistrationIsDueOnTheLatestRecordsExpiry()
@@ -58,7 +59,7 @@ public class ComplianceEngineTests
     [Fact]
     public void NoWofRecordAndNoFirstRegistrationIsMissingTheLastExpiry()
     {
-        var wof = Item(Evaluate(_car with { FirstRegisteredNz = null }), ObligationCode.Wof);
+        var wof = Item(Evaluate(_car with { FirstRegisteredNz = null, FirstRegisteredAnywhere = null }), ObligationCode.Wof);
 
         Assert.Equal((DueItemStatus.MissingData, "last WoF expiry date"), (wof.Status, wof.MissingFact));
     }
@@ -66,11 +67,11 @@ public class ComplianceEngineTests
     [Fact]
     public void ANewVehicleFirstRegisteredOnTheChangeDateHasItsSecondWofFourYearsLater()
     {
-        var wof = Item(Evaluate(_car with { FirstRegisteredNz = new DateOnly(2026, 11, 1) }), ObligationCode.Wof);
+        var wof = Item(Evaluate(Registered(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 1))), ObligationCode.Wof);
 
         Assert.Equal((DueItemStatus.Ok, new DateOnly(2030, 11, 1)), (wof.Status, wof.DueDate));
         Assert.Equal(
-            "Second WoF is due on 1 November 2030, 4 years after first registration in NZ on 1 November 2026 "
+            "Second WoF is due on 1 November 2030, 4 years after first registration on 1 November 2026 "
             + "(light vehicle inspection changes from 1 November 2026).",
             wof.Reason);
     }
@@ -78,16 +79,33 @@ public class ComplianceEngineTests
     [Fact]
     public void AVehicleFirstRegisteredTheDayBeforeTheChangeGetsNoCalculatedWof()
     {
-        var wof = Item(Evaluate(_car with { FirstRegisteredNz = new DateOnly(2026, 10, 31) }), ObligationCode.Wof);
+        var wof = Item(Evaluate(Registered(new DateOnly(2026, 10, 31), new DateOnly(2026, 10, 31))), ObligationCode.Wof);
 
         Assert.Equal(DueItemStatus.MissingData, wof.Status);
+    }
+
+    [Fact]
+    public void AnImportFirstRegisteredOverseasBeforeTheChangeGetsNoCalculatedWof()
+    {
+        // NZTA: the interval counts from first registration "here or overseas" (Hugo, 2026-12-11).
+        var import = Registered(new DateOnly(2026, 11, 20), new DateOnly(2021, 3, 1));
+
+        Assert.Equal(DueItemStatus.MissingData, Item(Evaluate(import), ObligationCode.Wof).Status);
+    }
+
+    [Fact]
+    public void WithNoOverseasDateTheNzRegistrationIsUsed()
+    {
+        var wof = Item(Evaluate(Registered(new DateOnly(2026, 11, 20), null)), ObligationCode.Wof);
+
+        Assert.Equal(new DateOnly(2030, 11, 20), wof.DueDate);
     }
 
     [Fact]
     public void ARecordWinsOverTheNewVehicleCalculation()
     {
         // FR-C4a: a date is calculated from rules only when no record gives one.
-        var newCar = _car with { FirstRegisteredNz = new DateOnly(2026, 11, 20) };
+        var newCar = Registered(new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 20));
 
         var wof = Item(Evaluate(newCar, Wof(new DateOnly(2026, 11, 20), new DateOnly(2027, 5, 20))), ObligationCode.Wof);
 
@@ -179,13 +197,14 @@ public class ComplianceEngineTests
     {
         var obligations = Obligations(Evaluate(_car with { GvmKg = gvmKg, Use = VehicleUse.Commercial }));
 
-        Assert.Equal([ObligationCode.Rego, expected], obligations);
+        Assert.Equal([ObligationCode.Rego, expected], obligations.Take(2));
+        Assert.DoesNotContain(expected == ObligationCode.Wof ? ObligationCode.Cof : ObligationCode.Wof, obligations);
     }
 
     [Fact]
     public void AnNswVehicleGetsRegistrationOnly()
     {
-        var nsw = new VehicleFacts(Jurisdictions.NewSouthWales, VehicleUse.Commercial, 15_000, FuelType.Diesel, null);
+        var nsw = new VehicleFacts(Jurisdictions.NewSouthWales, VehicleUse.Commercial, 15_000, FuelType.Diesel, null, null);
 
         var items = EvaluateWithReading(nsw, 10_000, Rego(new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31)));
 
@@ -193,15 +212,25 @@ public class ComplianceEngineTests
         Assert.Equal("au-nsw.rego", items[0].Rule.Code);
     }
 
+    // NZTA, About RUC (checked 2026-12-11): diesel always; electric over 1,000 kg and up to 3,500 kg; any other fuel
+    // over 3,500 kg GVM.
     [Theory]
-    [InlineData(FuelType.Petrol, false)]
-    [InlineData(FuelType.Hybrid, false)]
-    [InlineData(FuelType.Other, false)]
-    [InlineData(FuelType.Diesel, true)]
-    [InlineData(FuelType.Electric, true)]
-    public void OnlyDieselAndElectricVehiclesGetRuc(FuelType fuel, bool expected)
+    [InlineData(FuelType.Diesel, 900, true)]
+    [InlineData(FuelType.Diesel, 3_500, true)]
+    [InlineData(FuelType.Diesel, 3_501, true)]
+    [InlineData(FuelType.Electric, 1_000, false)] // Very light electric vehicle.
+    [InlineData(FuelType.Electric, 1_001, true)]
+    [InlineData(FuelType.Electric, 3_500, true)]
+    [InlineData(FuelType.Electric, 3_501, false)] // Heavy electric vehicle.
+    [InlineData(FuelType.Petrol, 3_500, false)]
+    [InlineData(FuelType.Petrol, 3_501, true)]
+    [InlineData(FuelType.Hybrid, 3_500, false)]
+    [InlineData(FuelType.Hybrid, 3_501, true)]
+    [InlineData(FuelType.Other, 3_500, false)]
+    [InlineData(FuelType.Other, 3_501, true)]
+    public void RucDependsOnTheFuelAndTheGvm(FuelType fuel, int gvmKg, bool expected)
     {
-        var obligations = Obligations(EvaluateWithReading(_car with { FuelType = fuel }, 1_000));
+        var obligations = Obligations(EvaluateWithReading(_car with { FuelType = fuel, GvmKg = gvmKg }, 1_000));
 
         Assert.Equal(expected, obligations.Contains(ObligationCode.Ruc));
     }
@@ -272,6 +301,9 @@ public class ComplianceEngineTests
         });
         Assert.Equal(ComplianceRules.All.Count, ComplianceRules.All.Select(r => r.Code).Distinct().Count());
     }
+
+    private static VehicleFacts Registered(DateOnly? nz, DateOnly? anywhere) =>
+        _car with { FirstRegisteredNz = nz, FirstRegisteredAnywhere = anywhere };
 
     private static IReadOnlyList<DueItemResult> Evaluate(VehicleFacts vehicle, params RecordFacts[] records) =>
         ComplianceEngine.Evaluate(vehicle, records, null, _today);

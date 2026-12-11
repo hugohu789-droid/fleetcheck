@@ -98,7 +98,7 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
           missingFact: null,
           rule: rule(
             'nz.cof',
-            'https://www.nzta.govt.nz/vehicles/warrants-and-certificates/certificate-of-fitness/',
+            'https://www.nzta.govt.nz/vehicles/warrants-and-certificates/certificate-of-fitness',
           ),
         },
         {
@@ -111,7 +111,7 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
           reason:
             'RUC licence ends at 412,000 km (RUC record RUC-88120, issued 1 September 2026); latest reading 411,350 km.',
           missingFact: null,
-          rule: rule('nz.ruc', 'https://www.nzta.govt.nz/vehicles/road-user-charges/'),
+          rule: rule('nz.ruc', 'https://www.nzta.govt.nz/vehicles/road-user-charges/about-ruc'),
         },
         {
           id: '01937000-0000-7000-8000-0000000000d3',
@@ -122,7 +122,10 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
           dueOdometerKm: null,
           reason: 'No Registration record: enter the registration expiry date.',
           missingFact: 'registration expiry date',
-          rule: rule('nz.rego', 'https://www.nzta.govt.nz/vehicles/licensing-rego/'),
+          rule: rule(
+            'nz.rego',
+            'https://www.nzta.govt.nz/vehicles/licensing-rego/getting-your-vehicle-licence-rego',
+          ),
         },
       ],
     })
@@ -141,7 +144,7 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
 
     const source = items[0]!.find('[data-test="due-source"]')
     expect(source.attributes('href')).toBe(
-      'https://www.nzta.govt.nz/vehicles/warrants-and-certificates/certificate-of-fitness/',
+      'https://www.nzta.govt.nz/vehicles/warrants-and-certificates/certificate-of-fitness',
     )
     expect(source.attributes('rel')).toBe('noopener noreferrer')
     expect(source.text()).toBe('Source, checked 12 Dec 2026')

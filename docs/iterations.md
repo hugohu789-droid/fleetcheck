@@ -34,6 +34,9 @@ Not started, or stopped part-way, until Demo v1 is live. Each keeps its notes in
 
 Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by using the UI normally, missing tests and wording, grouped by area. They wait until after Demo v1. References such as "#67 round 1" are the PR and review round that found them; `CLAUDE.md` step numbers in them refer to the process before 2026-12-10.
 
+### Compliance engine
+- Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.
+
 ### Users
 - #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.
 - #67 design round 1: no test renames a user to the same name (also with spaces around it) with the current version, checking 200, the same `rowVersion` and no new audit row.

@@ -22,10 +22,22 @@ public enum ComplianceStatus
 }
 
 /// <summary>The facts of a vehicle the Demo v1 rules read.</summary>
-public sealed record VehicleFacts(string JurisdictionCode, VehicleUse Use, int GvmKg, FuelType FuelType, DateOnly? FirstRegisteredNz)
+public sealed record VehicleFacts(
+    string JurisdictionCode,
+    VehicleUse Use,
+    int GvmKg,
+    FuelType FuelType,
+    DateOnly? FirstRegisteredNz,
+    DateOnly? FirstRegisteredAnywhere)
 {
     public static VehicleFacts Of(Vehicle vehicle) =>
-        new(vehicle.JurisdictionCode, vehicle.Use, vehicle.GvmKg, vehicle.FuelType, vehicle.FirstRegisteredNz);
+        new(vehicle.JurisdictionCode, vehicle.Use, vehicle.GvmKg, vehicle.FuelType, vehicle.FirstRegisteredNz, vehicle.FirstRegisteredAnywhere);
+
+    /// <summary>
+    /// The first registration a WoF interval counts from: here or overseas (NZTA, WoF page), so the earliest known;
+    /// the NZ date only when the other is not known (Hugo, 2026-12-11).
+    /// </summary>
+    public DateOnly? FirstRegistered => FirstRegisteredAnywhere ?? FirstRegisteredNz;
 }
 
 /// <summary>A compliance record as the engine reads it.</summary>
@@ -70,6 +82,9 @@ public static class ComplianceEngine
 
     public const int NewVehicleWofYears = 4;
 
+    /// <summary>An electric vehicle of this GVM or less pays no RUC (NZTA, About RUC: very light electric vehicles).</summary>
+    public const int VeryLightElectricMaxGvmKg = 1_000;
+
     /// <summary>The due items of one vehicle; a rule that does not apply gives none.</summary>
     /// <param name="records">
     /// The vehicle's records, in the order they were entered. For each obligation the record with the latest issue
@@ -102,13 +117,28 @@ public static class ComplianceEngine
             items.Add(ByExpiry(ComplianceRules.NzCof, Latest(records, ObligationCode.Cof), today, "last CoF expiry date"));
         }
 
-        if (vehicle.FuelType is FuelType.Diesel or FuelType.Electric)
+        if (PaysRuc(vehicle))
         {
             items.Add(Ruc(Latest(records, ObligationCode.Ruc), latestReadingKm));
         }
 
         return items;
     }
+
+    /// <summary>
+    /// NZTA, About RUC (checked 2026-12-11; Hugo, 2026-12-11): every diesel vehicle; an electric vehicle over 1,000 kg
+    /// and up to 3,500 kg (very light and heavy electric vehicles pay none); any other vehicle over 3,500 kg GVM.
+    /// </summary>
+    /// <remarks>
+    /// Plug-in petrol hybrids pay RUC too, but the fuel types cannot tell them from other hybrids, so a light hybrid
+    /// pays none here (docs/iterations.md, known issues). Light vehicles on another untaxed fuel likewise.
+    /// </remarks>
+    public static bool PaysRuc(VehicleFacts vehicle) => vehicle.FuelType switch
+    {
+        FuelType.Diesel => true,
+        FuelType.Electric => vehicle.GvmKg is > VeryLightElectricMaxGvmKg and <= LightVehicleMaxGvmKg,
+        _ => vehicle.GvmKg > LightVehicleMaxGvmKg,
+    };
 
     /// <summary>The worst due item wins: overdue, then due soon, then unknown (missing data), then ok. None: ok.</summary>
     public static ComplianceStatus VehicleStatus(IEnumerable<DueItemStatus> items)
@@ -167,9 +197,9 @@ public static class ComplianceEngine
             return ByExpiry(ComplianceRules.NzWof, record, today, "last WoF expiry date");
         }
 
-        // 9.0, WoF for a new vehicle: first registered in NZ on or after 1 November 2026, second WoF 4 years later.
-        // Only when no record gives a date (FR-C4a).
-        if (vehicle.FirstRegisteredNz is { } registered && registered >= NewVehicleWofRuleFrom)
+        // 9.0, WoF for a new vehicle: first registered (here or overseas) on or after 1 November 2026, second WoF 4
+        // years later. Only when no record gives a date (FR-C4a).
+        if (vehicle.FirstRegistered is { } registered && registered >= NewVehicleWofRuleFrom)
         {
             var due = registered.AddYears(NewVehicleWofYears);
             return new DueItemResult(
@@ -177,7 +207,7 @@ public static class ComplianceEngine
                 DateStatus(due, today),
                 due,
                 null,
-                $"Second WoF is due on {Format(due)}, {NewVehicleWofYears} years after first registration in NZ on {Format(registered)} "
+                $"Second WoF is due on {Format(due)}, {NewVehicleWofYears} years after first registration on {Format(registered)} "
                 + "(light vehicle inspection changes from 1 November 2026).",
                 null);
         }

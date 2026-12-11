@@ -81,9 +81,9 @@ Proposed 2026-12-10, for Hugo's review. Task 3. Where this part differs from the
 | Code | Jurisdiction | Applies when | Due |
 |---|---|---|---|
 | `rego` (Registration) | `NZ`, `AU-NSW` | always | the latest `rego` record's `expiryDate`; none: `missing_data`, "registration expiry date" |
-| `wof` (Warrant of Fitness) | `NZ` | light, and `use` is not `rental` | the latest `wof` record's `expiryDate`; none and `firstRegisteredNz` on or after 2026-11-01: `firstRegisteredNz` plus 4 years (9.0, new vehicle); none otherwise: `missing_data`, "last WoF expiry date" |
+| `wof` (Warrant of Fitness) | `NZ` | light, and `use` is not `rental` | the latest `wof` record's `expiryDate`; none and the first registration (`firstRegisteredAnywhere`, or `firstRegisteredNz` when that is not known) on or after 2026-11-01: that date plus 4 years (9.0, new vehicle; NZTA counts from first registration "here or overseas", Hugo, 2026-12-11); none otherwise: `missing_data`, "last WoF expiry date" |
 | `cof` (Certificate of Fitness) | `NZ` | GVM over 3,500 kg, or light and `use` is `rental` (CoF A, which replaces the WoF, FR-C6's own example) | the latest `cof` record's `expiryDate`; none: `missing_data`, "last CoF expiry date" |
-| `ruc` (Road user charges) | `NZ` | `fuelType` is `diesel` or `electric` | `dueOdometerKm` is the latest `ruc` record's `endOdometerKm`; no record: `missing_data`, "RUC licence end reading"; no odometer reading: `missing_data`, "odometer reading" |
+| `ruc` (Road user charges) | `NZ` | `fuelType` is `diesel`; or `electric` with a GVM over 1,000 kg and up to 3,500 kg; or any other fuel with a GVM over 3,500 kg (NZTA, About RUC; Hugo, 2026-12-11) | `dueOdometerKm` is the latest `ruc` record's `endOdometerKm`; no record: `missing_data`, "RUC licence end reading"; no odometer reading: `missing_data`, "odometer reading" |
 
 - A rule that does not apply gives no due item (`not_applicable` items are not stored or shown).
 - Each rule cites its source page (NZTA, Transport for NSW) with the date checked, in a code comment and its tests. If a page contradicts this table, stop and ask.
@@ -101,7 +101,8 @@ Proposed 2026-12-10, for Hugo's review. Task 3. Where this part differs from the
 Decided while building task 3:
 - **Next due** (`nextDue` on the list and the vehicle): the due item with the earliest `dueDate`; of two on the same day, the worse status. An item with no due date (a RUC licence, or missing data) is never the next due, since a distance is never compared with a date (FR-C3a); its status still counts towards the vehicle's.
 - **RUC with an end reading but no odometer reading** keeps `dueOdometerKm` as its limit while its status is `missing_data`.
-- **A WoF with no record** for a vehicle first registered in NZ before 2026-11-01, or with no first registration date, is `missing_data`.
+- **A WoF with no record** for a vehicle first registered (here or overseas) before 2026-11-01, or with no first registration date, is `missing_data`.
+- **Sources** were read on 2026-12-11. Two pages differed from the first version of the table and Hugo decided (2026-12-11): the new-vehicle WoF counts from the first registration anywhere, and RUC follows NZTA's About RUC (the table above). What the fuel types cannot express is on the known-issues list.
 - **Due items are not in the audit log**: they are calculated from the vehicle and its records, which are, and the daily job rewrites them as days pass. An obligation that stops applying (the fuel type or use changed) has its item deleted.
 - `IBusinessDate.TodayIn(timeZone)` gives the organisation's date; `Today` stays for checks where a day either way does not matter (the latest model year).
 
