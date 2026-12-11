@@ -20,7 +20,8 @@ dotnet test backend/FleetCheck.sln     # unit, architecture, integration (needs 
 dotnet format backend/FleetCheck.sln --verify-no-changes   # back-end lint
 cd frontend && npm ci && npm run dev   # Vite dev server, proxies /api to the local API
 npm run lint && npm run type-check && npm run test         # front-end checks (Vitest)
-npm run test:e2e                       # Playwright
+npm run screenshots                    # Playwright: the PR screenshots (docs/design-system.md, section 8)
+dotnet tool restore --tool-manifest backend/dotnet-tools.json   # dotnet-ef, before a migration
 dotnet ef migrations add <Name> -p backend/src/FleetCheck.Infrastructure -s backend/src/FleetCheck.Api   # see docs/database.md
 ```
 

@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-12 Demo reseed and to-dos: two PRs green on their own, main red together
+- What happened: PR [#115](https://github.com/hugohu789-droid/fleetcheck/pull/115) (task 4, squashed as dba17bf) was tested on a main without PR [#113](https://github.com/hugohu789-droid/fleetcheck/pull/113) (task 5) and merged after it. #113's demo reseed deletes a demo organisation's vehicles; #115's `todo` rows refer to vehicles with `ON DELETE RESTRICT`, so the reseed failed and kept the old data. Two demo seeding tests failed on main, and the deploy of dba17bf stopped at its checks. #113's own comment named the case, but #115 was written before #113 merged.
+- How it was caught: `main.yml`'s checks on dba17bf, and the pre-PR hook on the next branch from main.
+- Fix: PR [#116](https://github.com/hugohu789-droid/fleetcheck/pull/116) (squashed as 9a81605); the reseed deletes the organisation's to-dos first. (#117 made the same fix in parallel from another computer and was closed.)
+- Guard added: the demo reseed tests, which fail when a new table refers to vehicles. Proposed in this week's rules PR: a PR whose base is behind `main` is updated and its checks pass again before it merges.
+
 ## 2026-12-11 Vehicle writes: a missing year answered 500, caught by a field test
 - What happened, while building Demo v1 task 2 (before its PR was opened): the year rule was written `NotNull().Must(...).When(year is not null)`. FluentValidation applies a `When` to every validator before it in the chain by default, so `NotNull` was skipped too, a body without `year` passed the validator, and the request failed with 500 in the handler.
 - How it was caught: the integration test that sends each field missing or wrong and expects 400 naming it (`VehicleWriteTests.ACreateBreakingAFieldRuleIs400NamingThatFieldAndAddsNothing`).
@@ -131,12 +137,3 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 - How it was caught: design review round 1 on #82 (must-fix); `HealthEndpointTests` and `dotnet format` in the local checks before the push; code review round 1 (should-fix: bug and missing test).
 - Fix: the design was corrected before any code (`SignInIssue`, with `InactiveAccount` recorded and tested); commit d1865c2 on #82 for the guard; the line endings before the push. The round 1 findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
 - Guard added: none new; the design review step, `HealthEndpointTests` and `dotnet format` caught them.
-
-## 2026-12-08 FleetAdmin from secrets: a design that broke the PlatformQuery rule, a push with failing checks, and tests that prove less than they say
-- What happened, in PR [#79](https://github.com/hugohu789-droid/fleetcheck/pull/79) (squashed as ba294f0):
-  - The design (and the #80 rules text) had the start-up step look for an organisation user with FleetAdmin's email through `PlatformQuery`, which only handlers reached from Super-Admin-only actions may take; the first code failed `PlatformQueryCallerTests`. The code now checks each organisation inside `TenantScope.For`, but the `CLAUDE.md` line #80 added still names the old use.
-  - Private constants were named without the `_` prefix (IDE1006), so `dotnet format --verify-no-changes` failed; the PR was marked ready before the failed check chain was read.
-  - `TwoCreatorsAtOnceWriteOneRowAndNeitherFails` does not show that the unique-violation branch runs, the log test does not read exception text, and the deploy check's comment claims the same checks as the validator for every value.
-- How it was caught: `PlatformQueryCallerTests` and `dotnet format` in the local checks before the push; the rest by review round 1 on #79 (should-fix: missing test and wording).
-- Fix: commits 59ddfe0 (tenant-scope check) and 44df789 (names) on #79; the review findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
-- Guard added: none new; `PlatformQueryCallerTests` and IDE1006 (`dotnet format` in CI) caught the first two before merge.

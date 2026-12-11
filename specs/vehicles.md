@@ -84,8 +84,8 @@ Proposed 2026-12-10, for Hugo's review. Where this part differs from the text ab
 | `POST /api/vehicles` | `vehicle:write` | the vehicle's fields; `operationalStatus` `in_service` or `off_road` | 201: Vehicle |
 | `PUT /api/vehicles/{id}` | `vehicle:write` | the vehicle's fields except `operationalStatus`, and `rowVersion` | Vehicle |
 | `POST /api/vehicles/{id}/status` | `vehicle:write` | `operationalStatus`, `rowVersion` | Vehicle |
-| `POST /api/vehicles/{id}/records` | `vehicle_record:write` | `obligationCode`, `issuedOn`, `expiryDate`, `endOdometerKm`, `certificateNumber`, `notes` | 201: Vehicle |
-| `POST /api/vehicles/{id}/odometer-readings` | `vehicle_record:write` | `readingKm` | 201: Vehicle |
+| `POST /api/vehicles/{id}/records` | `vehicle_record:write` and `vehicle:write` (Demo v1) | `obligationCode`, `issuedOn`, `expiryDate`, `endOdometerKm`, `certificateNumber`, `notes` | 201: Vehicle |
+| `POST /api/vehicles/{id}/odometer-readings` | `vehicle_record:write` and `vehicle:write` (Demo v1) | `readingKm` | 201: Vehicle |
 
 - Text is trimmed; a blank optional field is null. A plate already used in the organisation gets 400 on `plate` (another organisation may use it). A stale `rowVersion` gets 409 `row-changed`.
 - Moving a vehicle to `in_service` is refused with 400 on `operationalStatus` while it is not road legal (FR-V7, FR-V9), enforced in Domain; it takes effect once task 3 calculates due items.
