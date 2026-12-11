@@ -13,7 +13,14 @@ namespace FleetCheck.Api.Controllers;
 [ApiController]
 [Route("api/vehicles")]
 [Produces("application/json")]
-public sealed class VehiclesController(ListVehicles listVehicles, GetVehicle getVehicle) : ControllerBase
+public sealed class VehiclesController(
+    ListVehicles listVehicles,
+    GetVehicle getVehicle,
+    CreateVehicle createVehicle,
+    UpdateVehicle updateVehicle,
+    ChangeVehicleStatus changeVehicleStatus,
+    AddComplianceRecord addComplianceRecord,
+    AddOdometerReading addOdometerReading) : ControllerBase
 {
     /// <summary>One page of the organisation's vehicles, searched, filtered and sorted; archived ones only when asked for.</summary>
     [Authorize(Policy = Permissions.VehicleRead)]
@@ -34,4 +41,85 @@ public sealed class VehiclesController(ListVehicles listVehicles, GetVehicle get
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<VehicleResponse>> Get(Guid id, CancellationToken cancellationToken) =>
         Ok(await getVehicle.ExecuteAsync(id, cancellationToken));
+
+    /// <summary>Add a vehicle to the organisation, in service or off the road; 400 on <c>plate</c> when the organisation already has that plate.</summary>
+    [Authorize(Policy = Permissions.VehicleWrite)]
+    [HttpPost]
+    [ProducesResponseType<VehicleResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    public async Task<ActionResult<VehicleResponse>> Create(CreateVehicleRequest request, CancellationToken cancellationToken)
+    {
+        var vehicle = await createVehicle.ExecuteAsync(request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id = vehicle.Id }, vehicle);
+    }
+
+    /// <summary>
+    /// Edit a vehicle's facts, with the row version read; 409 when it changed since then, 404 for another
+    /// organisation's vehicle, as for an ID that does not exist.
+    /// </summary>
+    [Authorize(Policy = Permissions.VehicleWrite)]
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType<VehicleResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<VehicleResponse>> Update(Guid id, UpdateVehicleRequest request, CancellationToken cancellationToken) =>
+        Ok(await updateVehicle.ExecuteAsync(id, request, cancellationToken));
+
+    /// <summary>
+    /// Change a vehicle's operational status (FR-V9), with the row version read; 400 on <c>operationalStatus</c> for
+    /// in service while the vehicle is not road legal (FR-V7), 409 when it changed since it was read.
+    /// </summary>
+    [Authorize(Policy = Permissions.VehicleWrite)]
+    [HttpPost("{id:guid}/status")]
+    [ProducesResponseType<VehicleResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<VehicleResponse>> ChangeStatus(Guid id, ChangeVehicleStatusRequest request, CancellationToken cancellationToken) =>
+        Ok(await changeVehicleStatus.ExecuteAsync(id, request, cancellationToken));
+
+    /// <summary>Add a compliance record to a vehicle (FR-V2); answers the vehicle with the record in its history.</summary>
+    /// <remarks>
+    /// Both policies: an Org User has <c>vehicle_record:write</c> for the vehicles assigned to them only (SPEC 3.3), and
+    /// assignments come after Demo v1, so for now only a holder of <c>vehicle:write</c> (the Org Admin) adds records
+    /// (specs/vehicles.md, Demo v1, part 2).
+    /// </remarks>
+    [Authorize(Policy = Permissions.VehicleRecordWrite)]
+    [Authorize(Policy = Permissions.VehicleWrite)]
+    [HttpPost("{id:guid}/records")]
+    [ProducesResponseType<VehicleResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<VehicleResponse>> AddRecord(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken)
+    {
+        var vehicle = await addComplianceRecord.ExecuteAsync(id, request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id }, vehicle);
+    }
+
+    /// <summary>
+    /// Add an odometer reading to a vehicle (FR-V3), taken now; 400 on <c>readingKm</c> when it is lower than the
+    /// latest (FR-V3a). Both policies, as for records.
+    /// </summary>
+    [Authorize(Policy = Permissions.VehicleRecordWrite)]
+    [Authorize(Policy = Permissions.VehicleWrite)]
+    [HttpPost("{id:guid}/odometer-readings")]
+    [ProducesResponseType<VehicleResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<VehicleResponse>> AddReading(Guid id, AddOdometerReadingRequest request, CancellationToken cancellationToken)
+    {
+        var vehicle = await addOdometerReading.ExecuteAsync(id, request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id }, vehicle);
+    }
 }

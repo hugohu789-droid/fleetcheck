@@ -2,6 +2,12 @@
 
 Entries moved from `docs/agent-log.md`, which keeps only the latest 20 (trimmed on 2026-12-10, then one at a time). Newest first.
 
+## 2026-12-08 Validation error keys: comments describing the old keys were left in place, and a test comment claimed more than it checks
+- What happened, in PR [#77](https://github.com/hugohu789-droid/fleetcheck/pull/77) (squashed as 82583e0): the change made every error key camelCase but left two comments stating the old behaviour: `CamelCaseQueryParameters` ("the validation error keys stay as they are") and `useForm.ts` (keys matched without case "since the API names them as its C# properties"). The front-end test fixtures still sent PascalCase keys. `ErrorKeyTests` and `PublishedErrorKeys` said the test fails if any endpoint answers another key, though it checks only the key's shape, and skips an operation that never answers 400. Three null-forgiving operators had no comment saying why.
+- How it was caught: review round 1 on #77 (should-fix: missing test and wording).
+- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md`, for the fix pass after the features.
+- Guard added: none. Proposed `CLAUDE.md` line (Code style): "When a change alters behaviour, search the comments, docs and test fixtures for statements of the old behaviour, and update them in the same PR."
+
 ## 2026-12-08 415 request checks: the design misread which rate limits an unread sign-in body uses
 - What happened, in PR [#74](https://github.com/hugohu789-droid/fleetcheck/pull/74) (squashed as a8fc8d3): the design said a sign-in refused with 415 counts only on the client IP's limit of 30, because no email is read, and planned a test of 30 attempts. An unread body passes no email, which `LoginRateLimiter` turns into the IP's shared empty-email key with 10 permits, so the 11th attempt gets 429 and the planned test could not have passed; the stated bound on security log rows was wrong too.
 - How it was caught: design review round 1 on #74 (must-fix), before any code.

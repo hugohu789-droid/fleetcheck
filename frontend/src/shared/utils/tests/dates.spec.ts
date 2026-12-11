@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDate, formatDateTime } from '../dates'
+import { formatDate, formatDateTime, today } from '../dates'
 
 describe('formatDate (docs/frontend.md, Dates)', () => {
   it('shows a calendar date as day, short month and year', () => {
@@ -27,5 +27,13 @@ describe('formatDateTime (docs/frontend.md, Dates)', () => {
 
   it('shows anything that is not a time as it came', () => {
     expect(formatDateTime('later')).toBe('later')
+  })
+})
+
+describe('today', () => {
+  it('is the date in Auckland, which is ahead of UTC', () => {
+    // 11:30 UTC on 31 December is already 1 January in Auckland (NZDT, UTC+13).
+    expect(today('Pacific/Auckland', new Date('2026-12-31T11:30:00Z'))).toBe('2027-01-01')
+    expect(today('Pacific/Auckland', new Date('2026-12-31T10:59:00Z'))).toBe('2026-12-31')
   })
 })

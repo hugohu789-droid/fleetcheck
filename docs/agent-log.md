@@ -4,6 +4,12 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-11 Vehicle writes: a missing year answered 500, caught by a field test
+- What happened, while building Demo v1 task 2 (before its PR was opened): the year rule was written `NotNull().Must(...).When(year is not null)`. FluentValidation applies a `When` to every validator before it in the chain by default, so `NotNull` was skipped too, a body without `year` passed the validator, and the request failed with 500 in the handler.
+- How it was caught: the integration test that sends each field missing or wrong and expects 400 naming it (`VehicleWriteTests.ACreateBreakingAFieldRuleIs400NamingThatFieldAndAddsNothing`).
+- Fix: the same branch; the condition is limited to its own check (`ApplyConditionTo.CurrentValidator`), as is the expiry date's.
+- Guard added: none new; the per-field 400 tests are the guard. Habit: a `When` in the middle of a chain names `ApplyConditionTo.CurrentValidator`.
+
 ## 2026-12-11 Vehicles list and detail: line endings changed by a script, caught by the format check
 - What happened, while building Demo v1 task 1 (before its PR was opened): files edited with Python scripts on Windows were written in text mode, which turns every line ending into CRLF; the repository uses LF (`.gitattributes`, `dotnet format`'s ENDOFLINE).
 - How it was caught: the local check chain, at `dotnet format --verify-no-changes`, before any push.
@@ -134,9 +140,3 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 - How it was caught: `PlatformQueryCallerTests` and `dotnet format` in the local checks before the push; the rest by review round 1 on #79 (should-fix: missing test and wording).
 - Fix: commits 59ddfe0 (tenant-scope check) and 44df789 (names) on #79; the review findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
 - Guard added: none new; `PlatformQueryCallerTests` and IDE1006 (`dotnet format` in CI) caught the first two before merge.
-
-## 2026-12-08 Validation error keys: comments describing the old keys were left in place, and a test comment claimed more than it checks
-- What happened, in PR [#77](https://github.com/hugohu789-droid/fleetcheck/pull/77) (squashed as 82583e0): the change made every error key camelCase but left two comments stating the old behaviour: `CamelCaseQueryParameters` ("the validation error keys stay as they are") and `useForm.ts` (keys matched without case "since the API names them as its C# properties"). The front-end test fixtures still sent PascalCase keys. `ErrorKeyTests` and `PublishedErrorKeys` said the test fails if any endpoint answers another key, though it checks only the key's shape, and skips an operation that never answers 400. Three null-forgiving operators had no comment saying why.
-- How it was caught: review round 1 on #77 (should-fix: missing test and wording).
-- Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md`, for the fix pass after the features.
-- Guard added: none. Proposed `CLAUDE.md` line (Code style): "When a change alters behaviour, search the comments, docs and test fixtures for statements of the old behaviour, and update them in the same PR."

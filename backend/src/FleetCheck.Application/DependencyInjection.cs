@@ -17,6 +17,11 @@ public static class DependencyInjection
         services.AddScoped<UpdateUser>();
         services.AddScoped<ListVehicles>();
         services.AddScoped<GetVehicle>();
+        services.AddScoped<CreateVehicle>();
+        services.AddScoped<UpdateVehicle>();
+        services.AddScoped<ChangeVehicleStatus>();
+        services.AddScoped<AddComplianceRecord>();
+        services.AddScoped<AddOdometerReading>();
         return services;
     }
 }

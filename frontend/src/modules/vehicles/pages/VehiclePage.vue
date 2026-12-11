@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, Truck } from 'lucide-vue-next'
-import { NIcon } from 'naive-ui'
-import { computed } from 'vue'
+import { NButton, NIcon } from 'naive-ui'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
@@ -10,15 +10,29 @@ import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 
+import ReadingFormDrawer from '../components/ReadingFormDrawer.vue'
+import RecordFormDrawer from '../components/RecordFormDrawer.vue'
 import VehicleDetailsCard from '../components/VehicleDetailsCard.vue'
+import VehicleFormDrawer from '../components/VehicleFormDrawer.vue'
 import VehicleHistoryCards from '../components/VehicleHistoryCards.vue'
+import VehicleStatusMenu from '../components/VehicleStatusMenu.vue'
 import { useVehicle } from '../composables/useVehicle'
 import { complianceStatusType, operationalStatusType } from '../status'
+import type { Vehicle } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
 const vehicleId = computed(() => String(route.params.vehicleId))
 const { vehicle, loading, failed, notFound, reload } = useVehicle(vehicleId)
+
+// The writes of specs/vehicles.md, Demo v1, part 2: each answers the vehicle as it is now, which the
+// page shows at once (a new record or reading at the top of its history).
+const editing = ref(false)
+const addingRecord = ref(false)
+const addingReading = ref(false)
+function saved(changed: Vehicle) {
+  vehicle.value = changed
+}
 
 const subtitle = computed(() =>
   vehicle.value
@@ -50,6 +64,18 @@ const subtitle = computed(() =>
           />
           <StatusTag v-if="vehicle.notRoadLegal" :label="t('vehicles.notRoadLegal')" type="error" />
         </span>
+        <span v-permission="'vehicle:write'" class="buttons" data-test="vehicle-actions">
+          <NButton data-test="edit-vehicle" @click="editing = true">{{
+            t('vehicles.write.edit')
+          }}</NButton>
+          <NButton data-test="add-record" @click="addingRecord = true">{{
+            t('vehicles.write.addRecord')
+          }}</NButton>
+          <NButton data-test="add-reading" @click="addingReading = true">{{
+            t('vehicles.write.addReading')
+          }}</NButton>
+          <VehicleStatusMenu :vehicle="vehicle" @saved="saved" @stale="reload" />
+        </span>
       </template>
     </PageHeader>
 
@@ -72,6 +98,12 @@ const subtitle = computed(() =>
         <VehicleHistoryCards :vehicle="vehicle" />
       </div>
     </PageState>
+
+    <template v-if="vehicle">
+      <VehicleFormDrawer v-model:show="editing" :vehicle="vehicle" @saved="saved" @stale="reload" />
+      <RecordFormDrawer v-model:show="addingRecord" :vehicle="vehicle" @saved="saved" />
+      <ReadingFormDrawer v-model:show="addingReading" :vehicle="vehicle" @saved="saved" />
+    </template>
   </section>
 </template>
 
@@ -94,6 +126,13 @@ const subtitle = computed(() =>
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
 }
 
 .sections {

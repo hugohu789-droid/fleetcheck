@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { vi } from 'vitest'
 
 import App from '@/App.vue'
+import { appDirectives } from '@/app/directives'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, mockUser } from '@/mocks/auth'
@@ -11,11 +12,18 @@ import { installAuth } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
 
 /** The app at `path`, signed in as the shared Org Admin of Kauri Freight, once the page has loaded. */
-export async function openAsOrgAdmin(path: string, loaded: string) {
+export function openAsOrgAdmin(path: string, loaded: string) {
+  return openAs('Organisation Admin', path, loaded)
+}
+
+/** The app at `path`, signed in as Kauri Freight's shared account with `role`, once the page has loaded. */
+export async function openAs(role: string, path: string, loaded: string) {
   const pinia = createPinia()
   const auth = useAuthStore(pinia)
-  const admin = mockDemoAccounts.find((a) => a.role === 'Organisation Admin')!
-  auth.user = mockUser(admin)
+  const account = mockDemoAccounts.find(
+    (a) => a.role === role && a.organisation === 'Kauri Freight',
+  )!
+  auth.user = mockUser(account)
   auth.accessToken = 'test-access-token'
   installAuth({
     accessToken: () => auth.accessToken,
@@ -26,7 +34,7 @@ export async function openAsOrgAdmin(path: string, loaded: string) {
   await router.push(path)
   await router.isReady()
   const wrapper = mount(App, {
-    global: { plugins: [pinia, router, createAppI18n()] },
+    global: { plugins: [pinia, router, createAppI18n(), appDirectives(pinia)] },
     attachTo: document.body,
   })
   await vi.waitFor(() => {

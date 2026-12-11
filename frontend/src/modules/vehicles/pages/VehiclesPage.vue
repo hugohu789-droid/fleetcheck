@@ -1,23 +1,36 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
-import { Truck } from 'lucide-vue-next'
-import { NCheckbox, NInput, NSelect } from 'naive-ui'
+import { Plus, Truck } from 'lucide-vue-next'
+import { NButton, NCheckbox, NIcon, NInput, NSelect } from 'naive-ui'
 import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 
+import VehicleFormDrawer from '../components/VehicleFormDrawer.vue'
 import { useVehicles } from '../composables/useVehicles'
 import { formatDue } from '../format'
 import { complianceStatusType, operationalStatusType } from '../status'
-import { complianceStatuses, operationalStatuses, type VehicleSummary } from '../types'
+import {
+  complianceStatuses,
+  operationalStatuses,
+  type Vehicle,
+  type VehicleSummary,
+} from '../types'
 
 const { t } = useI18n()
+const router = useRouter()
 const table = useVehicles()
+
+// "Add vehicle" (specs/vehicles.md, Demo v1, part 2): once added, the vehicle's own page opens.
+const adding = ref(false)
+function added(vehicle: Vehicle) {
+  void router.push({ name: 'vehicle', params: { vehicleId: vehicle.id } })
+}
 
 // The search box updates the URL once typing pauses, so each key press does not send a request.
 const search = ref(table.query.value.filters.search ?? '')
@@ -117,7 +130,22 @@ const columns = computed<DataColumn<VehicleSummary>[]>(() => [
 
 <template>
   <section>
-    <PageHeader :title="t('vehicles.title')" :subtitle="t('vehicles.subtitle')" />
+    <PageHeader :title="t('vehicles.title')" :subtitle="t('vehicles.subtitle')">
+      <template #actions>
+        <NButton
+          v-permission="'vehicle:write'"
+          type="primary"
+          data-test="add-vehicle"
+          @click="adding = true"
+        >
+          <template #icon>
+            <NIcon aria-hidden="true"><Plus /></NIcon>
+          </template>
+          {{ t('vehicles.write.addVehicle') }}
+        </NButton>
+      </template>
+    </PageHeader>
+    <VehicleFormDrawer v-model:show="adding" @saved="added" />
 
     <div class="filters">
       <NInput

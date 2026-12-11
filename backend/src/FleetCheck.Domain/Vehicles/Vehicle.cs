@@ -31,21 +31,9 @@ public sealed class Vehicle : Entity, ITenantOwned
         DateOnly? firstRegisteredAnywhere,
         OperationalStatus operationalStatus)
     {
-        Plate = ValidPlate(plate);
-        Vin = ValidVin(vin);
-        Make = Required(make, MakeModelMaxLength, nameof(make));
-        Model = Required(model, MakeModelMaxLength, nameof(model));
-
-        // The upper bound, next year, depends on today, which Domain does not read; the request validator checks it.
-        Year = year >= MinYear ? year : throw new ArgumentOutOfRangeException(nameof(year), $"A year is {MinYear} or later.");
-        JurisdictionCode = Jurisdictions.All.Contains(jurisdictionCode)
-            ? jurisdictionCode
-            : throw new ArgumentException($"Unknown jurisdiction {jurisdictionCode}.", nameof(jurisdictionCode));
-        Use = use;
-        GvmKg = gvmKg is >= 1 and <= MaxGvmKg ? gvmKg : throw new ArgumentOutOfRangeException(nameof(gvmKg), "GVM is 1 to 100,000 kg.");
-        FuelType = fuelType;
-        FirstRegisteredNz = firstRegisteredNz;
-        FirstRegisteredAnywhere = firstRegisteredAnywhere;
+        // A new vehicle has no records, so nothing of it can be overdue yet and it may start in service.
+        Plate = Make = Model = JurisdictionCode = string.Empty;
+        UpdateFacts(plate, vin, make, model, year, jurisdictionCode, use, gvmKg, fuelType, firstRegisteredNz, firstRegisteredAnywhere);
         OperationalStatus = operationalStatus;
     }
 
@@ -81,6 +69,92 @@ public sealed class Vehicle : Entity, ITenantOwned
     public DateOnly? FirstRegisteredAnywhere { get; private set; }
 
     public OperationalStatus OperationalStatus { get; private set; }
+
+    /// <summary>Replaces the vehicle's facts (FR-V1); the operational status is changed on its own.</summary>
+    /// <exception cref="ArgumentException">A fact is outside its rule (specs/vehicles.md, Demo v1, Data).</exception>
+    public void UpdateFacts(
+        string plate,
+        string? vin,
+        string make,
+        string model,
+        int year,
+        string jurisdictionCode,
+        VehicleUse use,
+        int gvmKg,
+        FuelType fuelType,
+        DateOnly? firstRegisteredNz,
+        DateOnly? firstRegisteredAnywhere)
+    {
+        // Every fact is checked before any is set, so a refused change leaves the vehicle as it was.
+        var validPlate = ValidPlate(plate);
+        var validVin = ValidVin(vin);
+        var validMake = Required(make, MakeModelMaxLength, nameof(make));
+        var validModel = Required(model, MakeModelMaxLength, nameof(model));
+
+        // The upper bound, next year, depends on today, which Domain does not read; the request validator checks it.
+        if (year < MinYear)
+        {
+            throw new ArgumentOutOfRangeException(nameof(year), $"A year is {MinYear} or later.");
+        }
+
+        if (!Jurisdictions.All.Contains(jurisdictionCode))
+        {
+            throw new ArgumentException($"Unknown jurisdiction {jurisdictionCode}.", nameof(jurisdictionCode));
+        }
+
+        if (gvmKg is < 1 or > MaxGvmKg)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gvmKg), "GVM is 1 to 100,000 kg.");
+        }
+
+        Plate = validPlate;
+        Vin = validVin;
+        Make = validMake;
+        Model = validModel;
+        Year = year;
+        JurisdictionCode = jurisdictionCode;
+        Use = use;
+        GvmKg = gvmKg;
+        FuelType = fuelType;
+        FirstRegisteredNz = firstRegisteredNz;
+        FirstRegisteredAnywhere = firstRegisteredAnywhere;
+    }
+
+    /// <summary>Sets the operational status, which the Org Admin decides (FR-V9).</summary>
+    /// <param name="notRoadLegal">
+    /// Whether a critical obligation is overdue now (FR-V7), worked out from the due items by the caller.
+    /// </param>
+    /// <exception cref="ReturnToServiceBlockedException">
+    /// <paramref name="status"/> is <see cref="OperationalStatus.InService"/> while the vehicle is not road legal.
+    /// </exception>
+    public void ChangeOperationalStatus(OperationalStatus status, bool notRoadLegal)
+    {
+        // FR-V9: the blocked action is returning a vehicle to service. A vehicle already in service is not taken off
+        // the road here (that is the customer's decision), and archiving or taking it off the road is always allowed.
+        if (status == OperationalStatus.InService && notRoadLegal)
+        {
+            throw new ReturnToServiceBlockedException();
+        }
+
+        OperationalStatus = status;
+    }
+
+    /// <summary>A new manual odometer reading of this vehicle (FR-V3, FR-V3a).</summary>
+    /// <param name="latestReadingKm">The vehicle's latest reading, or null when it has none.</param>
+    /// <param name="recordedAt">When it was taken, from the server's clock (UTC).</param>
+    /// <exception cref="OdometerReadingTooLowException">The reading is lower than the latest one.</exception>
+    /// <exception cref="ArgumentException">The reading is outside 0 to 2,000,000 km, or the time is not UTC.</exception>
+    public OdometerReading NewReading(int readingKm, int? latestReadingKm, DateTimeOffset recordedAt)
+    {
+        // FR-V3a: meter changes are not supported in Demo v1, so a lower reading is refused rather than taken as a
+        // new meter. The same reading again is allowed: the vehicle has not moved.
+        if (readingKm < latestReadingKm)
+        {
+            throw new OdometerReadingTooLowException(latestReadingKm.Value); // Not null: a comparison with null is false.
+        }
+
+        return new OdometerReading(Id, readingKm, recordedAt, OdometerSource.Manual);
+    }
 
     private static string ValidPlate(string plate)
     {
