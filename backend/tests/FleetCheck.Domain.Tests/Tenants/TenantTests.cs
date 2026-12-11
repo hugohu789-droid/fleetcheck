@@ -33,4 +33,21 @@ public class TenantTests
     {
         Assert.Throws<ArgumentException>(() => new Tenant(new string('a', Tenant.NameMaxLength + 1)));
     }
+
+    [Fact]
+    public void AnOrganisationIsInAucklandUnlessGivenAnotherZone()
+    {
+        Assert.Equal("Pacific/Auckland", new Tenant("Harbour Freight Ltd").TimeZone);
+        Assert.Equal("Australia/Sydney", new Tenant("Harbour Freight Ltd", "Australia/Sydney").TimeZone);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Pacific/Atlantis")] // Unknown.
+    [InlineData("New Zealand Standard Time")] // A Windows name: only IANA names are kept.
+    public void RejectsAnUnknownOrNonIanaTimeZone(string timeZone)
+    {
+        Assert.Throws<ArgumentException>(() => new Tenant("Harbour Freight Ltd", timeZone));
+    }
 }

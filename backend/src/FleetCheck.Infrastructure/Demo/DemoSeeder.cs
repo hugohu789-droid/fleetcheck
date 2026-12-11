@@ -1,6 +1,7 @@
 using System.Data.Common;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Tenants;
@@ -33,7 +34,12 @@ namespace FleetCheck.Infrastructure.Demo;
 /// start tries again.
 /// </para>
 /// </remarks>
-internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashing hashing, TimeProvider time, ILogger<DemoSeeder> logger)
+internal sealed partial class DemoSeeder(
+    FleetCheckDbContext db,
+    IPasswordHashing hashing,
+    TimeProvider time,
+    IComplianceRecalculation recalculation,
+    ILogger<DemoSeeder> logger)
     : IDemoSeeder
 {
     public async Task SeedAsync(CancellationToken cancellationToken)
@@ -152,6 +158,10 @@ internal sealed partial class DemoSeeder(FleetCheckDbContext db, IPasswordHashin
                     await db.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
                     LogVehiclesSeeded(logger, seeds.Count);
+
+                    // Their due items now, rather than at the daily job's next run (each vehicle in its own
+                    // transaction, as the job does it).
+                    await recalculation.RecalculateOrganisationAsync(cancellationToken);
                 }
             }
         }

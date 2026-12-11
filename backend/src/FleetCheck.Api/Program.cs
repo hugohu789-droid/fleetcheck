@@ -59,9 +59,10 @@ builder.Services.AddScoped<GetHealth>();
 // The client IP and scheme from X-Forwarded-* headers, only from our own proxy (ForwardedHeadersSetup).
 builder.Services.AddForwardedHeadersFromOurProxy();
 
-// Background jobs: deleting dead refresh tokens daily (FR-A2). Jobs:Enabled switches them off (tests).
+// Background jobs: deleting dead refresh tokens daily (FR-A2) and recalculating due items daily (FR-C5). Jobs:Enabled switches them off (tests).
 builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
 builder.Services.AddHostedService<RefreshTokenCleanupJob>();
+builder.Services.AddHostedService<ComplianceRecalculationJob>();
 
 // FleetAdmin, the Super Admin (FR-A4), created at start-up from two secrets; registered before demo mode so it
 // is created first. A half-set or bad secret stops the API (FleetAdminOptions.Validator).

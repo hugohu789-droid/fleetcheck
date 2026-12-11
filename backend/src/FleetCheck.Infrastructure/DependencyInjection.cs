@@ -1,11 +1,13 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
 using FleetCheck.Application.Logs;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Infrastructure.Auth;
+using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Demo;
 using FleetCheck.Infrastructure.Health;
 using FleetCheck.Infrastructure.Logs;
@@ -66,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<IVehicles, VehicleQueries>();
         services.AddScoped<IVehicleUpdates, VehicleUpdates>();
         services.AddSingleton<IBusinessDate, BusinessDate>();
+        services.AddScoped<ComplianceRecalculation>();
+        services.AddScoped<IComplianceRecalculation>(provider => provider.GetRequiredService<ComplianceRecalculation>());
         services.AddScoped<IRefreshTokens, RefreshTokens>();
         services.AddScoped<IPasswordChanges, PasswordChanges>();
         services.AddScoped<IRefreshTokenCleanup, RefreshTokenCleanup>();

@@ -12,7 +12,7 @@ One task is one PR: API, UI and tests together (`docs/process.md`). Before each 
 
 - [x] 1. Vehicles list and detail: vehicle, compliance record and odometer reading tables; `GET /api/vehicles`, `GET /api/vehicles/{id}`; the Vehicles page and the vehicle page with its records and readings. Spec: `specs/vehicles.md`, Demo v1, part 1.
 - [x] 2. Create and edit a vehicle, add compliance records and odometer readings, change the operational status. Spec: `specs/vehicles.md`, Demo v1, part 2.
-- [ ] 3. Compliance engine for WoF, CoF, RUC and registration (NZ, and NSW registration): due items, compliance status, not road legal, recalculated on every change and daily; shown on the list and vehicle page. Spec: `specs/compliance-engine.md`, Demo v1.
+- [x] 3. Compliance engine for WoF, CoF, RUC and registration (NZ, and NSW registration): due items, compliance status, not road legal, recalculated on every change and daily; shown on the list and vehicle page. Spec: `specs/compliance-engine.md`, Demo v1.
 - [ ] 4. Dashboard and to-dos on real data: `GET /api/dashboard`, to-dos created and closed from due items, the dashboard and To-dos pages. Specs: `specs/dashboard.md` and `specs/todos.md`, Demo v1.
 - [ ] 5. Realistic demo data and README: vehicles and records for both shared test organisations that tell the demo story, the walkthrough, and the README. Spec: `specs/demo-data.md`.
 
@@ -33,6 +33,11 @@ Not started, or stopped part-way, until Demo v1 is live. Each keeps its notes in
 ## Known issues (not fixed yet)
 
 Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by using the UI normally, missing tests and wording, grouped by area. They wait until after Demo v1. References such as "#67 round 1" are the PR and review round that found them; `CLAUDE.md` step numbers in them refer to the process before 2026-12-10.
+
+### Compliance engine
+- Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.
+- #112 round 1: while the first version with due items deploys, the old revision still takes writes and does not recalculate, so a vehicle it creates has no due items (listed as `ok`) and a record it adds leaves them stale until the next daily run, up to about a day. Recalculate once all traffic is on the new revision (for example a run triggered after the revision switch), with a test of a vehicle written without due items.
+- #112 round 1: `docs/backend.md` lists the health check and the two FR-A4 start-up steps as the only places that catch database errors; `ComplianceRecalculation.RunDailyAsync` (like `RefreshTokenCleanup`) catches and logs them per organisation. Add the background jobs to that list in the weekly rule-change PR.
 
 ### Users
 - #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.

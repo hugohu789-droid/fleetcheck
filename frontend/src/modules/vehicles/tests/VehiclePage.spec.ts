@@ -78,6 +78,78 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
     expect(wrapper.find('[data-test="odometer"]').text()).toBe('None')
   })
 
+  it('shows each due item with its own limit, status, reason and source (specs/compliance-engine.md, Demo v1)', async () => {
+    const rule = (code: string, sourceUrl: string) => ({
+      code,
+      version: 1,
+      sourceUrl,
+      sourceCheckedOn: '2026-12-12',
+    })
+    answer = vehicle({
+      dueItems: [
+        {
+          id: '01937000-0000-7000-8000-0000000000d1',
+          obligationCode: 'cof',
+          obligationName: 'Certificate of Fitness',
+          status: 'overdue',
+          dueDate: '2026-12-02',
+          dueOdometerKm: null,
+          reason: 'CoF expires on 2 December 2026 (CoF record COF-20431, issued 2 June 2026).',
+          missingFact: null,
+          rule: rule(
+            'nz.cof',
+            'https://www.nzta.govt.nz/vehicles/warrants-and-certificates/certificate-of-fitness',
+          ),
+        },
+        {
+          id: '01937000-0000-7000-8000-0000000000d2',
+          obligationCode: 'ruc',
+          obligationName: 'Road user charges',
+          status: 'due_soon',
+          dueDate: null,
+          dueOdometerKm: 412000,
+          reason:
+            'RUC licence ends at 412,000 km (RUC record RUC-88120, issued 1 September 2026); latest reading 411,350 km.',
+          missingFact: null,
+          rule: rule('nz.ruc', 'https://www.nzta.govt.nz/vehicles/road-user-charges/about-ruc'),
+        },
+        {
+          id: '01937000-0000-7000-8000-0000000000d3',
+          obligationCode: 'rego',
+          obligationName: 'Registration',
+          status: 'missing_data',
+          dueDate: null,
+          dueOdometerKm: null,
+          reason: 'No Registration record: enter the registration expiry date.',
+          missingFact: 'registration expiry date',
+          rule: rule(
+            'nz.rego',
+            'https://www.nzta.govt.nz/vehicles/licensing-rego/getting-your-vehicle-licence-rego',
+          ),
+        },
+      ],
+    })
+    const { wrapper } = await open()
+    const items = wrapper.findAll('[data-test="due-item"]')
+    expect(items).toHaveLength(3)
+
+    // A date limit, a distance limit, and none while data is missing: never one mixed with another.
+    expect(items[0]!.text()).toContain('Certificate of Fitness')
+    expect(items[0]!.text()).toContain('Overdue')
+    expect(items[0]!.text()).toContain('2 Dec 2026')
+    expect(items[1]!.text()).toContain('Due soon')
+    expect(items[1]!.text()).toContain('412,000 km')
+    expect(items[2]!.text()).toContain('Missing data')
+    expect(items[2]!.text()).toContain('enter the registration expiry date')
+
+    const source = items[0]!.find('[data-test="due-source"]')
+    expect(source.attributes('href')).toBe(
+      'https://www.nzta.govt.nz/vehicles/warrants-and-certificates/certificate-of-fitness',
+    )
+    expect(source.attributes('rel')).toBe('noopener noreferrer')
+    expect(source.text()).toBe('Source, checked 12 Dec 2026')
+  })
+
   it('shows a not-road-legal vehicle in red', async () => {
     answer = vehicle({ complianceStatus: 'overdue', notRoadLegal: true })
     const { wrapper } = await open()

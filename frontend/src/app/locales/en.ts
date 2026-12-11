@@ -354,7 +354,7 @@ export default {
         endsAt: 'Ends at {km}',
       },
       due: {
-        source: 'Source',
+        source: 'Source, checked {date}',
       },
     },
   },

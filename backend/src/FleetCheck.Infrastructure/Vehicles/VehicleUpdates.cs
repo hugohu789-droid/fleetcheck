@@ -1,6 +1,8 @@
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Vehicles;
+using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -18,8 +20,14 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// (xmin), so a write that committed after the load makes it match nothing. Records and readings do not change the
 /// vehicle row and take no row version; a reading locks the vehicle row (below) so two readings at once cannot both
 /// pass the "not lower than the latest" check.
+/// <para>Every change to the facts, records or readings recalculates the vehicle's due items in the same transaction
+/// (FR-C5; specs/compliance-engine.md, Demo v1), so the answer and the list show the new status at once.</para>
 /// </remarks>
-internal sealed partial class VehicleUpdates(FleetCheckDbContext db, TimeProvider time, ILogger<VehicleUpdates> logger) : IVehicleUpdates
+internal sealed partial class VehicleUpdates(
+    FleetCheckDbContext db,
+    ComplianceRecalculation recalculation,
+    TimeProvider time,
+    ILogger<VehicleUpdates> logger) : IVehicleUpdates
 {
     private const string _plateIndex = "ux_vehicle_tenant_id_plate";
     private const string _plateTaken = "This plate is already used by another vehicle of the organisation.";
@@ -42,8 +50,11 @@ internal sealed partial class VehicleUpdates(FleetCheckDbContext db, TimeProvide
             Code<OperationalStatus>(request.OperationalStatus));
 
         await EnsurePlateFreeAsync(vehicle.Plate, null, nameof(CreateVehicleRequest.Plate), cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Add(vehicle);
         await SavePlateAsync(nameof(CreateVehicleRequest.Plate), cancellationToken);
+        await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return vehicle.Id;
     }
 
@@ -67,16 +78,21 @@ internal sealed partial class VehicleUpdates(FleetCheckDbContext db, TimeProvide
 
         EnsureVersion(vehicle, request.RowVersion!.Value); // Required by the validator.
         await EnsurePlateFreeAsync(vehicle.Plate, vehicle.Id, nameof(UpdateVehicleRequest.Plate), cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await SaveVersionedAsync(id, () => SavePlateAsync(nameof(UpdateVehicleRequest.Plate), cancellationToken));
+        await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task ChangeStatusAsync(Guid id, ChangeVehicleStatusRequest request, CancellationToken cancellationToken)
     {
         var vehicle = await LoadAsync(id, cancellationToken);
 
-        // Not road legal comes from the due items, which task 3 of Demo v1 calculates (specs/vehicles.md, part 2).
-        // Until then no vehicle has due items, so none is known to be not road legal.
-        vehicle.ChangeOperationalStatus(Code<OperationalStatus>(request.OperationalStatus), notRoadLegal: false);
+        // Not road legal (FR-V7) as of today, evaluated now rather than read from the stored items, which the daily
+        // job may not have moved on yet.
+        var items = await recalculation.EvaluateAsync(vehicle, cancellationToken);
+        var notRoadLegal = ComplianceEngine.NotRoadLegal(items.Select(i => (i.Rule.Obligation, i.Status)));
+        vehicle.ChangeOperationalStatus(Code<OperationalStatus>(request.OperationalStatus), notRoadLegal);
 
         EnsureVersion(vehicle, request.RowVersion!.Value); // Required by the validator.
         await SaveVersionedAsync(id, () => db.SaveChangesAsync(cancellationToken));
@@ -89,6 +105,7 @@ internal sealed partial class VehicleUpdates(FleetCheckDbContext db, TimeProvide
         var vehicle = await LoadAsync(id, cancellationToken);
 
         // As validated: a known code and an issue date.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Add(new ComplianceRecord(
             vehicle.Id,
             Code<ObligationCode>(request.ObligationCode),
@@ -98,6 +115,8 @@ internal sealed partial class VehicleUpdates(FleetCheckDbContext db, TimeProvide
             request.CertificateNumber,
             request.Notes));
         await db.SaveChangesAsync(cancellationToken);
+        await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task AddReadingAsync(Guid id, AddOdometerReadingRequest request, CancellationToken cancellationToken)
@@ -120,6 +139,7 @@ internal sealed partial class VehicleUpdates(FleetCheckDbContext db, TimeProvide
 
         db.Add(vehicle.NewReading(request.ReadingKm!.Value, latest, time.GetUtcNow())); // Required by the validator.
         await db.SaveChangesAsync(cancellationToken);
+        await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

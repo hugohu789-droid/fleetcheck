@@ -1,0 +1,182 @@
+using System.Data.Common;
+using FleetCheck.Application.Common;
+using FleetCheck.Application.Compliance;
+using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace FleetCheck.Infrastructure.Compliance;
+
+/// <summary>
+/// Runs the compliance engine for vehicles of the current organisation and stores the result in <c>due_item</c>
+/// (FR-C5). Records are only read, so a printed expiry is never changed (FR-C4a).
+/// </summary>
+/// <remarks>
+/// Each vehicle is recalculated with its row locked (<c>FOR UPDATE</c>), inside the caller's transaction or one of its
+/// own, and its facts are read from the locked row. A write and the daily job, or two writes, recalculating the same
+/// vehicle at once therefore take turns, and the one that waited works from the facts the other committed, not from a
+/// copy read before it waited. Every read goes through the tenant filter; the lock is taken only on a vehicle already
+/// found through it.
+/// </remarks>
+internal sealed partial class ComplianceRecalculation(
+    FleetCheckDbContext db,
+    ICurrentTenant currentTenant,
+    IBusinessDate businessDate,
+    ILogger<ComplianceRecalculation> logger) : IComplianceRecalculation
+{
+    public async Task RunDailyAsync(CancellationToken cancellationToken)
+    {
+        // As RefreshTokenCleanup: a database error is logged and the run goes on with the next organisation, so the
+        // API keeps running when the database is down or not migrated yet. Any other exception is a defect.
+        if (string.IsNullOrWhiteSpace(db.Database.GetConnectionString()))
+        {
+            LogNoConnectionString(logger);
+            return;
+        }
+
+        List<Guid> tenantIds;
+        try
+        {
+            // The tenant table is not tenant-owned, so listing the organisations needs no scope.
+            tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        }
+        catch (Exception exception) when (IsDatabaseError(exception))
+        {
+            LogListFailed(logger, exception);
+            return;
+        }
+
+        foreach (var tenantId in tenantIds)
+        {
+            using (TenantScope.For(tenantId))
+            {
+                try
+                {
+                    var count = await RecalculateOrganisationAsync(cancellationToken);
+                    LogOrganisationRecalculated(logger, tenantId, count);
+                }
+                catch (Exception exception) when (IsDatabaseError(exception))
+                {
+                    LogOrganisationFailed(logger, tenantId, exception);
+                }
+                finally
+                {
+                    db.ChangeTracker.Clear();
+                }
+            }
+        }
+    }
+
+    public async Task<int> RecalculateOrganisationAsync(CancellationToken cancellationToken)
+    {
+        var today = await TodayAsync(cancellationToken);
+        var vehicleIds = await db.Set<Vehicle>().AsNoTracking().OrderBy(v => v.Id).Select(v => v.Id).ToListAsync(cancellationToken);
+        foreach (var id in vehicleIds)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await RecalculateAsync(id, today, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            // One vehicle at a time in the tracker, so a large organisation does not hold every row.
+            db.ChangeTracker.Clear();
+        }
+
+        return vehicleIds.Count;
+    }
+
+    /// <summary>
+    /// Recalculates one vehicle of the current organisation and saves its due items. Call inside a transaction, after
+    /// the change that caused it is saved.
+    /// </summary>
+    /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>
+    public async Task RecalculateAsync(Guid vehicleId, CancellationToken cancellationToken) =>
+        await RecalculateAsync(vehicleId, await TodayAsync(cancellationToken), cancellationToken);
+
+    /// <summary>The vehicle's due items as of today, from its saved facts, records and readings; nothing is stored.</summary>
+    public async Task<IReadOnlyList<DueItemResult>> EvaluateAsync(Vehicle vehicle, CancellationToken cancellationToken) =>
+        await EvaluateAsync(vehicle, await TodayAsync(cancellationToken), cancellationToken);
+
+    private async Task RecalculateAsync(Guid vehicleId, DateOnly today, CancellationToken cancellationToken)
+    {
+        // Found through the tenant filter first, so the lock below is only ever taken on this organisation's row.
+        if (!await db.Set<Vehicle>().AnyAsync(v => v.Id == vehicleId, cancellationToken))
+        {
+            throw new NotFoundException("Vehicle", vehicleId);
+        }
+
+        // The facts come from the locked row: FOR UPDATE waits for a write to the vehicle still in progress and then
+        // returns the row as that write committed it (READ COMMITTED). Reading them before the lock would let a
+        // recalculation that waited apply results built from the facts the write replaced.
+        var vehicle = await db.Set<Vehicle>()
+            .FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicleId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleAsync(cancellationToken);
+
+        var results = await EvaluateAsync(vehicle, today, cancellationToken);
+        var stored = await db.Set<DueItem>().Where(d => d.VehicleId == vehicle.Id).ToListAsync(cancellationToken);
+        foreach (var result in results)
+        {
+            if (stored.SingleOrDefault(d => d.ObligationCode == result.Rule.Obligation) is { } item)
+            {
+                item.Apply(result);
+            }
+            else
+            {
+                db.Add(new DueItem(vehicle.Id, result));
+            }
+        }
+
+        // An obligation that no longer applies (the fuel type or use changed) gives no item; its old one goes. Due
+        // items are calculated, not business data, so they are deleted rather than archived (docs/database.md).
+        db.RemoveRange(stored.Where(d => results.All(r => r.Rule.Obligation != d.ObligationCode)));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<DueItemResult>> EvaluateAsync(Vehicle vehicle, DateOnly today, CancellationToken cancellationToken)
+    {
+        // In the order they were entered (UUID v7 keys are time-ordered): of two records issued the same day, the one
+        // entered last counts (ComplianceEngine).
+        var records = await db.Set<ComplianceRecord>()
+            .AsNoTracking()
+            .Where(r => r.VehicleId == vehicle.Id)
+            .OrderBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+
+        // Lower readings are refused (FR-V3a), so the latest is also the highest.
+        var latestKm = await db.Set<OdometerReading>()
+            .Where(r => r.VehicleId == vehicle.Id)
+            .OrderByDescending(r => r.RecordedAt)
+            .ThenByDescending(r => r.Id)
+            .Select(r => (int?)r.ReadingKm)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return ComplianceEngine.Evaluate(VehicleFacts.Of(vehicle), records.Select(RecordFacts.Of).ToList(), latestKm, today);
+    }
+
+    // Today in the current organisation's time zone. The tenant table is not tenant-owned; the row read is the
+    // current tenant's own, from ICurrentTenant (SPEC 7.1 rule 1).
+    private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId ?? throw new TenantContextMissingException();
+        var timeZone = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.TimeZone).SingleAsync(cancellationToken);
+        return businessDate.TodayIn(timeZone);
+    }
+
+    // As RefreshTokenCleanup: what the database returned or a failed save, and a connection failure wrapped by Npgsql.
+    private static bool IsDatabaseError(Exception exception) =>
+        exception is DbException or DbUpdateException || exception is InvalidOperationException { InnerException: DbException };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Due items not recalculated: no database connection string")]
+    private static partial void LogNoConnectionString(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Due items not recalculated: the organisations could not be listed")]
+    private static partial void LogListFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Due items of organisation {TenantId} recalculated for {VehicleCount} vehicles")]
+    private static partial void LogOrganisationRecalculated(ILogger logger, Guid tenantId, int vehicleCount);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Due items of organisation {TenantId} not recalculated")]
+    private static partial void LogOrganisationFailed(ILogger logger, Guid tenantId, Exception exception);
+}

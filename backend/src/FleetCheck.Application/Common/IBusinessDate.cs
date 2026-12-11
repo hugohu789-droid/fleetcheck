@@ -6,8 +6,11 @@ namespace FleetCheck.Application.Common;
 public interface IBusinessDate
 {
     /// <summary>
-    /// Today's date, read at each call: New Zealand's (Pacific/Auckland) until task 3 of Demo v1 adds each organisation's
-    /// time zone (specs/compliance-engine.md, Status).
+    /// Today in the default time zone (<c>Pacific/Auckland</c>), read at each call. Only for checks where a day either
+    /// way does not matter, such as a vehicle's latest model year; due items use <see cref="TodayIn"/>.
     /// </summary>
     DateOnly Today { get; }
+
+    /// <summary>Today's date in an organisation's time zone (an IANA name), read at each call.</summary>
+    DateOnly TodayIn(string timeZone);
 }

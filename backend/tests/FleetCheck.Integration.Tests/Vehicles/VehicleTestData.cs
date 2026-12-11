@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
@@ -10,7 +11,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FleetCheck.Integration.Tests.Vehicles;
 
-/// <summary>Vehicles, records and readings written straight to an organisation, and reading the vehicles answers.</summary>
+/// <summary>
+/// Vehicles, records and readings written straight to an organisation, and reading the vehicles answers. Each write
+/// then recalculates the organisation's due items, as the API's own writes do (FR-C5).
+/// </summary>
 internal static class VehicleTestData
 {
     /// <summary>Adds a vehicle to the organisation, inside its tenant scope; returns its ID.</summary>
@@ -117,5 +121,6 @@ internal static class VehicleTestData
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
         db.Add(entity);
         await db.SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<IComplianceRecalculation>().RecalculateOrganisationAsync(CancellationToken.None);
     }
 }

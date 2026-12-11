@@ -111,6 +111,9 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.True(await CountAsync(database, "compliance_record") > 0);
         Assert.True(await CountAsync(database, "odometer_reading") > 0);
 
+        // Their due items are calculated at once (specs/compliance-engine.md, Demo v1), not at the daily job's next run.
+        Assert.Equal(0L, (long)(await QueryAsync(database, "SELECT count(*) FROM vehicle v WHERE NOT EXISTS (SELECT 1 FROM due_item d WHERE d.vehicle_id = v.id)")).Single()[0]);
+
         // A second start adds nothing.
         await using (await StartAsync(database, demoEnabled: true))
         {
@@ -119,7 +122,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
 
         // The live site's database was seeded before vehicles existed: its organisations get them at the next start.
-        await ExecuteAsync(database, "DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
+        await ExecuteAsync(database, "DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
         await using (await StartAsync(database, demoEnabled: true))
         {
         }

@@ -31,12 +31,3 @@ public static class ApiCodes
 
     public static IReadOnlyList<string> All<TEnum>() where TEnum : struct, Enum => Enum.GetValues<TEnum>().Select(Of).ToList();
 }
-
-/// <summary>A vehicle's compliance status (FR-C3), worked out from its due items (specs/compliance-engine.md, Demo v1).</summary>
-public enum ComplianceStatus
-{
-    Ok,
-    DueSoon,
-    Overdue,
-    Unknown,
-}
