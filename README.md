@@ -33,11 +33,11 @@ Each organisation has a small fleet whose dates are counted from the day it was 
 **Walkthrough** (the Demo v1 exit check):
 1. Sign in as Olivia Admin (Kauri Freight). The dashboard shows the overdue, due soon and not road legal counts, and the next 30 days.
 2. Open the overdue van, KFT215, from the dashboard: its WoF due item says why (rule, date and source).
-3. Add a new WoF record to it: the item turns OK, the vehicle's status changes and its to-do closes.
-4. On the Vehicles list, filter by not road legal and by due soon, and sort by next due date.
+3. On the Vehicles list, filter by not road legal and by due soon, and sort by next due date.
+4. Back on KFT215, add a new WoF record: the item turns OK, the vehicle's status changes and its to-do closes.
 5. Sign in as Bella Admin (Harbour Rentals): the rental cars show a CoF instead of a WoF, the EV shows RUC by distance, and the Sydney cars show registration only.
 
-The dashboard and to-dos in steps 1 and 3 are still being built. Until then, open the van from the Vehicles list: its due items, status and the WoF record you add already work.
+The demo data is shared. What you change lasts while you use the site; the next time it wakes up after a quiet spell, each organisation you changed gets its demo data back.
 
 ## Stack
 

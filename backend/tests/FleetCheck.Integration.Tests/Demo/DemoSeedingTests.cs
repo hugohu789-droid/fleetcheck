@@ -347,10 +347,11 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
-    public async Task TheDemoVehiclesAreWrittenAgainOnlyWhenTheLastSeedIsMoreThanSevenDaysOld()
+    public async Task WithoutVisitorChangesTheDemoVehiclesAreWrittenAgainOnlyWhenTheLastSeedIsMoreThanSevenDaysOld()
     {
-        // specs/demo-data.md, criterion 1 and Data: a start within 7 days changes nothing; after that, the demo
-        // organisations' vehicles (visitors' ones too) are replaced, with dates counted from the new today.
+        // specs/demo-data.md, criterion 1 and Data: with no visitor change, a start within 7 days changes nothing;
+        // after that, the demo organisations' vehicles are replaced, with dates counted from the new today. Visitor
+        // changes: ADemoOrganisationAVisitorChangedIsWrittenAgainAtTheNextStart.
         var database = await NewDatabaseAsync();
         await using (await StartAsync(database, demoEnabled: true))
         {
@@ -359,23 +360,13 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         const string Ids = "SELECT v.id FROM vehicle v ORDER BY v.id";
         var seeded = (await QueryAsync(database, Ids)).Select(r => (Guid)r[0]).ToList();
 
-        // A visitor's vehicle in Kauri Freight: written by a signed-in user, so not a seeded one.
-        var visitorsVehicle = Guid.CreateVersion7();
-        await ExecuteAsync(
-            database,
-            """
-            INSERT INTO vehicle (id, tenant_id, plate, make, model, year, jurisdiction_code, use, gvm_kg, fuel_type, operational_status, created_at, updated_at, created_by)
-            SELECT @id, u.tenant_id, 'VIS123', 'Suzuki', 'Swift', 2020, 'NZ', 'Private', 1000, 'Petrol', 'InService', now(), now(), u.id
-            FROM app_user u WHERE u.email = @email;
-            UPDATE vehicle SET created_at = created_at - interval '6 days 23 hours' WHERE created_by IS NULL;
-            """,
-            new NpgsqlParameter("id", visitorsVehicle), new NpgsqlParameter("email", DemoAccounts.All.First(a => a.Organisation == DemoAccounts.OrganisationA).Email));
+        await ExecuteAsync(database, "UPDATE vehicle SET created_at = created_at - interval '6 days 23 hours' WHERE created_by IS NULL;");
 
         await using (await StartAsync(database, demoEnabled: true))
         {
         }
 
-        Assert.Equal([.. seeded, visitorsVehicle], (await QueryAsync(database, Ids)).Select(r => (Guid)r[0]).Order());
+        Assert.Equal(seeded, (await QueryAsync(database, Ids)).Select(r => (Guid)r[0]));
 
         // Past 7 days for Kauri Freight only: its vehicles are replaced, Harbour Rentals' are not.
         await ExecuteAsync(
@@ -391,7 +382,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         var kauri = (await QueryAsync(database, $"SELECT v.id, v.plate, v.created_at FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationA}'"))
             .Select(r => (Id: (Guid)r[0], Plate: (string)r[1], CreatedAt: (DateTime)r[2])).ToList();
         Assert.Equal(8, kauri.Count);
-        Assert.DoesNotContain(kauri, v => seeded.Contains(v.Id) || v.Id == visitorsVehicle || v.Plate == "VIS123");
+        Assert.DoesNotContain(kauri, v => seeded.Contains(v.Id));
         Assert.All(kauri, v => Assert.True(TimeProvider.System.GetUtcNow() - new DateTimeOffset(v.CreatedAt.ToUniversalTime()) < TimeSpan.FromMinutes(5)));
         Assert.Equal(harbour.Select(r => (Guid)r[0]), (await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationB}' ORDER BY v.id")).Select(r => (Guid)r[0]));
 
@@ -421,10 +412,10 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
-    public async Task AVisitorEditingASeededVehiclesPlateDoesNotSetOffAReseed()
+    public async Task ASeededVehicleWithAnotherPlateIsNotTakenForAnOlderDemoSet()
     {
-        // A visitor signed in with a public demo account may edit a seeded vehicle, plate included: within 7 days the
-        // next start keeps every vehicle (specs/demo-data.md, criterion 1).
+        // The older-set check counts seeded vehicles, not plates: changed plates written with nobody signed in (so not
+        // a visitor's change, which sets off a reseed of its own) keep every vehicle within 7 days.
         var database = await NewDatabaseAsync();
         await using (await StartAsync(database, demoEnabled: true))
         {
@@ -439,6 +430,90 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         }
 
         Assert.Equal(before, (await QueryAsync(database, Ids)).Select(r => ((Guid)r[0], (string)r[1])));
+    }
+
+    [Theory]
+    [InlineData("added a vehicle")]
+    [InlineData("edited a vehicle")]
+    [InlineData("added a record")]
+    [InlineData("added a reading")]
+    [InlineData("closed a to-do")]
+    public async Task ADemoOrganisationAVisitorChangedIsWrittenAgainAtTheNextStart(string change)
+    {
+        // specs/demo-data.md, Data and criterion 1: anything written by a signed-in user sets off a reseed of that
+        // organisation at the next start, within the 7 days too; the other organisation is left alone. Each change is
+        // stamped as the audit columns stamp a visitor's write (the walkthrough's own step, through the API, is in
+        // TheWalkthroughsNewWofIsUndoneAtTheNextStart).
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var kauriBefore = await VehicleIdsAsync(database, DemoAccounts.OrganisationA);
+        var harbourBefore = await VehicleIdsAsync(database, DemoAccounts.OrganisationB);
+        var sql = change switch
+        {
+            "added a vehicle" => """
+                INSERT INTO vehicle (id, tenant_id, plate, make, model, year, jurisdiction_code, use, gvm_kg, fuel_type, operational_status, created_at, updated_at, created_by, updated_by)
+                SELECT gen_random_uuid(), u.tenant_id, 'VIS123', 'Suzuki', 'Swift', 2020, 'NZ', 'Private', 1000, 'Petrol', 'InService', now(), now(), u.id, u.id
+                FROM app_user u WHERE u.email = @email
+                """,
+            "edited a vehicle" => "UPDATE vehicle SET plate = 'EDIT01', updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE plate = 'KFT112'",
+            "added a record" => "UPDATE compliance_record SET created_by = (SELECT id FROM app_user WHERE email = @email), updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT r.id FROM compliance_record r JOIN vehicle v ON v.id = r.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
+            "added a reading" => "UPDATE odometer_reading SET created_by = (SELECT id FROM app_user WHERE email = @email), updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT r.id FROM odometer_reading r JOIN vehicle v ON v.id = r.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
+            "closed a to-do" => "UPDATE todo SET updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT t.id FROM todo t JOIN vehicle v ON v.id = t.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
+            _ => throw new ArgumentOutOfRangeException(nameof(change)),
+        };
+        await ExecuteAsync(database, sql, new NpgsqlParameter("email", KauriAdmin.Email));
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        var kauriAfter = await VehicleIdsAsync(database, DemoAccounts.OrganisationA);
+        Assert.Equal(kauriBefore.Count, kauriAfter.Count); // The visitor's own vehicle went with the rest.
+        Assert.Empty(kauriAfter.Intersect(kauriBefore));
+        Assert.Equal(harbourBefore, await VehicleIdsAsync(database, DemoAccounts.OrganisationB));
+        Assert.Equal(0L, await CountAsync(database, "vehicle WHERE plate IN ('VIS123', 'EDIT01')"));
+
+        // Written once, then quiet: the next start with no visitor change keeps the new set.
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal(kauriAfter, await VehicleIdsAsync(database, DemoAccounts.OrganisationA));
+    }
+
+    [Fact]
+    public async Task TheWalkthroughsNewWofIsUndoneAtTheNextStart()
+    {
+        // The exit check's step: Kauri Freight's Org Admin adds a WoF record to the overdue van. It lasts through the
+        // visit; the next start brings the overdue van back for the next visitor.
+        var database = await NewDatabaseAsync();
+        await using (var factory = await StartAsync(database, demoEnabled: true))
+        {
+            using var client = factory.CreateClient();
+            using var login = await client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email = KauriAdmin.Email, password = DemoAccounts.Password });
+            var token = (await login.Content.ReadFromJsonAsync<AccessTokenResponse>())!.AccessToken;
+            var van = (Guid)(await QueryAsync(database, "SELECT id FROM vehicle WHERE plate = 'KFT215'")).Single()[0];
+            var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/vehicles/{van}/records", UriKind.Relative))
+            {
+                Content = JsonContent.Create(new { obligationCode = "wof", issuedOn = today.AddDays(-1), expiryDate = today.AddYears(1) }),
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var added = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+            Assert.Equal("Ok", await WofStatusOfTheVanAsync(database));
+        }
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal("Overdue", await WofStatusOfTheVanAsync(database));
+        Assert.Equal(0L, await CountAsync(database, "compliance_record WHERE created_by IS NOT NULL"));
     }
 
     [Fact]
@@ -518,6 +593,16 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     // A new, migrated database in the class's container.
+    private static DemoAccount KauriAdmin =>
+        DemoAccounts.All.First(a => a.Organisation == DemoAccounts.OrganisationA && a.RoleCode == SystemRoles.OrgAdmin);
+
+    private static async Task<List<Guid>> VehicleIdsAsync(string database, string organisation) =>
+        (await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{organisation}' ORDER BY v.id"))
+            .Select(r => (Guid)r[0]).ToList();
+
+    private static async Task<string> WofStatusOfTheVanAsync(string database) =>
+        (string)(await QueryAsync(database, "SELECT d.status FROM due_item d JOIN vehicle v ON v.id = d.vehicle_id WHERE v.plate = 'KFT215' AND d.obligation_code = 'Wof'")).Single()[0];
+
     private async Task<string> NewDatabaseAsync()
     {
         var builder = new NpgsqlConnectionStringBuilder(postgres.ConnectionString) { Database = $"demo_{Guid.NewGuid():N}" };
