@@ -2,6 +2,7 @@ using System.Data.Common;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Compliance;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,9 @@ using Microsoft.Extensions.Logging;
 namespace FleetCheck.Infrastructure.Compliance;
 
 /// <summary>
-/// Runs the compliance engine for vehicles of the current organisation and stores the result in <c>due_item</c>
-/// (FR-C5). Records are only read, so a printed expiry is never changed (FR-C4a).
+/// Runs the compliance engine for vehicles of the current organisation, stores the result in <c>due_item</c> (FR-C5),
+/// and brings the vehicle's to-dos in line with it (<see cref="TodoRules"/>; FR-R1, FR-R3). Records are only read, so a
+/// printed expiry is never changed (FR-C4a).
 /// </summary>
 /// <remarks>
 /// Each vehicle is recalculated with its row locked (<c>FOR UPDATE</c>), inside the caller's transaction or one of its
@@ -24,6 +26,7 @@ internal sealed partial class ComplianceRecalculation(
     FleetCheckDbContext db,
     ICurrentTenant currentTenant,
     IBusinessDate businessDate,
+    TimeProvider time,
     ILogger<ComplianceRecalculation> logger) : IComplianceRecalculation
 {
     public async Task RunDailyAsync(CancellationToken cancellationToken)
@@ -87,8 +90,8 @@ internal sealed partial class ComplianceRecalculation(
     }
 
     /// <summary>
-    /// Recalculates one vehicle of the current organisation and saves its due items. Call inside a transaction, after
-    /// the change that caused it is saved.
+    /// Recalculates one vehicle of the current organisation and saves its due items and to-dos. Call inside a
+    /// transaction, after the change that caused it is saved.
     /// </summary>
     /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>
     public async Task RecalculateAsync(Guid vehicleId, CancellationToken cancellationToken) =>
@@ -131,6 +134,13 @@ internal sealed partial class ComplianceRecalculation(
         // An obligation that no longer applies (the fuel type or use changed) gives no item; its old one goes. Due
         // items are calculated, not business data, so they are deleted rather than archived (docs/database.md).
         db.RemoveRange(stored.Where(d => results.All(r => r.Rule.Obligation != d.ObligationCode)));
+
+        // Under the same lock, so two recalculations of the vehicle cannot both open a to-do for one item.
+        var todos = await db.Set<Todo>()
+            .Where(t => t.VehicleId == vehicle.Id && t.Source == TodoSource.DueItem)
+            .ToListAsync(cancellationToken);
+        var archived = vehicle.OperationalStatus == OperationalStatus.Archived;
+        db.AddRange(TodoRules.Reconcile(vehicle.Id, vehicle.Plate, archived, results, todos, today, time.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -155,14 +165,8 @@ internal sealed partial class ComplianceRecalculation(
         return ComplianceEngine.Evaluate(VehicleFacts.Of(vehicle), records.Select(RecordFacts.Of).ToList(), latestKm, today);
     }
 
-    // Today in the current organisation's time zone. The tenant table is not tenant-owned; the row read is the
-    // current tenant's own, from ICurrentTenant (SPEC 7.1 rule 1).
-    private async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
-    {
-        var tenantId = currentTenant.TenantId ?? throw new TenantContextMissingException();
-        var timeZone = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.TimeZone).SingleAsync(cancellationToken);
-        return businessDate.TodayIn(timeZone);
-    }
+    private Task<DateOnly> TodayAsync(CancellationToken cancellationToken) =>
+        OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);
 
     // As RefreshTokenCleanup: what the database returned or a failed save, and a connection failure wrapped by Npgsql.
     private static bool IsDatabaseError(Exception exception) =>

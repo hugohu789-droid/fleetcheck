@@ -16,4 +16,8 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
         UserId is null ? null
         : httpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.TenantId) is null ? ActorKind.PlatformUser
         : ActorKind.AppUser;
+
+    // The token lists the codes the user's roles grant (PermissionPolicies).
+    public bool Holds(string permission) =>
+        httpContextAccessor.HttpContext?.User.HasClaim(ClaimNames.Permission, permission) ?? false;
 }

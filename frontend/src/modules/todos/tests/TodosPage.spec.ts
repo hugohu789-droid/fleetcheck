@@ -1,0 +1,168 @@
+import { flushPromises } from '@vue/test-utils'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { handlers } from '@/mocks/handlers'
+import type { ApiSchema } from '@/shared/api/types'
+import { uninstallAuth } from '@/shared/api/http'
+import { resetMedia } from '@/shared/testing/matchMedia'
+import { formatDateTime } from '@/shared/utils/dates'
+import { openAppAs } from '@/shared/testing/openApp'
+
+type Todo = ApiSchema<'TodoResponse'>
+
+const vehicleId = '01937000-0000-7000-8000-000000000001'
+
+function todo(overrides: Partial<Todo> = {}): Todo {
+  return {
+    id: '01937000-0000-7000-8000-0000000000a1',
+    title: 'WoF due 5 January 2027 for KFT101',
+    source: 'due_item',
+    priority: 'normal',
+    status: 'open',
+    dueDate: '2027-01-05',
+    vehicle: { id: vehicleId, plate: 'KFT101' },
+    assignee: null,
+    completedBy: null,
+    completedAt: null,
+    rowVersion: 7,
+    ...overrides,
+  }
+}
+
+// The to-dos are built against the real API (Demo v1): these tests answer the calls and keep what was sent.
+let queries: URLSearchParams[] = []
+let closes: { action: string; id: string; body: unknown }[] = []
+let answer: Todo[] = [todo()]
+let closeStatus = 200
+const server = setupServer(
+  ...handlers,
+  http.get('/api/todos', ({ request }) => {
+    queries.push(new URL(request.url).searchParams)
+    return HttpResponse.json({ items: answer, total: answer.length, page: 1, pageSize: 20 })
+  }),
+  http.post('/api/todos/:id/:action', async ({ params, request }) => {
+    closes.push({
+      action: String(params.action),
+      id: String(params.id),
+      body: await request.json(),
+    })
+    if (closeStatus !== 200) {
+      return HttpResponse.json(
+        { type: 'urn:fleetcheck:problem:row-changed', title: 'Conflict', status: closeStatus },
+        { status: closeStatus },
+      )
+    }
+    answer = []
+    return HttpResponse.json(todo({ status: params.action === 'done' ? 'done' : 'dismissed' }))
+  }),
+)
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterEach(() => {
+  // Unmounted first, so a reload still running cannot send its request during the next test.
+  mounted.splice(0).forEach((w) => w.unmount())
+  server.resetHandlers()
+  queries = []
+  closes = []
+  answer = [todo()]
+  closeStatus = 200
+  uninstallAuth()
+  resetMedia()
+  document.body.innerHTML = ''
+})
+afterAll(() => server.close())
+
+const loaded =
+  '[data-test="data-table"], [data-test="data-cards"], [data-test="empty-state"], [data-test="page-error"]'
+const mounted: { unmount: () => void }[] = []
+async function open(path = '/todos', role = 'Organisation Admin') {
+  const app = await openAppAs(role, path, loaded)
+  mounted.push(app.wrapper)
+  return app
+}
+const last = () => Object.fromEntries(queries[queries.length - 1]!)
+
+describe('TodosPage (specs/todos.md, Demo v1)', () => {
+  it('lists the open to-dos by due date, each with its vehicle link, due date and priority', async () => {
+    const { wrapper } = await open()
+
+    expect(last()).toMatchObject({ status: 'open', sort: 'dueDate' })
+    const text = wrapper.find('[data-test="data-table"]').text()
+    expect(text).toContain('WoF due 5 January 2027 for KFT101')
+    expect(text).toContain('Normal')
+    expect(wrapper.find('[data-test="todo-vehicle"]').attributes('href')).toBe(
+      `/vehicles/${vehicleId}`,
+    )
+  })
+
+  it.each([
+    ['todo-done', 'done', 'Marked done.'],
+    ['todo-dismiss', 'dismiss', 'Dismissed.'],
+  ])(
+    '%s closes the to-do with its row version and reloads the list',
+    async (button, action, notice) => {
+      const { wrapper } = await open()
+      const before = queries.length
+
+      await wrapper.find(`[data-test="${button}"]`).trigger('click')
+      await flushPromises()
+
+      await vi.waitFor(() =>
+        expect(closes).toEqual([{ action, id: todo().id, body: { rowVersion: 7 } }]),
+      )
+      await vi.waitFor(() => expect(queries.length).toBeGreaterThan(before))
+      expect(document.body.textContent).toContain(notice)
+      await vi.waitFor(() => expect(wrapper.find('[data-test="empty-state"]').exists()).toBe(true))
+    },
+  )
+
+  it('says the to-do changed when the server answers 409, and reloads', async () => {
+    closeStatus = 409
+    const { wrapper } = await open()
+    const before = queries.length
+
+    await wrapper.find('[data-test="todo-done"]').trigger('click')
+    await flushPromises()
+
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('This to-do changed or was closed'),
+    )
+    await vi.waitFor(() => expect(queries.length).toBeGreaterThan(before))
+  })
+
+  it('shows the done tab from the URL, with who closed each and no buttons', async () => {
+    answer = [
+      todo({
+        status: 'done',
+        completedAt: '2026-12-12T01:00:00Z',
+        completedBy: { id: 'u1', displayName: 'Mere Tane' },
+      }),
+      todo({ id: 'other', status: 'done', completedAt: '2026-12-11T01:00:00Z', completedBy: null }),
+    ]
+    const { wrapper } = await open('/todos?status=done')
+
+    expect(last()).toMatchObject({ status: 'done' })
+    const text = wrapper.find('[data-test="data-table"]').text()
+    expect(text).toContain(`${formatDateTime('2026-12-12T01:00:00Z')} by Mere Tane`)
+    expect(text).toContain(`${formatDateTime('2026-12-11T01:00:00Z')} by FleetCheck`)
+    expect(wrapper.find('[data-test="todo-done"]').exists()).toBe(false)
+  })
+
+  it('switches tabs through the URL', async () => {
+    const { wrapper, router } = await open()
+
+    await wrapper.findAll('[data-test="todo-tabs"] .n-tabs-tab')[2]!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.status).toBe('dismissed')
+    await vi.waitFor(() => expect(last()).toMatchObject({ status: 'dismissed' }))
+  })
+
+  it('shows the empty state when nothing is open', async () => {
+    answer = []
+    const { wrapper } = await open()
+
+    expect(wrapper.find('[data-test="empty-state"]').text()).toContain('Nothing to do right now.')
+  })
+})

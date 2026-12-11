@@ -1474,6 +1474,114 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.ToTable("tenant", (string)null);
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Todos.Todo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid?>("CompletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<int?>("DueOdometerKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_odometer_km");
+
+                    b.Property<string>("ObligationCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("obligation_code");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("priority");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_todo");
+
+                    b.HasIndex("TenantId", "CompletedBy")
+                        .HasDatabaseName("ix_todo_tenant_id_completed_by");
+
+                    b.HasIndex("TenantId", "VehicleId")
+                        .HasDatabaseName("ix_todo_tenant_id_vehicle_id");
+
+                    b.HasIndex("TenantId", "Status", "DueDate")
+                        .HasDatabaseName("ix_todo_tenant_id_status_due_date");
+
+                    b.HasIndex("TenantId", "VehicleId", "ObligationCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_todo_tenant_id_vehicle_id_obligation_code_open")
+                        .HasFilter("status = 'Open'");
+
+                    b.ToTable("todo", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_todo_obligation_code", "obligation_code IN ('Wof', 'Cof', 'Rego', 'Ruc')");
+
+                            t.HasCheckConstraint("ck_todo_priority", "priority IN ('High', 'Normal', 'Low')");
+
+                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual')");
+
+                            t.HasCheckConstraint("ck_todo_status", "status IN ('Open', 'Done', 'Dismissed')");
+                        });
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Users.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2200,6 +2308,31 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_security_log_tenant_tenant_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Todos.Todo", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_todo_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Users.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompletedBy")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_todo_app_user_tenant_id_completed_by");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_todo_vehicle_tenant_id_vehicle_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Users.AppUser", b =>

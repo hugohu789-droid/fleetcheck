@@ -87,7 +87,6 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       routedEntries.filter((e) => !e.component).map((e) => [e.key, e.planned]),
     )
     expect(planned).toEqual({
-      todos: { release: 'demo', iteration: 'I4' },
       announcements: { release: 'release2', iteration: 'I9' },
       drivers: { release: 'demo', iteration: 'I2' },
       maintenance: { release: 'release2', iteration: 'I7' },

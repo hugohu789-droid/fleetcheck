@@ -155,6 +155,69 @@ export default {
       unreachable: 'The API could not be reached.',
     },
   },
+  dashboard: {
+    title: 'Dashboard',
+    cardsLabel: 'Vehicles by compliance status',
+    cards: {
+      overdue: 'Overdue',
+      dueSoon: 'Due soon',
+      notRoadLegal: 'Not road legal',
+      unknown: 'Unknown',
+      ok: 'OK',
+    },
+    byObligation: {
+      title: 'Due items by obligation',
+      obligation: 'Obligation',
+      dueSoon: 'Due soon',
+      overdue: 'Overdue',
+    },
+    next30Days: {
+      title: 'Next 30 days',
+      none: 'Nothing is overdue or due in the next 30 days.',
+    },
+    todos: {
+      title: 'Open to-dos',
+      all: 'All to-dos',
+      none: 'No open to-dos.',
+    },
+  },
+  todos: {
+    title: 'To-dos',
+    subtitle:
+      'What needs doing before something falls due. FleetCheck adds and closes them as records come in.',
+    tabs: {
+      open: 'Open',
+      done: 'Done',
+      dismissed: 'Dismissed',
+    },
+    columns: {
+      title: 'To-do',
+      vehicle: 'Vehicle',
+      dueDate: 'Due',
+      priority: 'Priority',
+      actions: 'Actions',
+      completed: 'Closed',
+    },
+    priorities: {
+      high: 'High',
+      normal: 'Normal',
+      low: 'Low',
+    },
+    empty: {
+      open: 'Nothing to do right now.',
+      done: 'No to-dos done yet.',
+      dismissed: 'No dismissed to-dos.',
+    },
+    done: 'Done',
+    dismiss: 'Dismiss',
+    markedDone: 'Marked done.',
+    dismissed: 'Dismissed.',
+    changed:
+      'This to-do changed or was closed since the list was loaded. The list has been refreshed.',
+    closeFailed: 'The to-do could not be closed. Please try again.',
+    completedBy: '{date} by {who}',
+    system: 'FleetCheck',
+  },
   common: {
     loadFailed: 'This could not be loaded.',
     loadFailedHint: 'FleetCheck could not be reached, or something went wrong. Please try again.',

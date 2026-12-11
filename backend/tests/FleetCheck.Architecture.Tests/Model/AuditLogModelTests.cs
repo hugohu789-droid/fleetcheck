@@ -15,7 +15,7 @@ public class AuditLogModelTests
     private static readonly string[] _audited =
     [
         "app_user", "compliance_record", "odometer_reading", "permission", "platform_user", "platform_user_role", "role",
-        "role_permission", "tenant", "user_role", "vehicle",
+        "role_permission", "tenant", "todo", "user_role", "vehicle",
     ];
 
     // The exceptions (AuditPolicy): the log tables themselves, refresh tokens (sessions, which the security log

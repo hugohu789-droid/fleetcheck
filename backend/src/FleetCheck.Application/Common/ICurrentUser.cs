@@ -13,4 +13,7 @@ public interface ICurrentUser
     /// tenant scope: a Super Admin acting inside an organisation's scope is still a platform user.
     /// </summary>
     ActorKind? Kind { get; }
+
+    /// <summary>Whether the signed-in user's token grants this permission code (SPEC 3.2).</summary>
+    bool Holds(string permission);
 }

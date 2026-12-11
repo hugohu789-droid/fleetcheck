@@ -273,7 +273,8 @@ public static class ComplianceEngine
     private static string RecordName(ComplianceRule rule, RecordFacts record) =>
         record.CertificateNumber is { } number ? $"{rule.ShortName} record {number}" : $"{rule.ShortName} record";
 
-    private static string Format(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+    /// <summary>A date as reasons and to-do titles write it: "5 January 2027".</summary>
+    internal static string Format(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
 
     private static string Km(int km) => km.ToString("N0", CultureInfo.InvariantCulture) + " km";
 }

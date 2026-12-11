@@ -16,8 +16,19 @@ import { useAuthStore } from '@/modules/auth'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
-// The same MSW handlers as mock mode, so these tests also check that mock mode can sign in.
-const server = setupServer(...handlers)
+// The same MSW handlers as mock mode, so these tests also check that mock mode can sign in. The dashboard a
+// signed-in user lands on is built against the real API (Demo v1) and has no mock handler, so it is answered here.
+const emptyDashboard = {
+  complianceCounts: { ok: 0, dueSoon: 0, overdue: 0, unknown: 0 },
+  notRoadLegalCount: 0,
+  dueByObligation: [],
+  next30Days: [],
+}
+const server = setupServer(
+  ...handlers,
+  http.get('/api/dashboard', () => HttpResponse.json(emptyDashboard)),
+  http.get('/api/todos', () => HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 5 })),
+)
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => resetMockSession())
@@ -303,7 +314,8 @@ describe('LoginPage', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
     // The access token has expired and the refresh token is gone (revoked elsewhere).
     server.use(
-      http.get('/api/health', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+      http.get('/api/dashboard', () => HttpResponse.json({ status: 401 }, { status: 401 })),
+      http.get('/api/todos', () => HttpResponse.json({ status: 401 }, { status: 401 })),
       http.post('/api/auth/refresh', () => HttpResponse.json({ status: 401 }, { status: 401 })),
     )
 
