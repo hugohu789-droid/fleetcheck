@@ -53,6 +53,72 @@ async function signInAsSuperAdmin(page: Page) {
   await page.waitForURL('/')
 }
 
+// The dashboard and To-dos pages are built against the real API (Demo v1) and have no mock handler, so their calls
+// are answered here, at the browser context, which also sees what MSW's service worker passes through. Long plates
+// and titles, so the 360 px check meets the widest content.
+const vehicleId = '01937000-0000-7000-8000-000000000001'
+async function answerDashboardAndTodos(page: Page) {
+  await page.context().route('**/api/dashboard', (route) =>
+    route.fulfill({
+      json: {
+        complianceCounts: { ok: 12, dueSoon: 3, overdue: 2, unknown: 1 },
+        notRoadLegalCount: 1,
+        dueByObligation: [
+          { obligationCode: 'rego', obligationName: 'Registration', dueSoon: 1, overdue: 1 },
+          { obligationCode: 'wof', obligationName: 'Warrant of Fitness', dueSoon: 2, overdue: 0 },
+          {
+            obligationCode: 'cof',
+            obligationName: 'Certificate of Fitness',
+            dueSoon: 0,
+            overdue: 0,
+          },
+          { obligationCode: 'ruc', obligationName: 'Road user charges', dueSoon: 0, overdue: 1 },
+        ],
+        next30Days: [
+          {
+            date: '2026-12-01',
+            vehicleId,
+            plate: 'KFT1019',
+            obligationName: 'Registration',
+            status: 'overdue',
+          },
+          {
+            date: '2027-01-05',
+            vehicleId,
+            plate: 'KFT1019',
+            obligationName: 'Certificate of Fitness',
+            status: 'due_soon',
+          },
+        ],
+      },
+    }),
+  )
+  await page.context().route('**/api/todos?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: '01937000-0000-7000-8000-0000000000a1',
+            title: 'Certificate of Fitness due 5 January 2027 for KFT1019',
+            source: 'due_item',
+            priority: 'high',
+            status: 'open',
+            dueDate: '2027-01-05',
+            vehicle: { id: vehicleId, plate: 'KFT1019' },
+            assignee: null,
+            completedBy: null,
+            completedAt: null,
+            rowVersion: 7,
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      },
+    }),
+  )
+}
+
 for (const colorScheme of schemes) {
   for (const viewport of widths) {
     test.describe(`${colorScheme} ${viewport.width}`, () => {
@@ -61,6 +127,7 @@ for (const colorScheme of schemes) {
       const suffix = `${colorScheme}-${viewport.width}`
 
       test('sign-in and dashboard', async ({ page }) => {
+        await answerDashboardAndTodos(page)
         await page.goto('/login')
         const demoCards = page.locator('[data-test="demo-sign-in"]')
         await expect(demoCards).toHaveCount(4)
@@ -68,7 +135,8 @@ for (const colorScheme of schemes) {
 
         await demoCards.first().click()
         await page.waitForURL('/')
-        await expect(page.locator('[data-test="health-version"]')).toBeVisible()
+        await expect(page.locator('[data-test="dashboard-card-overdue"]')).toBeVisible()
+        await expect(page.locator('[data-test="dashboard-todos"]')).toContainText('KFT1019')
         await capture(page, `dashboard-${suffix}`)
 
         // The user menu, open.
@@ -114,14 +182,28 @@ for (const colorScheme of schemes) {
         }
 
         // Through the menu, not page.goto: a reload ends the mock session, which lives in the page's memory.
-        await page.getByRole('menuitem', { name: 'Vehicles' }).click()
+        // Drivers is still planned (Demo v1, I2); Vehicles, the entry used before, is built since task 1.
+        await page.getByRole('menuitem', { name: 'Drivers' }).click()
         await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
         // On a phone the menu drawer closes after the click; shoot once it has gone.
         await expect(page.locator('.n-drawer')).toHaveCount(0)
         await capture(page, `coming-soon-${suffix}`)
       })
 
+      test('to-dos', async ({ page }) => {
+        await answerDashboardAndTodos(page)
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        // Through the dashboard's link: a reload would end the mock session.
+        await page.locator('[data-test="dashboard-all-todos"]').click()
+        await page.waitForURL('/todos')
+        await expect(page.locator('[data-test="todo-done"]')).toBeVisible()
+        await capture(page, `todos-${suffix}`)
+      })
+
       test('profile', async ({ page }) => {
+        await answerDashboardAndTodos(page)
         await page.goto('/login')
         await page.locator('[data-test="demo-sign-in"]').first().click()
         await page.waitForURL('/')

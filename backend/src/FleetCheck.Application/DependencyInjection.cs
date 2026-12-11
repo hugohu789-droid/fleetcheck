@@ -1,3 +1,5 @@
+using FleetCheck.Application.Dashboard;
+using FleetCheck.Application.Todos;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
 using FluentValidation;
@@ -22,6 +24,9 @@ public static class DependencyInjection
         services.AddScoped<ChangeVehicleStatus>();
         services.AddScoped<AddComplianceRecord>();
         services.AddScoped<AddOdometerReading>();
+        services.AddScoped<GetDashboard>();
+        services.AddScoped<ListTodos>();
+        services.AddScoped<CloseTodo>();
         return services;
     }
 }

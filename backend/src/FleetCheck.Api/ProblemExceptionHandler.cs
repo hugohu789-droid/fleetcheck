@@ -58,6 +58,14 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Detail = restricted.Message,
             },
 
+            // Allowed by the permission, but not here: a platform user on an organisation's own data.
+            ForbiddenException forbidden => new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Forbidden",
+                Detail = forbidden.Message,
+            },
+
             // One message whatever went wrong (unknown email, wrong password, disabled account), so the
             // response does not say which (Application/Auth/AuthenticationFailedException).
             AuthenticationFailedException failed => new ProblemDetails

@@ -122,7 +122,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
 
         // The live site's database was seeded before vehicles existed: its organisations get them at the next start.
-        await ExecuteAsync(database, "DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
+        await ExecuteAsync(database, "DELETE FROM todo; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
         await using (await StartAsync(database, demoEnabled: true))
         {
         }

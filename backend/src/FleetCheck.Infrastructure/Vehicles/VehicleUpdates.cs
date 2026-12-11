@@ -20,8 +20,9 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// (xmin), so a write that committed after the load makes it match nothing. Records and readings do not change the
 /// vehicle row and take no row version; a reading locks the vehicle row (below) so two readings at once cannot both
 /// pass the "not lower than the latest" check.
-/// <para>Every change to the facts, records or readings recalculates the vehicle's due items in the same transaction
-/// (FR-C5; specs/compliance-engine.md, Demo v1), so the answer and the list show the new status at once.</para>
+/// <para>Every change to the facts, records, readings or status recalculates the vehicle's due items and to-dos in the
+/// same transaction (FR-C5, FR-R3; specs/compliance-engine.md and specs/todos.md, Demo v1), so the answer, the list
+/// and the to-dos show the change at once.</para>
 /// </remarks>
 internal sealed partial class VehicleUpdates(
     FleetCheckDbContext db,
@@ -95,7 +96,12 @@ internal sealed partial class VehicleUpdates(
         vehicle.ChangeOperationalStatus(Code<OperationalStatus>(request.OperationalStatus), notRoadLegal);
 
         EnsureVersion(vehicle, request.RowVersion!.Value); // Required by the validator.
+
+        // Recalculated too: archiving a vehicle dismisses its open to-dos (specs/todos.md, Demo v1).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await SaveVersionedAsync(id, () => db.SaveChangesAsync(cancellationToken));
+        await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task AddRecordAsync(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken)

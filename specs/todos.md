@@ -50,3 +50,12 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/dashboard.md`. Where
 2. Adding a WoF record that meets the item closes its to-do (the demo story's step 2).
 3. Done and dismiss work, a stale `rowVersion` gets 409, and a dismissed to-do is not reopened for the same due date.
 4. With Kauri Freight's token, a Harbour Rentals to-do's ID with its real `rowVersion` gets 404 on done and dismiss and stays open (cross-tenant test).
+
+**Decided while building task 4** (Hugo approved the plan, 2026-12-12)
+- **A to-do belongs to its vehicle, obligation and limit:** the item's due date, or its RUC end reading. "A new due date or reading" means a new limit, not each new odometer reading. While open, a to-do follows its item (status, limit, plate in the title); at most one is open per vehicle and obligation.
+- **Closed by a person stays closed for its limit:** marked done or dismissed by hand while the item is still due, no new to-do is made until the limit changes. One the system closed does not hold back a new one.
+- **The item stops being due without being met** (now `missing_data`, the obligation no longer applies, or the vehicle is archived): its open to-do is dismissed by the system (`completedBy` null). An archived vehicle gets no to-dos; archiving recalculates at once.
+- **Priority** is `high` for an overdue registration, WoF or CoF (the vehicle is not road legal), otherwise `normal`.
+- **Due date of a distance-only item:** the day the to-do was opened, kept while it stays open.
+- **Who sees what:** the Org Admin (the holder of `vehicle:write`) sees the whole organisation; an Org User sees the to-dos of their assigned vehicles, none until assignments exist, so other to-dos are 404 to them. A platform user gets 403.
+- **Audit:** to-dos are audited like other business data. The engine's writes carry the actor of the request that caused them: the person whose record, reading or vehicle change triggered the recalculation, or none for the daily job.

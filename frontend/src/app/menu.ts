@@ -76,8 +76,8 @@ export const menu: MenuEntry[] = [
     permissions: ['dashboard:read'],
     group: 'overview',
     icon: LayoutDashboard,
-    // The dashboards (FR-D) are not built yet; until then this is the home page with the system status.
-    component: () => import('@/modules/home/pages/HomePage.vue'),
+    // The organisation dashboard (specs/dashboard.md, Demo v1); a platform user still gets the system status page.
+    component: () => import('@/modules/dashboard/pages/DashboardPage.vue'),
   },
   {
     key: 'todos',
@@ -86,7 +86,7 @@ export const menu: MenuEntry[] = [
     permissions: ['todo:read'],
     group: 'overview',
     icon: ListChecks,
-    planned: demo('I4'),
+    component: () => import('@/modules/todos/pages/TodosPage.vue'),
   },
   {
     key: 'announcements',

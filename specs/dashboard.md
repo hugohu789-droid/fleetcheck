@@ -52,3 +52,9 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/todos.md`. Where thi
 2. `next30Days` holds overdue items first, then items up to today plus 30 by date, and nothing later.
 3. Kauri Freight's dashboard counts none of Harbour Rentals' vehicles (cross-tenant test); a platform user gets 403.
 4. Each card's link opens the Vehicles list with the matching filter.
+
+**Decided while building task 4** (Hugo approved the plan, 2026-12-12)
+- `dueByObligation` always has the four obligations, in the vehicle page's order (registration, WoF, CoF, RUC), with zeros where nothing is due.
+- `next30Days` holds only items with a due date: an item limited by distance alone (RUC) has no day to be listed on (FR-C3a); it is in the counts and has a to-do. Overdue items come by date, earliest first; ties by plate.
+- The Org Admin is told from an Org User by `vehicle:write`; an Org User gets zeros and empty lists until assignments exist.
+- A platform user keeps the existing system status page at `/`: the platform dashboard comes after Demo v1.

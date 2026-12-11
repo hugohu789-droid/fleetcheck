@@ -50,6 +50,8 @@ internal static class EfModel
         public Guid? UserId => null;
 
         public Domain.Logs.ActorKind? Kind => null;
+
+        public bool Holds(string permission) => false;
     }
 
     private sealed class NoTenant : ICurrentTenant

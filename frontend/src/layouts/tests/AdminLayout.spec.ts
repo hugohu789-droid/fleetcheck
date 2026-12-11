@@ -250,6 +250,6 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
   it('shows the page in the content area, with its title', async () => {
     const { wrapper } = await mountApp()
 
-    expect(wrapper.find('main [data-test="page-title"]').text()).toBe('Welcome to FleetCheck')
+    expect(wrapper.find('main [data-test="page-title"]').text()).toBe('Dashboard')
   })
 })

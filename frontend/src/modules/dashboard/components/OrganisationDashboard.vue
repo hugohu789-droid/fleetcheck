@@ -1,0 +1,255 @@
+<script setup lang="ts">
+import { NCard, NSpin, NTable } from 'naive-ui'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
+
+import { listTodos, type Todo } from '@/modules/todos'
+import { complianceStatusType } from '@/modules/vehicles'
+import PageState from '@/shared/components/PageState.vue'
+import StatusTag from '@/shared/components/StatusTag.vue'
+import { formatDate } from '@/shared/utils/dates'
+
+import { getDashboard, type Dashboard } from '../api/dashboard'
+
+const { t } = useI18n()
+
+const dashboard = ref<Dashboard | null>(null)
+const todos = ref<Todo[]>([])
+const loading = ref(true)
+const failed = ref(false)
+
+// The first five open to-dos, by due date (specs/dashboard.md, Demo v1).
+const todosShown = 5
+
+async function load() {
+  loading.value = true
+  failed.value = false
+  try {
+    const [figures, open] = await Promise.all([
+      getDashboard(),
+      listTodos({ pageSize: todosShown, status: 'open', sort: 'dueDate' }),
+    ])
+    dashboard.value = figures
+    todos.value = open.items
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+
+// Each card opens the Vehicles list with the matching filter (criterion 4).
+interface Card {
+  key: string
+  count: number
+  type: 'error' | 'warning' | 'default' | 'success'
+  to: RouteLocationRaw
+}
+const cards = computed<Card[]>(() => {
+  const d = dashboard.value
+  if (!d) return []
+  const vehicles = (query: Record<string, string>): RouteLocationRaw => ({
+    name: 'vehicles',
+    query,
+  })
+  return [
+    {
+      key: 'overdue',
+      count: Number(d.complianceCounts.overdue),
+      type: 'error',
+      to: vehicles({ complianceStatus: 'overdue' }),
+    },
+    {
+      key: 'dueSoon',
+      count: Number(d.complianceCounts.dueSoon),
+      type: 'warning',
+      to: vehicles({ complianceStatus: 'due_soon' }),
+    },
+    {
+      key: 'notRoadLegal',
+      count: Number(d.notRoadLegalCount),
+      type: 'error',
+      to: vehicles({ notRoadLegal: 'true' }),
+    },
+    {
+      key: 'unknown',
+      count: Number(d.complianceCounts.unknown),
+      type: 'default',
+      to: vehicles({ complianceStatus: 'unknown' }),
+    },
+    {
+      key: 'ok',
+      count: Number(d.complianceCounts.ok),
+      type: 'success',
+      to: vehicles({ complianceStatus: 'ok' }),
+    },
+  ]
+})
+</script>
+
+<template>
+  <PageState
+    :loading="loading && !dashboard"
+    :failed="failed"
+    :empty="false"
+    :empty-title="''"
+    @retry="load"
+  >
+    <div v-if="dashboard" class="dashboard">
+      <nav class="cards" :aria-label="t('dashboard.cardsLabel')">
+        <RouterLink
+          v-for="card in cards"
+          :key="card.key"
+          :to="card.to"
+          class="card"
+          :data-test="`dashboard-card-${card.key}`"
+        >
+          <span class="count" data-test="dashboard-count">{{ card.count }}</span>
+          <StatusTag :label="t(`dashboard.cards.${card.key}`)" :type="card.type" />
+        </RouterLink>
+      </nav>
+
+      <div class="panels">
+        <NCard :title="t('dashboard.byObligation.title')" size="small">
+          <NTable size="small" :single-line="false" data-test="dashboard-by-obligation">
+            <thead>
+              <tr>
+                <th>{{ t('dashboard.byObligation.obligation') }}</th>
+                <th>{{ t('dashboard.byObligation.dueSoon') }}</th>
+                <th>{{ t('dashboard.byObligation.overdue') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in dashboard.dueByObligation" :key="row.obligationCode">
+                <td>{{ row.obligationName }}</td>
+                <td>{{ row.dueSoon }}</td>
+                <td>{{ row.overdue }}</td>
+              </tr>
+            </tbody>
+          </NTable>
+        </NCard>
+
+        <NCard :title="t('dashboard.next30Days.title')" size="small">
+          <p v-if="dashboard.next30Days.length === 0" class="none">
+            {{ t('dashboard.next30Days.none') }}
+          </p>
+          <ul v-else class="list" data-test="dashboard-next-30-days">
+            <li
+              v-for="item in dashboard.next30Days"
+              :key="`${item.vehicleId}-${item.obligationName}`"
+            >
+              <span class="date">{{ formatDate(item.date) }}</span>
+              <RouterLink
+                :to="{ name: 'vehicle', params: { vehicleId: item.vehicleId } }"
+                class="plate"
+              >
+                {{ item.plate }}
+              </RouterLink>
+              <span class="what">{{ item.obligationName }}</span>
+              <StatusTag
+                :label="t(`vehicles.complianceStatuses.${item.status}`)"
+                :type="complianceStatusType[item.status] ?? 'default'"
+              />
+            </li>
+          </ul>
+        </NCard>
+
+        <NCard :title="t('dashboard.todos.title')" size="small">
+          <template #header-extra>
+            <RouterLink :to="{ name: 'todos' }" data-test="dashboard-all-todos">{{
+              t('dashboard.todos.all')
+            }}</RouterLink>
+          </template>
+          <p v-if="todos.length === 0" class="none">{{ t('dashboard.todos.none') }}</p>
+          <ul v-else class="list" data-test="dashboard-todos">
+            <li v-for="todo in todos" :key="todo.id">
+              <span class="date">{{ formatDate(todo.dueDate) }}</span>
+              <span class="what">{{ todo.title }}</span>
+            </li>
+          </ul>
+        </NCard>
+      </div>
+      <NSpin v-if="loading" size="small" />
+    </div>
+  </PageState>
+</template>
+
+<style scoped>
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Two cards a row at 360 px, five across on a wide screen. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 40%), 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  align-items: flex-start;
+  border: 1px solid var(--fc-border);
+  border-radius: 8px;
+  background: var(--fc-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--fc-primary);
+  outline-offset: 2px;
+}
+
+.card:hover {
+  border-color: var(--fc-primary);
+}
+
+.count {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.date {
+  min-width: 7.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.plate {
+  font-weight: 600;
+}
+
+.none {
+  margin: 0;
+}
+</style>
