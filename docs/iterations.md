@@ -14,7 +14,7 @@ One task is one PR: API, UI and tests together (`docs/process.md`). Before each 
 - [x] 2. Create and edit a vehicle, add compliance records and odometer readings, change the operational status. Spec: `specs/vehicles.md`, Demo v1, part 2.
 - [x] 3. Compliance engine for WoF, CoF, RUC and registration (NZ, and NSW registration): due items, compliance status, not road legal, recalculated on every change and daily; shown on the list and vehicle page. Spec: `specs/compliance-engine.md`, Demo v1.
 - [x] 4. Dashboard and to-dos on real data: `GET /api/dashboard`, to-dos created and closed from due items, the dashboard and To-dos pages. Specs: `specs/dashboard.md` and `specs/todos.md`, Demo v1.
-- [ ] 5. Realistic demo data and README: vehicles and records for both shared test organisations that tell the demo story, the walkthrough, and the README. Spec: `specs/demo-data.md`.
+- [x] 5. Realistic demo data and README: vehicles and records for both shared test organisations that tell the demo story, the walkthrough, and the README. Spec: `specs/demo-data.md`.
 
 ## Rule changes for this week
 
@@ -69,6 +69,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #62 round 1: no test that the Super Admin's InvalidRequest and RateLimited change-password refusals go to `platform_security_log`; and `SecurityLogPasswordAndSignOutTenantTests.APasswordChangeWithBsCookieAndIdsIsRecordedOnlyInAsLog` does not assert the response status.
 - #62 round 1: `ChangePassword` picks the DemoAccount reason by repeating `account.IsDemo` instead of taking it from the refusal `DemoAccountRules.EnsureMayChangePassword` throws; take the reason from the Domain refusal.
 - Rate-limit mark before the save (#61 and #62 round 1): the sign-in and change-password rate limits mark the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, with a test for each limit. (Moved from the task list by Hugo's triage, 2026-12-08: a missing log row.)
+
+- Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; it looks timing dependent (the refusal windows). Find the cause before it fails CI.
 
 ### Audit log
 - #64 round 1: an entity saved with `Update` or `Attach` gets every original value equal to its current one, so the save writes no audit row (`AuditLogInterceptor` remarks); no code does this today. Add a guard (an architecture or banned-API rule against `Update`/`Attach` on audited entities), or say plainly in the remarks that such a save is not audited and name what prevents it.

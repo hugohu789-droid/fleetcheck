@@ -408,7 +408,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         {
         }
 
-        await ExecuteAsync(database, "DELETE FROM due_item WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM odometer_reading WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM compliance_record WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM vehicle WHERE plate = 'KFT112';");
+        await ExecuteAsync(database, "DELETE FROM todo WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM due_item WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM odometer_reading WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM compliance_record WHERE vehicle_id IN (SELECT id FROM vehicle WHERE plate = 'KFT112'); DELETE FROM vehicle WHERE plate = 'KFT112';");
         var harbour = await QueryAsync(database, $"SELECT v.id FROM vehicle v JOIN tenant t ON t.id = v.tenant_id WHERE t.name = '{DemoAccounts.OrganisationB}' ORDER BY v.id");
 
         await using (await StartAsync(database, demoEnabled: true))
