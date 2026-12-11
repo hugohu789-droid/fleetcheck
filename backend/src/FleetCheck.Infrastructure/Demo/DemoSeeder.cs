@@ -36,8 +36,8 @@ namespace FleetCheck.Infrastructure.Demo;
 /// </para>
 /// <para>
 /// The vehicles come after, in a separate transaction per demo organisation, at every start that finds them missing,
-/// older than 7 days or an older version of the set (SeedVehiclesAsync), so one organisation can be reseeded while the
-/// other's fails.
+/// older than 7 days, an older version of the set or changed by a visitor (SeedVehiclesAsync), so one organisation can
+/// be reseeded while the other's fails.
 /// </para>
 /// <para>
 /// Database errors are logged and the API starts without the demo data, as the cleanup job does; the next
@@ -142,7 +142,7 @@ internal sealed partial class DemoSeeder(
                 using (TenantScope.For(tenantId))
                 {
                     if (!await db.Set<AppUser>().AnyAsync(u => u.IsDemo && emails.Contains(u.Email), cancellationToken)
-                        || await IsCurrentSeedAsync(organisation.Key, cancellationToken))
+                        || (await IsCurrentSeedAsync(organisation.Key, cancellationToken) && !await ChangedByAVisitorAsync(cancellationToken)))
                     {
                         continue;
                     }
@@ -152,6 +152,20 @@ internal sealed partial class DemoSeeder(
             }
         }
     }
+
+    // Whether a visitor changed the organisation's demo data since its last seed (specs/demo-data.md, Data): a vehicle,
+    // record, reading or to-do written by a signed-in user carries them in created_by or updated_by. The seed and the
+    // daily job write with nobody signed in, and the reseed deletes every one of these rows, so any such row is a
+    // change since the last seed. Nothing written with nobody signed in clears a visitor's stamp: the recalculation
+    // never writes the vehicle row, and a to-do a person closed is not changed again.
+    private async Task<bool> ChangedByAVisitorAsync(CancellationToken cancellationToken) =>
+        await ByAVisitor(db.Set<Vehicle>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<ComplianceRecord>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<OdometerReading>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<Todo>()).AnyAsync(cancellationToken);
+
+    private static IQueryable<T> ByAVisitor<T>(IQueryable<T> rows) where T : class =>
+        rows.Where(r => EF.Property<Guid?>(r, AuditColumns.CreatedBy) != null || EF.Property<Guid?>(r, AuditColumns.UpdatedBy) != null);
 
     // Whether the organisation holds the current demo set, seeded within the lifetime. A seeded vehicle is one written
     // with nobody signed in (created_by null); vehicles added by a visitor have their author. The newest seeded
