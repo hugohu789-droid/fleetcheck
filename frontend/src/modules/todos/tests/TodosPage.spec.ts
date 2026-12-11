@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { handlers } from '@/mocks/handlers'
 import type { ApiSchema } from '@/shared/api/types'
 import { uninstallAuth } from '@/shared/api/http'
-import { resetMedia } from '@/shared/testing/matchMedia'
+import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 import { formatDateTime } from '@/shared/utils/dates'
 import { openAppAs } from '@/shared/testing/openApp'
 
@@ -152,11 +152,28 @@ describe('TodosPage (specs/todos.md, Demo v1)', () => {
   it('switches tabs through the URL', async () => {
     const { wrapper, router } = await open()
 
-    await wrapper.findAll('[data-test="todo-tabs"] .n-tabs-tab')[2]!.trigger('click')
+    const tabs = wrapper.findAll('[data-test="todo-tabs"] .n-tabs-tab')
+    expect(tabs.map((tab) => tab.text())).toEqual(['Open', 'Done', 'Dismissed'])
+    await tabs[2]!.trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.query.status).toBe('dismissed')
     await vi.waitFor(() => expect(last()).toMatchObject({ status: 'dismissed' }))
+  })
+
+  it('works at 360 px: each to-do is a card with its vehicle, due date, priority and buttons', async () => {
+    setViewport(360)
+    const { wrapper } = await open()
+
+    expect(wrapper.find('[data-test="data-table"]').exists()).toBe(false)
+    const card = wrapper.find('[data-test="data-card"]')
+    expect(card.text()).toContain('WoF due 5 January 2027 for KFT101')
+    expect(card.find('[data-test="todo-vehicle"]').attributes('href')).toBe(
+      `/vehicles/${vehicleId}`,
+    )
+    expect(card.find('[data-test="todo-done"]').exists()).toBe(true)
+    expect(card.find('[data-test="todo-dismiss"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-test="todo-tabs"] .n-tabs-tab')).toHaveLength(3)
   })
 
   it('shows the empty state when nothing is open', async () => {

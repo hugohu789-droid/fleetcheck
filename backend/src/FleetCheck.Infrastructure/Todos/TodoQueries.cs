@@ -17,6 +17,10 @@ namespace FleetCheck.Infrastructure.Todos;
 /// <remarks>
 /// Done and dismiss use optimistic concurrency, as the vehicle writes: the version read must be the stored one, and
 /// the UPDATE matches it (xmin), so a close that committed in between gets 409, as does a to-do no longer open.
+/// A close also takes the vehicle's row lock (<c>FOR UPDATE</c>) that <see cref="Compliance.ComplianceRecalculation"/>
+/// holds while it reconciles the vehicle's to-dos (docs/process.md: every write path to the same rows). The two take
+/// turns, so a close never commits between a recalculation reading the to-dos and saving them, which would give the
+/// recalculation a concurrency failure; the close reads the to-do after the lock, as the recalculation left it.
 /// </remarks>
 internal sealed partial class TodoQueries(
     FleetCheckDbContext db,
@@ -60,8 +64,18 @@ internal sealed partial class TodoQueries(
     public async Task<TodoResponse> CloseAsync(
         Guid id, TodoStatus status, uint rowVersion, bool wholeOrganisation, CancellationToken cancellationToken)
     {
-        var todo = await Visible(wholeOrganisation).AsTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken)
-            ?? throw new NotFoundException("To-do", id);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Found through the tenant filter first, then its vehicle locked by ID, now known to be this organisation's, so
+        // no lock is ever taken on another organisation's row.
+        var vehicleId = await Visible(wholeOrganisation).Where(t => t.Id == id).Select(t => (Guid?)t.VehicleId)
+            .SingleOrDefaultAsync(cancellationToken) ?? throw new NotFoundException("To-do", id);
+        await db.Set<Vehicle>()
+            .FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicleId} FOR UPDATE")
+            .AsNoTracking()
+            .Select(v => v.Id)
+            .SingleAsync(cancellationToken);
+        var todo = await Visible(wholeOrganisation).AsTracking().SingleAsync(t => t.Id == id, cancellationToken);
 
         // A stale copy, or one no longer open (closed since it was read, which gave it a new version), gets 409.
         if (db.Entry(todo).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion || todo.Status != TodoStatus.Open)
@@ -83,6 +97,7 @@ internal sealed partial class TodoQueries(
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {

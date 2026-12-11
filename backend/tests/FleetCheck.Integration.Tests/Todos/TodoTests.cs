@@ -173,6 +173,45 @@ public sealed class TodoTests(PostgresFixture postgres) : IClassFixture<Postgres
     }
 
     [Fact]
+    public async Task ADistanceOnlyRucTodoFollowsTheReadingsAndIsDismissedWhenRucNoLongerApplies()
+    {
+        var vehicle = await CreateAsync("RUC1");
+        await AddRecordAsync(vehicle.Id, "ruc", "2026-11-01", null, 250_000);
+
+        // Within the due-soon distance of the end reading: a to-do dated the day it opened (no due date to use).
+        await AddReadingAsync(vehicle.Id, 249_500);
+        var todo = Assert.Single(await OpenOfAsync(vehicle.Id));
+        Assert.Equal(("RUC due at 250,000 km for RUC1", "normal", new DateOnly(2026, 12, 12)), (todo.Title, todo.Priority, todo.DueDate));
+
+        // Past the end reading on a later day: the same to-do, still dated the day it opened.
+        _today.Date = new DateOnly(2026, 12, 20);
+        await AddReadingAsync(vehicle.Id, 250_100);
+        var followed = Assert.Single(await OpenOfAsync(vehicle.Id));
+        Assert.Equal((todo.Id, "normal", new DateOnly(2026, 12, 12)), (followed.Id, followed.Priority, followed.DueDate));
+
+        // A petrol vehicle pays no RUC: the item is gone without being met, so the system dismisses the to-do.
+        var current = await GetVehicleAsync(vehicle.Id);
+        var body = VehicleTestData.VehicleBody("RUC1", current.RowVersion);
+        body["fuelType"] = "petrol";
+        using var edit = await VehicleTestData.SendAsync(_client, _token, HttpMethod.Put, $"/api/vehicles/{vehicle.Id}", body);
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+
+        Assert.Empty(await OpenOfAsync(vehicle.Id));
+        var dismissed = Assert.Single((await TodoCalls.ListAsync(_client, _token, "?status=dismissed&pageSize=100")).Items, t => t.Id == todo.Id);
+        Assert.Null(dismissed.CompletedBy);
+
+        // Diesel again: the same limit is due again, and the system's dismissal holds nothing back, so a new to-do.
+        current = await GetVehicleAsync(vehicle.Id);
+        body = VehicleTestData.VehicleBody("RUC1", current.RowVersion);
+        using var back = await VehicleTestData.SendAsync(_client, _token, HttpMethod.Put, $"/api/vehicles/{vehicle.Id}", body);
+        Assert.Equal(HttpStatusCode.OK, back.StatusCode);
+
+        var again = Assert.Single(await OpenOfAsync(vehicle.Id));
+        Assert.NotEqual(todo.Id, again.Id);
+        Assert.Equal(new DateOnly(2026, 12, 20), again.DueDate);
+    }
+
+    [Fact]
     public async Task TheListFiltersAndSorts()
     {
         var late = await CreateAsync("SORT1");
@@ -264,6 +303,13 @@ public sealed class TodoTests(PostgresFixture postgres) : IClassFixture<Postgres
             ["expiryDate"] = expiryDate,
             ["endOdometerKm"] = endOdometerKm,
         });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    private async Task AddReadingAsync(Guid id, int readingKm)
+    {
+        using var response = await VehicleTestData.SendAsync(
+            _client, _token, HttpMethod.Post, $"/api/vehicles/{id}/odometer-readings", new JsonObject { ["readingKm"] = readingKm });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 

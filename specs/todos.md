@@ -58,4 +58,4 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/dashboard.md`. Where
 - **Priority** is `high` for an overdue registration, WoF or CoF (the vehicle is not road legal), otherwise `normal`.
 - **Due date of a distance-only item:** the day the to-do was opened, kept while it stays open.
 - **Who sees what:** the Org Admin (the holder of `vehicle:write`) sees the whole organisation; an Org User sees the to-dos of their assigned vehicles, none until assignments exist, so other to-dos are 404 to them. A platform user gets 403.
-- **Audit:** to-dos are audited like other business data; the engine's writes have no actor.
+- **Audit:** to-dos are audited like other business data. The engine's writes carry the actor of the request that caused them: the person whose record, reading or vehicle change triggered the recalculation, or none for the daily job.

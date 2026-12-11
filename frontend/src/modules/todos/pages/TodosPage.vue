@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ListChecks } from 'lucide-vue-next'
-import { NButton, NTabPane, NTabs, useMessage } from 'naive-ui'
+import { NButton, NTab, NTabs, useMessage } from 'naive-ui'
 import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -134,7 +134,8 @@ const columns = computed<DataColumn<Todo>[]>(() => {
       data-test="todo-tabs"
       @update:value="(v: string) => table.setFilter('status', v === 'open' ? undefined : v)"
     >
-      <NTabPane
+      <!-- Tabs only: the list below shows the chosen status, so no panes (Naive UI's NTab). -->
+      <NTab
         v-for="status in todoStatuses"
         :key="status"
         :name="status"
