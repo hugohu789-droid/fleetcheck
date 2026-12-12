@@ -109,3 +109,43 @@ Proposed 2026-12-10, for Hugo's review. Where this part differs from the text ab
 3. A stale `rowVersion` gets 409; a lower reading gets 400 on `readingKm`; a duplicate plate gets 400 on `plate`.
 4. An Org User gets 403 on each write.
 5. A new record or reading shows at the top of the vehicle page's history.
+
+## Drivers and assignments (task 5, part 1; FR-V4, FR-U3)
+
+Proposed 2026-12-13, for Hugo's review. The rules are FR-V4 above; this part adds the API, the screens and the acceptance criteria. Vehicle scope and the Driver role are part 2 (`specs/roles-and-permissions.md`, 3.6).
+
+**Data** (tenant-owned; one migration that only adds tables)
+- `driver`: `name` (1 to 100 characters, not unique: two people can share a name), `user_id` (null or a user of the same organisation; unique in the organisation), `status` (`active`, `archived`).
+- `vehicle_assignment`: `vehicle_id`, `driver_id`, `start_date`, `end_date` (null while current; on or after `start_date`). A partial unique index allows one open assignment per vehicle and driver.
+- Composite foreign keys with `tenant_id`, so a row cannot point at another organisation's vehicle, driver or user.
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `GET /api/drivers` | `driver:read` | `page`, `pageSize`, `search` (name), `status` (default `active`), `sort` (`name`) | List of drivers |
+| `GET /api/drivers/{id}` | `driver:read` | | Driver, with `assignments` (current first, then newest) |
+| `POST /api/drivers` | `driver:write` | `name` | 201: Driver |
+| `PUT /api/drivers/{id}` | `driver:write` | `name`, `rowVersion` | Driver |
+| `POST /api/drivers/{id}/archive`, `/restore` | `driver:write` | `rowVersion` | Driver |
+| `PUT /api/drivers/{id}/user` | `driver:write` and `user:write` | `userId` (null unlinks), `rowVersion` | Driver |
+| `GET /api/vehicles/{id}/assignments` | `vehicle:read` and `driver:read` | | The vehicle's assignments, current first, then newest |
+| `POST /api/vehicle-assignments` | `vehicle:assign` | `vehicleId`, `driverId`, `startDate` (default today) | 201: Assignment |
+| `POST /api/vehicle-assignments/{id}/end` | `vehicle:assign` | `endDate` (default today) | Assignment |
+
+- **Driver:** `id`, `name`, `status`, `user` (`{ id, displayName }` or null), `currentVehicleCount`, `rowVersion`. **Assignment:** `id`, `vehicle` (`{ id, plate }`), `driver` (`{ id, name }`), `startDate`, `endDate`.
+- The vehicle list and page get `assignedDrivers` and `assignedToMe`, and the list the `assignedToMe` filter (4.5, read, above). Past drivers are only in the assignments, which need `driver:read`.
+- `GET /api/auth/me` gets `driver` (`{ id, name }` or null), the driver linked to the signed-in user.
+- **Errors:** another organisation's vehicle, driver or assignment is 404; another organisation's user is 400 on `userId`, the same as one that does not exist. A user already linked to another driver is 400 on `userId`. A second open assignment, and ending one that has ended, are 409. A date outside the rules of FR-V4 is 400 on its field. Assigning an archived driver or vehicle is 400 on `driverId` or `vehicleId`.
+- **Races:** assigning takes the row locks of the vehicle, then the driver; archiving either takes its own, so no assignment stays open on an archived vehicle or driver.
+- **Records and readings** (3.3) need `vehicle_record:write`. With `vehicle:write` they go on any vehicle the user can see; without it, only on a vehicle now assigned to the driver linked to the user (403 otherwise). The rule goes by permission, not by role name, so it holds for an organisation's own roles too. It is read from the database on each request, so ending an assignment takes effect at once.
+- **Screens:** the Drivers page (the existing menu entry): list, search, active and archived; add and edit in a drawer, with the linked user for holders of `user:write`. The driver page: details and assignments, with Assign vehicle and End. The vehicle page: the current drivers, the history, Assign driver and End. Choosing a driver needs the driver list, so Assign driver shows only with `driver:read` too. Add record and Add reading show where the rule above allows them. The Vehicles page gets an "Assigned to me" filter for a user linked to a driver.
+- **Demo data:** three or four drivers with assignments in each shared test organisation, some ended, one driver linked to the shared Organisation User. They are reseeded with the vehicles, and a visitor's change to them counts as one (`specs/demo-data.md`).
+
+**Acceptance criteria**
+1. An Org Admin adds a driver, links a user and assigns a vehicle; the vehicle page and the driver page both show it, and the history stays after it ends.
+2. The date rules, the single link per user and the single open assignment hold, also for two requests at the same moment.
+3. Archiving a driver or a vehicle ends its open assignments today, and neither can then be assigned, also when both happen at the same moment.
+4. An Organisation User linked to a driver adds a record and a reading on that driver's vehicle; on any other vehicle they get 403. Once the assignment ends, the next request is 403.
+5. A Fleet Manager adds drivers and assigns vehicles, and gets 403 on linking a user. A Compliance Auditor reads drivers and gets 403 on every write.
+6. Someone with `vehicle:read` but not `driver:read` sees the current drivers' names on a vehicle, and gets 403 on the driver list and the history.
+7. Another organisation's vehicle, driver, user or assignment cannot be read, linked, assigned or ended (a cross-tenant test per endpoint).
+8. The pages work at 360 px, in light and dark.
