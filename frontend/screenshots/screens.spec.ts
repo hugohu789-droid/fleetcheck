@@ -10,6 +10,9 @@ const schemes = ['light', 'dark'] as const
 async function capture(page: Page, name: string) {
   // Bundled fonts load after the first paint; wait for them so the shot shows Inter, not a fallback.
   await page.evaluate(() => document.fonts.ready)
+  // A dialog or drawer still opening is transparent or partly outside the window; `animations: 'disabled'` below does
+  // not finish it, since Vue removes these classes itself.
+  await expect(page.locator('[class*="transition-enter"]')).toHaveCount(0)
   // NFR-1 and design-system section 8: no sideways scrolling, at 360 px too. Naive UI's layout clips
   // what is too wide instead of scrolling, so the document never scrolls: check instead that nothing
   // visible reaches past the right edge of the window, which would be cut off or scroll.
@@ -247,6 +250,85 @@ async function answerUsers(page: Page) {
   )
 }
 
+// Drivers and a vehicle with its drivers (specs/vehicles.md, "Drivers and assignments"). A long name, so the 360 px
+// check meets the widest content.
+const screenDriver = (n: number, name: string, user: string | null, vehicles: number) => ({
+  id: `01937000-0000-7000-8000-0000000004${String(n).padStart(2, '0')}`,
+  name,
+  status: 'active',
+  user: user ? { id: screenUsers[1]!.id, displayName: user } : null,
+  currentVehicleCount: vehicles,
+  rowVersion: 1,
+})
+const screenDrivers = [
+  screenDriver(1, 'Jack Wilson', null, 1),
+  screenDriver(2, 'Oscar User', 'Oscar User', 1),
+  screenDriver(3, 'Wiremu Te Rangi-Hēnare of the Weekend Yard', null, 0),
+]
+const screenAssignment = (
+  n: number,
+  driver: number,
+  startDate: string,
+  endDate: string | null,
+) => ({
+  id: `01937000-0000-7000-8000-0000000005${String(n).padStart(2, '0')}`,
+  vehicle: { id: vehicleId, plate: 'KFT1019' },
+  driver: { id: screenDrivers[driver]!.id, name: screenDrivers[driver]!.name },
+  startDate,
+  endDate,
+})
+const screenAssignments = [
+  screenAssignment(1, 1, '2026-11-03', null),
+  screenAssignment(2, 2, '2026-08-01', '2026-10-31'),
+]
+const screenVehicle = {
+  id: vehicleId,
+  plate: 'KFT1019',
+  make: 'Isuzu',
+  model: 'FVR 1000',
+  year: 2019,
+  jurisdictionCode: 'NZ',
+  operationalStatus: 'in_service',
+  complianceStatus: 'ok',
+  reviewStatus: 'none',
+  notRoadLegal: false,
+  nextDue: null,
+  assignedDrivers: [screenAssignments[0]!.driver],
+  assignedToMe: true,
+  vin: 'JALFVR34L70000012',
+  use: 'commercial',
+  gvmKg: 15000,
+  fuelType: 'diesel',
+  firstRegisteredNz: '2019-03-14',
+  firstRegisteredAnywhere: null,
+  odometer: null,
+  dueItems: [],
+  records: [],
+  odometerReadings: [],
+  rowVersion: 1,
+}
+
+async function answerDriversAndVehicles(page: Page) {
+  const list = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 20 })
+  await page.context().route(
+    (url) => /^\/api\/(drivers|vehicles)(\/|$)/.test(url.pathname),
+    (route) => {
+      const path = new URL(route.request().url()).pathname
+      if (path === '/api/drivers') return route.fulfill({ json: list(screenDrivers) })
+      if (path === '/api/vehicles') return route.fulfill({ json: list([screenVehicle]) })
+      if (path.endsWith('/assignments')) return route.fulfill({ json: screenAssignments })
+      if (path.startsWith('/api/vehicles/')) return route.fulfill({ json: screenVehicle })
+      const driver = screenDrivers.find((d) => path.endsWith(d.id))!
+      return route.fulfill({
+        json: {
+          ...driver,
+          assignments: screenAssignments.filter((a) => a.driver.id === driver.id),
+        },
+      })
+    },
+  )
+}
+
 async function answerDashboardAndTodos(page: Page) {
   await page.context().route('**/api/dashboard', (route) =>
     route.fulfill({
@@ -372,8 +454,8 @@ for (const colorScheme of schemes) {
         }
 
         // Through the menu, not page.goto: a reload ends the mock session, which lives in the page's memory.
-        // Drivers is still planned (Demo v1, I2); Vehicles, the entry used before, is built since task 1.
-        await page.getByRole('menuitem', { name: 'Drivers' }).click()
+        // Costs is still planned (Release 2, I7).
+        await page.getByRole('menuitem', { name: 'Costs' }).click()
         await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
         // On a phone the menu drawer closes after the click; shoot once it has gone.
         await expect(page.locator('.n-drawer')).toHaveCount(0)
@@ -469,6 +551,48 @@ for (const colorScheme of schemes) {
         await page.locator('[data-test^="disable-user-"]').first().click()
         await expect(page.locator('[data-test="action-text"]')).toBeVisible()
         await capture(page, `user-disable-${suffix}`)
+      })
+
+      test('drivers', async ({ page }) => {
+        await answerDashboardAndTodos(page)
+        await answerUsers(page)
+        await answerDriversAndVehicles(page)
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        if (viewport.width < 1024) {
+          await page.locator('[data-test="open-menu"]').click()
+        }
+        // Through the menu and the pages' links: a reload would end the mock session.
+        await page.getByRole('menuitem', { name: 'Drivers' }).click()
+        await page.waitForURL('/drivers')
+        await expect(page.locator('[data-test="driver-link"]')).toHaveCount(3)
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `drivers-${suffix}`)
+
+        await page.locator('[data-test="driver-link"]', { hasText: 'Oscar User' }).click()
+        await expect(page.locator('[data-test="assignment"]')).toHaveCount(1)
+        await capture(page, `driver-${suffix}`)
+
+        await page.locator('[data-test="edit-driver"]').click()
+        await expect(page.locator('[data-test="driver-user"]')).toBeVisible()
+        await capture(page, `driver-edit-${suffix}`)
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+
+        await page.locator('[data-test="assignment"] a').click()
+        await expect(page.locator('[data-test="assignment"]')).toHaveCount(2)
+        await capture(page, `vehicle-drivers-${suffix}`)
+
+        await page.locator('[data-test="assign-driver"]').click()
+        await expect(page.locator('[data-test="start-date"]')).toBeVisible()
+        await capture(page, `assign-driver-${suffix}`)
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+
+        await page.locator('[data-test="end-assignment"]').click()
+        await expect(page.locator('[data-test="end-text"]')).toBeVisible()
+        await capture(page, `end-assignment-${suffix}`)
       })
 
       test('roles', async ({ page }) => {

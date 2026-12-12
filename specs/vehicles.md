@@ -112,7 +112,7 @@ Proposed 2026-12-10, for Hugo's review. Where this part differs from the text ab
 
 ## Drivers and assignments (task 5, part 1; FR-V4, FR-U3)
 
-Proposed 2026-12-13, for Hugo's review. The rules are FR-V4 above; this part adds the API, the screens and the acceptance criteria. Vehicle scope and the Driver role are part 2 (`specs/roles-and-permissions.md`, 3.6).
+Approved by Hugo, 2026-12-13. The rules are FR-V4 above; this part adds the API, the screens and the acceptance criteria. Vehicle scope and the Driver role are part 2 (`specs/roles-and-permissions.md`, 3.6).
 
 **Data** (tenant-owned; one migration that only adds tables)
 - `driver`: `name` (1 to 100 characters, not unique: two people can share a name), `user_id` (null or a user of the same organisation; unique in the organisation), `status` (`active`, `archived`).

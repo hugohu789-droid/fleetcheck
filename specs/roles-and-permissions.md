@@ -148,7 +148,7 @@ The API, acceptance criteria and plan for 3.4 without vehicle scope and the Driv
 
 ### 3.6 Vehicle scope and the Driver role (task 5, part 2)
 
-Proposed 2026-12-13, for Hugo's review. The rules are "Vehicle scope" in 3.4; this part says how they are applied. Drivers and assignments come first, as part 1 (`specs/vehicles.md`).
+Approved by Hugo, 2026-12-13. The rules are "Vehicle scope" in 3.4; this part says how they are applied. Drivers and assignments come first, as part 1 (`specs/vehicles.md`).
 
 **What a limited user sees.** A user is limited when none of their active roles has scope `all`.
 - The Vehicles list and page, records, readings, due items, dashboard and to-dos cover only the vehicles now assigned to their driver. Any other vehicle or to-do is 404. With no linked driver, or an archived one, every list is empty.
@@ -162,7 +162,7 @@ Proposed 2026-12-13, for Hugo's review. The rules are "Vehicle scope" in 3.4; th
 - The editor shows the scope as two choices, "All vehicles" and "Only vehicles assigned to the person", and unticks and locks the two permissions above for the second.
 - In the shared test organisations the Driver copy is locked like the other copies (3.5).
 
-**Seeing and closing to-dos.** The scope decides which to-dos and dashboard figures a user sees. Closing a to-do follows the rule for records: with `vehicle:write` any visible one; without it, only those of vehicles assigned to their driver (403 otherwise). So an Organisation User (scope `all`) sees the whole organisation's dashboard and to-dos, and closes only those of their own vehicles.
+**Seeing and closing to-dos.** The scope decides which to-dos and dashboard figures a user sees. Closing a to-do follows the rule for records: with `vehicle:write` any visible one; without it, only those of vehicles assigned to their driver (403 otherwise). So an Organisation User (scope `all`) sees the whole organisation's dashboard and to-dos, and closes only those of their own vehicles. Where `specs/dashboard.md` and `specs/todos.md` still limit an Organisation User's view to their assigned vehicles, this replaces it; part 2 corrects those lines.
 
 **Database** (one migration; it changes data, so Hugo merges)
 - `role` and `organisation_role` get `vehicle_scope`, `all` for every existing row.

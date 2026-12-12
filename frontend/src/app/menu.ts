@@ -114,7 +114,8 @@ export const menu: MenuEntry[] = [
     permissions: ['driver:read'],
     group: 'fleet',
     icon: IdCard,
-    planned: demo('I2'),
+    // specs/vehicles.md, "Drivers and assignments" (FR-V4).
+    component: () => import('@/modules/drivers/pages/DriversPage.vue'),
   },
   {
     key: 'maintenance',
@@ -258,6 +259,13 @@ export interface SubPage {
 }
 
 export const subPages: SubPage[] = [
+  {
+    key: 'driver',
+    parent: 'drivers',
+    labelKey: 'drivers.detail.title',
+    path: '/drivers/:driverId',
+    component: () => import('@/modules/drivers/pages/DriverPage.vue'),
+  },
   {
     key: 'role',
     parent: 'roles',

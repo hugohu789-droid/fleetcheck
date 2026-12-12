@@ -6,6 +6,7 @@ import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { useAuthStore } from '@/modules/auth'
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
@@ -24,6 +25,7 @@ import {
 
 const { t } = useI18n()
 const router = useRouter()
+const auth = useAuthStore()
 const table = useVehicles()
 
 // "Add vehicle" (specs/vehicles.md, Demo v1, part 2): once added, the vehicle's own page opens.
@@ -182,6 +184,15 @@ const columns = computed<DataColumn<VehicleSummary>[]>(() => [
         @update:checked="(on: boolean) => table.setFilter('notRoadLegal', on ? 'true' : undefined)"
       >
         {{ t('vehicles.notRoadLegalOnly') }}
+      </NCheckbox>
+      <!-- For a user linked to a driver (FR-V4); also while the URL has it, so it can be turned off. -->
+      <NCheckbox
+        v-if="auth.user?.driver || table.query.value.filters.assignedToMe"
+        :checked="table.query.value.filters.assignedToMe === 'true'"
+        data-test="vehicle-assigned-to-me"
+        @update:checked="(on: boolean) => table.setFilter('assignedToMe', on ? 'true' : undefined)"
+      >
+        {{ t('vehicles.assignedToMe') }}
       </NCheckbox>
     </div>
 

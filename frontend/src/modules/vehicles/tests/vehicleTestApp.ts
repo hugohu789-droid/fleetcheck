@@ -60,6 +60,8 @@ export function summary(
     complianceStatus: 'unknown',
     notRoadLegal: false,
     nextDue: null,
+    assignedDrivers: [],
+    assignedToMe: false,
     ...overrides,
   }
 }

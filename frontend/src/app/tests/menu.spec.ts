@@ -89,7 +89,6 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
     )
     expect(planned).toEqual({
       announcements: { release: 'release2', iteration: 'I9' },
-      drivers: { release: 'demo', iteration: 'I2' },
       maintenance: { release: 'release2', iteration: 'I7' },
       costs: { release: 'release2', iteration: 'I7' },
       usage: { release: 'release2', iteration: 'I7' },

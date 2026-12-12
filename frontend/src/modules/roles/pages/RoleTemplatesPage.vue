@@ -8,7 +8,7 @@ import PageState from '@/shared/components/PageState.vue'
 
 import { listTemplates } from '../api/roles'
 import RoleRows from '../components/RoleRows.vue'
-import { useLoad } from '../composables/useLoad'
+import { useLoad } from '@/shared/composables/useLoad'
 
 // The role templates, for the Super Admin (specs/roles-and-permissions.md, 3.4).
 const { t } = useI18n()

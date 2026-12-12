@@ -12,7 +12,7 @@ import StatusTag from '@/shared/components/StatusTag.vue'
 
 import { listRoles } from '../api/roles'
 import RoleRows from '../components/RoleRows.vue'
-import { useLoad } from '../composables/useLoad'
+import { useLoad } from '@/shared/composables/useLoad'
 import { newRoleId } from '../types'
 
 // The organisation's roles (specs/roles-and-permissions.md, 3.5).
