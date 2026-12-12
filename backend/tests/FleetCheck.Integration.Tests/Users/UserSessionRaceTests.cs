@@ -16,9 +16,9 @@ namespace FleetCheck.Integration.Tests.Users;
 /// <summary>
 /// specs/users.md, FR-U1: disabling a user or resetting their password revokes all their refresh tokens in the same
 /// transaction, "so no earlier session lives on", even when a rotation of one of their tokens commits at that moment.
-/// The write locks a row the rotation's new token holds through its foreign key checks (FOR KEY SHARE) before it reads
-/// the tokens, so it waits for the rotation to commit and then revokes the new token too. Without such a lock, the
-/// write would skip the old token (revoked by then) and never see the new one.
+/// The write locks the user row, which the rotation holds (FOR KEY SHARE), before it reads the tokens, so it waits for
+/// the rotation to commit and then revokes the new token too. Without that lock, the write would skip the old token
+/// (revoked by then) and never see the new one.
 /// </summary>
 public sealed class UserSessionRaceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
@@ -32,16 +32,20 @@ public sealed class UserSessionRaceTests(PostgresFixture postgres) : IClassFixtu
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    // What each write waits on. Reset waits on the user row. Disable locks the organisation's row first, which the new
-    // token's foreign key to its organisation also holds (FOR KEY SHARE), so it waits there, one lock earlier.
+    // The write starts at either moment of the rotation. Before its save, the rotation holds the user row but not yet the
+    // organisation's, which its new token's foreign key needs: a write that held the organisation's row FOR UPDATE while
+    // waiting for the user would deadlock with it. Before its commit, the new token is inserted but not yet visible.
     [Theory]
-    [InlineData("disable", "FROM tenant WHERE id")]
-    [InlineData("reset-password", "FROM app_user WHERE id")]
-    public async Task ARotationThatCommitsWhileTheWriteRunsHasItsNewTokenRevokedToo(string write, string waitsOn)
+    [InlineData("disable", true)]
+    [InlineData("disable", false)]
+    [InlineData("reset-password", true)]
+    [InlineData("reset-password", false)]
+    public async Task ARotationThatRunsDuringTheWriteHasItsNewTokenRevokedToo(string write, bool beforeTheSave)
     {
-        var hook = new WhileARotationCommits();
+        var hook = new RotationHook();
+        IInterceptor interceptor = beforeTheSave ? new BeforeARotationSaves(hook) : new WhileARotationCommits(hook);
         await using var factory = new ApiFactory(postgres.ConnectionString, services =>
-            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(hook)));
+            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(interceptor)));
         using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
         var adminToken = await AuthTestData.SignInAsync(client, _data.OrgAdminA);
         var phone = await RefreshCookie.SignInAsync(client, _data.OrgUserA);
@@ -49,10 +53,9 @@ public sealed class UserSessionRaceTests(PostgresFixture postgres) : IClassFixtu
         Task<HttpStatusCode>? change = null;
         hook.Run = async () =>
         {
-            // The rotation has revoked its token and inserted the next one, not yet committed. The write starts now,
-            // and must wait until the rotation commits.
+            // The write starts now, and must wait for the user row until the rotation commits.
             change = Task.Run(() => PostAsync(client, adminToken, $"/api/users/{_data.OrgUserA.Id}/{write}", rowVersion));
-            await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, waitsOn);
+            await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, "FROM app_user WHERE id");
         };
 
         using var rotated = await RefreshCookie.RefreshAsync(client, phone.RefreshToken);
@@ -86,24 +89,51 @@ public sealed class UserSessionRaceTests(PostgresFixture postgres) : IClassFixtu
         return response.StatusCode;
     }
 
-    // Runs `Run` once, as a rotation commits: it has revoked its token and inserted the next one (as ChangePasswordTests).
-    private sealed class WhileARotationCommits : DbTransactionInterceptor
+    // Runs `Run` once, at the rotation's moment an interceptor below watches for.
+    private sealed class RotationHook
     {
         public Func<Task>? Run { get; set; }
 
         private bool _ran;
 
+        public async Task RunOnceAsync()
+        {
+            if (Run is { } run && !_ran)
+            {
+                _ran = true;
+                await run();
+            }
+        }
+    }
+
+    // A rotation's save starts: it holds the user row and has not yet sent its UPDATE and INSERT (as ChangePasswordTests).
+    private sealed class BeforeARotationSaves(RotationHook hook) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var tokens = eventData.Context?.ChangeTracker.Entries<RefreshTokenBase>().ToList() ?? [];
+            if (tokens.Any(e => e.State == EntityState.Added) && tokens.Any(e => e.State == EntityState.Modified))
+            {
+                await hook.RunOnceAsync();
+            }
+
+            return result;
+        }
+    }
+
+    // A rotation commits: it has revoked its token and inserted the next one (as ChangePasswordTests).
+    private sealed class WhileARotationCommits(RotationHook hook) : DbTransactionInterceptor
+    {
         public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
             DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
         {
             var tracker = eventData.Context?.ChangeTracker;
             var tokens = tracker?.Entries<RefreshTokenBase>().ToList() ?? [];
-            var rotating = tokens.Any(e => e.Entity.RevokedAt is not null) && tokens.Any(e => e.Entity.RevokedAt is null)
-                && tracker?.Entries<IUserAccount>().Any() == false;
-            if (Run is { } run && rotating && !_ran)
+            if (tokens.Any(e => e.Entity.RevokedAt is not null) && tokens.Any(e => e.Entity.RevokedAt is null)
+                && tracker?.Entries<IUserAccount>().Any() == false)
             {
-                _ran = true;
-                await run();
+                await hook.RunOnceAsync();
             }
 
             return result;

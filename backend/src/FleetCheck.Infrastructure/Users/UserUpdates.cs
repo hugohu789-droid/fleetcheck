@@ -19,22 +19,23 @@ namespace FleetCheck.Infrastructure.Users;
 /// <remarks>
 /// <para>
 /// Every write runs in one transaction. Those that can change how many active Org Admins there are (create, edit,
-/// disable, enable) first lock the organisation's row FOR UPDATE, so two admins disabling each other at once run one
-/// after the other and the second sees the first's change (specs/users.md). The user limit (FR-U3) will use the same
-/// lock once subscriptions exist.
+/// disable, enable) first lock the organisation's row FOR NO KEY UPDATE, so two admins disabling each other at once run
+/// one after the other and the second sees the first's change (specs/users.md). The user limit (FR-U3) will use the
+/// same lock once subscriptions exist. Not FOR UPDATE: a sign-in or rotation locks its user's row and then, for its new
+/// token's foreign key to the organisation, the organisation's row FOR KEY SHARE, the opposite order. FOR UPDATE would
+/// block that and the two could deadlock; FOR NO KEY UPDATE does not.
 /// </para>
 /// <para>
 /// Optimistic concurrency on the user row: the version read is compared before the change (a stale copy gets 409 even
 /// when nothing changes), and the UPDATE matches the version loaded, so a write committed in between matches nothing.
 /// </para>
 /// <para>
-/// Disable and reset, which revoke the user's refresh tokens, use the lock order of <see cref="PasswordChanges"/> after
-/// the organisation: the user row FOR UPDATE, then its unrevoked refresh tokens FOR UPDATE in ID order. FOR UPDATE on the user
-/// row, not the FOR NO KEY UPDATE of a plain UPDATE, is what blocks the FOR KEY SHARE a new token's foreign-key check
-/// takes: a sign-in that inserts a token waits until disable or reset commits, and then fails (disabled, or a different
-/// password hash); a rotation waits too, and then finds its token revoked. A rotation that got the row first commits
-/// before the write reads the tokens, so its new token is revoked with the others: no token escapes the revoke. Without it, a rotation committing mid-revoke left its
-/// successor unrevoked, and the reverse order could deadlock with a password change.
+/// Disable and reset, which revoke the user's refresh tokens, then use the lock order of <see cref="PasswordChanges"/>:
+/// the user row FOR UPDATE, then its unrevoked refresh tokens FOR UPDATE in ID order. FOR UPDATE on the user row, not
+/// the FOR NO KEY UPDATE of a plain UPDATE, is what blocks the FOR KEY SHARE a new token's foreign-key check takes: a
+/// sign-in that inserts a token waits until disable or reset commits, and then fails (disabled, or a different password
+/// hash); a rotation waits too, and then finds its token revoked. A sign-in or rotation that got the user row first
+/// commits before the write reads the tokens, so its new token is revoked with the others: no token escapes.
 /// </para>
 /// </remarks>
 internal sealed partial class UserUpdates(
@@ -187,8 +188,8 @@ internal sealed partial class UserUpdates(
     {
         var tenantId = currentTenant.TenantId ?? throw new TenantContextMissingException();
         // Only the ID is read: the lock is what matters, and EF Core cannot read a whole organisation from raw SQL (its
-        // contact and addresses are complex properties). PostgreSQL keeps FOR UPDATE inside the FROM subquery EF wraps it in.
-        _ = await db.Tenants.FromSql($"SELECT *, xmin FROM tenant WHERE id = {tenantId} FOR UPDATE").Select(t => t.Id).SingleAsync(cancellationToken);
+        // contact and addresses are complex properties). PostgreSQL keeps the lock inside the FROM subquery EF wraps it in.
+        _ = await db.Tenants.FromSql($"SELECT *, xmin FROM tenant WHERE id = {tenantId} FOR NO KEY UPDATE").Select(t => t.Id).SingleAsync(cancellationToken);
     }
 
     // The user, through the tenant filter, which EF Core adds around raw SQL too: another organisation's user is not

@@ -84,8 +84,10 @@ async function refreshHeld() {
     reread(actionUser.value),
     table.reload(),
   ])
-  editing.value = edited
-  actionUser.value = acted
+  // Only while the same user is still held: another one may have been opened before the answers came, and must not be
+  // swapped for this one under the admin's click.
+  if (edited && editing.value?.id === edited.id) editing.value = edited
+  if (acted && actionUser.value?.id === acted.id) actionUser.value = acted
 }
 
 // The search box updates the URL once typing pauses, so each key press does not send a request.

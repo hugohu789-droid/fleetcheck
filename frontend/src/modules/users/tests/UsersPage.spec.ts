@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { HttpResponse } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { NModal } from 'naive-ui'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -277,13 +277,75 @@ describe('a user changed by someone else meanwhile (409)', () => {
     api.users[1] = { ...api.users[1]!, displayName: 'Oscar Smith', rowVersion: 8 }
     api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
     await click('[data-test="action-confirm"]')
-    await vi.waitFor(() => expect(exists('[data-test="action-error"]')).toBe(true))
-    await flushPromises()
+    // The new name shows that the user has been read again.
+    await vi.waitFor(() =>
+      expect(inBody('[data-test="action-text"]').textContent).toContain('Oscar Smith'),
+    )
 
     await click('[data-test="action-confirm"]')
 
     await vi.waitFor(() => expect(api.sent).toHaveLength(2))
     expect(api.sent[1]!.body).toEqual({ rowVersion: 8 })
+  })
+
+  /** Holds the answer of the read by ID until `release`, which resolves once it has reached the page. */
+  function holdTheReadById() {
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    let answered = false
+    server.use(
+      http.get('/api/users/:id', async ({ params }) => {
+        await gate
+        answered = true
+        return HttpResponse.json(api.users.find((u) => u.id === params.id))
+      }),
+    )
+    return async () => {
+      open()
+      await vi.waitFor(() => expect(answered).toBe(true))
+      // The answer is on its way to the page: time for it to arrive and be applied.
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      await flushPromises()
+    }
+  }
+
+  it('keeps the dialog on the user opened since, when the earlier one is read late', async () => {
+    const release = holdTheReadById()
+    const { wrapper } = await openUsers()
+    await wrapper.find(`[data-test="reset-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    api.users[1] = { ...api.users[1]!, rowVersion: 8 }
+    api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
+    await click('[data-test="action-confirm"]')
+    await vi.waitFor(() => expect(exists('[data-test="action-error"]')).toBe(true))
+    await click('[data-test="action-cancel"]')
+    await wrapper.find(`[data-test="enable-user-${id(3)}"]`).trigger('click')
+    await flushPromises()
+
+    await release()
+
+    expect(inBody('[data-test="action-text"]').textContent).toContain('Dana Former')
+    await click('[data-test="action-confirm"]')
+    await vi.waitFor(() => expect(api.users[2]!.status).toBe('active'))
+    expect(api.users[1]!.rowVersion).toBe(8)
+  })
+
+  it('keeps the drawer on adding a user, when the one edited before is read late', async () => {
+    const release = holdTheReadById()
+    const { wrapper } = await openUsers()
+    await wrapper.find(`[data-test="edit-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    api.users[1] = { ...api.users[1]!, rowVersion: 8 }
+    api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
+    await click('[data-test="submit"]')
+    await vi.waitFor(() => expect(exists('[data-test="form-error"]')).toBe(true))
+    await click('[data-test="cancel"]')
+    await wrapper.find('[data-test="add-user"]').trigger('click')
+    await flushPromises()
+
+    await release()
+
+    expect((inBody('[data-test="user-name"] input') as HTMLInputElement).value).toBe('')
   })
 })
 
@@ -349,11 +411,13 @@ describe('disabling, enabling and resetting (FR-U1)', () => {
     await wrapper.find(`[data-test="disable-user-${id(2)}"]`).trigger('click')
     await flushPromises()
     // Someone else changed Oscar after the list was read: the first try is refused, and the list read again.
-    api.users[1] = { ...api.users[1]!, jobTitle: 'Senior driver', rowVersion: 8 }
+    api.users[1] = { ...api.users[1]!, displayName: 'Oscar Smith', rowVersion: 8 }
     api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
     await click('[data-test="action-confirm"]')
-    await vi.waitFor(() => expect(exists('[data-test="action-error"]')).toBe(true))
-    await flushPromises()
+    // The new name shows that the user has been read again.
+    await vi.waitFor(() =>
+      expect(inBody('[data-test="action-text"]').textContent).toContain('Oscar Smith'),
+    )
 
     await click('[data-test="action-confirm"]')
 
