@@ -111,7 +111,7 @@ The menu stays in `src/app/menu.ts`, filtered by permission exactly as today; th
 | Overview | To-dos | `/todos` | `ListChecks` | Yes | Yes | Yes |
 | Overview | Announcements | `/announcements` | `Megaphone` | Yes | Yes | Yes |
 | Fleet | Vehicles | `/vehicles` | `Truck` | | Yes | Yes |
-| Fleet | Drivers | `/drivers` | `IdCard` | | Yes | Yes |
+| Fleet | Drivers | `/drivers` | `IdCard` | | Yes | |
 | Fleet | Maintenance | `/maintenance` | `Wrench` | | Yes | Yes |
 | Fleet | Costs | `/costs` | `Receipt` | | Yes | Yes |
 | Fleet | Usage | `/usage` | `Gauge` | | Yes | Yes |

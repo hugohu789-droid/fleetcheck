@@ -6,13 +6,13 @@ History up to 2026-12-10 (I0, I1, review rounds, open questions, notes for later
 
 Goal: the Super Admin manages organisations and their Org Admins; an Org Admin manages their own organisation's people and roles; roles are made of permissions by menu and function; a driver sees only their assigned vehicles. Design approved by Hugo on 2026-12-12 (roles found in Samsara, Geotab and Fleetio; RuoYi's role-menu tree and tenant packages; designs borrowed, no code or library taken). Specs: `specs/roles-and-permissions.md` (3.4), `specs/organisations-and-subscriptions.md`, `specs/users.md`.
 
-Exit check: on the live site, the Super Admin creates an organisation and its first Org Admin; that admin signs in, adds a Fleet Manager and a Driver, gives the Driver a vehicle, and edits a role; the Driver sees only that vehicle.
+Exit check: on the live site, the Super Admin creates an organisation and its first Org Admin; that admin signs in, adds a Fleet Manager user and a Driver user, adds a driver, links that driver to the Driver user, assigns a vehicle to that driver, and edits a role; that user sees only that vehicle.
 
 - [x] 1. Organisations on real data: list, detail, create with the first Org Admin (temporary password), edit, status. The existing screens move from mock data to the API. No subscription yet.
 - [x] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
 - [x] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
-- [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates.
-- [ ] 5. Vehicle assignment and the Driver role: assign vehicles to users; a role's vehicle scope `assigned` limits vehicles, records, readings, to-dos and the dashboard to them.
+- [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates. The catalogue and the templates include `vehicle:assign` (its screens come in task 5), and Organisation User loses `driver:read`. No vehicle scope yet, in the data or the role editor: every role reaches all vehicles until task 5.
+- [ ] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the vehicle scope: the role's scope field, its enforcement and the Driver role template arrive together. A migration copies the Driver role into every existing organisation; it changes data, so Hugo reviews and merges it. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4).
 
 ## Demo v1 (done)
 
@@ -38,7 +38,7 @@ Not started, or stopped part-way. Each keeps its notes in the archive.
 
 - Platform features: subscription and payments screens and the Org Admin `/subscription` page; subscription and payment APIs (an organisation is created without a subscription until then); platform users other than the Super Admin; renewal token feature; visit statistics.
 - Auth and security log: anything beyond what exists today (the NUL guard, sign-out and rate-limit edge cases, log retention).
-- Rule conflicts and Needs review (FR-C6), vehicle classes and the Compliance rules screens, drivers and licences, NSW safety check, telematics and the live map, bulk import.
+- Rule conflicts and Needs review (FR-C6), vehicle classes and the Compliance rules screens, driver licences, NSW safety check, telematics and the live map, bulk import.
 - Known issues fix pass: one PR per area below.
 - I1 exit check and its README part (sign-in, shared accounts, roles; whether to keep the test organisations).
 

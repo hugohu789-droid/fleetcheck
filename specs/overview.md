@@ -53,7 +53,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 3. Front end: static Vue build served by Nginx in Azure Container Apps, which also proxies `/api` to an internal-only back end.
 4. Org Admins edit vehicle facts; Org Users only add records to their assigned vehicles.
 5. Announcements: managed by the Super Admin; latest three on every dashboard, full text in a dialog.
-6. Org Admins add their own users and assign vehicles; Org Users maintain odometer, maintenance, costs and usage for assigned vehicles.
+6. Org Admins add their own users and assign vehicles to drivers (a driver can be linked to a user; Hugo, 2026-12-12); Org Users maintain odometer, maintenance, costs and usage for assigned vehicles.
 7. Vehicle data can be updated by hand or from telematics; every value keeps its source, and a simulator provides demo data.
 8. Audit, security, integration and application logs are recorded from the demo release; log screens come in Release 2.
 9. The Org Admin dashboard has a live map of all vehicles; clicking a vehicle shows its live information.

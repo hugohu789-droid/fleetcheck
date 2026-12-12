@@ -4,7 +4,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 
 ### 4.5 Vehicles and drivers
 - FR-V0 **Asset types**: every asset is a `vehicle` (road vehicle), `trailer` or `plant` (non-road equipment such as excavators, forklifts, generators). Plant is tracked mainly by engine hours rather than kilometres; its obligations (servicing, equipment certificates) can be hours-based or date-based. The asset type decides which fields and rules apply.
-- FR-V1 Create, edit, archive vehicles: plate, VIN, make, model, year, jurisdiction, organisation vehicle class, use (private, rental, commercial), GVM, fuel type, first registered in NZ, first registered anywhere, assigned user, assigned driver, photo (optional), extra attributes defined by the class (stored as JSON, see section 8.4).
+- FR-V1 Create, edit, archive vehicles: plate, VIN, make, model, year, jurisdiction, organisation vehicle class, use (private, rental, commercial), GVM, fuel type, first registered in NZ, first registered anywhere, photo (optional), extra attributes defined by the class (stored as JSON, see section 8.4). Who drives a vehicle is not a field on it: it comes only from its assignments to drivers (FR-V4, FR-U3).
 - FR-V2 Record compliance records: obligation, date met, expiry date or end odometer, certificate number, notes, attachment (optional).
 - FR-V3 Record odometer readings by hand, or receive them automatically from telematics (see 4.10). Each value records its source.
 - FR-V3a **Odometer model.** Three things are kept apart:
@@ -12,7 +12,18 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - the **distance used** for RUC, service intervals and cost per km, which only ever increases;
   - **meter change events** (meter replaced or corrected: last reading of the old meter, first reading of the new one, date, reason).
   In the demo release meter changes are not supported. A reading lower than the last one is rejected, logged, and creates a to-do saying the case needs manual handling. Meter change events come later (see section 2).
-- FR-V4 Drivers: name, licence number, licence class, licence expiry (a licence expiry is also an obligation and produces due items).
+- FR-V4 Drivers: name, linked user (optional), status; and later licence number, licence class, licence expiry (a licence expiry is also an obligation and produces due items).
+  - **A driver is a person; a user is a login** (Hugo, 2026-12-12). They are separate records. Many drivers never sign in; they still get assignments, and later licence checks. A driver without a login does not count toward the user limit (FR-T2).
+  - **Driver** (`driver`, tenant-owned): `name` (required), `user_id` (null, or a user of the same organisation, loaded through the tenant filter; unique within the organisation, so a user is linked to at most one driver), `status` (`active`, `archived`).
+  - **Vehicle assignment** (`vehicle_assignment`, tenant-owned): vehicle, driver, start date, end date (null while current). A vehicle can have more than one current driver, for example for shifts. The history is kept; nothing is deleted.
+  - **Assigning** needs `vehicle:assign` (3.4): creating and ending assignments, from the vehicle page or the driver page. **Linking** a driver to a user, and unlinking them, needs `user:write` as well as `driver:write`, because a link gives the user access to vehicles.
+  - **Start date:** today or earlier (to record history), never in the future. The same driver and vehicle cannot have two open assignments at once (409).
+  - **End date:** today unless another date is given; not before the start date, and not in the future. An assignment is current while it has no end date, so ending it takes effect at once, whatever the date. "Today" is in the organisation's time zone.
+  - **Archiving a driver** ends their open assignments on that date. An archived driver cannot get a new assignment. The link to their user stays, but gives no vehicles; it still counts as that user's one link, so linking the user to another driver means unlinking this one first. Restoring a driver does not restore their old assignments.
+  - **Archiving a vehicle** ends its open assignments on that date. An archived vehicle cannot be assigned.
+  - **Disabling a user** changes neither the driver nor the assignments: the person may still drive.
+  - **Driver names:** anyone who can see a vehicle sees the names of its assigned drivers, and nothing else about them. The driver list and the driver page need `driver:read`.
+  - Task 5 (`docs/iterations.md`) builds the name, the linked user, the status and the assignments. The licence fields come later.
 - FR-V5 The vehicle list respects subscription limits (maximum vehicles).
 - FR-V6 **Bulk import** of vehicles and drivers from CSV, so a large fleet can be set up quickly: download a template, upload, preview with row-level validation errors, then confirm. Imported values record their source as `import`.
 - FR-V9 **Vehicle status has three separate dimensions**, because a vehicle can be in the workshop, have a rule conflict and an expired WoF at the same time, and one status value would lose information.
@@ -27,7 +38,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - If a conflict or an overdue item appears on a vehicle that is already in service, the system does not take it off the road by itself, because that is the customer's operational decision. It shows the vehicle in red and creates a high-priority to-do.
   - Lists and the map can filter on each dimension separately.
 - FR-V7 **Not road legal** is derived, not stored: a vehicle is not road legal when a critical obligation (registration, WoF, CoF) is overdue. It shows in red on lists, the vehicle page and the map, and a high-priority to-do is created.
-- FR-V8 **Driver and vehicle check**: each vehicle class has the licence classes allowed to drive it. Assigning a driver whose licence class does not cover the vehicle, or whose licence has expired, shows a warning and creates a to-do.
+- FR-V8 **Driver and vehicle check**: each vehicle class has the licence classes allowed to drive it. The check uses the vehicle's assigned drivers (FR-V4). Assigning a driver whose licence class does not cover the vehicle, or whose licence has expired, shows a warning and creates a to-do.
 
 #### Vehicles, read (FR-V0, FR-V1, FR-V7, FR-V9, FR-C2, FR-C3, FR-C3a; `vehicle:read`)
 
@@ -36,11 +47,11 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 | `GET /api/vehicles` | `page`, `pageSize`, `search` (plate, make or model), `assetType`, `operationalStatus`, `complianceStatus`, `reviewStatus`, `notRoadLegal` (`true`), `assignedToMe` (`true`), `sort` (`plate`, `nextDueDate`, `complianceStatus`; default `plate`) | List of vehicle summaries |
 | `GET /api/vehicles/{id}` | | Vehicle |
 
-- **Vehicle summary:** `id`, `plate`, `assetType` (`vehicle`, `trailer`, `plant`), `make`, `model`, `year`, `jurisdictionCode`, `className`, `operationalStatus` (`in_service`, `off_road`, `archived`), `complianceStatus` (`ok`, `due_soon`, `overdue`, `unknown`), `reviewStatus` (`clear`, `needs_review`), `notRoadLegal` (FR-V7, worked out by the server), `nextDue` (the due item that falls due first: `obligationName`, `status`, `dueDate`, `dueOdometerKm`; or null), `assignedUsers` (`[{ id, displayName }]`), `assignedToMe`.
-- **Vehicle:** the summary's fields, and `vin`, `use` (`private`, `rental`, `commercial`), `gvmKg`, `fuelType`, `firstRegisteredNz`, `firstRegisteredAnywhere`, `driver` (`{ id, name }` or null), `odometer` (`{ readingKm, source, recordedAt }` or null; `source` is `manual`, `telematics` or `import`, FR-G5), `extraAttributes` (an object, 8.4), `dueItems`, `rowVersion`.
+- **Vehicle summary:** `id`, `plate`, `assetType` (`vehicle`, `trailer`, `plant`), `make`, `model`, `year`, `jurisdictionCode`, `className`, `operationalStatus` (`in_service`, `off_road`, `archived`), `complianceStatus` (`ok`, `due_soon`, `overdue`, `unknown`), `reviewStatus` (`clear`, `needs_review`), `notRoadLegal` (FR-V7, worked out by the server), `nextDue` (the due item that falls due first: `obligationName`, `status`, `dueDate`, `dueOdometerKm`; or null), `assignedDrivers` (`[{ id, name }]`, the drivers currently assigned; shown to everyone who can see the vehicle, FR-V4), `assignedToMe` (true when one of them is the driver linked to the signed-in user, 3.4).
+- **Vehicle:** the summary's fields, and `vin`, `use` (`private`, `rental`, `commercial`), `gvmKg`, `fuelType`, `firstRegisteredNz`, `firstRegisteredAnywhere`, `odometer` (`{ readingKm, source, recordedAt }` or null; `source` is `manual`, `telematics` or `import`, FR-G5), `extraAttributes` (an object, 8.4), `dueItems`, `rowVersion`.
 - **Due item:** `id`, `obligationCode`, `obligationName`, `status` (`overdue`, `due_soon`, `ok`, `not_applicable`, `missing_data`), `dueDate`, `dueOdometerKm`, `dueEngineHours` (each null when the item has no such limit; never combined, FR-C3a), `reason` (plain language), `missingFact` (the fact to enter, for `missing_data`; otherwise null), `rule` (`{ code, version, sourceUrl, sourceCheckedOn }`), `provisional` (true while the vehicle needs review, FR-C6).
 - `nextDueDate` sorts by the summary's `nextDue.dueDate`, with vehicles that have none last.
-- An Org User reads every vehicle of the organisation; only the vehicles assigned to them take their records (3.3; Hugo, 2026-12-09). `assignedToMe` tells the screen which.
+- An Org User reads every vehicle of the organisation; only the vehicles assigned to them, through the driver linked to them (3.4), take their records (3.3; Hugo, 2026-12-09). `assignedToMe` tells the screen which. A user whose roles are all of vehicle scope `assigned` reads only those vehicles; any other is 404 (3.4).
 
 ### 8.4 Extra vehicle attributes
 Different classes need different fields (seats for a bus, lift capacity for a forklift). Each vehicle class stores a small JSON schema for its extra attributes; `vehicle.extra_attributes` (`jsonb`) is validated against it on the back end, and the front end renders the extra fields from the same schema. This avoids an entity-attribute-value table and keeps queries simple.
@@ -49,7 +60,7 @@ Different classes need different fields (seats for a bus, lift capacity for a fo
 
 Proposed 2026-12-10, for Hugo's review. Where this part differs from the text above, this part wins for Demo v1.
 
-**Scope.** Road vehicles only (`assetType` is always `vehicle`). After Demo v1: trailers and plant, drivers, vehicle classes, assigned users (so an Org User's "my vehicles" is empty for now), photos, extra attributes, bulk import, editing or deleting a record. Review status is always `clear` (rule conflicts, FR-C6, come later), so it is not shown.
+**Scope.** Road vehicles only (`assetType` is always `vehicle`). After Demo v1: trailers and plant, drivers and their assignments, vehicle classes (without assignments an Org User's "my vehicles" is empty for now), photos, extra attributes, bulk import, editing or deleting a record. Review status is always `clear` (rule conflicts, FR-C6, come later), so it is not shown.
 
 **Data** (tenant-owned, `docs/database.md`):
 - `vehicle`: `plate` (1 to 10 characters, stored upper-case, unique in the organisation without case), `vin` (null or 17 characters), `make` and `model` (each 1 to 50), `year` (1900 to next year), `jurisdiction_code` (`NZ`, `AU-NSW`), `use` (`private`, `rental`, `commercial`), `gvm_kg` (1 to 100,000), `fuel_type` (`petrol`, `diesel`, `electric`, `hybrid`, `other`), `first_registered_nz` and `first_registered_anywhere` (each a date or null), `operational_status` (`in_service`, `off_road`, `archived`).
