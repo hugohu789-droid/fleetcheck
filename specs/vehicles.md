@@ -100,7 +100,7 @@ Proposed 2026-12-10, for Hugo's review. Where this part differs from the text ab
 
 - Text is trimmed; a blank optional field is null. A plate already used in the organisation gets 400 on `plate` (another organisation may use it). A stale `rowVersion` gets 409 `row-changed`.
 - Moving a vehicle to `in_service` is refused with 400 on `operationalStatus` while it is not road legal (FR-V7, FR-V9), enforced in Domain; it takes effect once task 3 calculates due items.
-- In Demo v1 only the Org Admin writes. An Org User gets 403 on every write, since records are taken only for assigned vehicles (3.3) and assignments come later.
+- In Demo v1 only the Org Admin writes. An Org User gets 403 on every write, since records are taken only for assigned vehicles (3.3) and assignments come later. Replaced for records and readings by "Drivers and assignments" below.
 - **Screens:** "Add vehicle" on the Vehicles page and "Edit" on the vehicle page open a `FormDrawer`; "Add record" and "Add reading" on the vehicle page open drawers; the operational status is changed from the vehicle page, with the in-service option disabled and the reason shown while the vehicle is not road legal.
 
 **Acceptance criteria**

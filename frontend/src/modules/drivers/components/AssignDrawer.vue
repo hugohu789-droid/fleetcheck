@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { useForm } from '@/shared/composables/useForm'
-import { today } from '@/shared/utils/dates'
+import { isAfterToday, today } from '@/shared/utils/dates'
 
 import { assignVehicle, findDrivers, findVehicles } from '../api/drivers'
 import { useChoices } from '../composables/useChoices'
@@ -27,6 +27,9 @@ const choices = useChoices((search) =>
   props.driverId ? findVehicles(search) : findDrivers(search),
 )
 const form = reactive({ chosen: null as string | null, startDate: null as string | null })
+// The day shown when the form opened. Left as it is, no date is sent and the API takes today in the organisation's own
+// time zone, which the front end does not know (FR-V4).
+let openedOn = ''
 const saving = ref(false)
 const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
   'vehicleId',
@@ -37,7 +40,8 @@ const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
 watch(show, (open) => {
   if (!open) return
   form.chosen = null
-  form.startDate = today()
+  openedOn = today()
+  form.startDate = openedOn
   clearErrors()
   choices.start()
 })
@@ -52,7 +56,7 @@ async function submit() {
     await assignVehicle({
       vehicleId: props.vehicleId ?? form.chosen,
       driverId: props.driverId ?? form.chosen,
-      startDate: form.startDate,
+      startDate: form.startDate === openedOn ? null : form.startDate,
     })
     show.value = false
     emit('saved')
@@ -109,7 +113,7 @@ async function submit() {
           placeholder=""
           value-format="yyyy-MM-dd"
           type="date"
-          :is-date-disabled="(day: number) => day > Date.now()"
+          :is-date-disabled="isAfterToday"
           data-test="start-date"
         />
       </NFormItem>

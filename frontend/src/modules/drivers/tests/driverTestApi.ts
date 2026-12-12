@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
+import { today } from '@/shared/utils/dates'
+
 import type { DriverDetail, VehicleAssignment } from '../types'
 
 // Answers shaped as the real API's (docs/frontend.md, Tests), from a few drivers kept in memory, so the pages can be
@@ -45,6 +47,8 @@ export const api = {
   historyReads: 0,
   /** An answer for a write to this path instead of the fake's own. */
   replies: new Map<string, Response>(),
+  /** A write is answered once this is done: for what a form shows while saving. */
+  hold: undefined as Promise<void> | undefined,
 }
 
 export function resetApi() {
@@ -55,6 +59,7 @@ export function resetApi() {
     vehicleAssignments: [],
     historyReads: 0,
     replies: new Map(),
+    hold: undefined,
   })
 }
 
@@ -80,6 +85,7 @@ async function record(request: Request) {
   api.sent.push({ method: request.method, path, body })
   const reply = api.replies.get(path)
   api.replies.delete(path)
+  await api.hold
   return { body, reply }
 }
 
@@ -137,7 +143,7 @@ export const driverHandlers = [
       209,
       { id: driver.id, name: driver.name },
       'KFT303',
-      String(body.startDate),
+      String(body.startDate ?? today()),
     )
     driver.assignments = [created, ...driver.assignments]
     api.vehicleAssignments = [created, ...api.vehicleAssignments]
@@ -148,7 +154,7 @@ export const driverHandlers = [
     if (reply) return reply
     const all = [...api.drivers.flatMap((d) => d.assignments), ...api.vehicleAssignments]
     const ended = all.filter((a) => a.id === params.id)
-    for (const a of ended) a.endDate = String(body.endDate)
+    for (const a of ended) a.endDate = String(body.endDate ?? today())
     return HttpResponse.json(ended[0])
   }),
   http.get('/api/vehicles/:id/assignments', () => {

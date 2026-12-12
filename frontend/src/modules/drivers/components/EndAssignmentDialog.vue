@@ -4,7 +4,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useForm } from '@/shared/composables/useForm'
-import { today } from '@/shared/utils/dates'
+import { isAfterToday, today } from '@/shared/utils/dates'
 
 import { endAssignment } from '../api/drivers'
 import { driverWriteError, isStale } from '../errors'
@@ -16,12 +16,15 @@ const emit = defineEmits<{ saved: []; stale: [] }>()
 
 const { t } = useI18n()
 const endDate = ref<string | null>(null)
+// As in AssignDrawer: left as it is, no date is sent and the API takes the organisation's own today.
+let openedOn = ''
 const saving = ref(false)
 const { fieldErrors, formError, clearErrors, showServerErrors } = useForm(['endDate'] as const)
 
 watch(assignment, (current) => {
   if (!current) return
-  endDate.value = today()
+  openedOn = today()
+  endDate.value = openedOn
   clearErrors()
 })
 
@@ -34,7 +37,7 @@ async function confirm() {
   }
   saving.value = true
   try {
-    await endAssignment(assignment.value.id, endDate.value)
+    await endAssignment(assignment.value.id, endDate.value === openedOn ? null : endDate.value)
     assignment.value = null
     emit('saved')
   } catch (e) {
@@ -75,7 +78,7 @@ async function confirm() {
           placeholder=""
           value-format="yyyy-MM-dd"
           type="date"
-          :is-date-disabled="(day: number) => day > Date.now()"
+          :is-date-disabled="isAfterToday"
           data-test="end-date"
         />
       </NFormItem>

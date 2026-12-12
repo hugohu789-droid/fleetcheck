@@ -93,6 +93,7 @@ internal sealed partial class VehicleUpdates(
     public async Task ChangeStatusAsync(Guid id, ChangeVehicleStatusRequest request, CancellationToken cancellationToken)
     {
         var vehicle = await LoadAsync(id, cancellationToken);
+        var before = vehicle.OperationalStatus;
 
         // Not road legal (FR-V7) as of today, evaluated now rather than read from the stored items, which the daily
         // job may not have moved on yet.
@@ -105,9 +106,9 @@ internal sealed partial class VehicleUpdates(
         // Recalculated too: archiving a vehicle dismisses its open to-dos (specs/todos.md, Demo v1).
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await SaveVersionedAsync(id, () => db.SaveChangesAsync(cancellationToken));
-        if (vehicle.OperationalStatus == OperationalStatus.Archived)
+        if (vehicle.OperationalStatus == OperationalStatus.Archived && before != OperationalStatus.Archived)
         {
-            // Archiving ends the open assignments (FR-V4). The save above holds the vehicle's row lock, which assigning
+            // Archiving ends the open assignments (FR-V4); one already archived has none, and its save locks no row. The save above holds the vehicle's row lock, which assigning
             // takes first (DriverUpdates): an assignment made before is found here, and one after finds it archived.
             var today = await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);
             await db.EndOpenAssignmentsAsync(a => a.VehicleId == id, today, cancellationToken);

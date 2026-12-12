@@ -229,7 +229,7 @@ describe("a driver's page", () => {
     expect(api.sent[1]!.body).toEqual({ name: 'Mia T', rowVersion: 8 })
   })
 
-  it('assigns a vehicle from today, and shows it', async () => {
+  it('assigns a vehicle from today, as the API counts it, and shows it', async () => {
     const { wrapper } = await openDriver()
     await click('assign-vehicle')
     await click('submit')
@@ -241,7 +241,7 @@ describe("a driver's page", () => {
     expect(api.sent[0]!.body).toEqual({
       vehicleId: id(503),
       driverId: id(1),
-      startDate: today(),
+      startDate: null,
     })
     await vi.waitFor(() => expect(text('assignments')).toContain('KFT303'))
   })
@@ -274,6 +274,61 @@ describe("a driver's page", () => {
       body: { endDate: '2026-12-01' },
     })
     await vi.waitFor(() => expect(has('end-assignment')).toBe(false))
+  })
+
+  it('sends a chosen start date, and offers no day after today', async () => {
+    const { wrapper } = await openDriver()
+    await click('assign-vehicle')
+    await choose(wrapper, 'choice', id(503))
+    const picker = wrapper.findAllComponents(NDatePicker)[0]!
+    const isDisabled = picker.props('isDateDisabled') as (day: number) => boolean
+    const [year, month, day] = today().split('-').map(Number) as [number, number, number]
+    expect(isDisabled(new Date(year, month - 1, day).getTime())).toBe(false)
+    expect(isDisabled(new Date(year, month - 1, day + 1).getTime())).toBe(true)
+    picker.vm.$emit('update:formattedValue', '2026-12-01')
+    await click('submit')
+    await sent(1)
+    expect(api.sent[0]!.body.startDate).toBe('2026-12-01')
+  })
+
+  it.each([
+    [
+      400,
+      { errors: { endDate: ['The end date is before the start date.'] } },
+      'endDate-item',
+      'The end date is before',
+    ],
+    [409, { type: 'urn:fleetcheck:problem:row-changed' }, 'end-error', 'Someone else changed this'],
+  ])('says why ending is refused (%i), and stays open', async (status, body, place, message) => {
+    await openDriver()
+    api.replies.set(`/vehicle-assignments/${id(201)}/end`, problem(status, body))
+    await click('end-assignment')
+    await click('end-confirm')
+    await vi.waitFor(() => expect(text(place)).toContain(message))
+    expect(api.sent[0]!.body).toEqual({ endDate: null })
+  })
+
+  it.each([
+    ['edit-driver', 'submit'],
+    ['assign-vehicle', 'submit'],
+    ['end-assignment', 'end-confirm'],
+    ['archive-driver', 'archive-confirm'],
+  ])('disables the button of %s while saving', async (open, button) => {
+    let release = () => {}
+    api.hold = new Promise((resolve) => (release = resolve))
+    const { wrapper } = await openDriver()
+    await click(open)
+    if (open === 'edit-driver') await typeName('Mia T')
+    if (open === 'assign-vehicle') await choose(wrapper, 'choice', id(503))
+    const element = find(`[data-test="${button}"]`) as HTMLButtonElement
+    expect(element.disabled).toBe(false)
+    await click(button)
+    expect(element.disabled).toBe(true)
+
+    release()
+    // Enabled again, or gone with its dialog.
+    await vi.waitFor(() => expect(element.isConnected && element.disabled).toBe(false))
+    expect(api.sent).toHaveLength(1)
   })
 
   it('archives after a confirmation, then offers only restoring', async () => {

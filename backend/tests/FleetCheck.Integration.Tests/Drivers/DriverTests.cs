@@ -198,10 +198,12 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
             () => _admin.StatusAsync(HttpMethod.Post, "/api/vehicle-assignments", assign));
         Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], assigned.Order());
 
-        // Two drivers, one user: at whatever point they meet, one gets the user.
-        var linked = await Task.WhenAll(new[] { first, second }.Select(d => _admin.StatusAsync(
-            HttpMethod.Put, $"/api/drivers/{d.Id}/user", new { userId = _data.OrgUserA.Id, rowVersion = d.RowVersion })));
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], linked.Order());
+        // Two drivers, one user. Saving a link checks the user's row, which the test holds: the first request waits for it
+        // with its link written but not committed, so the second passes its own check and only the index stops it.
+        Task<HttpStatusCode> Link(DriverDetailResponse d) => _admin.StatusAsync(
+            HttpMethod.Put, $"/api/drivers/{d.Id}/user", new { userId = _data.OrgUserA.Id, rowVersion = d.RowVersion });
+        var linked = await WhileLockedAsync("app_user", _data.OrgUserA.Id, "driver", () => Link(first), () => Link(second));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], linked);
     }
 
     [Theory]
@@ -248,6 +250,27 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
 
         Assert.Equal(archiveFirst ? [HttpStatusCode.OK, HttpStatusCode.BadRequest] : [HttpStatusCode.Created, HttpStatusCode.OK], results);
         Assert.Equal(0, await DriverCalls.OpenAssignmentsAsync(_factory, _data.TenantA));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ArchivingAVehicleAndItsDriverAtTheSameMomentArchivesOneAndGivesTheOther409(bool vehicleFirst)
+    {
+        var vehicle = await AddVehicleAsync("BOTH1");
+        var driver = await _admin.AddAsync("Both");
+        var assignment = await _admin.AssignAsync(vehicle, driver.Id);
+        Func<Task<HttpStatusCode>> archiveVehicle = () => ArchiveAsync("vehicle", vehicle, driver);
+        Func<Task<HttpStatusCode>> archiveDriver = () => ArchiveAsync("driver", vehicle, driver);
+
+        // Both have read the assignment as open and wait to end it.
+        var results = await WhileLockedAsync(
+            "vehicle_assignment", assignment.Id, vehicleFirst ? [archiveVehicle, archiveDriver] : [archiveDriver, archiveVehicle]);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], results);
+        Assert.Equal(_today, (await HistoryAsync(vehicle)).Single().EndDate);
+        Assert.Equal(vehicleFirst ? "active" : "archived", (await _admin.DriverAsync(driver.Id)).Status);
+        Assert.Equal(vehicleFirst ? "archived" : "in_service", (await VehicleAsync(_admin, vehicle)).OperationalStatus);
     }
 
     [Fact]
@@ -373,7 +396,11 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
                 new { operationalStatus = "archived", rowVersion = (await VehicleTestData.LoadAsync(_factory, _data.TenantA, vehicle)).RowVersion });
 
     // Holds the row while the requests start in order, each waiting for it, then lets it go.
-    private async Task<HttpStatusCode[]> WhileLockedAsync(string table, Guid id, params Func<Task<HttpStatusCode>>[] requests)
+    private Task<HttpStatusCode[]> WhileLockedAsync(string table, Guid id, params Func<Task<HttpStatusCode>>[] requests) =>
+        WhileLockedAsync(table, id, table, requests);
+
+    // `waiting` is the table the waiting statements name, when it is not the locked one.
+    private async Task<HttpStatusCode[]> WhileLockedAsync(string table, Guid id, string waiting, params Func<Task<HttpStatusCode>>[] requests)
     {
         await using var connection = new NpgsqlConnection(postgres.ConnectionString);
         await connection.OpenAsync();
@@ -388,7 +415,7 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
         foreach (var request in requests)
         {
             running.Add(Task.Run(request));
-            await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, table, running.Count);
+            await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, waiting, running.Count);
         }
 
         await transaction.CommitAsync();

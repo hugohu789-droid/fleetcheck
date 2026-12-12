@@ -8,7 +8,7 @@ namespace FleetCheck.Integration.Tests.TenantIsolation;
 
 /// <summary>
 /// SPEC 7.1 rules 1, 3 and 7 for the vehicle writes (specs/vehicles.md, Demo v1, part 2, criterion 2): organisation
-/// A's Org Admin, with A's real token, gets for B's vehicle, by its real ID and real row version, exactly the 404 a
+/// A's Org Admin (for records and readings also its Org User), with A's real token, gets for B's vehicle, by its real ID and real row version, exactly the 404 a
 /// made-up ID gets on edit, status, record and reading, and B's vehicle is unchanged. A new vehicle is always A's,
 /// whatever organisation the request names, and a plate only has to be unique within the organisation.
 /// </summary>
@@ -34,15 +34,18 @@ public sealed class VehicleWriteTenantTests(PostgresFixture postgres) : IClassFi
     }
 
     [Theory]
-    [InlineData("PUT", "")]
-    [InlineData("POST", "/status")]
-    [InlineData("POST", "/records")]
-    [InlineData("POST", "/odometer-readings")]
-    public async Task AnotherOrganisationsVehicleIs404LikeAMadeUpOneAndStaysUnchanged(string method, string suffix)
+    [InlineData("PUT", "", false)]
+    [InlineData("POST", "/status", false)]
+    [InlineData("POST", "/records", false)]
+    [InlineData("POST", "/odometer-readings", false)]
+    // Without vehicle:write, the vehicle is still looked up first: 404, not the 403 of one not assigned to them.
+    [InlineData("POST", "/records", true)]
+    [InlineData("POST", "/odometer-readings", true)]
+    public async Task AnotherOrganisationsVehicleIs404LikeAMadeUpOneAndStaysUnchanged(string method, string suffix, bool asOrgUser)
     {
         var b = await VehicleTestData.AddVehicleAsync(_factory, _data.TenantB, "BEE1");
         var before = await VehicleTestData.LoadAsync(_factory, _data.TenantB, b);
-        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var token = await AuthTestData.SignInAsync(_client, asOrgUser ? _data.OrgUserA : _data.OrgAdminA);
 
         // B's real ID with B's real row version, and a forged organisation in the query and the body.
         var body = VehicleWriteTests.ValidBody(suffix, before.RowVersion);

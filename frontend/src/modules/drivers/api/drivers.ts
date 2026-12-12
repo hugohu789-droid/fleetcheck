@@ -53,7 +53,7 @@ export async function assignVehicle(request: AssignVehicleRequest): Promise<Vehi
 
 export async function endAssignment(
   assignmentId: string,
-  endDate: string,
+  endDate: string | null,
 ): Promise<VehicleAssignment> {
   const path = `/api/vehicle-assignments/${encodeURIComponent(assignmentId)}/end`
   return (await http.post<VehicleAssignment>(path, { endDate })).data
