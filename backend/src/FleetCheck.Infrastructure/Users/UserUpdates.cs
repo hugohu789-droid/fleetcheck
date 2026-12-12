@@ -13,7 +13,8 @@ using Npgsql;
 namespace FleetCheck.Infrastructure.Users;
 
 /// <summary>
-/// The Org Admin's writes of their own organisation's users (FR-U1 to FR-U3), all through the tenant filter: another
+/// The writes of the current organisation's users (FR-U1 to FR-U3), by its Org Admin or, through the platform endpoints
+/// (SPEC 7.1 rule 1, exception), by the Super Admin. All go through the tenant filter: another
 /// organisation's user is never loaded, so it gets the same 404 as a made-up ID (SPEC 7.1 rule 7).
 /// </summary>
 /// <remarks>
@@ -183,7 +184,8 @@ internal sealed partial class UserUpdates(
         return password;
     }
 
-    // The current organisation's row, locked until the transaction ends. The organisation is the token's (rule 1).
+    // The current organisation's row, locked until the transaction ends. It is the token's, or on a
+    // platform endpoint the route's, through TenantScope (SPEC 7.1 rule 1 and its exception).
     private async Task LockOrganisationAsync(CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId ?? throw new TenantContextMissingException();

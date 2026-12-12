@@ -10,6 +10,7 @@ import { createAppRouter } from '@/app/router'
 import { mockSuperAdmin } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth } from '@/shared/api/http'
+import type { ApiSchema } from '@/shared/api/types'
 
 import type { CreatedOrganisation, Organisation, OrganisationSummary } from '../types'
 
@@ -96,8 +97,51 @@ export function seed(): Organisation[] {
   ]
 }
 
+export type OrganisationUser = ApiSchema<'UserResponse'>
+
+export function organisationUser(overrides: Partial<OrganisationUser> = {}): OrganisationUser {
+  return {
+    id: id(51),
+    email: 'olivia@harbour.example',
+    displayName: 'Olivia Admin',
+    phone: null,
+    jobTitle: null,
+    status: 'active',
+    roles: ['org_admin'],
+    isShared: false,
+    mustChangePassword: false,
+    lastSignedInAt: '2026-12-11T20:30:00Z',
+    disabledAt: null,
+    rowVersion: 3,
+    ...overrides,
+  }
+}
+
+/** Each organisation's users by its ID; an organisation left out has none. */
+const seedUsers = (): Record<string, OrganisationUser[]> => ({
+  [id(2)]: [
+    organisationUser(),
+    organisationUser({
+      id: id(52),
+      email: 'dana@harbour.example',
+      displayName: 'Dana Former',
+      roles: ['org_user'],
+      status: 'disabled',
+      lastSignedInAt: null,
+    }),
+    organisationUser({
+      id: id(53),
+      email: 'shared@demo.fleetcheck.test',
+      displayName: 'Shared Demo',
+      isShared: true,
+    }),
+  ],
+  [id(3)]: [organisationUser({ id: id(61), displayName: 'Sam Reid' })],
+})
+
 export interface FakeApi {
   organisations: Organisation[]
+  users: Record<string, OrganisationUser[]>
   sent: { method: string; path: string; body: unknown }[]
   /** An answer for the next write instead of the fake's own, when set. */
   reply: Response | undefined
@@ -105,10 +149,17 @@ export interface FakeApi {
   hold: Promise<void> | undefined
 }
 
-export const api: FakeApi = { organisations: seed(), sent: [], reply: undefined, hold: undefined }
+export const api: FakeApi = {
+  organisations: seed(),
+  users: seedUsers(),
+  sent: [],
+  reply: undefined,
+  hold: undefined,
+}
 
 export function resetApi() {
   api.organisations = seed()
+  api.users = seedUsers()
   api.sent = []
   api.reply = undefined
   api.hold = undefined
@@ -205,6 +256,39 @@ export const organisationHandlers = [
     }
     return HttpResponse.json(api.organisations[index])
   }),
+  http.get('/api/platform/organisations/:id/users', ({ params }) => {
+    const items = api.users[params.id as string] ?? []
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 20 })
+  }),
+  http.get('/api/platform/organisations/:id/users/:userId', ({ params }) => {
+    const found = api.users[params.id as string]?.find((u) => u.id === params.userId)
+    return found ? HttpResponse.json(found) : notFound()
+  }),
+  http.post('/api/platform/organisations/:id/users', async ({ request, params }) => {
+    const answer = await record(request, 'add-admin')
+    if (answer) return answer
+    const body = api.sent[api.sent.length - 1]!.body as Partial<OrganisationUser>
+    const user = organisationUser({ ...body, id: id(59), mustChangePassword: true })
+    ;(api.users[params.id as string] ??= []).push(user)
+    return HttpResponse.json({ user, temporaryPassword: 'Tmp7pass9word2Kx' }, { status: 201 })
+  }),
+  http.post(
+    '/api/platform/organisations/:id/users/:userId/:action',
+    async ({ request, params }) => {
+      const answer = await record(request, `${params.userId as string}/${params.action as string}`)
+      if (answer) return answer
+      const users = api.users[params.id as string] ?? []
+      const index = users.findIndex((u) => u.id === params.userId)
+      if (index < 0) return notFound()
+      const status = { disable: 'disabled', enable: 'active' }[params.action as string]
+      const changed = { ...users[index]!, rowVersion: Number(users[index]!.rowVersion) + 1 }
+      if (status) changed.status = status
+      users[index] = changed
+      return HttpResponse.json(
+        status ? changed : { user: changed, temporaryPassword: 'New4temp8pass6Wq' },
+      )
+    },
+  ),
 ]
 
 /** The app at `path`, signed in as the Super Admin, once the page has loaded (or failed). */

@@ -254,7 +254,6 @@ export default {
       actions: 'Actions',
     },
     form: {
-      addTitle: 'Add user',
       editTitle: 'Edit user',
       email: 'Email',
       displayName: 'Name',
@@ -270,6 +269,7 @@ export default {
       cancel: 'Cancel',
       save: 'Save',
       add: 'Add user',
+      addAdmin: 'Add Org Admin',
     },
     actions: {
       disable: {
