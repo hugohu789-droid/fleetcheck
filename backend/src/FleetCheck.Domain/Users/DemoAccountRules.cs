@@ -20,9 +20,9 @@ public static class DemoAccountRules
     }
 
     /// <summary>
-    /// For a change to <paramref name="target"/> made through the organisation (an Org Admin's endpoint, shared or
-    /// not): only the Super Admin may change a shared account (FR-A4), through its own platform path, which does not
-    /// call this rule.
+    /// For a change to <paramref name="target"/> by an Org Admin (shared or not), or by the Super Admin through the
+    /// organisation's users (specs/users.md, task 3). Only the Super Admin may change a shared account (FR-A4), through
+    /// a path of its own with <c>org_user:manage</c>, not built yet, which will not call this rule.
     /// </summary>
     /// <exception cref="DemoAccountRestrictedException">The target is a shared account.</exception>
     public static void EnsureOrganisationMayChange(IUserAccount target)

@@ -1,15 +1,14 @@
 import { useTable } from '@/shared/composables/useTable'
 
-import { listUsers } from '../api/users'
-import type { User, UserStatus } from '../types'
+import type { User, UserSource, UserStatus } from '../types'
 
-/** The Org Admin's user list (FR-U1): search, status and role filters, sort and paging in the URL. */
-export function useUsers() {
+/** A user list (FR-U1) from `source`: search, status and role filters, sort and paging in the URL. */
+export function useUsers(source: UserSource) {
   return useTable<User, 'search' | 'status' | 'role'>({
     defaultSort: 'displayName',
     filters: ['search', 'status', 'role'],
     load: async ({ page, pageSize, sort, filters }) => {
-      const list = await listUsers({
+      const list = await source.list({
         page,
         pageSize,
         sort,

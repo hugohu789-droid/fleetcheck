@@ -95,6 +95,11 @@ async function answerOrganisations(page: Page) {
     const url = new URL(route.request().url())
     const one = screenOrganisations.find((o) => url.pathname.endsWith(o.id))
     if (one) return route.fulfill({ json: one })
+    if (url.pathname.endsWith('/users')) {
+      return route.fulfill({
+        json: { items: screenUsers, total: screenUsers.length, page: 1, pageSize: 20 },
+      })
+    }
     const sort = url.searchParams.get('sort') ?? 'code'
     const field = sort.replace('-', '') === 'tradingName' ? 'tradingName' : 'code'
     const items = [...screenOrganisations]
@@ -332,8 +337,16 @@ for (const colorScheme of schemes) {
         await page
           .locator('[data-test="organisation-link"]', { hasText: 'Harbour Rentals' })
           .click()
-        await expect(page.locator('[data-test="organisation-detail"]')).toBeVisible()
+        const users = page.locator('[data-test="organisation-users"]')
+        await expect(users).toContainText('Dana Former')
         await capture(page, `organisation-${suffix}`)
+        await users.scrollIntoViewIfNeeded()
+        await capture(page, `organisation-users-${suffix}`)
+
+        await page.locator('[data-test="add-admin"]').click()
+        await expect(page.locator('[data-test="user-email"]')).toBeVisible()
+        await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
+        await capture(page, `organisation-add-admin-${suffix}`)
       })
 
       test('users', async ({ page }) => {

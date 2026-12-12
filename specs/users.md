@@ -34,4 +34,38 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 - **An email already used**, in any organisation or by a platform user (3.2), gets 400 on `email`, "already used". This tells a non-shared Org Admin that the email exists somewhere; that is accepted (Hugo, 2026-12-08): they are a customer's administrator, not the public, and the shared Org Admins, whose password is public, can only set emails on the test domain (FR-A4), so the public cannot probe real emails this way. That holds only in this order: for a shared Org Admin the test-domain check runs first, and an email it refuses is never looked up for uniqueness, so an off-domain email gets the test-domain answer whether or not it exists. The build tests it: a shared Org Admin sends an off-domain email used in another organisation (or by a platform user) and one used nowhere, and both get the same test-domain answer.
 - **An organisation always keeps at least one active Org Admin.** Disabling its last active Org Admin, or removing the `org_admin` role from them, gets 409 with problem details saying so. The check and the change run under the organisation's row lock, the same lock as the user limit, so two admins disabling each other at once cannot both succeed.
 - An Org Admin cannot disable themselves or remove their own `org_admin` role (400). They cannot reset their own password here either (400): it would sign them out, with the temporary password on the page that sign-out leaves; they change it on the profile page. Disabling and resetting oneself get problem type `self-change`.
-- The Super Admin's endpoints for platform users and for shared accounts of any organisation come with the user management task, written here first.
+- The Super Admin's endpoints for an organisation's users are below (task 3). Those for platform users and for changing shared accounts (FR-A4) are not built yet; each is written here first.
+
+#### An organisation's users (Super Admin, task 3; `tenant:manage`; FR-U1, FR-T5; 7.1 rule 1, exception)
+
+On the organisation page, the Super Admin sees the organisation's users, adds an Org Admin, resets a password, and disables or enables a user: for example, when an organisation's only admin has lost their password.
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/platform/organisations/{organisationId}/users` | As `GET /api/users` | List of users |
+| `GET /api/platform/organisations/{organisationId}/users/{id}` | | User |
+| `POST /api/platform/organisations/{organisationId}/users` | `email`, `displayName`, `phone`, `jobTitle` | 201: `{ user, temporaryPassword }` |
+| `POST /api/platform/organisations/{organisationId}/users/{id}/disable` | `rowVersion` | User |
+| `POST /api/platform/organisations/{organisationId}/users/{id}/enable` | `rowVersion` | User |
+| `POST /api/platform/organisations/{organisationId}/users/{id}/reset-password` | `rowVersion` | `{ user, temporaryPassword }` |
+
+- The users, their fields and every rule are those of the Org Admin's endpoints above, except where this section says otherwise. The organisation is loaded first (404 if missing) and the work runs inside its tenant scope; a user of another organisation is 404.
+- **Creating** always gives the `org_admin` role; the request has no `roles`. The organisation's other people, names and roles are managed by its own Org Admins, so there is no edit here.
+- **The last active Org Admin** cannot be disabled here either (409): add another first.
+- **Shared accounts** are listed, marked as shared, and cannot be changed here yet (403). Changing one needs `org_user:manage` (FR-A4), which comes with that task.
+- **A suspended or cancelled organisation's** users can be managed, but cannot sign in until it is trial or active again (FR-T1).
+- `disabled_by` holds the Super Admin's ID when they disable a user.
+
+**Acceptance criteria**
+1. The organisation page lists the organisation's users with name, email, roles, status and last sign-in, and no other organisation's.
+2. Adding an Org Admin shows a temporary password once. That person signs in with it, must change it, and can then manage the organisation's users. An email already used gets an error on the field.
+3. Resetting a password shows a new temporary password once and ends the user's sessions; the old password no longer works.
+4. Disabling a user ends their sessions and stops them signing in; enabling lets them sign in again. Disabling the last active Org Admin is refused with a message that says why.
+5. A shared account shows no buttons, and the API refuses every change to it (403).
+6. Every endpoint answers 403 to an organisation user's token, and 404 for an organisation that does not exist. A user of organisation X addressed under Y, with their real row version, is 404 and unchanged.
+
+**Plan**
+- **API:** a `PlatformOrganisationUsersController` and thin use cases that check the organisation exists, open `TenantScope.For` it, and call the task 2 code (`IUsers`, `IUserUpdates`). No migration, no new permission, no new package.
+- **UI:** a Users card on the organisation page with the list, "Add Org Admin" and the row actions. The users module's table, dialogs and form are reused, with the API calls passed in.
+- **Tests:** integration tests for each criterion, cross-organisation tests for every endpoint, component tests for the card and the form, and screenshots at 360 and 1440 px.
+- The PR touches permissions and tenant isolation, so the reviewer runs on it.

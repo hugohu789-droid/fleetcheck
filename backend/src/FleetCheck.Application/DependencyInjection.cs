@@ -28,6 +28,13 @@ public static class DependencyInjection
         services.AddScoped<CreateOrganisation>();
         services.AddScoped<UpdateOrganisation>();
         services.AddScoped<ChangeOrganisationStatus>();
+        services.AddScoped<OrganisationScope>();
+        services.AddScoped<ListOrganisationUsers>();
+        services.AddScoped<GetOrganisationUser>();
+        services.AddScoped<AddOrganisationAdmin>();
+        services.AddScoped<DisableOrganisationUser>();
+        services.AddScoped<EnableOrganisationUser>();
+        services.AddScoped<ResetOrganisationUserPassword>();
         services.AddScoped<ListVehicles>();
         services.AddScoped<GetVehicle>();
         services.AddScoped<CreateVehicle>();
