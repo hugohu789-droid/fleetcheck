@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NCard, NSpin, NTable } from 'naive-ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
@@ -22,14 +22,19 @@ const canReadTodos = computed(() => auth.hasPermission('todo:read'))
 const canReadVehicles = computed(() => auth.hasPermission('vehicle:read'))
 
 const dashboard = ref<Dashboard | null>(null)
-const todos = ref<Todo[]>([])
+// Null until read: the panel never says "none" for to-dos that were not asked for.
+const todos = ref<Todo[] | null>(null)
 const loading = ref(true)
 const failed = ref(false)
 
 // The first five open to-dos, by due date (specs/dashboard.md, Demo v1).
 const todosShown = 5
 
+// Permissions can change while the page is open, which reads it again; only the latest read counts.
+let latest = 0
+
 async function load() {
+  const read = ++latest
   loading.value = true
   failed.value = false
   try {
@@ -37,17 +42,19 @@ async function load() {
       getDashboard(),
       canReadTodos.value
         ? listTodos({ pageSize: todosShown, status: 'open', sort: 'dueDate' })
-        : { items: [] },
+        : null,
     ])
+    if (read !== latest) return
     dashboard.value = figures
-    todos.value = open.items
+    todos.value = open?.items ?? null
   } catch {
-    failed.value = true
+    if (read === latest) failed.value = true
   } finally {
-    loading.value = false
+    if (read === latest) loading.value = false
   }
 }
 onMounted(load)
+watch(canReadTodos, load)
 
 // Each card opens the Vehicles list with the matching filter (criterion 4).
 interface Card {
@@ -173,7 +180,7 @@ const cards = computed<Card[]>(() => {
           </ul>
         </NCard>
 
-        <NCard v-if="canReadTodos" :title="t('dashboard.todos.title')" size="small">
+        <NCard v-if="canReadTodos && todos" :title="t('dashboard.todos.title')" size="small">
           <template #header-extra>
             <RouterLink :to="{ name: 'todos' }" data-test="dashboard-all-todos">{{
               t('dashboard.todos.all')

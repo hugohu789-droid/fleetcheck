@@ -229,6 +229,28 @@ describe('auth store', () => {
     expect(auth.isSignedIn).toBe(false)
   })
 
+  it('a user read again before the password was changed does not bring the mark back', async () => {
+    const auth = useAuthStore()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    auth.passwordChangeRequired()
+    const stale = { ...auth.user! }
+    let answered = false
+    server.use(
+      http.get('/api/auth/me', async () => {
+        await delay(50)
+        answered = true
+        return HttpResponse.json(stale)
+      }),
+    )
+
+    await auth.refresh()
+    auth.passwordChanged()
+
+    await vi.waitFor(() => expect(answered).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(auth.mustChangePassword).toBe(false)
+  })
+
   it('a refused read of the user after a refresh ends, without refreshing for ever', async () => {
     const auth = useAuthStore()
     await auth.login({ email: orgAdmin.email, password: mockDemoPassword })

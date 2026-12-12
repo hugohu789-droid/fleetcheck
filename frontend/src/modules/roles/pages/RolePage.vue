@@ -19,6 +19,6 @@ const from = computed(() => (typeof route.query.from === 'string' ? route.query.
     :key="`${roleId} ${from}`"
     :role-id="roleId"
     :copy-of="from"
-    :templates="!auth.hasPermission('role:read')"
+    :templates="auth.hasPermission('role_template:manage')"
   />
 </template>

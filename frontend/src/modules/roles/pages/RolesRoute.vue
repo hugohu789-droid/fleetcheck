@@ -10,6 +10,6 @@ const auth = useAuthStore()
 </script>
 
 <template>
-  <RolesPage v-if="auth.hasPermission('role:read')" />
-  <RoleTemplatesPage v-else />
+  <RoleTemplatesPage v-if="auth.hasPermission('role_template:manage')" />
+  <RolesPage v-else />
 </template>

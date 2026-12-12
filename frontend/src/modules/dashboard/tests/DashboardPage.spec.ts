@@ -1,8 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
+import { useAuthStore } from '@/modules/auth'
 import type { ApiSchema } from '@/shared/api/types'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
@@ -159,6 +160,21 @@ describe('DashboardPage (specs/dashboard.md, Demo v1)', () => {
     expect(wrapper.find('[data-test="dashboard-all-todos"]').exists()).toBe(false)
     expect(todoQueries).toHaveLength(0)
     expect(wrapper.findAll('main a[href^="/vehicles"]')).toHaveLength(0)
+    // A group, not a navigation area without links.
+    expect(wrapper.find('.cards').element.tagName).toBe('DIV')
+    expect(wrapper.find('.cards').attributes('role')).toBe('group')
+  })
+
+  it('reads the to-dos when the permission arrives while the page is open', async () => {
+    const { wrapper } = await open('Organisation User', ['dashboard:read'])
+    const auth = useAuthStore()
+
+    auth.user = { ...auth.user!, permissions: ['dashboard:read', 'todo:read'] }
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="dashboard-todos"]').text()).toContain(todo.title),
+    )
+    expect(todoQueries).toHaveLength(1)
   })
 
   it('says so when it could not load', async () => {

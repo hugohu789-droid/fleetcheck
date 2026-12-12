@@ -144,6 +144,29 @@ describe('the roles list', () => {
   })
 })
 
+describe('a role that loses role:read while a role is open', () => {
+  it('does not get the template editor or the template list', async () => {
+    const { wrapper, router } = await open(`/roles/${roleId(3)}`, '[data-test="role-form"]')
+    const auth = useAuthStore(wrapper.vm.$pinia)
+    auth.user = { ...auth.user!, permissions: ['vehicle:read'] }
+    await flushPromises()
+    expect(box(wrapper, 'save-role').exists()).toBe(false)
+    expect(isDisabled(wrapper, 'permission-vehicle:read')).toBe(true)
+
+    // This app has no route guard (app/tests/guard.spec.ts), so it shows which of the two lists the page picks.
+    let templateReads = 0
+    server.use(
+      http.get('/api/platform/role-templates', () => {
+        templateReads++
+        return HttpResponse.json([template()])
+      }),
+    )
+    await router.push('/roles')
+    await vi.waitFor(() => expect(box(wrapper, 'role-row').exists()).toBe(true))
+    expect(templateReads).toBe(0)
+  })
+})
+
 describe('the role editor', () => {
   it('makes a role, ticking the view a function needs, and opens it', async () => {
     const { wrapper, router } = await open('/roles/new', '[data-test="role-form"]')

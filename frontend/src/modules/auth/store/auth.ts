@@ -76,10 +76,11 @@ export const useAuthStore = defineStore('auth', () => {
     if (reloadingUser) return
     reloadingUser = true
     const token = accessToken.value
+    const before = user.value
     try {
       const current = await api.getMe()
-      // Signed out, or signed in as someone else, meanwhile: this answer is not theirs.
-      if (accessToken.value === token) user.value = current
+      // Signed out or in as someone else meanwhile, or the password mark changed: this answer is out of date.
+      if (accessToken.value === token && user.value === before) user.value = current
     } catch {
       // The user as last read stays; the next refresh tries again. The API checks every request anyway.
     } finally {
