@@ -196,6 +196,55 @@ describe('auth store', () => {
     expect(auth.user?.email).toBe(orgAdmin.email)
   })
 
+  it('reads the permissions again with a refresh, so the screens follow a changed role', async () => {
+    const auth = useAuthStore()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    const changed = { ...auth.user!, permissions: ['vehicle:read'] }
+    server.use(http.get('/api/auth/me', () => HttpResponse.json(changed)))
+
+    expect(await auth.refresh()).toBe(true)
+
+    await vi.waitFor(() => expect(auth.hasPermission('todo:read')).toBe(false))
+    expect(auth.hasPermission('vehicle:read')).toBe(true)
+  })
+
+  it('a user read again after signing out does not sign them back in', async () => {
+    const auth = useAuthStore()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    const user = auth.user!
+    let answered = false
+    server.use(
+      http.get('/api/auth/me', async () => {
+        await delay(50)
+        answered = true
+        return HttpResponse.json(user)
+      }),
+    )
+
+    await auth.refresh()
+    auth.clear()
+
+    await vi.waitFor(() => expect(answered).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(auth.isSignedIn).toBe(false)
+  })
+
+  it('a refused read of the user after a refresh ends, without refreshing for ever', async () => {
+    const auth = useAuthStore()
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    let refreshes = 0
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/api/auth/refresh') refreshes++
+    })
+    server.use(http.get('/api/auth/me', () => HttpResponse.json({ status: 401 }, { status: 401 })))
+
+    expect(await refreshOnce(() => auth.refresh())).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+
+    expect(refreshes).toBeLessThanOrEqual(2)
+    expect(auth.isSignedIn).toBe(true)
+  })
+
   it('stays signed out when the user cannot be loaded after sign-in', async () => {
     server.use(http.get('/api/auth/me', () => HttpResponse.json({ status: 500 }, { status: 500 })))
     const auth = useAuthStore()

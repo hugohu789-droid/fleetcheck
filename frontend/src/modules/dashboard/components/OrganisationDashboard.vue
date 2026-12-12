@@ -107,7 +107,12 @@ const cards = computed<Card[]>(() => {
     @retry="load"
   >
     <div v-if="dashboard" class="dashboard">
-      <nav class="cards" :aria-label="t('dashboard.cardsLabel')">
+      <component
+        :is="canReadVehicles ? 'nav' : 'div'"
+        :role="canReadVehicles ? undefined : 'group'"
+        class="cards"
+        :aria-label="t('dashboard.cardsLabel')"
+      >
         <component
           :is="canReadVehicles ? RouterLink : 'div'"
           v-for="card in cards"
@@ -119,7 +124,7 @@ const cards = computed<Card[]>(() => {
           <span class="count" data-test="dashboard-count">{{ card.count }}</span>
           <StatusTag :label="t(`dashboard.cards.${card.key}`)" :type="card.type" />
         </component>
-      </nav>
+      </component>
 
       <div class="panels">
         <NCard :title="t('dashboard.byObligation.title')" size="small">

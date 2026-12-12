@@ -76,14 +76,22 @@ afterAll(() => server.close())
 const loaded =
   '[data-test="data-table"], [data-test="data-cards"], [data-test="empty-state"], [data-test="page-error"]'
 const mounted: { unmount: () => void }[] = []
-async function open(path = '/todos', role = 'Organisation Admin') {
-  const app = await openAppAs(role, path, loaded)
+async function open(path = '/todos', role = 'Organisation Admin', permissions?: string[]) {
+  const app = await openAppAs(role, path, loaded, permissions)
   mounted.push(app.wrapper)
   return app
 }
 const last = () => Object.fromEntries(queries[queries.length - 1]!)
 
 describe('TodosPage (specs/todos.md, Demo v1)', () => {
+  it('names the vehicle without a link for a role that cannot see vehicles', async () => {
+    const { wrapper } = await open('/todos', 'Organisation User', ['todo:read'])
+
+    const cells = wrapper.findAll('tbody tr')[0]!.findAll('td')
+    expect(cells[1]!.text()).toBe('KFT101')
+    expect(wrapper.find('[data-test="todo-vehicle"]').exists()).toBe(false)
+  })
+
   it('lists the open to-dos by due date, each with its vehicle link, due date and priority', async () => {
     const { wrapper } = await open()
 

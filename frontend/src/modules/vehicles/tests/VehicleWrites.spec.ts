@@ -8,6 +8,7 @@ import type { Component } from 'vue'
 import { handlers } from '@/mocks/handlers'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia } from '@/shared/testing/matchMedia'
+import { openAppAs } from '@/shared/testing/openApp'
 import { today } from '@/shared/utils/dates'
 
 import { openAs, openAsOrgAdmin, summary, vehicle, vehicleId } from './vehicleTestApp'
@@ -277,6 +278,23 @@ describe('adding a vehicle (specs/vehicles.md, Demo v1, part 2)', () => {
 })
 
 describe('editing a vehicle and its status', () => {
+  it.each([
+    [['vehicle:read', 'vehicle:write'], 'none'],
+    [['vehicle:read', 'vehicle:write', 'vehicle_record:write'], ''],
+  ])('offers records and readings only with their own permission (%j)', async (codes, display) => {
+    const { wrapper } = await openAppAs(
+      'Organisation User',
+      `/vehicles/${vehicleId}`,
+      detailLoaded,
+      codes,
+    )
+    const shown = (name: string) =>
+      (wrapper.find(`[data-test="${name}"]`).element as HTMLElement).style.display
+    expect(shown('vehicle-actions')).toBe('')
+    expect(shown('add-record')).toBe(display)
+    expect(shown('add-reading')).toBe(display)
+  })
+
   it('sends the facts with the row version read, and shows the saved vehicle', async () => {
     const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
     await click('[data-test="edit-vehicle"]', wrapper)

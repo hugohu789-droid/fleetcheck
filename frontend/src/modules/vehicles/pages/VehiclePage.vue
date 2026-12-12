@@ -68,12 +68,19 @@ const subtitle = computed(() =>
           <NButton data-test="edit-vehicle" @click="editing = true">{{
             t('vehicles.write.edit')
           }}</NButton>
-          <NButton data-test="add-record" @click="addingRecord = true">{{
-            t('vehicles.write.addRecord')
-          }}</NButton>
-          <NButton data-test="add-reading" @click="addingReading = true">{{
-            t('vehicles.write.addReading')
-          }}</NButton>
+          <!-- The API needs both permissions for a record and a reading. -->
+          <NButton
+            v-permission="'vehicle_record:write'"
+            data-test="add-record"
+            @click="addingRecord = true"
+            >{{ t('vehicles.write.addRecord') }}</NButton
+          >
+          <NButton
+            v-permission="'vehicle_record:write'"
+            data-test="add-reading"
+            @click="addingReading = true"
+            >{{ t('vehicles.write.addReading') }}</NButton
+          >
           <VehicleStatusMenu :vehicle="vehicle" @saved="saved" @stale="reload" />
         </span>
       </template>

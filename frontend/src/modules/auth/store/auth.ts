@@ -67,10 +67,31 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // The new token carries the user's permissions as they are now; the menu, the guard and the buttons read them from
+  // the user, so the user is read again with each refresh (specs/roles-and-permissions.md, 3.5, criterion 4). Not
+  // awaited: a 401 to this call waits for the running refresh, which would then wait for itself. One at a time, so a
+  // 401 here, which refreshes again, cannot go round for ever.
+  let reloadingUser = false
+  async function reloadUser() {
+    if (reloadingUser) return
+    reloadingUser = true
+    const token = accessToken.value
+    try {
+      const current = await api.getMe()
+      // Signed out, or signed in as someone else, meanwhile: this answer is not theirs.
+      if (accessToken.value === token) user.value = current
+    } catch {
+      // The user as last read stays; the next refresh tries again. The API checks every request anyway.
+    } finally {
+      reloadingUser = false
+    }
+  }
+
   /** A new access token from the cookie; false when the session has ended (no cookie, expired, revoked). */
   async function refresh() {
     try {
       accessToken.value = (await api.refresh()).accessToken
+      if (user.value) void reloadUser()
       return true
     } catch (error) {
       if (errorStatus(error) === 401) {
