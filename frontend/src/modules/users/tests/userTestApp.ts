@@ -123,6 +123,12 @@ export const userHandlers = [
       .sort((a, b) => a[field].localeCompare(b[field]) * (sort.startsWith('-') ? -1 : 1))
     return HttpResponse.json({ items: rows, total: rows.length, page: 1, pageSize: 20 })
   }),
+  http.get('/api/users/:id', ({ params }) => {
+    const found = api.users.find((u) => u.id === params.id)
+    return found
+      ? HttpResponse.json(found)
+      : HttpResponse.json({ status: 404, title: 'Not found' }, { status: 404 })
+  }),
   http.post('/api/users', async ({ request }) => {
     const answer = await record(request, 'create')
     if (answer) return answer

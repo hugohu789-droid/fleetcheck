@@ -12,6 +12,7 @@ import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDateTime } from '@/shared/utils/dates'
 
+import { getUser } from '../api/users'
 import UserActionDialog from '../components/UserActionDialog.vue'
 import UserFormDrawer from '../components/UserFormDrawer.vue'
 import UserPasswordDialog from '../components/UserPasswordDialog.vue'
@@ -67,13 +68,24 @@ function actionDone(result: User | UserWithPassword) {
 }
 
 // After a 409 (changed by someone else) or a 404, the list is read again, and an open drawer or dialog takes the user
-// as now read, so trying once more sends the current version instead of the stale one again.
+// as now read, by ID (the change may have moved them out of this page or filter): trying once more then sends the
+// current version, and the drawer shows the current fields. A user no longer there stays as held; their 404 is shown.
 async function refreshHeld() {
-  await table.reload()
-  const current = (held: User | null) =>
-    held ? (table.rows.value.find((u) => u.id === held.id) ?? held) : held
-  editing.value = current(editing.value)
-  actionUser.value = current(actionUser.value)
+  const reread = async (held: User | null) => {
+    if (!held) return held
+    try {
+      return await getUser(held.id)
+    } catch {
+      return held
+    }
+  }
+  const [edited, acted] = await Promise.all([
+    reread(editing.value),
+    reread(actionUser.value),
+    table.reload(),
+  ])
+  editing.value = edited
+  actionUser.value = acted
 }
 
 // The search box updates the URL once typing pauses, so each key press does not send a request.

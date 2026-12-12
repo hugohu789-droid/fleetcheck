@@ -273,7 +273,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
             SendAsync(HttpMethod.Post, $"{_path}/{second.Id}/disable", firstToken, new { rowVersion = secondRead.RowVersion }),
             SendAsync(HttpMethod.Post, $"{_path}/{_data.OrgAdminA.Id}/disable", secondToken, new { rowVersion = firstRead.RowVersion }),
         };
-        await WaitForLockWaitersAsync(2);
+        await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, "FROM tenant WHERE id", count: 2);
         await hold.CommitAsync();
         var answers = await Task.WhenAll(requests);
 
@@ -489,27 +489,6 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
             "SELECT count(*) = count(revoked_at) AND count(*) > 0 FROM refresh_token WHERE app_user_id = @user", connection);
         command.Parameters.AddWithValue("user", userId);
         return (bool)(await command.ExecuteScalarAsync())!;
-    }
-
-    // Waits until `count` sessions of this database wait for a lock, for at most ten seconds. Only the first request
-    // waits for the holder itself; the second queues behind the first for the same row.
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
-        await connection.OpenAsync();
-        for (var attempt = 0; attempt < 200; attempt++)
-        {
-            await using var command = new NpgsqlCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'", connection);
-            if ((long)(await command.ExecuteScalarAsync())! >= count)
-            {
-                return;
-            }
-
-            await Task.Delay(50);
-        }
-
-        Assert.Fail($"{count} requests never waited for the organisation's lock.");
     }
 
     private async Task SetStatusInDatabaseAsync(Guid userId, string status) =>

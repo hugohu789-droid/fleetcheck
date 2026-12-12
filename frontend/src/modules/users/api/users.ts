@@ -19,6 +19,12 @@ export async function listUsers(query: UserListQuery): Promise<UserList> {
   return data
 }
 
+/** One user of the organisation (FR-U1). */
+export async function getUser(userId: string): Promise<User> {
+  const { data } = await http.get<User>(one(userId))
+  return data
+}
+
 /** A new user and their temporary password, shown once (FR-U1). */
 export async function createUser(request: CreateUserRequest): Promise<UserWithPassword> {
   const { data } = await http.post<UserWithPassword>(base, request)

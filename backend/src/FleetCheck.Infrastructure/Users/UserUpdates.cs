@@ -31,8 +31,9 @@ namespace FleetCheck.Infrastructure.Users;
 /// Disable and reset, which revoke the user's refresh tokens, use the lock order of <see cref="PasswordChanges"/> after
 /// the organisation: the user row FOR UPDATE, then its unrevoked refresh tokens FOR UPDATE in ID order. FOR UPDATE on the user
 /// row, not the FOR NO KEY UPDATE of a plain UPDATE, is what blocks the FOR KEY SHARE a new token's foreign-key check
-/// takes: a sign-in or rotation that inserts a token waits until disable or reset commits, and then fails (disabled, or
-/// a different password hash), so no token escapes the revoke. Without it, a rotation committing mid-revoke left its
+/// takes: a sign-in that inserts a token waits until disable or reset commits, and then fails (disabled, or a different
+/// password hash); a rotation waits too, and then finds its token revoked. A rotation that got the row first commits
+/// before the write reads the tokens, so its new token is revoked with the others: no token escapes the revoke. Without it, a rotation committing mid-revoke left its
 /// successor unrevoked, and the reverse order could deadlock with a password change.
 /// </para>
 /// </remarks>
@@ -195,8 +196,11 @@ internal sealed partial class UserUpdates(
     // the version.
     private async Task<AppUser> LoadAsync(Guid id, uint rowVersion, CancellationToken cancellationToken, bool lockRow = false)
     {
+        // The organisation is inside the locking SQL as well: PostgreSQL need not push the filter EF Core adds around it
+        // into a sub-SELECT with FOR UPDATE, and another organisation's row must never be locked, even briefly.
+        var tenantId = currentTenant.TenantId ?? throw new TenantContextMissingException();
         var users = lockRow
-            ? db.Set<AppUser>().FromSql($"SELECT *, xmin FROM app_user WHERE id = {id} FOR UPDATE")
+            ? db.Set<AppUser>().FromSql($"SELECT *, xmin FROM app_user WHERE id = {id} AND tenant_id = {tenantId} FOR UPDATE")
             : db.Set<AppUser>().Where(u => u.Id == id);
         var user = await users.SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("User", id);

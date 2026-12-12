@@ -242,6 +242,51 @@ describe('editing a user (FR-U2)', () => {
   })
 })
 
+describe('a user changed by someone else meanwhile (409)', () => {
+  it('shows the drawer the user as now stored, and saves that with the new version', async () => {
+    const { wrapper } = await openUsers()
+    await wrapper.find(`[data-test="edit-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    await type('user-job-title', 'Typed over the old copy')
+    // Another admin made Oscar an Org Admin after this drawer opened.
+    api.users[1] = { ...api.users[1]!, roles: ['org_admin'], jobTitle: 'Lead', rowVersion: 8 }
+    api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
+    await click('[data-test="submit"]')
+    await vi.waitFor(() =>
+      expect((inBody('[data-test="user-job-title"] input') as HTMLInputElement).value).toBe('Lead'),
+    )
+    expect(inBody('[data-test="form-error"]').textContent).toContain('Someone else changed')
+
+    await click('[data-test="submit"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(2))
+    expect(api.sent[1]!.body).toEqual({
+      displayName: 'Oscar Driver',
+      phone: '021 555 0101',
+      jobTitle: 'Lead',
+      roles: ['org_admin'],
+      rowVersion: 8,
+    })
+  })
+
+  it('reads the user again by ID when the change moved them out of the filtered list', async () => {
+    const { wrapper } = await openUsers('/users?search=driver')
+    await wrapper.find(`[data-test="disable-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    // Renamed meanwhile: no longer matches the search, so not on the page read again.
+    api.users[1] = { ...api.users[1]!, displayName: 'Oscar Smith', rowVersion: 8 }
+    api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
+    await click('[data-test="action-confirm"]')
+    await vi.waitFor(() => expect(exists('[data-test="action-error"]')).toBe(true))
+    await flushPromises()
+
+    await click('[data-test="action-confirm"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(2))
+    expect(api.sent[1]!.body).toEqual({ rowVersion: 8 })
+  })
+})
+
 describe('disabling, enabling and resetting (FR-U1)', () => {
   it('disables after a confirmation that says the user is signed out', async () => {
     const { wrapper } = await openUsers()

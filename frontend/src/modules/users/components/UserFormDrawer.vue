@@ -47,17 +47,30 @@ const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
   'roles',
 ] as const)
 
-// Each time the drawer opens it starts from the user, or empty.
-watch(show, (open) => {
-  if (!open) return
-  form.email = ''
+function fill() {
   form.displayName = props.user?.displayName ?? ''
   form.phone = props.user?.phone ?? ''
   form.jobTitle = props.user?.jobTitle ?? ''
   form.roles = [...(props.user?.roles ?? ['org_user'])]
+}
+
+// Each time the drawer opens it starts from the user, or empty.
+watch(show, (open) => {
+  if (!open) return
+  form.email = ''
+  fill()
   clearErrors()
   formRef.value?.restoreValidation()
 })
+
+// The user read again after a 409 (the page's refreshHeld): the fields show what is now stored, not what was typed
+// over the old copy, so saving again cannot quietly undo the other change. The 409's message stays on screen.
+watch(
+  () => props.user?.rowVersion,
+  (version, before) => {
+    if (show.value && props.user && version !== before) fill()
+  },
+)
 
 const triggers = ['blur', 'input', 'change']
 const text = (required: boolean, max: number) => ({

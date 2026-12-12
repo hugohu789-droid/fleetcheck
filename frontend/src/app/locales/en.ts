@@ -302,7 +302,8 @@ export default {
       done: 'Done',
     },
     errors: {
-      rowChanged: 'Someone else changed this user. The list has been read again; try once more.',
+      rowChanged:
+        'Someone else changed this user. It has been read again: check it and try once more.',
       lastAdmin: 'The organisation must keep at least one active Organisation Admin.',
       self: 'You cannot disable your own account or reset your own password here. Change your password on your profile page.',
       shared: 'This is a shared account: only FleetCheck support can change it.',
