@@ -57,5 +57,5 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/dashboard.md`. Where
 - **The item stops being due without being met** (now `missing_data`, the obligation no longer applies, or the vehicle is archived): its open to-do is dismissed by the system (`completedBy` null). An archived vehicle gets no to-dos; archiving recalculates at once.
 - **Priority** is `high` for an overdue registration, WoF or CoF (the vehicle is not road legal), otherwise `normal`.
 - **Due date of a distance-only item:** the day the to-do was opened, kept while it stays open.
-- **Who sees what:** the Org Admin (the holder of `vehicle:write`) sees the whole organisation; an Org User sees the to-dos of their assigned vehicles, none until assignments exist, so other to-dos are 404 to them. A platform user gets 403.
+- **Who sees what:** every role with `todo:read` sees the whole organisation's to-dos, and closes them with `todo:write`, until roles have a vehicle scope (3.5; task 5). A platform user gets 403.
 - **Audit:** to-dos are audited like other business data. The engine's writes carry the actor of the request that caused them: the person whose record, reading or vehicle change triggered the recalculation, or none for the daily job.

@@ -14,7 +14,7 @@ public class AuditLogModelTests
     // until it does (SPEC FR-L1, business data).
     private static readonly string[] _audited =
     [
-        "app_user", "compliance_record", "odometer_reading", "permission", "platform_user", "platform_user_role", "role",
+        "app_user", "compliance_record", "odometer_reading", "organisation_role", "organisation_role_permission", "permission", "platform_user", "platform_user_role", "role",
         "role_permission", "tenant", "todo", "user_role", "vehicle",
     ];
 

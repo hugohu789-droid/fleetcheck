@@ -12,6 +12,7 @@ import {
   Scale,
   ScrollText,
   Settings,
+  ShieldCheck,
   Truck,
   User,
   Users,
@@ -201,6 +202,16 @@ export const menu: MenuEntry[] = [
     component: () => import('@/modules/users/pages/UsersRoute.vue'),
   },
   {
+    key: 'roles',
+    labelKey: 'menu.roles',
+    path: '/roles',
+    permissions: ['role_template:manage', 'role:read'],
+    group: 'administration',
+    icon: ShieldCheck,
+    // specs/roles-and-permissions.md, 3.5: an organisation's roles, or the Super Admin's role templates.
+    component: () => import('@/modules/roles/pages/RolesRoute.vue'),
+  },
+  {
     key: 'logs',
     labelKey: 'menu.logs',
     path: '/logs',
@@ -247,6 +258,13 @@ export interface SubPage {
 }
 
 export const subPages: SubPage[] = [
+  {
+    key: 'role',
+    parent: 'roles',
+    labelKey: 'roles.editor.title',
+    path: '/roles/:roleId',
+    component: () => import('@/modules/roles/pages/RolePage.vue'),
+  },
   {
     key: 'organisation',
     parent: 'tenants',

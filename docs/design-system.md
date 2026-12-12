@@ -120,7 +120,8 @@ The menu stays in `src/app/menu.ts`, filtered by permission exactly as today; th
 | Compliance | Reports | `/reports` | `ChartColumn` | Yes | Yes | Yes |
 | Integrations | Telematics | `/telematics` | `RadioTower` | Yes | Yes | |
 | Administration | Organisations | `/tenants` | `Building2` | Yes | | |
-| Administration | Users and roles | `/users` | `Users` | Yes | Yes | |
+| Administration | Users | `/users` | `Users` | Yes | Yes | |
+| Administration | Roles | `/roles` | `ShieldCheck` | Yes | Yes | |
 | Administration | Subscription | `/subscription` | `CreditCard` | | Yes | |
 | Administration | System logs | `/logs` | `ScrollText` | Yes | Yes | |
 | Administration | Settings | `/settings` | `Settings` | Yes | Yes | |

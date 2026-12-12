@@ -14,23 +14,24 @@ import {
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { Role } from '@/modules/roles'
 import { errorStatus, problemCode } from '@/shared/api/errors'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { useForm } from '@/shared/composables/useForm'
 
 import { userWriteError } from '../errors'
-import {
-  limits,
-  organisationRoles,
-  type User,
-  type UserSource,
-  type UserWithPassword,
-} from '../types'
+import { limits, type User, type UserSource, type UserWithPassword } from '../types'
 
 // Adds a user to the organisation, or edits one (FR-U1): with `user` it edits, without it creates. The email is
-// set once, on create; the roles are the fixed ones until editable roles come (task 4). With `adminsOnly` it adds an
-// Org Admin, with no roles to choose (the Super Admin, task 3).
-const props = defineProps<{ source: UserSource; user?: User | null; adminsOnly?: boolean }>()
+// set once, on create. `roles` are the organisation's; a disabled one is offered only to a user who has it, who may
+// keep it. With `adminsOnly` it adds an Org Admin, with no roles to choose (the Super Admin, task 3).
+const props = defineProps<{
+  source: UserSource
+  user?: User | null
+  adminsOnly?: boolean
+  roles: Role[]
+  rolesFailed: boolean
+}>()
 const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ created: [created: UserWithPassword]; saved: [user: User]; stale: [] }>()
 
@@ -54,11 +55,27 @@ const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
   'roles',
 ] as const)
 
+const heldRoles = computed(() => (props.user?.roles ?? []).map((role) => role.id))
+const roleOptions = computed(() =>
+  props.roles
+    .filter((role) => role.status === 'active' || heldRoles.value.includes(role.id))
+    .map((role) => ({
+      id: role.id,
+      code: role.code,
+      label:
+        role.status === 'active' ? role.name : t('users.form.roleDisabled', { name: role.name }),
+    })),
+)
+// A new user starts as an Organisation User, while the organisation gives that role.
+const defaultRoles = computed(() =>
+  roleOptions.value.filter((role) => role.code === 'org_user').map((role) => role.id),
+)
+
 function fill() {
   form.displayName = props.user?.displayName ?? ''
   form.phone = props.user?.phone ?? ''
   form.jobTitle = props.user?.jobTitle ?? ''
-  form.roles = [...(props.user?.roles ?? [props.adminsOnly ? 'org_admin' : 'org_user'])]
+  form.roles = props.user ? [...heldRoles.value] : [...defaultRoles.value]
 }
 
 // Each time the drawer opens it starts from the user, or empty.
@@ -78,6 +95,12 @@ watch(
     if (show.value && props.user && version !== before) fill()
   },
 )
+
+// The roles may come after the drawer has opened.
+watch(defaultRoles, (roles, before) => {
+  if (show.value && !props.user && before.length === 0 && form.roles.length === 0)
+    form.roles = [...roles]
+})
 
 const triggers = ['blur', 'input', 'change']
 const text = (required: boolean, max: number) => ({
@@ -115,7 +138,7 @@ const rules = computed<FormRules>(() => ({
     {
       trigger: triggers,
       validator: (_rule: unknown, value: string[]) =>
-        value.length > 0 ? true : new Error(t('users.form.rolesRequired')),
+        value.length > 0 || props.adminsOnly ? true : new Error(t('users.form.rolesRequired')),
     },
   ],
 }))
@@ -207,14 +230,17 @@ async function submit() {
         :validation-status="fieldErrors.roles ? 'error' : undefined"
         :feedback="fieldErrors.roles"
       >
-        <NCheckboxGroup v-model:value="form.roles" data-test="user-roles">
+        <NAlert v-if="roles.length === 0 && rolesFailed" type="error" data-test="roles-failed">
+          {{ t('users.form.rolesFailed') }}
+        </NAlert>
+        <NCheckboxGroup v-else v-model:value="form.roles" data-test="user-roles">
           <NSpace vertical>
             <NCheckbox
-              v-for="role in organisationRoles"
-              :key="role"
-              :value="role"
-              :label="t(`roles.${role}`)"
-              :data-test="`role-${role}`"
+              v-for="role in roleOptions"
+              :key="role.id"
+              :value="role.id"
+              :label="role.label"
+              :data-test="`role-${role.code}`"
             />
           </NSpace>
         </NCheckboxGroup>

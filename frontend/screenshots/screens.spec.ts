@@ -118,6 +118,92 @@ async function answerOrganisations(page: Page) {
   })
 }
 
+// The catalogue as the API answers it (specs/roles-and-permissions.md, 3.5), a part of it.
+const fn = (code: string, name: string, requires: string | null = null, adminOnly = false) => ({
+  code,
+  name,
+  scope: 'organisation',
+  requires,
+  adminOnly,
+})
+const screenPermissions = [
+  { key: 'dashboard', functions: [fn('dashboard:read', "See the dashboard for the user's role")] },
+  {
+    key: 'vehicles',
+    functions: [
+      fn('vehicle:read', 'See vehicles and their compliance'),
+      fn(
+        'vehicle:write',
+        'Create, edit and archive vehicles, including vehicle facts',
+        'vehicle:read',
+      ),
+      fn(
+        'vehicle_record:write',
+        'Add compliance records and odometer readings to vehicles',
+        'vehicle:read',
+      ),
+      fn('vehicle:assign', 'Assign vehicles to drivers and end assignments', 'vehicle:read'),
+    ],
+  },
+  {
+    key: 'costs',
+    functions: [fn('cost:read', 'See costs'), fn('cost:write', 'Add and edit costs', 'cost:read')],
+  },
+  {
+    key: 'users',
+    functions: [
+      fn('user:read', "See the organisation's users"),
+      fn(
+        'user:write',
+        "Create and edit the organisation's users and their roles",
+        'user:read',
+        true,
+      ),
+    ],
+  },
+  {
+    key: 'roles',
+    functions: [
+      fn('role:read', "See the organisation's roles"),
+      fn('role:write', "Create and edit the organisation's roles", 'role:read', true),
+    ],
+  },
+]
+const screenRoles = [
+  ['org_admin', 'Organisation Admin', 2],
+  ['org_user', 'Organisation User', 1],
+  ['custom_1', 'Weekend yard and workshop supervisors, Auckland', 0],
+].map(([code, name, activeUserCount], i) => ({
+  id: `01937000-0000-7000-8000-0000000003${String(i).padStart(2, '0')}`,
+  code: code as string,
+  name: name as string,
+  templateCode: i < 2 ? code : null,
+  status: i < 2 ? 'active' : 'disabled',
+  isProtected: i === 0,
+  isLocked: false,
+  activeUserCount,
+  permissions:
+    i === 0
+      ? screenPermissions.flatMap((m) => m.functions.map((f) => f.code))
+      : ['dashboard:read', 'vehicle:read', 'vehicle_record:write', 'cost:read', 'cost:write'],
+  rowVersion: 1,
+}))
+
+// Roles and templates have the fields their pages read in common, so one answer serves both.
+async function answerRoles(page: Page) {
+  await page.context().route(
+    (url) => url.pathname === '/api/permissions',
+    (route) => route.fulfill({ json: screenPermissions }),
+  )
+  await page.context().route(
+    (url) => /^\/api\/(roles|platform\/role-templates)(\/|$)/.test(url.pathname),
+    (route) => {
+      const last = new URL(route.request().url()).pathname.split('/').pop()
+      return route.fulfill({ json: screenRoles.find((role) => role.id === last) ?? screenRoles })
+    },
+  )
+}
+
 // The Org Admin's users (specs/users.md), answered at the browser context like the organisations: the page uses
 // the real API. A long name and email, so the 360 px check meets the widest content.
 const screenUsers = [
@@ -138,7 +224,11 @@ const screenUsers = [
   phone: null,
   jobTitle: i === 2 ? 'Operations manager' : null,
   status,
-  roles,
+  roles: (roles as string[]).map((code) => ({
+    id: screenRoles.find((role) => role.code === code)!.id,
+    code,
+    name: screenRoles.find((role) => role.code === code)!.name,
+  })),
   isShared,
   mustChangePassword: false,
   lastSignedInAt: i === 3 ? null : '2026-12-11T20:30:00Z',
@@ -352,6 +442,7 @@ for (const colorScheme of schemes) {
       test('users', async ({ page }) => {
         await answerDashboardAndTodos(page)
         await answerUsers(page)
+        await answerRoles(page)
         await page.goto('/login')
         await page.locator('[data-test="demo-sign-in"]').first().click()
         await page.waitForURL('/')
@@ -378,6 +469,43 @@ for (const colorScheme of schemes) {
         await page.locator('[data-test^="disable-user-"]').first().click()
         await expect(page.locator('[data-test="action-text"]')).toBeVisible()
         await capture(page, `user-disable-${suffix}`)
+      })
+
+      test('roles', async ({ page }) => {
+        await answerDashboardAndTodos(page)
+        await answerRoles(page)
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        if (viewport.width < 1024) {
+          await page.locator('[data-test="open-menu"]').click()
+        }
+        await page.getByRole('menuitem', { name: 'Roles' }).click()
+        await page.waitForURL('/roles')
+        await expect(page.locator('[data-test="role-row"]')).toHaveCount(3)
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `roles-${suffix}`)
+
+        await page.getByRole('link', { name: 'Organisation Admin' }).click()
+        await expect(page.locator('[data-test="permission-tree"]')).toBeVisible()
+        await capture(page, `role-admin-${suffix}`)
+        await page.locator('[data-test="back-to-list"]').click()
+        await page.getByRole('link', { name: 'Organisation User' }).click()
+        await expect(page.locator('[data-test="permission-tree"]')).toBeVisible()
+        await capture(page, `role-edit-${suffix}`)
+      })
+
+      test('role templates', async ({ page }) => {
+        await answerRoles(page)
+        await signInAsSuperAdmin(page)
+        if (viewport.width < 1024) {
+          await page.locator('[data-test="open-menu"]').click()
+        }
+        await page.getByRole('menuitem', { name: 'Roles' }).click()
+        await page.waitForURL('/roles')
+        await expect(page.locator('[data-test="role-row"]')).toHaveCount(3)
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `role-templates-${suffix}`)
       })
 
       test('organisations list', async ({ page }) => {

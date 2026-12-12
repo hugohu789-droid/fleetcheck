@@ -11,16 +11,13 @@ import { testId } from './testId'
 // Header right, 4: name and role, opening Profile and Sign out. On a phone only the name fits.
 defineProps<{ showRole: boolean }>()
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const auth = useAuthStore()
 const router = useRouter()
 const message = useMessage()
 
 const icon = (component: Component) => () => h(NIcon, null, { default: () => h(component) })
-const roleLabel = computed(() => {
-  const code = auth.user?.roles[0]
-  return code && te(`roles.${code}`) ? t(`roles.${code}`) : ''
-})
+const roleLabel = computed(() => auth.user?.roles[0]?.name ?? '')
 const options = computed<DropdownOption[]>(() => [
   { key: 'profile', label: t('menu.profile'), icon: icon(User), props: testId('profile') },
   { key: 'signOut', label: t('layout.signOut'), icon: icon(LogOut), props: testId('sign-out') },

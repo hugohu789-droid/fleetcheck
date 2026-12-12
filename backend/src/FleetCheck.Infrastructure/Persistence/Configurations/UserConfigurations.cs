@@ -77,10 +77,20 @@ internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
         builder.HasOne<AppUser>().WithMany()
             .HasForeignKey(r => new { r.TenantId, r.AppUserId })
             .HasPrincipalKey(u => new { u.TenantId, u.Id });
+
+        // Composite: the role must be one of the same organisation's (SPEC 7.1 rule 3). Nullable: the version before
+        // organisation roles, still running while this one deploys, does not write it.
+        builder.HasOne<Domain.Authorization.OrganisationRole>().WithMany()
+            .HasForeignKey(r => new { r.TenantId, r.OrganisationRoleId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id });
+
+        // Nullable: null for an organisation's own role, which has no template (UserRole.RoleId).
         builder.HasOne<Domain.Authorization.Role>().WithMany().HasForeignKey(r => r.RoleId);
 
         // A user holds a role once. Also the index for both foreign keys that start with tenant_id.
+        builder.HasIndex(r => new { r.TenantId, r.AppUserId, r.OrganisationRoleId }).IsUnique();
         builder.HasIndex(r => new { r.TenantId, r.AppUserId, r.RoleId }).IsUnique();
+        builder.HasIndex(r => new { r.TenantId, r.OrganisationRoleId });
         builder.HasIndex(r => new { r.TenantId, r.RoleId });
     }
 }

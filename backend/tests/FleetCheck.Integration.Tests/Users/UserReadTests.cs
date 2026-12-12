@@ -49,7 +49,7 @@ public sealed class UserReadTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.Equal(expected.Select(Shape), page.Items.Select(Shape));
         Assert.Contains(page.Items, u => u.Status == "disabled" && u.Id == _data.DisabledA.Id);
         Assert.Contains(page.Items, u => u.IsShared);
-        Assert.Equal([SystemRoles.OrgAdmin], page.Items.Single(u => u.Id == _data.OrgAdminA.Id).Roles);
+        Assert.Equal([SystemRoles.OrgAdmin], page.Items.Single(u => u.Id == _data.OrgAdminA.Id).Roles.Select(r => r.Code));
     }
 
     [Fact]

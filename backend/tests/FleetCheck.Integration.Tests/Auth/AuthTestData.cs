@@ -7,6 +7,7 @@ using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Roles;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,6 +57,8 @@ internal sealed class AuthTestData
             db.Tenants.AddRange(a, b);
             await db.SaveChangesAsync();
             (data.TenantA, data.TenantB) = (a.Id, b.Id);
+            await AddRolesAsync(db, a.Id);
+            await AddRolesAsync(db, b.Id);
         }
 
         data.OrgAdminA = await AddAppUserAsync(factory, data.TenantA, $"admin-a-{run}@example.com", SystemRoles.OrgAdmin);
@@ -67,6 +70,31 @@ internal sealed class AuthTestData
 
         await DisableAsync(connectionString, data.DisabledA);
         return data;
+    }
+
+    /// <summary>The organisation's copies of the role templates, as creating an organisation adds them.</summary>
+    public static async Task AddRolesAsync(FleetCheckDbContext db, Guid tenantId)
+    {
+        using var _ = TenantScope.For(tenantId);
+        await db.CopyRoleTemplatesAsync(CancellationToken.None);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The ID of the organisation's role with the code.</summary>
+    public static async Task<Guid> RoleIdAsync(ApiFactory factory, Guid tenantId, string code)
+    {
+        using var _ = TenantScope.For(tenantId);
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>().Set<OrganisationRole>()
+            .Where(r => r.Code == code).Select(r => r.Id).SingleAsync();
+    }
+
+    /// <summary>The ID of the platform's Super Admin role.</summary>
+    public static async Task<Guid> PlatformRoleIdAsync(ApiFactory factory)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>().Set<Role>()
+            .Where(r => r.Code == SystemRoles.SuperAdmin).Select(r => r.Id).SingleAsync();
     }
 
     /// <summary>
@@ -119,7 +147,7 @@ internal sealed class AuthTestData
         using var _ = TenantScope.For(tenantId);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
-        var role = await db.Set<Role>().SingleAsync(r => r.Code == roleCode);
+        var role = await db.Set<OrganisationRole>().SingleAsync(r => r.Code == roleCode);
         var user = new AppUser(email, displayName ?? $"User {email}", Hash(Password), isDemo);
         db.Add(user);
         db.Add(new UserRole(user.Id, role));

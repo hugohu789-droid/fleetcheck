@@ -64,7 +64,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
         using var me = await AuthTestData.GetMeAsync(client, token);
         var signedIn = (await me.Content.ReadFromJsonAsync<SignedInUserResponse>())!;
         Assert.True(signedIn.IsPlatformUser);
-        Assert.Equal([SystemRoles.SuperAdmin], signedIn.Roles);
+        Assert.Equal([SystemRoles.SuperAdmin], signedIn.Roles.Select(r => r.Code));
         Assert.False(signedIn.IsDemo);
 
         // FR-L1: the insert is audited, with no user (a system write).

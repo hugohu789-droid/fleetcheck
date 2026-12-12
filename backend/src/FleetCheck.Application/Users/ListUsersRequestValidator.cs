@@ -22,7 +22,6 @@ public sealed class ListUsersRequestValidator : AbstractValidator<ListUsersReque
         RuleFor(r => r.Status)
             .Must(s => s is null || ApiCodes.Parse<UserStatus>(s) is not null)
             .WithMessage("Use active or disabled.");
-        RuleFor(r => r.Role).MaximumLength(100);
         RuleFor(r => r.Sort)
             .Must(s => s is null || ListUsersRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s))
             .WithMessage($"Sort by {string.Join(", ", ListUsersRequest.SortFields)}, with - for descending.");

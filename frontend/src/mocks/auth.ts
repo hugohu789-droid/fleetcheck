@@ -33,6 +33,7 @@ const mockPermissions: Record<string, string[]> = {
     'vehicle:read',
     'vehicle:write',
     'vehicle_record:write',
+    'vehicle:assign',
     'driver:read',
     'driver:write',
     'maintenance:read',
@@ -50,6 +51,8 @@ const mockPermissions: Record<string, string[]> = {
     'report:generate',
     'user:read',
     'user:write',
+    'role:read',
+    'role:write',
     'tenant_setting:manage',
   ],
   'Organisation User': [
@@ -58,7 +61,6 @@ const mockPermissions: Record<string, string[]> = {
     'todo:write',
     'vehicle:read',
     'vehicle_record:write',
-    'driver:read',
     'maintenance:read',
     'maintenance:write',
     'cost:read',
@@ -84,6 +86,7 @@ const mockPermissions: Record<string, string[]> = {
     'announcement:manage',
     'report:generate',
     'platform_user:manage',
+    'role_template:manage',
     'system_setting:manage',
   ],
 }
@@ -95,7 +98,12 @@ export function mockUser(account: DemoAccount): SignedInUser {
     email: account.email,
     displayName: account.displayName,
     isPlatformUser: false, // Every shared account belongs to an organisation (FR-A4).
-    roles: [account.role.toLowerCase().replace('organisation', 'org').replace(' ', '_')],
+    roles: [
+      {
+        code: account.role.toLowerCase().replace('organisation', 'org').replace(' ', '_'),
+        name: account.role,
+      },
+    ],
     permissions: mockPermissions[account.role] ?? [],
     organisationName: account.organisation,
     // Every mock account stands for a seeded demo account, as on the live demo.
@@ -116,7 +124,7 @@ export const mockSuperAdmin: SignedInUser = {
   email: 'superadmin@mock.fleetcheck.test',
   displayName: 'Mock Super Admin',
   isPlatformUser: true,
-  roles: ['super_admin'],
+  roles: [{ code: 'super_admin', name: 'Super Admin' }],
   permissions: mockPermissions['Super Admin']!,
   organisationName: null,
   isDemo: false,

@@ -65,7 +65,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var me = await client.SendAsync(request);
             var user = (await me.Content.ReadFromJsonAsync<SignedInUserResponse>())!;
-            Assert.Equal([account.RoleCode], user.Roles);
+            Assert.Equal([account.RoleCode], user.Roles.Select(r => r.Code));
             Assert.Equal(SystemRoles.All.Single(r => r.Code == account.RoleCode).Permissions.Order(), user.Permissions.Order());
             Assert.Equal(account.Organisation, user.OrganisationName);
             Assert.True(user.IsDemo);

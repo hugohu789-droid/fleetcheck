@@ -13,20 +13,20 @@ public interface IUserFields
     string? JobTitle { get; }
 
     /// <summary>
-    /// At least one organisation role code (<c>org_admin</c>, <c>org_user</c>); a platform role is refused (FR-U2).
+    /// At least one ID of the organisation's own active roles (FR-U2); any other ID is refused, whatever it is.
     /// Required on create; on edit, left out keeps the user's roles.
     /// </summary>
-    IReadOnlyList<string>? Roles { get; }
+    IReadOnlyList<Guid>? Roles { get; }
 }
 
 /// <summary>The body of <c>POST /api/users</c>.</summary>
 /// <param name="Email">Trimmed and lower-cased; unique across every organisation and the platform users (3.2).</param>
-public sealed record CreateUserRequest(string? Email, string? DisplayName, string? Phone, string? JobTitle, IReadOnlyList<string>? Roles)
+public sealed record CreateUserRequest(string? Email, string? DisplayName, string? Phone, string? JobTitle, IReadOnlyList<Guid>? Roles)
     : IUserFields;
 
 /// <summary>The body of <c>PUT /api/users/{id}</c>: the user's fields and roles, and the row version the caller read.</summary>
 /// <param name="RowVersion">From <see cref="UserResponse.RowVersion"/>; required.</param>
-public sealed record UpdateUserRequest(string? DisplayName, string? Phone, string? JobTitle, IReadOnlyList<string>? Roles, uint? RowVersion)
+public sealed record UpdateUserRequest(string? DisplayName, string? Phone, string? JobTitle, IReadOnlyList<Guid>? Roles, uint? RowVersion)
     : IUserFields;
 
 /// <summary>The body of disable, enable and reset password: the row version the caller read.</summary>

@@ -3,11 +3,15 @@ using FleetCheck.Domain.Common;
 namespace FleetCheck.Domain.Authorization;
 
 /// <summary>
-/// A set of permissions (SPEC 3.2). The three system roles are seeded by migration and fixed in the demo
-/// release; the model allows more roles later (the role editor, Release 3).
+/// A role kept by the platform (SPEC 3.2; specs/roles-and-permissions.md, 3.4): the Super Admin's, or a template
+/// (<see cref="RoleScope.Organisation"/>) copied into each new organisation as an <see cref="OrganisationRole"/>. An
+/// organisation's user holds the copy, never the template.
 /// </summary>
 public sealed class Role : Entity
 {
+    /// <summary>The template, and each organisation's copy of it, whose users and roles permissions cannot be removed.</summary>
+    public const string OrganisationAdminCode = "org_admin";
+
     public Role(string code, string name, RoleScope scope, bool isSystem)
     {
         Code = code;
@@ -25,4 +29,7 @@ public sealed class Role : Entity
 
     /// <summary>Seeded by the platform; cannot be changed or removed by users.</summary>
     public bool IsSystem { get; private set; }
+
+    /// <summary>A new name for a template (the Super Admin).</summary>
+    public void Rename(string name) => Name = RoleFields.Name(name);
 }

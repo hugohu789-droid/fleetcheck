@@ -1,6 +1,7 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
+using FleetCheck.Application.Roles;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Users;
@@ -32,6 +33,12 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
 
     /// <summary>An Org Admin disabling themselves or resetting their own password (specs/users.md).</summary>
     public const string SelfChangeType = "urn:fleetcheck:problem:self-change";
+
+    /// <summary>Disabling a role an active user holds (specs/roles-and-permissions.md, 3.5).</summary>
+    public const string RoleInUseType = "urn:fleetcheck:problem:role-in-use";
+
+    /// <summary>Disabling the Organisation Admin role.</summary>
+    public const string ProtectedRoleType = "urn:fleetcheck:problem:protected-role";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -95,6 +102,24 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Title = "Conflict",
                 Type = LastOrgAdminType,
                 Detail = last.Message,
+            },
+
+            // Disabling a role someone active holds: its own type, for the roles page.
+            RoleInUseException inUse => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Type = RoleInUseType,
+                Detail = inUse.Message,
+            },
+
+            // Disabling the Organisation Admin role: no field to name, so its own type.
+            ProtectedRoleException isProtected => new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Bad request",
+                Type = ProtectedRoleType,
+                Detail = isProtected.Message,
             },
 
             // An Org Admin disabling themselves or resetting their own password: no field to name, so its own type.

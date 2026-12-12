@@ -6,6 +6,7 @@ import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useAuthStore } from '@/modules/auth'
+import { useRoleOptions } from '@/modules/roles'
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
@@ -13,7 +14,6 @@ import { formatDateTime } from '@/shared/utils/dates'
 
 import { useUsers } from '../composables/useUsers'
 import {
-  organisationRoles,
   userStatuses,
   type User,
   type UserAction,
@@ -30,22 +30,27 @@ import UserPasswordDialog from './UserPasswordDialog.vue'
 // the API checks every write (CLAUDE.md, permissions). A shared account (FR-A4) has none: no organisation may change
 // it, and the Super Admin's own path for it is not built yet. The page's own "add" button calls `add`.
 const props = defineProps<{ source: UserSource; canWrite: boolean; adminsOnly?: boolean }>()
-const { t, te } = useI18n()
+const { t } = useI18n()
 const auth = useAuthStore()
 const table = useUsers(props.source)
+
+// The organisation's roles, for the form and the filter. The Super Admin, and a role without role:read, cannot read
+// them: the first only adds Org Admins, and neither gets the filter.
+const canReadRoles = computed(() => !props.adminsOnly && auth.hasPermission('role:read'))
+const roleChoice = useRoleOptions()
+if (canReadRoles.value) void roleChoice.reload()
 
 // The drawer: adding (no user) or editing one.
 const formOpen = ref(false)
 const editing = ref<User | null>(null)
-function add() {
-  editing.value = null
-  formOpen.value = true
-}
-defineExpose({ add })
-function edit(user: User) {
+function openForm(user: User | null) {
   editing.value = user
   formOpen.value = true
+  // Read again, so a role added or disabled since the page opened shows as it is now.
+  if (canReadRoles.value) void roleChoice.reload()
 }
+const add = () => openForm(null)
+defineExpose({ add })
 
 // Disable, enable and reset, each confirmed first.
 const actionOpen = ref(false)
@@ -103,12 +108,13 @@ watch(
   },
 )
 
-const roleName = (code: string) => (te(`roles.${code}`) ? t(`roles.${code}`) : code)
 const statusOptions = computed(() =>
   userStatuses.map((value) => ({ value, label: t(`users.statuses.${value}`) })),
 )
 const roleOptions = computed(() =>
-  organisationRoles.map((value) => ({ value, label: roleName(value) })),
+  roleChoice.roles.value
+    .filter((role) => role.status === 'active')
+    .map((role) => ({ value: role.id, label: role.name })),
 )
 
 function actionButtons(user: User) {
@@ -120,7 +126,7 @@ function actionButtons(user: User) {
       () => label,
     )
   const editButton = props.source.update
-    ? button(t('users.edit'), 'edit-user', () => edit(user))
+    ? button(t('users.edit'), 'edit-user', () => openForm(user))
     : null
   // The own account is not disabled or reset here (the API refuses both): a reset would sign the admin out, with the
   // temporary password on a page that sign-out leaves. Their own password is changed on the profile page.
@@ -153,7 +159,7 @@ const columns = computed<DataColumn<User>[]>(() => [
   {
     key: 'roles',
     title: t('users.columns.roles'),
-    render: (u) => u.roles.map(roleName).join(', '),
+    render: (u) => u.roles.map((role) => role.name).join(', '),
   },
   {
     key: 'status',
@@ -186,6 +192,8 @@ const columns = computed<DataColumn<User>[]>(() => [
       :source="source"
       :user="editing"
       :admins-only="adminsOnly"
+      :roles="roleChoice.roles.value"
+      :roles-failed="roleChoice.failed.value"
       @created="(r) => (showPassword(r), void table.reload())"
       @saved="table.reload"
       @stale="refreshHeld"
@@ -220,6 +228,7 @@ const columns = computed<DataColumn<User>[]>(() => [
         @update:value="(v: string | null) => table.setFilter('status', v ?? undefined)"
       />
       <NSelect
+        v-if="canReadRoles"
         :value="table.query.value.filters.role ?? null"
         :options="roleOptions"
         clearable

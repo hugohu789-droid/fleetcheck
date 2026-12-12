@@ -14,6 +14,7 @@ import { installAuth } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
 
 import type { User } from '../types'
+import type { Role } from '@/modules/roles'
 
 // Answers shaped as the real API's (docs/frontend.md, Tests), from a few users kept in memory, so the page can be
 // driven end to end. Not a mock-mode handler: screens built against the real API have none.
@@ -23,6 +24,30 @@ export const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(1
 /** The signed-in Org Admin: an organisation's own account, not a shared one. */
 export const signedIn = { ...mockUser(mockDemoAccounts[0]!), id: id(1), isDemo: false }
 
+/** The organisation's roles: two it started with, and one it disabled. */
+export const roles: Role[] = [
+  ['org_admin', 'Organisation Admin', 'active'],
+  ['org_user', 'Organisation User', 'active'],
+  ['custom_old', 'Old role', 'disabled'],
+].map(([code, name, status], i) => ({
+  id: id(201 + i),
+  code: code!,
+  name: name!,
+  templateCode: null,
+  status: status!,
+  isProtected: i === 0,
+  isLocked: false,
+  activeUserCount: 1,
+  permissions: [],
+  rowVersion: 1,
+}))
+
+/** One of them as a user's answer names it. */
+export const held = (index: number) => {
+  const { id, code, name } = roles[index]!
+  return { id, code, name }
+}
+
 export function user(overrides: Partial<User> = {}): User {
   return {
     id: id(1),
@@ -31,7 +56,7 @@ export function user(overrides: Partial<User> = {}): User {
     phone: null,
     jobTitle: null,
     status: 'active',
-    roles: ['org_admin'],
+    roles: [held(0)],
     isShared: false,
     mustChangePassword: false,
     lastSignedInAt: '2026-12-11T20:30:00Z',
@@ -51,7 +76,7 @@ export function seed(): User[] {
       displayName: 'Oscar Driver',
       phone: '021 555 0101',
       jobTitle: 'Driver',
-      roles: ['org_user'],
+      roles: [held(1)],
       lastSignedInAt: null,
     }),
     user({
@@ -59,7 +84,7 @@ export function seed(): User[] {
       email: 'dana@kauri.example',
       displayName: 'Dana Former',
       status: 'disabled',
-      roles: ['org_user'],
+      roles: [held(1)],
       disabledAt: '2026-12-01T00:00:00Z',
     }),
     user({
@@ -103,7 +128,17 @@ function change(userId: string, fields: Partial<User>) {
   return api.users[index]!
 }
 
+// What a write stores: the request's role IDs come back as the roles they name.
+function stored(body: unknown): Partial<User> {
+  const { roles: ids, ...fields } = body as Omit<Partial<User>, 'roles'> & { roles: string[] }
+  return {
+    ...fields,
+    roles: roles.map((_, i) => held(i)).filter((r) => ids.includes(r.id)),
+  }
+}
+
 export const userHandlers = [
+  http.get('/api/roles', () => HttpResponse.json(roles)),
   http.get('/api/users', ({ request }) => {
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase()
@@ -113,7 +148,7 @@ export const userHandlers = [
     const field = sort.replace(/^-/, '') === 'email' ? 'email' : 'displayName'
     const rows = api.users
       .filter((u) => !status || u.status === status)
-      .filter((u) => !role || u.roles.includes(role))
+      .filter((u) => !role || u.roles.some((r) => r.id === role))
       .filter(
         (u) =>
           !search ||
@@ -132,7 +167,7 @@ export const userHandlers = [
   http.post('/api/users', async ({ request }) => {
     const answer = await record(request, 'create')
     if (answer) return answer
-    const body = api.sent[api.sent.length - 1]!.body as Partial<User>
+    const body = stored(api.sent[api.sent.length - 1]!.body)
     const created = user({
       ...body,
       id: id(9),
@@ -149,7 +184,7 @@ export const userHandlers = [
   http.put('/api/users/:id', async ({ request, params }) => {
     const answer = await record(request, 'edit')
     if (answer) return answer
-    const body = { ...(api.sent[api.sent.length - 1]!.body as Partial<User>) }
+    const body = stored(api.sent[api.sent.length - 1]!.body)
     delete body.rowVersion
     return HttpResponse.json(change(params.id as string, body))
   }),

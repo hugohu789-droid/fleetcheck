@@ -1,5 +1,6 @@
 using FleetCheck.Application.Dashboard;
 using FleetCheck.Application.Organisations;
+using FleetCheck.Application.Roles;
 using FleetCheck.Application.Todos;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
@@ -23,6 +24,13 @@ public static class DependencyInjection
         services.AddScoped<DisableUser>();
         services.AddScoped<EnableUser>();
         services.AddScoped<ResetUserPassword>();
+        services.AddScoped<ListRoles>();
+        services.AddScoped<GetRole>();
+        services.AddScoped<CreateRole>();
+        services.AddScoped<UpdateRole>();
+        services.AddScoped<DisableRole>();
+        services.AddScoped<EnableRole>();
+        services.AddScoped<ManageRoleTemplates>();
         services.AddScoped<ListOrganisations>();
         services.AddScoped<GetOrganisation>();
         services.AddScoped<CreateOrganisation>();

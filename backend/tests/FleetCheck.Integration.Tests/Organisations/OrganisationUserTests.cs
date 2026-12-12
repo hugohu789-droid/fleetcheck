@@ -44,7 +44,7 @@ public sealed class OrganisationUserTests(PostgresFixture postgres) : IClassFixt
     public async Task TheListHasTheOrganisationsUsersAndNoOthers()
     {
         using var all = await SendAsync(HttpMethod.Get, Path(_data.TenantA), _token);
-        using var admins = await SendAsync(HttpMethod.Get, $"{Path(_data.TenantA)}?role={SystemRoles.OrgAdmin}", _token);
+        using var admins = await SendAsync(HttpMethod.Get, $"{Path(_data.TenantA)}?role={await AuthTestData.RoleIdAsync(_factory, _data.TenantA, SystemRoles.OrgAdmin)}", _token);
         using var badSort = await SendAsync(HttpMethod.Get, $"{Path(_data.TenantA)}?sort=password", _token);
 
         var page = (await all.Content.ReadFromJsonAsync<PagedResponse<UserResponse>>())!;
@@ -68,7 +68,7 @@ public sealed class OrganisationUserTests(PostgresFixture postgres) : IClassFixt
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<UserWithPasswordResponse>())!;
         Assert.Equal((email, "New Admin", null, "Manager"), (created.User.Email, created.User.DisplayName, created.User.Phone, created.User.JobTitle));
-        Assert.Equal([SystemRoles.OrgAdmin], created.User.Roles);
+        Assert.Equal([SystemRoles.OrgAdmin], created.User.Roles.Select(r => r.Code));
         Assert.True(created.User.MustChangePassword);
         Assert.Equal($"{Path(_data.TenantA)}/{created.User.Id}", response.Headers.Location!.AbsolutePath);
 

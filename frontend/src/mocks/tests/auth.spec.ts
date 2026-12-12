@@ -56,7 +56,7 @@ describe('the mock-only Super Admin (SPEC 6.3)', () => {
     expect(me.data).toMatchObject({
       email,
       isPlatformUser: true,
-      roles: ['super_admin'],
+      roles: [{ code: 'super_admin', name: 'Super Admin' }],
       organisationName: null,
       isDemo: false,
     })

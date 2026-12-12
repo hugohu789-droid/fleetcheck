@@ -24,9 +24,7 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
 
         if (query.Role is { } role)
         {
-            users = users.Where(u => db.Set<UserRole>()
-                .Join(db.Set<Role>(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.AppUserId, r.Code })
-                .Any(x => x.AppUserId == u.Id && x.Code == role));
+            users = users.Where(u => db.Set<UserRole>().Any(ur => ur.AppUserId == u.Id && ur.OrganisationRoleId == role));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -95,7 +93,7 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
         var roles = await db.Set<UserRole>()
             .AsNoTracking()
             .Where(ur => ids.Contains(ur.AppUserId))
-            .Join(db.Set<Role>(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.AppUserId, r.Code })
+            .Join(db.Set<OrganisationRole>(), ur => ur.OrganisationRoleId, r => r.Id, (ur, r) => new { ur.AppUserId, Role = new UserRoleResponse(r.Id, r.Code, r.Name) })
             .ToListAsync(cancellationToken);
 
         return rows
@@ -106,7 +104,7 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
                 r.Phone,
                 r.JobTitle,
                 ApiCodes.Of(r.Status),
-                roles.Where(x => x.AppUserId == r.Id).Select(x => x.Code).Order(StringComparer.Ordinal).ToList(),
+                roles.Where(x => x.AppUserId == r.Id).Select(x => x.Role).OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList(),
                 r.IsDemo,
                 r.MustChangePassword,
                 r.LastSignedInAt,

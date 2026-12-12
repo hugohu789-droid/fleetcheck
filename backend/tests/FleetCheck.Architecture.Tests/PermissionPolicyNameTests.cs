@@ -1,5 +1,6 @@
 using System.Reflection;
 using FleetCheck.Application.Authorization;
+using FleetCheck.Domain.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -37,6 +38,20 @@ public class PermissionPolicyNameTests
         Assert.Equal(codes.Count, codes.Distinct(StringComparer.Ordinal).Count());
         Assert.All(codes, code => Assert.Matches("^[a-z_]+:[a-z_]+$", code));
         Assert.All(Permissions.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Description), p.Code));
+    }
+
+    [Fact]
+    public void TheTemplatesKeepTheRulesTheRoleEditorApplies()
+    {
+        Assert.All(SystemRoles.All.Where(r => r.Scope == RoleScope.Organisation), role =>
+        {
+            Assert.All(role.Permissions, code => Assert.True(RolePermissionRules.IsOrganisationPermission(code), $"{role.Code}: {code}"));
+            Assert.Null(RolePermissionRules.MissingView([.. role.Permissions]));
+            Assert.Null(RolePermissionRules.Problem([.. role.Permissions], role.Code == SystemRoles.OrgAdmin));
+            // An organisation's own role can so never have a template's code (3.4).
+            Assert.False(role.Code.StartsWith(OrganisationRole.OwnCodePrefix, StringComparison.Ordinal), role.Code);
+        });
+        Assert.All(Permissions.All, p => Assert.True(p.Requires is null || Permissions.ByCode.ContainsKey(p.Requires), p.Code));
     }
 
     [Fact]

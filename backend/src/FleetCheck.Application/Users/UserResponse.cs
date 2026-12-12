@@ -2,7 +2,7 @@ namespace FleetCheck.Application.Users;
 
 /// <summary>A user of the signed-in user's organisation, as the users endpoints return it (FR-U1).</summary>
 /// <param name="Status"><c>active</c> or <c>disabled</c>.</param>
-/// <param name="Roles">The user's role codes, sorted.</param>
+/// <param name="Roles">The user's roles, by name.</param>
 /// <param name="IsShared">A shared account (FR-A4), whose credentials are public: only the Super Admin may change it.</param>
 /// <param name="MustChangePassword">Still on a temporary password (FR-A1).</param>
 /// <param name="LastSignedInAt">Null until the first sign-in.</param>
@@ -15,12 +15,16 @@ public sealed record UserResponse(
     string? Phone,
     string? JobTitle,
     string Status,
-    IReadOnlyList<string> Roles,
+    IReadOnlyList<UserRoleResponse> Roles,
     bool IsShared,
     bool MustChangePassword,
     DateTimeOffset? LastSignedInAt,
     DateTimeOffset? DisabledAt,
     uint RowVersion);
+
+/// <summary>A role a user holds.</summary>
+/// <param name="Name">The organisation's own name for it.</param>
+public sealed record UserRoleResponse(Guid Id, string Code, string Name);
 
 /// <summary>The answer to create and reset password: the user and their temporary password, shown once (FR-U1).</summary>
 public sealed record UserWithPasswordResponse(UserResponse User, string TemporaryPassword);

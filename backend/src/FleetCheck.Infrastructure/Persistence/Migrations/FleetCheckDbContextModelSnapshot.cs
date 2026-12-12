@@ -26,6 +26,134 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
             modelBuilder.HasSequence<int>("tenant_code_seq");
 
+            modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TemplateRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organisation_role");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_organisation_role_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_organisation_role_tenant_id_code");
+
+                    b.HasIndex("TenantId", "TemplateRoleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_organisation_role_tenant_id_template_role_id");
+
+                    b.ToTable("organisation_role", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_organisation_role_status", "status IN ('Active', 'Disabled')");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRolePermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("OrganisationRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organisation_role_id");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("permission_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organisation_role_permission");
+
+                    b.HasIndex("TenantId", "PermissionId")
+                        .HasDatabaseName("ix_organisation_role_permission_tenant_id_permission_id");
+
+                    b.HasIndex("TenantId", "OrganisationRoleId", "PermissionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_organisation_role_permission_tenant_id_organisation_role_id");
+
+                    b.ToTable("organisation_role_permission", (string)null);
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Authorization.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -101,10 +229,18 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("01a23b86-f2ac-7518-8e7e-5fbf127f844e"),
-                            Code = "tenant:manage",
+                            Id = new Guid("01a23b86-f2ac-788b-8053-bc52e12b3189"),
+                            Code = "announcement:read",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Manage organisations and subscriptions",
+                            Description = "Read announcements",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-7ffd-804a-abc61ae8d5a8"),
+                            Code = "announcement:manage",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Create, publish and archive announcements",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -129,6 +265,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             Code = "vehicle_record:write",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Add compliance records and odometer readings to vehicles",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7cae-9ba6-ae2837689877"),
+                            Code = "vehicle:assign",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Assign vehicles to drivers and end assignments",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -197,46 +341,6 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("01a23b86-f2ac-79ad-9f40-ec186eebc217"),
-                            Code = "telematics_provider:manage",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Manage telematics providers and integration settings",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("01a23b86-f2ac-7f35-ac01-e45f5aa465a9"),
-                            Code = "device:manage",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Manage the organisation's telematics devices and link them to vehicles",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("01a23b86-f2ac-7042-b35f-13814d2ef29f"),
-                            Code = "platform_log:read",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "See all system logs",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("01a23b86-f2ac-7deb-bf86-cd25b92c46b4"),
-                            Code = "log:read",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "See the organisation's logs",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("01a23b86-f2ac-79a6-a01b-515fb9922319"),
-                            Code = "class_default:manage",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Manage the default vehicle classes",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("01a23b86-f2ac-73ed-a83d-8feaa46d1fe7"),
                             Code = "class:read",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -249,6 +353,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             Code = "class:customise",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Customise the organisation's vehicle classes",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-79a6-a01b-515fb9922319"),
+                            Code = "class_default:manage",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manage the default vehicle classes",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -269,22 +381,6 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("01a23b86-f2ac-788b-8053-bc52e12b3189"),
-                            Code = "announcement:read",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Read announcements",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("01a23b86-f2ac-7ffd-804a-abc61ae8d5a8"),
-                            Code = "announcement:manage",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Create, publish and archive announcements",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("01a23b86-f2ac-76a1-b41c-a1923e00f0bd"),
                             Code = "report:generate",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -293,10 +389,26 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("01a23b86-f2ac-744b-a540-f3161363e89c"),
-                            Code = "platform_user:manage",
+                            Id = new Guid("01a23b86-f2ac-7f35-ac01-e45f5aa465a9"),
+                            Code = "device:manage",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Manage platform users",
+                            Description = "Manage the organisation's telematics devices and link them to vehicles",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-79ad-9f40-ec186eebc217"),
+                            Code = "telematics_provider:manage",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manage telematics providers and integration settings",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-7518-8e7e-5fbf127f844e"),
+                            Code = "tenant:manage",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manage organisations and subscriptions",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -317,10 +429,50 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("01a23b86-f2ac-7893-b6ba-1932efe94314"),
-                            Code = "system_setting:manage",
+                            Id = new Guid("01a23b86-f2ac-744b-a540-f3161363e89c"),
+                            Code = "platform_user:manage",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Manage the data dictionary and system parameters",
+                            Description = "Manage platform users",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7ef0-9863-0d513cbee123"),
+                            Code = "role:read",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "See the organisation's roles",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-738c-bb6e-1b606d57c197"),
+                            Code = "role:write",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Create and edit the organisation's roles",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-76fa-b58a-35a2e349b0a8"),
+                            Code = "role_template:manage",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Edit the role templates of new organisations",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-7deb-bf86-cd25b92c46b4"),
+                            Code = "log:read",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "See the organisation's logs",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-7042-b35f-13814d2ef29f"),
+                            Code = "platform_log:read",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "See all system logs",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -329,6 +481,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             Code = "tenant_setting:manage",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Manage the organisation's settings",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a23b86-f2ac-7893-b6ba-1932efe94314"),
+                            Code = "system_setting:manage",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manage the data dictionary and system parameters",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
@@ -411,6 +571,26 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             IsSystem = true,
                             Name = "Organisation Admin",
+                            Scope = "Organisation",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            Code = "fleet_manager",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsSystem = true,
+                            Name = "Fleet Manager",
+                            Scope = "Organisation",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            Code = "compliance_auditor",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsSystem = true,
+                            Name = "Compliance Auditor",
                             Scope = "Organisation",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -582,6 +762,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("01a26b79-e05d-764b-9347-ac72c92bda34"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26b79-e05d-76fa-b58a-35a2e349b0a8"),
+                            RoleId = new Guid("01a23b86-f2ac-71b7-8411-ff46dfb8b1d9"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("01a23b86-f2ac-75b8-a49a-a64ed53f0011"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-7893-b6ba-1932efe94314"),
@@ -633,6 +821,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             Id = new Guid("01a23b86-f2ad-7b1d-b00d-346a27b7bc0a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-7521-b09b-0b1c47b002ae"),
+                            RoleId = new Guid("01a23b86-f2ac-71a9-977f-13e72ed929fc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7b54-a4ba-53d01953dec7"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26b79-e05d-7cae-9ba6-ae2837689877"),
                             RoleId = new Guid("01a23b86-f2ac-71a9-977f-13e72ed929fc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -774,10 +970,290 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("01a26b79-e05d-7343-8294-2c3bc0e1cfe8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26b79-e05d-7ef0-9863-0d513cbee123"),
+                            RoleId = new Guid("01a23b86-f2ac-71a9-977f-13e72ed929fc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7759-bc6f-39d8bf4e7afb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26b79-e05d-738c-bb6e-1b606d57c197"),
+                            RoleId = new Guid("01a23b86-f2ac-71a9-977f-13e72ed929fc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("01a23b86-f2ad-7892-8c66-defdbc375bd4"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-79c1-af78-0e8c1131a29b"),
                             RoleId = new Guid("01a23b86-f2ac-71a9-977f-13e72ed929fc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7ead-ba94-3f4cff641e5c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7ba5-b637-1bcfbe0673b7"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-797c-838f-9158123f84d1"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7e22-be6f-0360017c09c5"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7cfd-90e4-4e0932ea0ef7"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-75c2-aef0-0ad8094f1cf1"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-72e3-b620-0755da075176"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-70f7-86e2-2f62b60027fa"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7731-88d0-5e06ea923929"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7e2c-95f9-5a2e92eff39c"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-72d3-b4b4-1cd6ce25d570"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7521-b09b-0b1c47b002ae"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7918-abc8-9002633c0f77"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26b79-e05d-7cae-9ba6-ae2837689877"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7553-93e2-8d095c84b81e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7f07-90c2-5848b67d06ca"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7fd1-8c4c-92788dec3f72"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7911-b3ba-238302343bdd"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7a96-8722-fa9346e9ef51"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-78f6-8336-99adc345499c"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7c83-9791-ee2411bc1bfc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-70b8-ae6c-b6661f85583d"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7570-8087-70b72a8e8f29"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7e31-9d1b-55055b3c8dcc"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-75a1-b34b-6ef1c7c80d77"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7944-98aa-7e34e61a0cbd"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7cfb-9fd5-210e36a01c7c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-717e-9597-ac99844ad855"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-778f-b587-0dc12e250b1f"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-705e-87ff-1ca7cd2fe5c4"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7f16-9474-125d95c5bedb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-73ed-a83d-8feaa46d1fe7"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7da0-b528-febfb7268546"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-77bf-9259-4386d3f88a46"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7ff5-936f-2d8e17a2ea3e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-788b-8053-bc52e12b3189"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-79f7-b033-f578424eeea8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-76a1-b41c-a1923e00f0bd"),
+                            RoleId = new Guid("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-788b-a6c3-caf6b410cdee"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7ba5-b637-1bcfbe0673b7"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-78ac-a061-ba80135ce770"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7e22-be6f-0360017c09c5"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-74cb-9133-f5bdec14eed6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-70f7-86e2-2f62b60027fa"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7a23-8215-e63673cf7f80"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7f07-90c2-5848b67d06ca"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-746e-b19c-e512a67a2b87"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-78f6-8336-99adc345499c"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-79d6-8bd0-a18b61b500f9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7e31-9d1b-55055b3c8dcc"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-71f6-a115-d1001565ba70"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-717e-9597-ac99844ad855"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-74a6-bbf0-6e6898c2c4ab"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7deb-bf86-cd25b92c46b4"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7532-9160-2a9e85329d3e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-73ed-a83d-8feaa46d1fe7"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-76bc-aabf-7d2a24acb18f"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-77bf-9259-4386d3f88a46"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-788c-acd4-3736f5a60dad"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-788b-8053-bc52e12b3189"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7060-aebc-31333e466f95"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-76a1-b41c-a1923e00f0bd"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7da4-a98f-d6c7f149b6a6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7b3c-a282-706553586fc8"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26b79-e05d-7d32-8c6b-aa5528580cba"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26b79-e05d-7ef0-9863-0d513cbee123"),
+                            RoleId = new Guid("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -817,14 +1293,6 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             Id = new Guid("01a23b86-f2ad-7ebe-942e-12f06e745c27"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-7521-b09b-0b1c47b002ae"),
-                            RoleId = new Guid("01a23b86-f2ac-7def-b292-c8b84518faa1"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("01a23b86-f2ad-7128-94d1-7cd0517e85fc"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            PermissionId = new Guid("01a23b86-f2ac-7f07-90c2-5848b67d06ca"),
                             RoleId = new Guid("01a23b86-f2ac-7def-b292-c8b84518faa1"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -2099,7 +2567,11 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
-                    b.Property<Guid>("RoleId")
+                    b.Property<Guid?>("OrganisationRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organisation_role_id");
+
+                    b.Property<Guid?>("RoleId")
                         .HasColumnType("uuid")
                         .HasColumnName("role_id");
 
@@ -2125,8 +2597,15 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_user_role");
 
+                    b.HasIndex("TenantId", "OrganisationRoleId")
+                        .HasDatabaseName("ix_user_role_tenant_id_organisation_role_id");
+
                     b.HasIndex("TenantId", "RoleId")
                         .HasDatabaseName("ix_user_role_tenant_id_role_id");
+
+                    b.HasIndex("TenantId", "AppUserId", "OrganisationRoleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_role_tenant_id_app_user_id_organisation_role_id");
 
                     b.HasIndex("TenantId", "AppUserId", "RoleId")
                         .IsUnique()
@@ -2386,6 +2865,47 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRole", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Authorization.Role", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateRoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_organisation_role_role_template_role_id");
+
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organisation_role_tenant_tenant_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRolePermission", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Authorization.Permission", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organisation_role_permission_permission_permission_id");
+
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organisation_role_permission_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Authorization.OrganisationRole", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OrganisationRoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organisation_role_permission_organisation_role_tenant_id_organisation_role_id");
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Authorization.RolePermission", b =>
                 {
                     b.HasOne("FleetCheck.Domain.Authorization.Permission", null)
@@ -2555,7 +3075,6 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_user_role_role_role_id");
 
                     b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
@@ -2572,6 +3091,13 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_role_app_user_tenant_id_app_user_id");
+
+                    b.HasOne("FleetCheck.Domain.Authorization.OrganisationRole", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OrganisationRoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_role_organisation_role_tenant_id_organisation_role_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Vehicles.ComplianceRecord", b =>

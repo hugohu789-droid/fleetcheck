@@ -23,8 +23,8 @@ public sealed record ListUsersRequest
     /// <summary><c>active</c> or <c>disabled</c>.</summary>
     public string? Status { get; init; }
 
-    /// <summary>A role code the users hold.</summary>
-    public string? Role { get; init; }
+    /// <summary>The ID of one of the organisation's roles, which the users hold.</summary>
+    public Guid? Role { get; init; }
 
     /// <summary><c>displayName</c> (default), <c>email</c> or <c>lastSignedInAt</c>; a leading <c>-</c> for descending.</summary>
     public string? Sort { get; init; }

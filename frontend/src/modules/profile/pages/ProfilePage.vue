@@ -12,17 +12,13 @@ import ChangePasswordDrawer from '../components/ChangePasswordDrawer.vue'
 // The profile (SPEC 3.3, FR-A3): the signed-in account, and changing its password. A shared account
 // (FR-A4, `isDemo` until the user management task renames it `isShared`) cannot change its password,
 // so it is not offered one; the API refuses it anyway (403).
-const { t, te } = useI18n()
+const { t } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
 const router = useRouter()
 
 const user = computed(() => auth.user)
-const roles = computed(() =>
-  (user.value?.roles ?? [])
-    .map((code) => (te(`roles.${code}`) ? t(`roles.${code}`) : code))
-    .join(', '),
-)
+const roles = computed(() => (user.value?.roles ?? []).map((role) => role.name).join(', '))
 // The Super Admin belongs to no organisation: "Platform", as in the context pill.
 const organisation = computed(() => user.value?.organisationName ?? t('layout.platform'))
 

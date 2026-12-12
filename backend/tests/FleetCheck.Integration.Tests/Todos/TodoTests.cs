@@ -251,17 +251,18 @@ public sealed class TodoTests(PostgresFixture postgres) : IClassFixture<Postgres
     }
 
     [Fact]
-    public async Task AnOrgUserSeesNoneOfTheOrganisationsTodosWithNoAssignedVehicles()
+    public async Task AnOrgUserSeesAndClosesTheOrganisationsTodos()
     {
         var vehicle = await CreateAsync("USR1");
         await AddRecordAsync(vehicle.Id, "wof", "2026-01-05", "2027-01-05", null);
         var todo = Assert.Single(await OpenOfAsync(vehicle.Id));
         var userToken = await AuthTestData.SignInAsync(_client, _data.OrgUserA);
 
-        Assert.Empty((await TodoCalls.ListAsync(_client, userToken, "?pageSize=100")).Items);
+        // Every role covers the whole organisation until roles have a vehicle scope (specs/roles-and-permissions.md, 3.5).
+        Assert.Contains((await TodoCalls.ListAsync(_client, userToken, "?pageSize=100")).Items, t => t.Id == todo.Id);
         using var done = await TodoCalls.CloseAsync(_client, userToken, todo.Id, "done", todo.RowVersion);
-        Assert.Equal(HttpStatusCode.NotFound, done.StatusCode);
-        Assert.Single(await OpenOfAsync(vehicle.Id));
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        Assert.Empty(await OpenOfAsync(vehicle.Id));
     }
 
     [Fact]

@@ -110,7 +110,7 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
         var accessToken = await SignInWithAsync(email, created.FirstAdmin.TemporaryPassword);
         using var me = await AuthTestData.GetMeAsync(_client, accessToken);
         var signedIn = await me.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal([SystemRoles.OrgAdmin], signedIn.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
+        Assert.Equal([SystemRoles.OrgAdmin], signedIn.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("code").GetString()));
         Assert.True(signedIn.GetProperty("mustChangePassword").GetBoolean());
     }
 

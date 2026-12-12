@@ -57,18 +57,18 @@ async function signInAs(wrapper: Awaited<ReturnType<typeof openApp>>['wrapper'],
 
 describe('navigation', () => {
   it('a visitor opening a page signs in and lands on that page, with their own menu', async () => {
-    const { wrapper, router } = await openApp('/drivers')
+    const { wrapper, router } = await openApp('/costs')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
 
     await signInAs(wrapper, 'Organisation User')
 
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('drivers'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('costs'))
     await flushPromises()
-    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Drivers')
+    expect(wrapper.find('[data-test="page-title"]').text()).toBe('Costs')
     expect(wrapper.find('[data-test="coming-soon"]').text()).toContain('Coming soon')
     const menu = wrapper.find('[data-test="sidebar"]').text()
     expect(menu).toContain('Vehicles')
-    expect(menu).not.toContain('Users and roles')
+    expect(menu).not.toContain('Users')
   })
 
   it('a redirect to another site is ignored: the dashboard opens instead', async () => {

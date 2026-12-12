@@ -1,7 +1,16 @@
+using FleetCheck.Domain.Authorization;
+using static FleetCheck.Domain.Authorization.RoleScope;
+
 namespace FleetCheck.Application.Authorization;
 
-/// <summary>A permission code and what it allows.</summary>
-public sealed record PermissionDefinition(string Code, string Description);
+/// <summary>A permission code, what it allows, and where the role editor shows it (specs/roles-and-permissions.md, 3.4).</summary>
+/// <param name="Menu">The menu it belongs to: an entry's key in the front end's <c>menu.ts</c>.</param>
+/// <param name="Scope">
+/// <see cref="RoleScope.Organisation"/> when an organisation's role may hold it (the Super Admin may hold it too);
+/// <see cref="RoleScope.Platform"/> when only a platform role may.
+/// </param>
+/// <param name="Requires">The view permission it is no use without; null for a view permission or one that stands alone.</param>
+public sealed record PermissionDefinition(string Code, string Description, string Menu, RoleScope Scope, string? Requires = null);
 
 /// <summary>
 /// The permission catalogue (SPEC 3.2): one code per thing a role may do, derived from the SPEC 3.3 menu
@@ -20,9 +29,8 @@ public sealed record PermissionDefinition(string Code, string Description);
 /// <item><see cref="MaintenanceWrite"/>, <see cref="CostWrite"/> and <see cref="UsageWrite"/>: only on
 /// vehicles assigned to them, and only their own entries. They add entries and edit the ones they
 /// created, never another user's.</item>
-/// <item><see cref="TodoRead"/> and <see cref="TodoWrite"/>: their own to-dos, not all the
-/// organisation's.</item>
-/// <item><see cref="DashboardRead"/>: "my dashboard", not the organisation dashboard.</item>
+/// <item><see cref="TodoRead"/>, <see cref="TodoWrite"/> and <see cref="DashboardRead"/> cover the whole organisation for
+/// every role until a role has a vehicle scope (specs/roles-and-permissions.md, 3.5; task 5).</item>
 /// </list>
 /// <para>
 /// The policy only checks that the user holds the code. Each feature that uses one of these codes must
@@ -39,6 +47,7 @@ public static class Permissions
     public const string VehicleRead = "vehicle:read";
     public const string VehicleWrite = "vehicle:write";
     public const string VehicleRecordWrite = "vehicle_record:write";
+    public const string VehicleAssign = "vehicle:assign";
     public const string DriverRead = "driver:read";
     public const string DriverWrite = "driver:write";
     public const string MaintenanceRead = "maintenance:read";
@@ -62,42 +71,53 @@ public static class Permissions
     public const string PlatformUserManage = "platform_user:manage";
     public const string UserRead = "user:read";
     public const string UserWrite = "user:write";
+    public const string RoleRead = "role:read";
+    public const string RoleWrite = "role:write";
+    public const string RoleTemplateManage = "role_template:manage";
     public const string SystemSettingManage = "system_setting:manage";
     public const string TenantSettingManage = "tenant_setting:manage";
 
+    /// <summary>The catalogue, grouped by menu in the sidebar's order (docs/design-system.md, section 5).</summary>
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
-        new(DashboardRead, "See the dashboard for the user's role"),
-        new(TodoRead, "See to-do items"),
-        new(TodoWrite, "Handle to-do items"),
-        new(TenantManage, "Manage organisations and subscriptions"),
-        new(VehicleRead, "See vehicles and their compliance"),
-        new(VehicleWrite, "Create, edit and archive vehicles, including vehicle facts"),
-        new(VehicleRecordWrite, "Add compliance records and odometer readings to vehicles"),
-        new(DriverRead, "See drivers"),
-        new(DriverWrite, "Create, edit and archive drivers"),
-        new(MaintenanceRead, "See maintenance records and schedules"),
-        new(MaintenanceWrite, "Add and edit maintenance records"),
-        new(CostRead, "See costs"),
-        new(CostWrite, "Add and edit costs"),
-        new(UsageRead, "See vehicle usage history"),
-        new(UsageWrite, "Add and edit usage records"),
-        new(TelematicsProviderManage, "Manage telematics providers and integration settings"),
-        new(DeviceManage, "Manage the organisation's telematics devices and link them to vehicles"),
-        new(PlatformLogRead, "See all system logs"),
-        new(LogRead, "See the organisation's logs"),
-        new(ClassDefaultManage, "Manage the default vehicle classes"),
-        new(ClassRead, "See the organisation's vehicle classes"),
-        new(ClassCustomise, "Customise the organisation's vehicle classes"),
-        new(RuleRead, "See compliance rule packs"),
-        new(RuleWrite, "Edit compliance rule packs"),
-        new(AnnouncementRead, "Read announcements"),
-        new(AnnouncementManage, "Create, publish and archive announcements"),
-        new(ReportGenerate, "Generate reports"),
-        new(PlatformUserManage, "Manage platform users"),
-        new(UserRead, "See the organisation's users"),
-        new(UserWrite, "Create and edit the organisation's users and their roles"),
-        new(SystemSettingManage, "Manage the data dictionary and system parameters"),
-        new(TenantSettingManage, "Manage the organisation's settings"),
+        new(DashboardRead, "See the dashboard for the user's role", "dashboard", Organisation),
+        new(TodoRead, "See to-do items", "todos", Organisation),
+        new(TodoWrite, "Handle to-do items", "todos", Organisation, TodoRead),
+        new(AnnouncementRead, "Read announcements", "announcements", Organisation),
+        new(AnnouncementManage, "Create, publish and archive announcements", "announcements", Platform, AnnouncementRead),
+        new(VehicleRead, "See vehicles and their compliance", "vehicles", Organisation),
+        new(VehicleWrite, "Create, edit and archive vehicles, including vehicle facts", "vehicles", Organisation, VehicleRead),
+        new(VehicleRecordWrite, "Add compliance records and odometer readings to vehicles", "vehicles", Organisation, VehicleRead),
+        new(VehicleAssign, "Assign vehicles to drivers and end assignments", "vehicles", Organisation, VehicleRead),
+        new(DriverRead, "See drivers", "drivers", Organisation),
+        new(DriverWrite, "Create, edit and archive drivers", "drivers", Organisation, DriverRead),
+        new(MaintenanceRead, "See maintenance records and schedules", "maintenance", Organisation),
+        new(MaintenanceWrite, "Add and edit maintenance records", "maintenance", Organisation, MaintenanceRead),
+        new(CostRead, "See costs", "costs", Organisation),
+        new(CostWrite, "Add and edit costs", "costs", Organisation, CostRead),
+        new(UsageRead, "See vehicle usage history", "usage", Organisation),
+        new(UsageWrite, "Add and edit usage records", "usage", Organisation, UsageRead),
+        new(ClassRead, "See the organisation's vehicle classes", "classes", Organisation),
+        new(ClassCustomise, "Customise the organisation's vehicle classes", "classes", Organisation, ClassRead),
+        new(ClassDefaultManage, "Manage the default vehicle classes", "classes", Platform),
+        new(RuleRead, "See compliance rule packs", "rules", Organisation),
+        new(RuleWrite, "Edit compliance rule packs", "rules", Platform, RuleRead),
+        new(ReportGenerate, "Generate reports", "reports", Organisation),
+        new(DeviceManage, "Manage the organisation's telematics devices and link them to vehicles", "telematics", Organisation),
+        new(TelematicsProviderManage, "Manage telematics providers and integration settings", "telematics", Platform),
+        new(TenantManage, "Manage organisations and subscriptions", "tenants", Platform),
+        new(UserRead, "See the organisation's users", "users", Organisation),
+        new(UserWrite, "Create and edit the organisation's users and their roles", "users", Organisation, UserRead),
+        new(PlatformUserManage, "Manage platform users", "users", Platform),
+        new(RoleRead, "See the organisation's roles", "roles", Organisation),
+        new(RoleWrite, "Create and edit the organisation's roles", "roles", Organisation, RoleRead),
+        new(RoleTemplateManage, "Edit the role templates of new organisations", "roles", Platform),
+        new(LogRead, "See the organisation's logs", "logs", Organisation),
+        new(PlatformLogRead, "See all system logs", "logs", Platform),
+        new(TenantSettingManage, "Manage the organisation's settings", "settings", Organisation),
+        new(SystemSettingManage, "Manage the data dictionary and system parameters", "settings", Platform),
     ];
+
+    /// <summary>The definition of each code.</summary>
+    public static IReadOnlyDictionary<string, PermissionDefinition> ByCode { get; } = All.ToDictionary(p => p.Code, StringComparer.Ordinal);
 }

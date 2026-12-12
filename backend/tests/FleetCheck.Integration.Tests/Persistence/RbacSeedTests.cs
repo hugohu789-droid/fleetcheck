@@ -6,9 +6,9 @@ using Npgsql;
 namespace FleetCheck.Integration.Tests.Persistence;
 
 /// <summary>
-/// SPEC 3.1 to 3.3: the three system roles and their permissions, seeded by migration and fixed in the
-/// demo release. The expected grants are written here from the SPEC 3.3 menu table, row by row, so a
-/// change to the seed must also change this test.
+/// SPEC 3.1 to 3.4: the platform role and the role templates with their first permissions, seeded by migration. The
+/// expected grants are written here from the SPEC 3.3 menu table and the 3.4 templates, so a change to the seed must also
+/// change this test.
 /// </summary>
 public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
@@ -28,13 +28,14 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
             "announcement:read", "announcement:manage", // Announcements: manage
             "report:generate", // Reports
             "platform_user:manage", // Users and roles: platform users
+            "role_template:manage", // Roles: the templates
             "system_setting:manage", // System settings: data dictionary, system parameters
         ],
         ["org_admin"] =
         [
             "dashboard:read", // Dashboard: organisation dashboard
             "todo:read", "todo:write", // To-do: all organisation to-dos
-            "vehicle:read", "vehicle:write", "vehicle_record:write", // Vehicles: all, edit vehicle facts and records
+            "vehicle:read", "vehicle:write", "vehicle_record:write", "vehicle:assign", // Vehicles: all, edit vehicle facts and records, assign drivers
             "driver:read", "driver:write", // Drivers: read/write
             "maintenance:read", "maintenance:write", "cost:read", "cost:write", "usage:read", "usage:write", // all vehicles, read/write
             "device:manage", // Telematics devices: organisation devices, link to vehicles
@@ -43,15 +44,26 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
             "rule:read", // Compliance rules: read
             "announcement:read", // Announcements: read
             "report:generate", // Reports
-            "user:read", "user:write", // Users and roles: organisation users
+            "user:read", "user:write", "role:read", "role:write", // Users and roles: the organisation's
             "tenant_setting:manage", // System settings: organisation settings
+        ],
+        ["fleet_manager"] = // 3.4: no users or roles, no settings
+        [
+            "dashboard:read", "todo:read", "todo:write",
+            "vehicle:read", "vehicle:write", "vehicle_record:write", "vehicle:assign", "driver:read", "driver:write",
+            "maintenance:read", "maintenance:write", "cost:read", "cost:write", "usage:read", "usage:write",
+            "class:read", "rule:read", "announcement:read", "report:generate",
+        ],
+        ["compliance_auditor"] = // 3.4: every view permission, the logs and reports; nothing that writes
+        [
+            "dashboard:read", "todo:read", "vehicle:read", "driver:read", "maintenance:read", "cost:read", "usage:read",
+            "class:read", "rule:read", "announcement:read", "user:read", "role:read", "log:read", "report:generate",
         ],
         ["org_user"] =
         [
-            "dashboard:read", // Dashboard: my dashboard
-            "todo:read", "todo:write", // To-do: my to-dos
+            "dashboard:read", // Dashboard
+            "todo:read", "todo:write", // To-do
             "vehicle:read", "vehicle_record:write", // Vehicles: assigned: add records only; others: read
-            "driver:read", // Drivers: read
             "maintenance:read", "maintenance:write", "cost:read", "cost:write", "usage:read", "usage:write", // assigned vehicles: add and edit own entries
             "class:read", // Vehicle classes: read
             "rule:read", // Compliance rules: read
@@ -61,11 +73,16 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
     };
 
     [Fact]
-    public async Task TheThreeSystemRolesAreSeededWithTheirScopes()
+    public async Task ThePlatformRoleAndTheTemplatesAreSeededWithTheirScopes()
     {
         var roles = await QueryAsync("SELECT code || ' ' || scope || ' ' || is_system FROM role ORDER BY code");
 
-        Assert.Equal(["org_admin Organisation true", "org_user Organisation true", "super_admin Platform true"], roles);
+        Assert.Equal(
+            [
+                "compliance_auditor Organisation true", "fleet_manager Organisation true", "org_admin Organisation true",
+                "org_user Organisation true", "super_admin Platform true",
+            ],
+            roles);
     }
 
     [Fact]

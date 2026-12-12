@@ -11,14 +11,12 @@ export type AddOrganisationAdminRequest = ApiSchema<'AddOrganisationAdminRequest
 export const userStatuses = ['active', 'disabled'] as const
 export type UserStatus = (typeof userStatuses)[number]
 
-/** The roles an Org Admin gives with the fixed roles (specs/users.md); editable roles come with task 4. */
-export const organisationRoles = ['org_admin', 'org_user'] as const
-
 export interface UserListQuery {
   page: number
   pageSize: number
   search?: string
   status?: UserStatus
+  /** A role's ID. */
   role?: string
   sort?: string
 }

@@ -10,6 +10,7 @@ using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Roles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -100,7 +101,6 @@ internal sealed partial class DemoSeeder(
         }
 
         var passwordHash = hashing.Hash(DemoAccounts.Password);
-        var roles = await db.Set<Role>().ToDictionaryAsync(r => r.Code, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         foreach (var organisation in DemoAccounts.All.GroupBy(a => a.Organisation))
         {
@@ -111,6 +111,7 @@ internal sealed partial class DemoSeeder(
             // The users are tenant-owned: written inside their organisation's scope, which sets tenant_id.
             using (TenantScope.For(tenant.Id))
             {
+                var roles = await db.CopyRoleTemplatesAsync(cancellationToken);
                 foreach (var account in organisation)
                 {
                     var user = new AppUser(account.Email, account.DisplayName, passwordHash, isDemo: true);

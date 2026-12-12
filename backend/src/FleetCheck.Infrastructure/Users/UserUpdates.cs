@@ -6,6 +6,7 @@ using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Auth;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Roles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -59,13 +60,13 @@ internal sealed partial class UserUpdates(
             throw new FieldInvalidException(nameof(CreateUserRequest.Email), _emailUsed);
         }
 
-        var roles = await RolesAsync(user.Roles, cancellationToken);
         var password = TemporaryPasswords.New();
         // Hashed before the transaction: the hash is slow on purpose, and the organisation's lock would be held meanwhile.
         var hash = hashing.Hash(password);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockOrganisationAsync(cancellationToken);
+        await db.LockOrganisationAsync(currentTenant, cancellationToken);
+        var roles = await RolesAsync(user.Roles, held: [], cancellationToken);
         var created = AppUser.WithTemporaryPassword(user.Email, user.DisplayName, hash, user.Phone, user.JobTitle);
         db.Add(created);
         foreach (var role in roles)
@@ -91,14 +92,12 @@ internal sealed partial class UserUpdates(
 
     public async Task UpdateAsync(Guid id, UserChanges changes, uint rowVersion, Guid actorId, CancellationToken cancellationToken)
     {
-        var roles = changes.Roles is null ? null : await RolesAsync(changes.Roles, cancellationToken);
-
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockOrganisationAsync(cancellationToken);
+        await db.LockOrganisationAsync(currentTenant, cancellationToken);
         var user = await LoadAsync(id, rowVersion, cancellationToken);
         user.UpdateProfile(changes.DisplayName, changes.Phone, changes.JobTitle);
 
-        if (roles is null)
+        if (changes.Roles is null)
         {
             await SaveAsync(id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -107,8 +106,9 @@ internal sealed partial class UserUpdates(
         }
 
         var current = await db.Set<UserRole>().Where(r => r.AppUserId == id).ToListAsync(cancellationToken);
+        var roles = await RolesAsync(changes.Roles, [.. current.Select(r => r.OrganisationRoleId)], cancellationToken);
         var orgAdminId = await OrgAdminRoleIdAsync(cancellationToken);
-        var losesOrgAdmin = current.Any(r => r.RoleId == orgAdminId) && roles.All(r => r.Id != orgAdminId);
+        var losesOrgAdmin = current.Any(r => r.OrganisationRoleId == orgAdminId) && roles.All(r => r.Id != orgAdminId);
         if (losesOrgAdmin && id == actorId)
         {
             throw new FieldInvalidException(nameof(UpdateUserRequest.Roles), "You cannot remove your own Org Admin role.");
@@ -120,8 +120,8 @@ internal sealed partial class UserUpdates(
         }
 
         // Replace the roles: remove the ones not kept, add the new ones.
-        var removed = current.Where(r => roles.All(role => role.Id != r.RoleId)).ToList();
-        var added = roles.Where(role => current.All(r => r.RoleId != role.Id)).ToList();
+        var removed = current.Where(r => roles.All(role => role.Id != r.OrganisationRoleId)).ToList();
+        var added = roles.Where(role => current.All(r => r.OrganisationRoleId != role.Id)).ToList();
         db.RemoveRange(removed);
         foreach (var role in added)
         {
@@ -143,12 +143,12 @@ internal sealed partial class UserUpdates(
     public async Task DisableAsync(Guid id, uint rowVersion, Guid actorId, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockOrganisationAsync(cancellationToken);
+        await db.LockOrganisationAsync(currentTenant, cancellationToken);
         var user = await LoadAsync(id, rowVersion, cancellationToken, lockRow: true);
         user.Disable(actorId, time.GetUtcNow());
 
         var orgAdminId = await OrgAdminRoleIdAsync(cancellationToken);
-        if (await db.Set<UserRole>().AnyAsync(r => r.AppUserId == id && r.RoleId == orgAdminId, cancellationToken))
+        if (await db.Set<UserRole>().AnyAsync(r => r.AppUserId == id && r.OrganisationRoleId == orgAdminId, cancellationToken))
         {
             await EnsureAnotherActiveOrgAdminAsync(id, orgAdminId, cancellationToken);
         }
@@ -162,7 +162,7 @@ internal sealed partial class UserUpdates(
     public async Task EnableAsync(Guid id, uint rowVersion, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockOrganisationAsync(cancellationToken);
+        await db.LockOrganisationAsync(currentTenant, cancellationToken);
         var user = await LoadAsync(id, rowVersion, cancellationToken);
         user.Enable();
         await SaveAsync(id, cancellationToken);
@@ -182,16 +182,6 @@ internal sealed partial class UserUpdates(
         await transaction.CommitAsync(cancellationToken);
         LogWrite(logger, "given a new temporary password", id);
         return password;
-    }
-
-    // The current organisation's row, locked until the transaction ends. It is the token's, or on a
-    // platform endpoint the route's, through TenantScope (SPEC 7.1 rule 1 and its exception).
-    private async Task LockOrganisationAsync(CancellationToken cancellationToken)
-    {
-        var tenantId = currentTenant.TenantId ?? throw new TenantContextMissingException();
-        // Only the ID is read: the lock is what matters, and EF Core cannot read a whole organisation from raw SQL (its
-        // contact and addresses are complex properties). PostgreSQL keeps the lock inside the FROM subquery EF wraps it in.
-        _ = await db.Tenants.FromSql($"SELECT *, xmin FROM tenant WHERE id = {tenantId} FOR NO KEY UPDATE").Select(t => t.Id).SingleAsync(cancellationToken);
     }
 
     // The user, through the tenant filter, which EF Core adds around raw SQL too: another organisation's user is not
@@ -216,21 +206,30 @@ internal sealed partial class UserUpdates(
         return user;
     }
 
-    private async Task<List<Role>> RolesAsync(IReadOnlyList<string> codes, CancellationToken cancellationToken)
+    // The organisation's roles with these IDs, through the tenant filter: another organisation's role, the platform's and a
+    // made-up ID are all "unknown" (FR-U2). A disabled role cannot be given, but a user who holds one may keep it. Read
+    // under the organisation's lock, so none of them is being disabled meanwhile (RoleUpdates).
+    private async Task<List<OrganisationRole>> RolesAsync(IReadOnlyList<Guid> ids, IReadOnlyCollection<Guid?> held, CancellationToken cancellationToken)
     {
-        // The validator allows organisation roles only; the Domain (UserRole) refuses a platform role as well (FR-U2).
-        var roles = await db.Set<Role>().Where(r => codes.Contains(r.Code)).ToListAsync(cancellationToken);
-        return roles.Count == codes.Count ? roles : throw new FieldInvalidException(nameof(CreateUserRequest.Roles), "Unknown role.");
+        var roles = await db.Set<OrganisationRole>().Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken);
+        if (roles.Count != ids.Count)
+        {
+            throw new FieldInvalidException(nameof(CreateUserRequest.Roles), "Unknown role.");
+        }
+
+        return roles.All(r => r.Status == OrganisationRoleStatus.Active || held.Contains(r.Id))
+            ? roles
+            : throw new FieldInvalidException(nameof(CreateUserRequest.Roles), "A disabled role cannot be given.");
     }
 
     private async Task<Guid> OrgAdminRoleIdAsync(CancellationToken cancellationToken) =>
-        await db.Set<Role>().Where(r => r.Code == SystemRoles.OrgAdmin).Select(r => r.Id).SingleAsync(cancellationToken);
+        await db.Set<OrganisationRole>().Where(r => r.Code == SystemRoles.OrgAdmin).Select(r => r.Id).SingleAsync(cancellationToken);
 
     // Under the organisation's lock: some other active user of this organisation holds org_admin.
     private async Task EnsureAnotherActiveOrgAdminAsync(Guid id, Guid orgAdminId, CancellationToken cancellationToken)
     {
         var another = await db.Set<UserRole>()
-            .Where(r => r.RoleId == orgAdminId && r.AppUserId != id)
+            .Where(r => r.OrganisationRoleId == orgAdminId && r.AppUserId != id)
             .Join(db.Set<AppUser>(), r => r.AppUserId, u => u.Id, (r, u) => u)
             .AnyAsync(u => u.Status == UserStatus.Active, cancellationToken);
         if (!another)
