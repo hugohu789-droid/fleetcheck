@@ -22,7 +22,7 @@ PostgreSQL on Neon. Conventions:
 | Reference data | `jurisdiction` (tree), `dict_type`, `dict_item`, `system_parameter`, `tenant_setting` |
 | Vehicle classes | `vehicle_class_default` (per jurisdiction), `vehicle_class` (per tenant, with `source_default_id` and `is_customised`) |
 | Rules | `obligation_type`, `rule_pack` (per jurisdiction), `rule_version` (effective dates, parameters as `jsonb`), `rule_relation` (replaces, exclusive group) |
-| Fleet | `vehicle` (with `operational_status`; compliance and review status are calculated), `driver`, `vehicle_assignment`, `compliance_record`, `odometer_reading`, `attachment`, `rule_review` (conflict, decision, reason, decided by and at), later `meter_change_event` |
+| Fleet | `vehicle` (with `operational_status`; compliance and review status are calculated), `driver` (name, optional `user_id`, status), `vehicle_assignment` (vehicle, driver, start and end date; FR-V4), `compliance_record`, `odometer_reading`, `attachment`, `rule_review` (conflict, decision, reason, decided by and at), later `meter_change_event` |
 | Results and work | `due_item`, `todo`, `notification` |
 | Maintenance, costs, usage | `service_schedule`, `maintenance_record`, `cost_entry`, `usage_record` |
 | Telematics | `telematics_provider`, `telematics_device`, `device_vehicle_link`, `telematics_raw_message` (unique on provider, device and event ID), `vehicle_live_state` (latest state per vehicle), `vehicle_position` (sampled time series), `vehicle_reading` (odometer, engine hours; time series), `trip`, `geocode_cache` |

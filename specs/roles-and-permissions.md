@@ -9,8 +9,8 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 | Role | Scope | Summary |
 |---|---|---|
 | Super Admin | Whole platform | Manages organisations, subscriptions, system defaults (jurisdictions, default vehicle classes, rule packs, data dictionary, system settings) and platform users |
-| Organisation Admin | One organisation | Adds and manages the organisation's users and assigns vehicles to them; manages vehicles, drivers, telematics devices, its own vehicle classes (copied from defaults and adjusted) and reminder settings; sees all of the organisation's data and logs |
-| Organisation User | One organisation | Works with the vehicles assigned to them: updates odometer readings, adds inspection, maintenance, cost and usage records, handles to-do items; cannot edit vehicle facts; read-only for everything else in the organisation |
+| Organisation Admin | One organisation | Adds and manages the organisation's users; manages vehicles and drivers, links drivers to users and assigns vehicles to drivers; manages telematics devices, its own vehicle classes (copied from defaults and adjusted) and reminder settings; sees all of the organisation's data and logs |
+| Organisation User | One organisation | Works with the vehicles assigned to the driver linked to them (3.4): updates odometer readings, adds inspection, maintenance, cost and usage records, handles to-do items; cannot edit vehicle facts; read-only for everything else in the organisation |
 
 ### 3.2 Model
 
@@ -30,9 +30,9 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 | Dashboard | Platform dashboard | Organisation dashboard | My dashboard |
 | To-do | Platform to-dos (e.g. subscriptions ending) | All organisation to-dos | My to-dos |
 | Organisations and subscriptions | Yes | No | No |
-| Vehicles | No | All, edit vehicle facts and records | Assigned: add records only; others: read |
+| Vehicles | No | All, edit vehicle facts and records, assign drivers | Assigned (through their linked driver): add records only; others: read |
 | Drivers | No | Read/write | Read |
-| Maintenance, costs, usage | No | All vehicles, read/write | Assigned vehicles: add and edit own entries |
+| Maintenance, costs, usage | No | All vehicles, read/write | Assigned vehicles (through their linked driver): add and edit own entries |
 | Telematics devices | Providers and integration settings | Organisation devices, link to vehicles | No |
 | System logs | All logs | Own organisation's logs | No |
 | Vehicle classes | System defaults | Organisation classes (customise) | Read |
@@ -50,16 +50,17 @@ Built in the iteration after Demo v1 (`docs/iterations.md`). Where this differs 
 
 **Permissions by menu and function.**
 - The permission catalogue stays in code. Each permission belongs to a menu (Vehicles, Drivers, To-dos, Users and roles, ...) and is one function on it: view, create, edit, disable or delete, export. Codes keep their present form (`vehicle:read`, `vehicle:write`); new functions get new codes when a screen needs them.
+- `vehicle:assign` (organisation scope, Vehicles menu): create and end vehicle assignments, from the vehicle page or the driver page (FR-V4). Separate from `vehicle:write`.
 - `GET /api/permissions` (signed in) returns the catalogue as a tree, menu then functions, each with its code, name and scope (platform or organisation). The role editor shows it as a tree of checkboxes.
 - Menus stay in code (`menu.ts`), each entry shown by its view permission; buttons are hidden by the `v-permission` directive. The back end checks every endpoint, as before.
 
 **Role templates and organisation roles.**
 - **Platform roles** (`super_admin`) stay as they are: platform-scope, for platform users only (FR-U2).
 - **Role templates** (Super Admin, `role_template:manage`): organisation-scope roles kept by the platform. Seeded templates:
-  - **Organisation Admin** (`org_admin`): every organisation permission, users and roles included.
-  - **Fleet Manager** (`fleet_manager`): vehicles, records, readings, drivers, to-dos, maintenance, costs, usage, classes read; no users or roles, no settings.
-  - **Compliance Auditor** (`compliance_auditor`): every organisation view permission, the organisation's logs and reports; nothing that writes.
-  - **Driver** (`driver`): vehicle view, odometer readings and records on assigned vehicles, to-dos; vehicle scope `assigned` (task 5).
+  - **Organisation Admin** (`org_admin`): every organisation permission, users and roles, `vehicle:assign` and drivers read and write included.
+  - **Fleet Manager** (`fleet_manager`): vehicles, records, readings, `vehicle:assign`, drivers read and write, to-dos, maintenance, costs, usage, classes read; no users or roles, no settings.
+  - **Compliance Auditor** (`compliance_auditor`): every organisation view permission (drivers read included), the organisation's logs and reports; nothing that writes or assigns.
+  - **Driver** (`driver`): vehicle view, odometer readings and records on assigned vehicles, to-dos; no driver permission and no `vehicle:assign`; vehicle scope `assigned` (task 5).
   - **Organisation User** (`org_user`): as today, kept for existing accounts.
 - **Organisation roles** are tenant-owned (`ITenantOwned`, section 7.1). Creating an organisation copies every template into it, with its permissions and a link to the template it came from. A migration does the same for the existing organisations and moves each `user_role` row onto the copy of the role it held. A template changed later affects organisations created afterwards only; an organisation keeps its own copies (as vehicle classes do, FR-J5).
 - **The Org Admin edits their own organisation's roles** (`role:read`, `role:write`): rename, change permissions and vehicle scope, add a role (empty or copied from another), disable a role no active user holds (409 otherwise). Only organisation-scope permissions can be chosen; a platform one gets 400.
@@ -69,6 +70,8 @@ Built in the iteration after Demo v1 (`docs/iterations.md`). Where this differs 
 - **Audit:** organisation roles and their permissions are audited like other business data; templates go to the platform audit log.
 
 **Vehicle scope (task 5).**
-- A role has a vehicle scope, `all` or `assigned`. A user whose roles are all `assigned` sees only the vehicles assigned to them (FR-U3): the Vehicles list and page, their records and readings, their due items, the dashboard and the to-dos. Another vehicle is 404, as for another organisation's. Any role with `all` gives all vehicles.
-- Vehicle assignments (FR-U3): a vehicle has one or more assigned users, each with a start and end date; the history is kept. The Org Admin assigns from the vehicle page or the user page.
+- A role has a vehicle scope, `all` or `assigned`. A user whose roles are all `assigned` sees only the vehicles currently assigned to the driver linked to them (FR-V4): the Vehicles list and page, their records and readings, their due items, the dashboard and the to-dos. Another vehicle is 404, as for another organisation's. Any role with `all` gives all vehicles.
+- A user with only `assigned` roles and no linked driver sees no vehicles: an empty list, not an error.
+- Everywhere in the specs, a user's "assigned vehicles", "assigned to me" and `assignedToMe` (for vehicles) mean this: the vehicles currently assigned to the driver linked to that user. A to-do's assignee stays a user (FR-R2).
+- Vehicle assignments (FR-V4): a vehicle has any number of current drivers, each with a start and end date; the history is kept. A holder of `vehicle:assign` assigns from the vehicle page or the driver page.
 - This replaces the stand-in of the Demo v1 to-dos and dashboard, where `vehicle:write` told the whole organisation from an Org User (specs/todos.md, specs/dashboard.md).

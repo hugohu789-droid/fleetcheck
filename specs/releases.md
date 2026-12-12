@@ -28,9 +28,9 @@ Each iteration is about one week of part-time work and ends with something that 
 **I2 Vehicles and records**
 - Vehicle list (server-side paging and filters) and detail page; create and edit by Org Admin (FR-V1).
 - Three status dimensions (FR-V9); operational status set by Org Admin.
-- Assign vehicles to Org Users (FR-U3); an Org User reads every vehicle and adds records only for assigned vehicles (3.3).
+- Assign vehicles to drivers, who can be linked to a user (FR-V4, FR-U3); an Org User reads every vehicle and adds records only for assigned vehicles (3.3).
 - Compliance records (FR-V2) and manual odometer readings with the meter model (FR-V3, FR-V3a: lower readings rejected).
-- Drivers, basic (FR-V4).
+- Drivers, basic (FR-V4, without licences).
 - Isolation tests for links between records (rule 3).
 - Exit: an Org Admin adds a vehicle and a WoF record; the Org User can add a record to an assigned vehicle only.
 
