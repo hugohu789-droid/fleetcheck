@@ -5,13 +5,16 @@ import { useI18n } from 'vue-i18n'
 
 import { errorStatus, problemCode } from '@/shared/api/errors'
 
-import { runUserAction } from '../api/users'
 import { userWriteError } from '../errors'
-import type { User, UserAction, UserWithPassword } from '../types'
+import type { User, UserAction, UserSource, UserWithPassword } from '../types'
 
 // Confirms disabling, enabling or resetting a user's password (FR-U1) before it is sent: disabling and a reset
 // each sign the user out everywhere, so the dialog says so.
-const props = defineProps<{ user: User | null; action: UserAction | null }>()
+const props = defineProps<{
+  source: UserSource
+  user: User | null
+  action: UserAction | null
+}>()
 const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ done: [result: User | UserWithPassword]; stale: [] }>()
 
@@ -28,7 +31,7 @@ async function confirm() {
   saving.value = true
   error.value = null
   try {
-    emit('done', await runUserAction(props.user.id, props.action, props.user.rowVersion))
+    emit('done', await props.source.runAction(props.user.id, props.action, props.user.rowVersion))
     show.value = false
   } catch (e) {
     // Changed by someone else, or gone: the page reads the list again (and this user with it).

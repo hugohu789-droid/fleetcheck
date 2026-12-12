@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { OrganisationUsersCard } from '@/modules/users'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
@@ -182,6 +183,8 @@ function addressLines(address: Address) {
             {{ organisation.internalNotes || t('organisations.detail.noNotes') }}
           </p>
         </NCard>
+
+        <OrganisationUsersCard :key="organisation.id" :organisation-id="organisation.id" />
       </div>
     </PageState>
   </section>

@@ -18,18 +18,25 @@ import { errorStatus, problemCode } from '@/shared/api/errors'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { useForm } from '@/shared/composables/useForm'
 
-import { createUser, updateUser } from '../api/users'
 import { userWriteError } from '../errors'
-import { limits, organisationRoles, type User, type UserWithPassword } from '../types'
+import {
+  limits,
+  organisationRoles,
+  type User,
+  type UserSource,
+  type UserWithPassword,
+} from '../types'
 
 // Adds a user to the organisation, or edits one (FR-U1): with `user` it edits, without it creates. The email is
-// set once, on create; the roles are the fixed ones until editable roles come (task 4).
-const props = defineProps<{ user?: User | null }>()
+// set once, on create; the roles are the fixed ones until editable roles come (task 4). With `adminsOnly` it adds an
+// Org Admin, with no roles to choose (the Super Admin, task 3).
+const props = defineProps<{ source: UserSource; user?: User | null; adminsOnly?: boolean }>()
 const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ created: [created: UserWithPassword]; saved: [user: User]; stale: [] }>()
 
 const { t } = useI18n()
 const editing = computed(() => Boolean(props.user))
+const addLabel = computed(() => t(props.adminsOnly ? 'users.form.addAdmin' : 'users.form.add'))
 const saving = ref(false)
 const formRef = ref<FormInst | null>(null)
 const form = reactive({
@@ -51,7 +58,7 @@ function fill() {
   form.displayName = props.user?.displayName ?? ''
   form.phone = props.user?.phone ?? ''
   form.jobTitle = props.user?.jobTitle ?? ''
-  form.roles = [...(props.user?.roles ?? ['org_user'])]
+  form.roles = [...(props.user?.roles ?? [props.adminsOnly ? 'org_admin' : 'org_user'])]
 }
 
 // Each time the drawer opens it starts from the user, or empty.
@@ -131,12 +138,13 @@ async function submit() {
   }
   try {
     if (props.user) {
+      if (!props.source.update) return // No edit here, so nothing opens the drawer with a user.
       emit(
         'saved',
-        await updateUser(props.user.id, { ...fields, rowVersion: props.user.rowVersion }),
+        await props.source.update(props.user.id, { ...fields, rowVersion: props.user.rowVersion }),
       )
     } else {
-      emit('created', await createUser({ ...fields, email: form.email.trim() }))
+      emit('created', await props.source.create({ ...fields, email: form.email.trim() }))
     }
     show.value = false
   } catch (e) {
@@ -150,10 +158,7 @@ async function submit() {
 </script>
 
 <template>
-  <FormDrawer
-    v-model:show="show"
-    :title="editing ? t('users.form.editTitle') : t('users.form.addTitle')"
-  >
+  <FormDrawer v-model:show="show" :title="editing ? t('users.form.editTitle') : addLabel">
     <NForm ref="formRef" :model="form" :rules="rules" @submit.prevent="submit">
       <NAlert v-if="formError" type="error" class="error" data-test="form-error">
         {{ formError }}
@@ -196,6 +201,7 @@ async function submit() {
         <NInput v-model:value="form.jobTitle" data-test="user-job-title" />
       </NFormItem>
       <NFormItem
+        v-if="!adminsOnly"
         :label="t('users.form.roles')"
         path="roles"
         :validation-status="fieldErrors.roles ? 'error' : undefined"
@@ -225,7 +231,7 @@ async function submit() {
           :disabled="saving"
           data-test="submit"
         >
-          {{ editing ? t('users.form.save') : t('users.form.add') }}
+          {{ editing ? t('users.form.save') : addLabel }}
         </NButton>
       </div>
     </NForm>

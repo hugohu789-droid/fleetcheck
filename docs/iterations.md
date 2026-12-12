@@ -10,7 +10,7 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
 
 - [x] 1. Organisations on real data: list, detail, create with the first Org Admin (temporary password), edit, status. The existing screens move from mock data to the API. No subscription yet.
 - [x] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
-- [ ] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
+- [x] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
 - [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates.
 - [ ] 5. Vehicle assignment and the Driver role: assign vehicles to users; a role's vehicle scope `assigned` limits vehicles, records, readings, to-dos and the dashboard to them.
 

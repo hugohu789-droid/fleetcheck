@@ -6,6 +6,7 @@ export type UserList = ApiSchema<'PagedResponseOfUserResponse'>
 export type UserWithPassword = ApiSchema<'UserWithPasswordResponse'>
 export type CreateUserRequest = ApiSchema<'CreateUserRequest'>
 export type UpdateUserRequest = ApiSchema<'UpdateUserRequest'>
+export type AddOrganisationAdminRequest = ApiSchema<'AddOrganisationAdminRequest'>
 
 export const userStatuses = ['active', 'disabled'] as const
 export type UserStatus = (typeof userStatuses)[number]
@@ -27,3 +28,21 @@ export const limits = { email: 254, displayName: 200, phone: 30, jobTitle: 100 }
 
 /** The account writes that ask for a confirmation first. */
 export type UserAction = 'disable' | 'enable' | 'reset-password'
+
+/**
+ * Where a user list reads and writes: the signed-in Org Admin's own organisation (`ownUsers`), or one organisation
+ * the Super Admin has open (`organisationUsers`). Both answer the same shapes (specs/users.md).
+ */
+export interface UserSource {
+  list: (query: UserListQuery) => Promise<UserList>
+  get: (userId: string) => Promise<User>
+  /** The second source always creates an Org Admin, whatever `roles` says. */
+  create: (request: CreateUserRequest) => Promise<UserWithPassword>
+  /** Missing where users are not edited (the Super Admin leaves names and roles to the organisation). */
+  update?: (userId: string, request: UpdateUserRequest) => Promise<User>
+  runAction: (
+    userId: string,
+    action: UserAction,
+    rowVersion: number | string,
+  ) => Promise<User | UserWithPassword>
+}

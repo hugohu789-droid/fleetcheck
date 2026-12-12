@@ -190,12 +190,16 @@ dl {
   gap: 12px;
 }
 
+/* A label keeps its words whole; a long value, such as an email, breaks instead. */
 dt {
+  flex-shrink: 0;
   color: var(--fc-text-secondary);
 }
 
 dd {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   text-align: right;
 }
 
