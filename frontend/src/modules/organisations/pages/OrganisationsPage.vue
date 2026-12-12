@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
-import { Building2 } from 'lucide-vue-next'
-import { NInput, NSelect } from 'naive-ui'
+import { Building2, Plus } from 'lucide-vue-next'
+import { NButton, NIcon, NInput, NSelect } from 'naive-ui'
 import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -9,16 +9,27 @@ import { RouterLink } from 'vue-router'
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
-import SampleDataBanner from '@/shared/components/SampleDataBanner.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDate } from '@/shared/utils/dates'
 
+import OrganisationFormDrawer from '../components/OrganisationFormDrawer.vue'
+import TemporaryPasswordDialog from '../components/TemporaryPasswordDialog.vue'
 import { useOrganisations } from '../composables/useOrganisations'
 import { organisationStatusType } from '../status'
-import { organisationStatuses, type OrganisationSummary } from '../types'
+import { organisationStatuses, type CreatedOrganisation, type OrganisationSummary } from '../types'
 
 const { t } = useI18n()
 const table = useOrganisations()
+
+// A new organisation: the form, then its first admin's temporary password, shown once (FR-T5).
+const adding = ref(false)
+const created = ref<CreatedOrganisation | null>(null)
+const showPassword = ref(false)
+function onCreated(organisation: CreatedOrganisation) {
+  created.value = organisation
+  showPassword.value = true
+  void table.reload()
+}
 
 // The search box updates the URL once typing pauses, so each key press does not send a request.
 const search = ref(table.query.value.filters.search ?? '')
@@ -73,7 +84,7 @@ const columns = computed<DataColumn<OrganisationSummary>[]>(() => [
   {
     key: 'jurisdiction',
     title: t('organisations.columns.jurisdiction'),
-    render: (o) => o.jurisdictionCode,
+    render: (o) => o.jurisdictionCode ?? '',
   },
   {
     key: 'users',
@@ -82,7 +93,10 @@ const columns = computed<DataColumn<OrganisationSummary>[]>(() => [
       h(
         'span',
         { class: 'num' },
-        t('organisations.usersOfLimit', { count: o.activeUserCount, limit: o.userLimit }),
+        // No subscription yet, so usually no limit (specs/organisations-and-subscriptions.md).
+        o.userLimit === null
+          ? String(o.activeUserCount)
+          : t('organisations.usersOfLimit', { count: o.activeUserCount, limit: o.userLimit }),
       ),
   },
   {
@@ -93,7 +107,10 @@ const columns = computed<DataColumn<OrganisationSummary>[]>(() => [
       h(
         'span',
         { class: 'num' },
-        o.subscriptionEndDate ? formatDate(o.subscriptionEndDate) : t('organisations.doesNotEnd'),
+        // Null until subscriptions are built: no subscription to end.
+        o.subscriptionEndDate
+          ? formatDate(o.subscriptionEndDate)
+          : t('organisations.noSubscription'),
       ),
   },
 ])
@@ -101,8 +118,22 @@ const columns = computed<DataColumn<OrganisationSummary>[]>(() => [
 
 <template>
   <section>
-    <PageHeader :title="t('organisations.title')" :subtitle="t('organisations.subtitle')" />
-    <SampleDataBanner :endpoints="['GET /api/platform/organisations']" />
+    <PageHeader :title="t('organisations.title')" :subtitle="t('organisations.subtitle')">
+      <template #actions>
+        <NButton type="primary" data-test="add-organisation" @click="adding = true">
+          <template #icon>
+            <NIcon aria-hidden="true"><Plus /></NIcon>
+          </template>
+          {{ t('organisations.write.add') }}
+        </NButton>
+      </template>
+    </PageHeader>
+    <OrganisationFormDrawer v-model:show="adding" @created="onCreated" />
+    <TemporaryPasswordDialog
+      v-model:show="showPassword"
+      :created="created"
+      @closed="created = null"
+    />
 
     <div class="filters">
       <NInput

@@ -15,7 +15,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { errorStatus } from '@/shared/api/errors'
+import { errorStatus, problemCode } from '@/shared/api/errors'
 import { useForm } from '@/shared/composables/useForm'
 import { safeRedirect } from '@/shared/utils/redirect'
 
@@ -88,6 +88,9 @@ async function signIn(request: LoginRequest) {
   } catch (e) {
     if (errorStatus(e) === 401) {
       formError.value = t('auth.login.wrongCredentials')
+    } else if (problemCode(e) === 'organisation-suspended') {
+      // The right password, but the organisation is suspended or cancelled (specs/auth.md, FR-A1).
+      formError.value = t('auth.login.organisationSuspended')
     } else if (errorStatus(e) === 429) {
       // The sign-in rate limit (FR-A1): the window is one minute.
       formError.value = t('auth.login.tooManyAttempts')

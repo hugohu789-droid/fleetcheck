@@ -1,25 +1,34 @@
 <script setup lang="ts">
 import { ArrowLeft, Building2 } from 'lucide-vue-next'
-import { NCard, NDescriptions, NDescriptionsItem, NIcon } from 'naive-ui'
-import { computed } from 'vue'
+import { NButton, NCard, NDescriptions, NDescriptionsItem, NIcon } from 'naive-ui'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
 import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
-import SampleDataBanner from '@/shared/components/SampleDataBanner.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { useBreakpoints, breakpointsTailwind } from '@vueuse/core'
 
+import OrganisationFormDrawer from '../components/OrganisationFormDrawer.vue'
+import OrganisationStatusDialog from '../components/OrganisationStatusDialog.vue'
 import { useOrganisation } from '../composables/useOrganisation'
 import { organisationStatusType } from '../status'
-import type { Address } from '../types'
+import type { Address, Organisation, OrganisationStatus } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
 const organisationId = computed(() => String(route.params.organisationId))
 const { organisation, loading, failed, notFound, reload } = useOrganisation(organisationId)
+
+const editing = ref(false)
+const changingStatus = ref(false)
+// A write answers the organisation as it now is, so the page shows it without reading it again.
+function saved(changed: Organisation) {
+  organisation.value = changed
+}
+const status = computed(() => organisation.value?.status as OrganisationStatus | undefined)
 
 // Two columns of fields from 768 px, one on a phone.
 const wide = useBreakpoints(breakpointsTailwind).greaterOrEqual('md')
@@ -48,14 +57,33 @@ function addressLines(address: Address) {
       :title="organisation?.tradingName ?? t('organisations.detail.title')"
       :subtitle="organisation?.code"
     >
-      <template v-if="organisation" #actions>
+      <template v-if="organisation && status" #actions>
         <StatusTag
-          :label="t(`organisations.statuses.${organisation.status}`)"
-          :type="organisationStatusType[organisation.status]"
+          :label="t(`organisations.statuses.${status}`)"
+          :type="organisationStatusType[status]"
         />
+        <NButton data-test="edit-organisation" @click="editing = true">
+          {{ t('organisations.write.edit') }}
+        </NButton>
+        <NButton data-test="change-status" @click="changingStatus = true">
+          {{ t('organisations.status.change') }}
+        </NButton>
       </template>
     </PageHeader>
-    <SampleDataBanner :endpoints="['GET /api/platform/organisations/{organisationId}']" />
+    <template v-if="organisation">
+      <OrganisationFormDrawer
+        v-model:show="editing"
+        :organisation="organisation"
+        @saved="saved"
+        @stale="reload"
+      />
+      <OrganisationStatusDialog
+        v-model:show="changingStatus"
+        :organisation="organisation"
+        @saved="saved"
+        @stale="reload"
+      />
+    </template>
 
     <EmptyState
       v-if="notFound"
@@ -75,10 +103,12 @@ function addressLines(address: Address) {
         <NCard :title="t('organisations.detail.sections.organisation')" size="small">
           <NDescriptions :column="columns" label-placement="top" :label-style="labelStyle">
             <NDescriptionsItem :label="t('organisations.detail.fields.legalName')">
-              <span data-test="legal-name">{{ organisation.legalName }}</span>
+              <span data-test="legal-name">{{
+                organisation.legalName ?? t('organisations.detail.notSet')
+              }}</span>
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.jurisdiction')">
-              {{ organisation.jurisdictionCode }}
+              {{ organisation.jurisdictionCode ?? t('organisations.detail.notSet') }}
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.nzbn')">
               <span class="num" data-test="nzbn">
@@ -94,7 +124,7 @@ function addressLines(address: Address) {
               {{ organisation.timeZone }}
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.currency')">
-              {{ organisation.currency }}
+              {{ organisation.currency ?? t('organisations.detail.notSet') }}
             </NDescriptionsItem>
           </NDescriptions>
         </NCard>
@@ -102,18 +132,22 @@ function addressLines(address: Address) {
         <NCard :title="t('organisations.detail.sections.contact')" size="small">
           <NDescriptions :column="columns" label-placement="top" :label-style="labelStyle">
             <NDescriptionsItem :label="t('organisations.detail.fields.contactName')">
-              {{ organisation.primaryContact.name }}
+              {{ organisation.primaryContact?.name ?? t('organisations.detail.notSet') }}
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.contactEmail')">
-              <span class="wrap">{{ organisation.primaryContact.email }}</span>
+              <span class="wrap">{{
+                organisation.primaryContact?.email ?? t('organisations.detail.notSet')
+              }}</span>
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.contactPhone')">
               <span data-test="contact-phone">
-                {{ organisation.primaryContact.phone ?? t('organisations.detail.none') }}
+                {{ organisation.primaryContact?.phone ?? t('organisations.detail.none') }}
               </span>
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.billingEmail')">
-              <span class="wrap">{{ organisation.billingEmail }}</span>
+              <span class="wrap">{{
+                organisation.billingEmail ?? t('organisations.detail.notSet')
+              }}</span>
             </NDescriptionsItem>
           </NDescriptions>
         </NCard>
@@ -121,11 +155,14 @@ function addressLines(address: Address) {
         <NCard :title="t('organisations.detail.sections.addresses')" size="small">
           <NDescriptions :column="columns" label-placement="top" :label-style="labelStyle">
             <NDescriptionsItem :label="t('organisations.detail.fields.physicalAddress')">
-              <address data-test="physical-address">
+              <address v-if="organisation.physicalAddress" data-test="physical-address">
                 <span v-for="line in addressLines(organisation.physicalAddress)" :key="line">
                   {{ line }}
                 </span>
               </address>
+              <span v-else data-test="physical-address">{{
+                t('organisations.detail.notSet')
+              }}</span>
             </NDescriptionsItem>
             <NDescriptionsItem :label="t('organisations.detail.fields.postalAddress')">
               <address v-if="organisation.postalAddress" data-test="postal-address">

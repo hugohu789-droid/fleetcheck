@@ -57,6 +57,62 @@ async function signInAsSuperAdmin(page: Page) {
 // are answered here, at the browser context, which also sees what MSW's service worker passes through. Long plates
 // and titles, so the 360 px check meets the widest content.
 const vehicleId = '01937000-0000-7000-8000-000000000001'
+// The organisations the Super Admin's screens show: the API answers through these routes, since the screens
+// use the real API and mock mode has no sample organisations.
+const screenOrganisations = [
+  ['FC-0001', 'Kauri Freight', 'active'],
+  ['FC-0002', 'Harbour Rentals', 'active'],
+  ['FC-0003', 'Bay of Plenty Buses', 'trial'],
+  ['FC-0004', 'Wellington Electrical', 'suspended'],
+].map(([code, tradingName, status], i) => ({
+  id: `00000000-0000-7000-9000-00000000000${i + 1}`,
+  code: code!,
+  tradingName: tradingName!,
+  legalName: `${tradingName} Limited`,
+  nzbn: '9429041234567',
+  gstNumber: null,
+  jurisdictionCode: 'NZ',
+  timeZone: 'Pacific/Auckland',
+  currency: 'NZD',
+  status: status!,
+  internalNotes: null,
+  primaryContact: { name: 'Aroha Ngata', email: 'aroha@example.com', phone: null },
+  billingEmail: 'accounts@example.com',
+  physicalAddress: {
+    line1: '12 Queen Street',
+    line2: null,
+    city: 'Auckland',
+    region: 'Auckland',
+    postcode: '1010',
+    country: 'NZ',
+  },
+  postalAddress: null,
+  rowVersion: 1,
+}))
+
+async function answerOrganisations(page: Page) {
+  await page.context().route('**/api/platform/organisations**', (route) => {
+    const url = new URL(route.request().url())
+    const one = screenOrganisations.find((o) => url.pathname.endsWith(o.id))
+    if (one) return route.fulfill({ json: one })
+    const sort = url.searchParams.get('sort') ?? 'code'
+    const field = sort.replace('-', '') === 'tradingName' ? 'tradingName' : 'code'
+    const items = [...screenOrganisations]
+      .sort((a, b) => a[field].localeCompare(b[field]) * (sort.startsWith('-') ? -1 : 1))
+      .map((o) => ({
+        id: o.id,
+        code: o.code,
+        tradingName: o.tradingName,
+        status: o.status,
+        jurisdictionCode: o.jurisdictionCode,
+        activeUserCount: 3,
+        userLimit: null,
+        subscriptionEndDate: null,
+      }))
+    return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20 } })
+  })
+}
+
 async function answerDashboardAndTodos(page: Page) {
   await page.context().route('**/api/dashboard', (route) =>
     route.fulfill({
@@ -225,6 +281,7 @@ for (const colorScheme of schemes) {
       })
 
       test('organisation page', async ({ page }) => {
+        await answerOrganisations(page)
         await signInAsSuperAdmin(page)
         if (viewport.width < 1024) {
           await page.locator('[data-test="open-menu"]').click()
@@ -241,13 +298,13 @@ for (const colorScheme of schemes) {
       })
 
       test('organisations list', async ({ page }) => {
+        await answerOrganisations(page)
         await signInAsSuperAdmin(page)
         if (viewport.width < 1024) {
           await page.locator('[data-test="open-menu"]').click()
         }
         await page.getByRole('menuitem', { name: 'Organisations' }).click()
         await page.waitForURL('/tenants')
-        await expect(page.locator('[data-test="sample-data-banner"]')).toBeVisible()
         await expect(
           page.locator('[data-test="data-table"], [data-test="data-cards"]'),
         ).toBeVisible()

@@ -285,6 +285,32 @@ describe('LoginPage', () => {
     expect(router.currentRoute.value.name).toBe('login')
   })
 
+  it("says the organisation's access is suspended when the API refuses for that (FR-A1, 403)", async () => {
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          {
+            status: 403,
+            title: 'Forbidden',
+            type: 'urn:fleetcheck:problem:organisation-suspended',
+          },
+          { status: 403 },
+        ),
+      ),
+    )
+    const { wrapper, router } = await openLoginPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
+
+    await wrapper.find('[data-test="sign-in"]').trigger('click')
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="login-error"]').text()).toBe(
+        "Your organisation's access has been suspended. Contact FleetCheck support.",
+      ),
+    )
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
   it('says FleetCheck could not be reached when no answer comes', async () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.error()))
     const { wrapper } = await openLoginPage()

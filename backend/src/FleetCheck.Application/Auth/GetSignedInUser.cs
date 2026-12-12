@@ -32,6 +32,7 @@ public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant cur
             grants.Roles,
             grants.Permissions,
             account.OrganisationName,
-            account.IsDemo);
+            account.IsDemo,
+            account.MustChangePassword);
     }
 }

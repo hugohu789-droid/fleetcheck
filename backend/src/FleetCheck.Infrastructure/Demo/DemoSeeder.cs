@@ -67,6 +67,7 @@ internal sealed partial class DemoSeeder(
         try
         {
             await SeedOrSkipAsync(cancellationToken);
+            await FillOrganisationDetailsAsync(cancellationToken);
             await SeedVehiclesAsync(cancellationToken);
         }
         catch (Exception exception) when (IsDatabaseError(exception))
@@ -151,6 +152,55 @@ internal sealed partial class DemoSeeder(
                 }
             }
         }
+    }
+
+    // The demo organisations were written before the organisation fields existed (FR-T1): their details are filled in
+    // once, when the legal name is still empty, so the Super Admin's organisation page and edit form have every
+    // required field. Invented details; the emails are on the shared accounts' test domain. Never changes details the
+    // Super Admin has set since.
+    private async Task FillOrganisationDetailsAsync(CancellationToken cancellationToken)
+    {
+        var tenants = await db.Tenants.Where(t => t.LegalName == null).ToListAsync(cancellationToken);
+        foreach (var tenant in tenants)
+        {
+            foreach (var organisation in DemoAccounts.All.GroupBy(a => a.Organisation))
+            {
+                var emails = organisation.Select(a => a.Email).ToList();
+                bool isThisOne;
+                using (TenantScope.For(tenant.Id))
+                {
+                    isThisOne = await db.Set<AppUser>().AnyAsync(u => u.IsDemo && emails.Contains(u.Email), cancellationToken);
+                }
+
+                if (isThisOne)
+                {
+                    tenant.Update(DemoOrganisationDetails(organisation.Key, tenant.TimeZone));
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static OrganisationDetails DemoOrganisationDetails(string name, string timeZone)
+    {
+        var slug = name.ToLowerInvariant().Replace(' ', '-');
+        var address = name == DemoAccounts.OrganisationA
+            ? new OrganisationAddress("12 Kauri Street", null, "Auckland", "Auckland", "1010", "NZ")
+            : new OrganisationAddress("8 Harbour Road", null, "Wellington", "Wellington", "6011", "NZ");
+        return new OrganisationDetails(
+            name,
+            $"{name} Limited",
+            Nzbn: null,
+            GstNumber: null,
+            Jurisdictions.NewZealand,
+            timeZone,
+            "NZD",
+            InternalNotes: "Shared test organisation (FR-A4).",
+            new OrganisationContact($"{name} contact", $"contact.{slug}@{DemoAccounts.Domain}", null),
+            $"billing.{slug}@{DemoAccounts.Domain}",
+            address,
+            PostalAddress: null);
     }
 
     // Whether a visitor changed the organisation's demo data since its last seed (specs/demo-data.md, Data): a vehicle,

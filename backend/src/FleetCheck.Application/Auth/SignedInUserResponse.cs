@@ -6,6 +6,7 @@ namespace FleetCheck.Application.Auth;
 /// <param name="Permissions">Permission codes the roles grant (SPEC 3.2); the front end builds the menu from them.</param>
 /// <param name="OrganisationName">The user's organisation, shown in the sidebar; null for a Super Admin.</param>
 /// <param name="IsDemo">One of the public demo accounts (FR-A4); the header shows a "Demo" tag.</param>
+/// <param name="MustChangePassword">Signed in with a temporary password (FR-A1): the front end sends the account to change it.</param>
 public sealed record SignedInUserResponse(
     Guid Id,
     string Email,
@@ -14,4 +15,5 @@ public sealed record SignedInUserResponse(
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
     string? OrganisationName,
-    bool IsDemo);
+    bool IsDemo,
+    bool MustChangePassword);

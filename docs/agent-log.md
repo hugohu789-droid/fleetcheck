@@ -4,6 +4,15 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 
 <!-- Newest entry first. -->
 
+## 2026-12-12 Organisations on real data: assertions lost in a spec rewrite, and a spec rule deferred without asking
+- What happened, in PR [#121](https://github.com/hugohu789-droid/fleetcheck/pull/121):
+  - The organisation page specs were rewritten from the sample data to an in-test fake API, and three assertions did not come across: the sort control is a button, a column that does not sort has none, and "None" for a missing GST number and phone.
+  - FR-A1's "must change password" gate was stored but not enforced, and the gap was written down as a known issue for task 2. The first Org Admin kept full access on a temporary password the Super Admin had seen. A deviation touching sign-in is asked first (`docs/process.md`).
+  - The refresh-time organisation check and the cancelled status had no test that failed without them.
+- How it was caught: review round 1 on #121 (three must-fix, one should-fix as a weakened test).
+- Fix: on #121; the assertions restored, the gate built with its tests (Hugo chose to build it in the PR), and tests for the refresh check and both closed statuses, each with a break-and-revert proof.
+- Guard added: none new. Habit: when a spec is rewritten, list the old one's assertions and check each is still there; a spec rule that will not be built in the task is asked about before the PR, not logged as a known issue.
+
 ## 2026-12-12 Demo reseed and to-dos: two PRs green on their own, main red together
 - What happened: PR [#115](https://github.com/hugohu789-droid/fleetcheck/pull/115) (task 4, squashed as dba17bf) was tested on a main without PR [#113](https://github.com/hugohu789-droid/fleetcheck/pull/113) (task 5) and merged after it. #113's demo reseed deletes a demo organisation's vehicles; #115's `todo` rows refer to vehicles with `ON DELETE RESTRICT`, so the reseed failed and kept the old data. Two demo seeding tests failed on main, and the deploy of dba17bf stopped at its checks. #113's own comment named the case, but #115 was written before #113 merged.
 - How it was caught: `main.yml`'s checks on dba17bf, and the pre-PR hook on the next branch from main.
@@ -127,13 +136,3 @@ Mistakes made by AI coding agents that were caught, how they were caught, and th
 - How it was caught: review round 1 on #83 (should-fix: wording).
 - Fix: logged under "Known issues (not fixed yet)" in `docs/iterations.md` (Comment and doc wording).
 - Guard added: none.
-
-## 2026-12-08 Old Super Admin retirement: a wrong security log reason in the design, and a start-up step that stopped the API without a database
-- What happened, in PR [#82](https://github.com/hugohu789-droid/fleetcheck/pull/82) (squashed as 4ce5d6b):
-  - The design closed the sign-in race by filtering `IssueForSignInAsync` on `status = 'Active'`, but a refused sign-in would still have been recorded as `PasswordChangedDuringSignIn`, wrong data in the security log (FR-L2).
-  - The first code resolved the database context and opened its connection outside any guard, so with a missing or malformed connection string the new start-up step threw and the API did not start, where it must start and report the database down.
-  - Two new files were written with CRLF line endings, so `dotnet format --verify-no-changes` failed the local checks.
-  - The guard then added catches every exception but cancellation, wider than the database errors `docs/backend.md` allows, and one condition of the "another Super Admin" check has no test.
-- How it was caught: design review round 1 on #82 (must-fix); `HealthEndpointTests` and `dotnet format` in the local checks before the push; code review round 1 (should-fix: bug and missing test).
-- Fix: the design was corrected before any code (`SignInIssue`, with `InactiveAccount` recorded and tested); commit d1865c2 on #82 for the guard; the line endings before the push. The round 1 findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
-- Guard added: none new; the design review step, `HealthEndpointTests` and `dotnet format` caught them.

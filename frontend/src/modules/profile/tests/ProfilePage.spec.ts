@@ -29,13 +29,17 @@ afterAll(() => server.close())
 
 type Account = 'org-admin' | 'super-admin'
 
-async function openProfile({ account = 'org-admin' as Account, isDemo = false } = {}) {
+async function openProfile({
+  account = 'org-admin' as Account,
+  isDemo = false,
+  mustChangePassword = false,
+} = {}) {
   const pinia = createPinia()
   pinia.use(piniaPluginPersistedstate)
   const auth = useAuthStore(pinia)
   // Signed in (the route guard lets only a signed-in user in); the mock's tokens name the account.
   const user = account === 'super-admin' ? mockSuperAdmin : mockUser(mockDemoAccounts[0]!)
-  auth.user = { ...user, isDemo }
+  auth.user = { ...user, isDemo, mustChangePassword }
   auth.accessToken = `mock-access-token:${mockDemoAccounts[0]!.email}`
   const router = createAppRouter()
   // The HTTP client adds the access token, as in the app (app/auth.ts). No session restore: the mock's
@@ -52,7 +56,7 @@ async function openProfile({ account = 'org-admin' as Account, isDemo = false } 
     attachTo: document.body,
   })
   await flushPromises()
-  return { wrapper, auth }
+  return { wrapper, auth, router }
 }
 
 // The drawer is teleported to <body>, outside the wrapper.
@@ -102,6 +106,29 @@ function answerChangePassword(answer: () => Response | Promise<Response>) {
 }
 
 describe('ProfilePage (FR-A3)', () => {
+  it('opens the form at once for a temporary password, then clears the mark and goes on (FR-A1)', async () => {
+    answerChangePassword(() => new HttpResponse(null, { status: 204 }))
+    const { wrapper, auth, router } = await openProfile({ mustChangePassword: true })
+
+    expect(wrapper.find('[data-test="profile-temporary"]').text()).toContain(
+      'You signed in with a temporary password.',
+    )
+    expect(formDrawer(wrapper).props('show')).toBe(true)
+
+    await fill('temporary-password', 'my own password')
+    await submit()
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
+    expect(auth.mustChangePassword).toBe(false)
+  })
+
+  it('shows no temporary-password notice and a closed form otherwise', async () => {
+    const { wrapper } = await openProfile()
+
+    expect(wrapper.find('[data-test="profile-temporary"]').exists()).toBe(false)
+    expect(formDrawer(wrapper).props('show')).toBe(false)
+  })
+
   it('shows the signed-in account: name, email, role and organisation', async () => {
     const { wrapper } = await openProfile()
 

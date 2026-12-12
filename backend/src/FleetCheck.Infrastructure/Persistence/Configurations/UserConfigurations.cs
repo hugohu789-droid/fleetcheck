@@ -20,6 +20,9 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         // only the demo seeder sets it (FR-A4).
         builder.Property(u => u.IsDemo).HasDefaultValue(false);
 
+        // False for the users written before the column existed: they chose their own password or are shared demo accounts.
+        builder.Property(u => u.MustChangePassword).HasDefaultValue(false);
+
         // Lists an organisation's users by email. Email is also unique across all organisations, through
         // ux_app_user_lower_email on lower(email): login is by email alone (FR-A1). EF Core cannot model
         // an index on an expression, so the migration creates it with SQL (docs/database.md, exceptions).

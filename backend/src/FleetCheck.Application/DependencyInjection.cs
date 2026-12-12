@@ -1,4 +1,5 @@
 using FleetCheck.Application.Dashboard;
+using FleetCheck.Application.Organisations;
 using FleetCheck.Application.Todos;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
@@ -17,6 +18,11 @@ public static class DependencyInjection
         services.AddScoped<ListUsers>();
         services.AddScoped<GetUser>();
         services.AddScoped<UpdateUser>();
+        services.AddScoped<ListOrganisations>();
+        services.AddScoped<GetOrganisation>();
+        services.AddScoped<CreateOrganisation>();
+        services.AddScoped<UpdateOrganisation>();
+        services.AddScoped<ChangeOrganisationStatus>();
         services.AddScoped<ListVehicles>();
         services.AddScoped<GetVehicle>();
         services.AddScoped<CreateVehicle>();

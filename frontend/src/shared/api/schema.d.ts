@@ -426,6 +426,369 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/organisations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number | string;
+                    pageSize?: number | string;
+                    search?: string;
+                    status?: string;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResponseOfOrganisationSummaryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateOrganisationRequest"];
+                    "text/json": components["schemas"]["CreateOrganisationRequest"];
+                    "application/*+json": components["schemas"]["CreateOrganisationRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedOrganisationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organisations/{organisationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organisationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganisationResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organisationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateOrganisationRequest"];
+                    "text/json": components["schemas"]["UpdateOrganisationRequest"];
+                    "application/*+json": components["schemas"]["UpdateOrganisationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganisationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organisations/{organisationId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organisationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeOrganisationStatusRequest"];
+                    "text/json": components["schemas"]["ChangeOrganisationStatusRequest"];
+                    "application/*+json": components["schemas"]["ChangeOrganisationStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganisationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/todos": {
         parameters: {
             query?: never;
@@ -1451,6 +1814,28 @@ export interface components {
             /** Format: int32 */
             readingKm: null | number | string;
         };
+        AddressRequest: {
+            line1?: null | string;
+            line2?: null | string;
+            city?: null | string;
+            region?: null | string;
+            postcode?: null | string;
+            country?: null | string;
+        };
+        AddressResponse: {
+            line1: string;
+            line2: null | string;
+            city: string;
+            region: null | string;
+            postcode: string;
+            country: string;
+        };
+        ChangeOrganisationStatusRequest: {
+            status?: null | string;
+            reason?: null | string;
+            /** Format: uint32 */
+            rowVersion?: null | number | string;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -1486,6 +1871,35 @@ export interface components {
             endOdometerKm: null | number | string;
             certificateNumber: null | string;
             notes: null | string;
+        };
+        ContactRequest: {
+            name?: null | string;
+            email?: null | string;
+            phone?: null | string;
+        };
+        ContactResponse: {
+            name: string;
+            email: string;
+            phone: null | string;
+        };
+        CreatedOrganisationResponse: {
+            organisation: components["schemas"]["OrganisationResponse"];
+            firstAdmin: components["schemas"]["FirstAdminResponse"];
+        };
+        CreateOrganisationRequest: {
+            tradingName?: null | string;
+            legalName?: null | string;
+            nzbn?: null | string;
+            gstNumber?: null | string;
+            jurisdictionCode?: null | string;
+            timeZone?: null | string;
+            currency?: null | string;
+            internalNotes?: null | string;
+            primaryContact?: null | components["schemas"]["ContactRequest"];
+            billingEmail?: null | string;
+            physicalAddress?: null | components["schemas"]["AddressRequest"];
+            postalAddress?: null | components["schemas"]["AddressRequest"];
+            firstAdmin?: null | components["schemas"]["FirstAdminRequest"];
         };
         CreateVehicleRequest: {
             plate: null | string;
@@ -1549,6 +1963,17 @@ export interface components {
             /** Format: date */
             sourceCheckedOn: string;
         };
+        FirstAdminRequest: {
+            email?: null | string;
+            displayName?: null | string;
+        };
+        FirstAdminResponse: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            displayName: string;
+            temporaryPassword: string;
+        };
         HealthDto: {
             status: string;
             version: string;
@@ -1574,6 +1999,49 @@ export interface components {
             source: string;
             /** Format: date-time */
             recordedAt: string;
+        };
+        OrganisationResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            tradingName: string;
+            legalName: null | string;
+            nzbn: null | string;
+            gstNumber: null | string;
+            jurisdictionCode: null | string;
+            timeZone: string;
+            currency: null | string;
+            status: string;
+            internalNotes: null | string;
+            primaryContact: null | components["schemas"]["ContactResponse"];
+            billingEmail: null | string;
+            physicalAddress: null | components["schemas"]["AddressResponse"];
+            postalAddress: null | components["schemas"]["AddressResponse"];
+            /** Format: uint32 */
+            rowVersion: number | string;
+        };
+        OrganisationSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            tradingName: string;
+            status: string;
+            jurisdictionCode: null | string;
+            /** Format: int32 */
+            activeUserCount: number | string;
+            /** Format: int32 */
+            userLimit: null | number | string;
+            /** Format: date */
+            subscriptionEndDate: null | string;
+        };
+        PagedResponseOfOrganisationSummaryResponse: {
+            items: components["schemas"]["OrganisationSummaryResponse"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
         };
         PagedResponseOfTodoResponse: {
             items: components["schemas"]["TodoResponse"][];
@@ -1620,6 +2088,7 @@ export interface components {
             permissions: string[];
             organisationName: null | string;
             isDemo: boolean;
+            mustChangePassword: boolean;
         };
         TodoPersonResponse: {
             /** Format: uuid */
@@ -1656,6 +2125,22 @@ export interface components {
             plate: string;
             obligationName: string;
             status: string;
+        };
+        UpdateOrganisationRequest: {
+            tradingName?: null | string;
+            legalName?: null | string;
+            nzbn?: null | string;
+            gstNumber?: null | string;
+            jurisdictionCode?: null | string;
+            timeZone?: null | string;
+            currency?: null | string;
+            internalNotes?: null | string;
+            primaryContact?: null | components["schemas"]["ContactRequest"];
+            billingEmail?: null | string;
+            physicalAddress?: null | components["schemas"]["AddressRequest"];
+            postalAddress?: null | components["schemas"]["AddressRequest"];
+            /** Format: uint32 */
+            rowVersion?: null | number | string;
         };
         UpdateUserRequest: {
             displayName: null | string;

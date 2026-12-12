@@ -44,6 +44,7 @@ public sealed class FleetCheckDbContext(DbContextOptions<FleetCheckDbContext> op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FleetCheckDbContext).Assembly);
+        modelBuilder.HasSequence<int>(Configurations.TenantConfiguration.CodeSequence);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes()
                      .Where(t => typeof(Entity).IsAssignableFrom(t.ClrType)))

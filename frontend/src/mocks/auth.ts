@@ -100,6 +100,8 @@ export function mockUser(account: DemoAccount): SignedInUser {
     organisationName: account.organisation,
     // Every mock account stands for a seeded demo account, as on the live demo.
     isDemo: true,
+    // A shared account never gets the mark (FR-A4): it could never change its password.
+    mustChangePassword: false,
   }
 }
 
@@ -118,6 +120,7 @@ export const mockSuperAdmin: SignedInUser = {
   permissions: mockPermissions['Super Admin']!,
   organisationName: null,
   isDemo: false,
+  mustChangePassword: false,
 }
 
 // The mock "refresh-token cookie": who is signed in. It lives in the page's memory, so in mock mode a

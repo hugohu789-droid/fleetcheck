@@ -40,6 +40,9 @@ public enum SecurityEventReason
     /// <summary>Sign-in: the password was changed after it was checked and before the session was issued (FR-A3).</summary>
     PasswordChangedDuringSignIn,
 
+    /// <summary>Sign-in: the right password, but the organisation is suspended or cancelled (FR-A1, FR-T1).</summary>
+    OrganisationInactive,
+
     /// <summary>Over the rate limit (FR-A1, FR-A3).</summary>
     RateLimited,
 
@@ -66,7 +69,8 @@ public static class SecurityEventReasons
             [
                 SecurityEventReason.InvalidRequest, SecurityEventReason.NoAccount, SecurityEventReason.AmbiguousEmail,
                 SecurityEventReason.WrongPassword, SecurityEventReason.InactiveAccount,
-                SecurityEventReason.PasswordChangedDuringSignIn, SecurityEventReason.RateLimited,
+                SecurityEventReason.PasswordChangedDuringSignIn, SecurityEventReason.OrganisationInactive,
+                SecurityEventReason.RateLimited,
             ],
             [SecurityEventType.PasswordChangeRefused] =
             [

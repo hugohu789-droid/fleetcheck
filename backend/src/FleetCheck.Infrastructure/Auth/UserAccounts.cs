@@ -1,6 +1,7 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,7 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
             return await db.Set<PlatformUser>()
                 .AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, null))
+                .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, null, false))
                 .SingleOrDefaultAsync(cancellationToken);
         }
 
@@ -48,9 +49,25 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
             .AsNoTracking()
             .Where(u => u.Id == userId)
             .Join(db.Tenants, u => u.TenantId, t => t.Id, (u, t) =>
-                new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, t.Name))
+                new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, t.Name, u.MustChangePassword))
             .SingleOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<bool> MustChangePasswordAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
+    {
+        if (tenantId is null)
+        {
+            return false;
+        }
+
+        // Through the tenant filter, as FindAsync: another organisation's user is not found.
+        using var _ = TenantScope.For(tenantId.Value);
+        return await db.Set<AppUser>().AnyAsync(u => u.Id == userId && u.MustChangePassword, cancellationToken);
+    }
+
+    public async Task<bool> IsOrganisationOpenAsync(Guid? tenantId, CancellationToken cancellationToken) =>
+        tenantId is null
+        || await db.Tenants.AnyAsync(t => t.Id == tenantId && (t.Status == TenantStatus.Trial || t.Status == TenantStatus.Active), cancellationToken);
 
     public async Task<AccountGrants> GetGrantsAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
     {
