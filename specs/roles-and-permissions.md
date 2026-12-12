@@ -79,3 +79,69 @@ Built in the iteration after Demo v1 (`docs/iterations.md`). Where this differs 
 - Everywhere in the specs, a user's "assigned vehicles", "assigned to me" and `assignedToMe` (for vehicles) mean this: the vehicles currently assigned to the driver linked to that user. A to-do's assignee stays a user (FR-R2).
 - Vehicle assignments (FR-V4): a vehicle has any number of current drivers, each with a start and end date; the history is kept. A holder of `vehicle:assign` assigns from the vehicle page or the driver page.
 - This replaces the stand-in of the Demo v1 to-dos and dashboard, where `vehicle:write` told the whole organisation from an Org User (specs/todos.md, specs/dashboard.md).
+
+### 3.5 Editable roles (task 4; `role:read`, `role:write`, `role_template:manage`)
+
+The API, acceptance criteria and plan for 3.4 without vehicle scope and the Driver role, which are task 5. **Four rules are proposals until Hugo approves them; each is marked (proposed).**
+
+**Permissions and templates**
+- New codes: `vehicle:assign` (Vehicles), `role:read` and `role:write` (Users and roles), `role_template:manage` (platform, Super Admin).
+- **Fleet Manager** also gets what Organisation User has for reading: dashboard, compliance rules, announcements and reports. **Compliance Auditor** gets every organisation permission that ends in `:read`, and `report:generate`.
+- A function needs its menu's view permission: `vehicle:write`, `vehicle_record:write` and `vehicle:assign` need `vehicle:read`, `driver:write` needs `driver:read`, and so on. The editor ticks and unticks them together; the API answers 400 on `permissions` otherwise.
+- **Only the Organisation Admin role holds `user:write` and `role:write`** (proposed). In any other role or template they are 400. Whoever holds one can make themselves or anyone else an Org Admin (give a role, reset an Org Admin's password, or add permissions to their own role), so a "smaller" role with either would be an Org Admin in all but name.
+- **Dashboard and to-dos cover the whole organisation for every role** (proposed), as "every role reaches all vehicles until task 5" says. Today they tell an Org User by the missing `vehicle:write` (`CallerScope`), which would give a Compliance Auditor an empty dashboard. An Organisation User then sees, and can close, all the organisation's to-dos instead of none.
+- **Records and readings** keep needing `vehicle:write` as well as `vehicle_record:write` until task 5, since there are no assignments to limit them by. The editor says so beside that permission.
+
+**API**
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `GET /api/permissions` | Signed in | | Menus, each with its functions: `code`, `name`, `scope` (`platform`, `organisation`), `requires` (the view permission, or null) |
+| `GET /api/roles` | `role:read` | | Every role of the organisation, not paged |
+| `GET /api/roles/{id}` | `role:read` | | Role |
+| `POST /api/roles` | `role:write` | `name`, `permissions` | 201: Role |
+| `PUT /api/roles/{id}` | `role:write` | `name`, `permissions`, `rowVersion` | Role |
+| `POST /api/roles/{id}/disable`, `/enable` | `role:write` | `rowVersion` | Role |
+| `GET /api/platform/role-templates`, `/{id}` | `role_template:manage` | | Templates, or one |
+| `PUT /api/platform/role-templates/{id}` | `role_template:manage` | `name`, `permissions`, `rowVersion` | Template |
+
+- **Role:** `id`, `code`, `name`, `templateCode` (null for the organisation's own roles), `status` (`active`, `disabled`), `isProtected` (the Organisation Admin role), `activeUserCount`, `permissions` (codes, sorted), `rowVersion`. **Template:** `id`, `code`, `name`, `isProtected`, `permissions`, `rowVersion`.
+- `name` is 1 to 50 characters and unique in the organisation without case (400 on `name`). `permissions` holds at least one organisation permission; an unknown or platform code is 400 on `permissions`.
+- **Codes:** a role the Org Admin creates gets `custom_` and its ID. Template codes never start with `custom_`, which a test checks. Any `code` in a request body is 400 on `code`.
+- **Copying a role** is done in the editor: it opens a new role filled from the other one. The copy is the organisation's own role, so it has no template link. A copy of Organisation Admin leaves out `user:write` and `role:write`.
+- **Disabling** a role an active user holds is 409 with its own problem type. The check, and giving a role to a user or enabling a user, take the organisation's row lock, so a role cannot be disabled while it is being given. A disabled role cannot be given and grants nothing to a disabled user who still holds it, once that user is enabled again.
+- **Users:** `roles` in the requests of `/api/users` becomes a list of role IDs, and in its responses `[{ id, code, name }]`. The `role` filter takes a role ID. `GET /api/auth/me` returns `[{ code, name }]`, so the profile and the user menu show an organisation's own names. Adding an Org Admin (task 3) gives the organisation's copy of `org_admin`.
+- **In the two shared test organisations, the copies of the templates cannot be renamed, changed or disabled** (403) (proposed). The shared Org Admin's password is public, so one visitor could otherwise take a permission away from everyone who comes after. The rule goes by organisation, not by who asks, since a visitor can also add an Org Admin of their own. Visitors can still create and edit the organisation's own roles.
+- Templates can be renamed and their permissions changed, not added or removed. The Organisation Admin template has the same protection as its copies.
+
+**Screens**
+- A new sidebar entry **Roles** (`/roles`) under Administration, for `role:read` and `role_template:manage` (proposed). An Org Admin sees the organisation's roles, the Super Admin sees the templates with a note that changes reach only organisations created later. "Users and roles" becomes "Users".
+- A list, and an editor page with the name and a tree of checkboxes per menu. Without `role:write` the editor is read-only. The protected permissions are ticked and locked, with the reason.
+- After a save: "People who are signed in get the change within 15 minutes."
+- The user form and the role filter list the organisation's active roles.
+
+**Database** (one migration; it updates and deletes rows, so Hugo merges)
+- New tenant-owned tables `organisation_role` (code, name, template link, status) and `organisation_role_permission`. `role` keeps the platform role and the templates.
+- `user_role` gets a nullable `organisation_role_id`, with a composite foreign key so that it cannot point at another organisation's role. `role_id` becomes nullable and is still written for copies of templates, so the old version keeps working while the new one deploys. A later migration drops it.
+- The migration adds the permissions and the two templates, removes `driver:read` from `org_user`, copies every template into every organisation, and fills `organisation_role_id` from `role_id`.
+- **During the few minutes of the deploy**, a user or organisation created by the old version gets no organisation role, so that user has no permissions. The release PR's checklist has a query that finds them, and the same copy statements, which are safe to run again, repair them.
+
+**Acceptance criteria**
+1. After the migration every organisation has its own copy of the four templates, and every existing user has the permissions they had before, except that an Organisation User no longer has `driver:read`.
+2. A new organisation gets copies of the templates as they are at that moment. Changing a template later changes no organisation's role.
+3. An Org Admin creates a role, gives it to a user, and that user, after signing in, sees only the menus and buttons of that role; every other endpoint answers them 403.
+4. A changed role reaches a signed-in user at their next refresh.
+5. A Fleet Manager can edit vehicles and cannot open Users or Roles. A Compliance Auditor sees the whole dashboard and gets 403 on every write.
+6. A platform permission, `user:write` or `role:write` in another role, a function without its view permission, a `code` in the request, or a name already used is 400 with the field named.
+7. The Organisation Admin role cannot be disabled or lose its users and roles permissions (400). Disabling a role an active user holds is 409, also when it is given to a user at the same moment.
+8. Another organisation's role is 404 on every role endpoint, and 400 on `roles` when given to a user, the same as a role that does not exist.
+9. In a shared test organisation, changing a template's copy is 403 for any of its users; creating and editing an own role works.
+10. Role changes are in the organisation's audit log, template changes in the platform's.
+11. The list and the editor work at 360 px.
+
+**Plan**
+- **Back end:** the catalogue with menus; the two entities and the migration; sign-in permissions read from the organisation's roles; role and template endpoints; users on role IDs; creating an organisation and the demo seeder copy the templates.
+- **Front end:** a `roles` module (list, editor, permission tree) used for both roles and templates; the user form, filter, profile and user menu on names from the API.
+- **Tests:** a migration test on a database with existing users, one integration test per criterion, a cross-tenant test per endpoint, the disable and give race, component tests for the tree and the editor, and screenshots at 360 and 1440 px.
+- **Size:** one PR as the rules ask, but larger than the usual 800 lines, probably about twice that. No new package.
+- It touches permissions and tenant isolation, so the reviewer runs on it. Hugo merges it because of the migration.
