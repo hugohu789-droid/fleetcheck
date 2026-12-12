@@ -11,8 +11,8 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
 - [x] 1. Organisations on real data: list, detail, create with the first Org Admin (temporary password), edit, status. The existing screens move from mock data to the API. No subscription yet.
 - [x] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
 - [x] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
-- [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates. The catalogue and the templates include `vehicle:assign` and each role's vehicle scope (used in task 5), and Organisation User loses `driver:read`.
-- [ ] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the Driver role's assigned vehicle scope. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4).
+- [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates. The catalogue and the templates include `vehicle:assign` (its screens come in task 5), and Organisation User loses `driver:read`. No vehicle scope yet, in the data or the role editor: every role reaches all vehicles until task 5.
+- [ ] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the vehicle scope: the role's scope field, its enforcement and the Driver role template arrive together. A migration copies the Driver role into every existing organisation; it changes data, so Hugo reviews and merges it. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4).
 
 ## Demo v1 (done)
 
