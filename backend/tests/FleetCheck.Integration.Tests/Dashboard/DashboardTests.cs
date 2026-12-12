@@ -119,17 +119,16 @@ public sealed class DashboardTests(PostgresFixture postgres) : IClassFixture<Pos
     }
 
     [Fact]
-    public async Task AnOrgUserWithNoAssignedVehiclesGetsZeros()
+    public async Task AnOrgUserSeesTheWholeOrganisation()
     {
         var vehicle = await CreateAsync("USRD");
         await AddRecordAsync(vehicle.Id, "rego", "2026-01-01", "2026-12-05");
 
+        // Every role covers the whole organisation until roles have a vehicle scope (specs/roles-and-permissions.md, 3.5).
         var dashboard = await GetAsync(await AuthTestData.SignInAsync(_client, _data.OrgUserA));
 
-        Assert.Equal(new ComplianceCountsResponse(0, 0, 0, 0), dashboard.ComplianceCounts);
-        Assert.Equal(0, dashboard.NotRoadLegalCount);
-        Assert.All(dashboard.DueByObligation, d => Assert.Equal((0, 0), (d.DueSoon, d.Overdue)));
-        Assert.Empty(dashboard.Next30Days);
+        Assert.Equivalent(await GetAsync(_token), dashboard, strict: true);
+        Assert.Contains(dashboard.Next30Days, d => d.VehicleId == vehicle.Id);
     }
 
     [Fact]

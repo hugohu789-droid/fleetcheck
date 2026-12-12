@@ -1,5 +1,5 @@
-using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Roles;
 using FleetCheck.Application.Users;
 using FluentValidation;
 
@@ -16,7 +16,7 @@ namespace FleetCheck.Application.Organisations;
 /// <param name="Email">Trimmed and lower-cased; unique across every organisation and the platform users (3.2).</param>
 public sealed record AddOrganisationAdminRequest(string? Email, string? DisplayName, string? Phone, string? JobTitle) : IUserFields
 {
-    IReadOnlyList<string>? IUserFields.Roles => null;
+    IReadOnlyList<Guid>? IUserFields.Roles => null;
 }
 
 public sealed class AddOrganisationAdminRequestValidator : AbstractValidator<AddOrganisationAdminRequest>
@@ -55,13 +55,18 @@ public sealed class GetOrganisationUser(OrganisationScope scope, GetUser getUser
 }
 
 /// <summary>Use case for <c>POST /api/platform/organisations/{organisationId}/users</c>: adds an Org Admin.</summary>
-public sealed class AddOrganisationAdmin(OrganisationScope scope, CreateUser createUser)
+public sealed class AddOrganisationAdmin(OrganisationScope scope, CreateUser createUser, IRoles roles)
 {
-    public Task<UserWithPasswordResponse> ExecuteAsync(Guid organisationId, AddOrganisationAdminRequest request, CancellationToken cancellationToken)
-    {
-        var user = new CreateUserRequest(request.Email, request.DisplayName, request.Phone, request.JobTitle, [SystemRoles.OrgAdmin]);
-        return scope.RunAsync(organisationId, () => createUser.ExecuteAsync(user, cancellationToken), cancellationToken);
-    }
+    public Task<UserWithPasswordResponse> ExecuteAsync(Guid organisationId, AddOrganisationAdminRequest request, CancellationToken cancellationToken) =>
+        scope.RunAsync(
+            organisationId,
+            async () =>
+            {
+                var orgAdmin = await roles.OrganisationAdminIdAsync(cancellationToken);
+                var user = new CreateUserRequest(request.Email, request.DisplayName, request.Phone, request.JobTitle, [orgAdmin]);
+                return await createUser.ExecuteAsync(user, cancellationToken);
+            },
+            cancellationToken);
 }
 
 /// <summary>Use case for <c>POST /api/platform/organisations/{organisationId}/users/{id}/disable</c>.</summary>

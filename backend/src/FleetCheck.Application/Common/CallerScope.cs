@@ -1,17 +1,16 @@
-using FleetCheck.Application.Authorization;
 using FleetCheck.Domain.Logs;
 
 namespace FleetCheck.Application.Common;
 
 /// <summary>
-/// Which of the organisation's vehicles the caller's dashboard and to-dos cover (SPEC 3.3; Permissions, limits within
-/// a code): the Org Admin's cover the whole organisation, an Org User's only the vehicles assigned to them.
+/// Which of the organisation's vehicles the caller's dashboard and to-dos cover: the whole organisation for every role,
+/// until a role has a vehicle scope (specs/roles-and-permissions.md, 3.5; task 5).
 /// </summary>
 public static class CallerScope
 {
     /// <summary>
-    /// True for the whole organisation, false for the caller's assigned vehicles only. Whole organisation is told by
-    /// <see cref="Permissions.VehicleWrite"/>, which only the Org Admin holds of the two organisation roles.
+    /// True for the whole organisation, which is every role today. Task 5 answers false for a user whose roles are all
+    /// limited to their assigned vehicles.
     /// </summary>
     /// <exception cref="ForbiddenException">A platform user: they belong to no organisation.</exception>
     public static bool WholeOrganisation(ICurrentUser user)
@@ -22,6 +21,6 @@ public static class CallerScope
             throw new ForbiddenException("A platform user has no organisation dashboard or to-dos.");
         }
 
-        return user.Holds(Permissions.VehicleWrite);
+        return true;
     }
 }

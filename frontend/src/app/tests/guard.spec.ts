@@ -58,6 +58,23 @@ describe('route guard (SPEC 6.3)', () => {
     expect(router.currentRoute.value.path).toBe('/403')
   })
 
+  it.each([
+    [['vehicle:read'], 'vehicles'],
+    [['role:read', 'cost:read'], 'costs'],
+    [[], 'profile'],
+  ])(
+    'starts a role without the dashboard (%j) on its first menu entry',
+    async (permissions, name) => {
+      const router = setup({ isSignedIn: () => true, permissions })
+
+      for (const path of ['/', '/login']) {
+        await router.push('/403')
+        await router.push(path)
+        expect(router.currentRoute.value.name).toBe(name)
+      }
+    },
+  )
+
   it('checks a page under an entry with the permissions of the entry (one organisation needs tenant:manage)', async () => {
     const orgAdmin = setup({ isSignedIn: () => true, permissions: ['vehicle:read', 'user:read'] })
     await orgAdmin.push('/tenants/00000000-0000-7000-9000-000000000001')

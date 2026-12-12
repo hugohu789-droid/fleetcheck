@@ -44,7 +44,7 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/todos.md`. Where thi
 | `GET /api/dashboard` | `dashboard:read` | `complianceCounts` (`ok`, `dueSoon`, `overdue`, `unknown`), `notRoadLegalCount`, `dueByObligation` (`[{ obligationCode, obligationName, dueSoon, overdue }]`), `next30Days` (`[{ date, vehicleId, plate, obligationName, status }]`: overdue items first, then items due from today to today plus 30, by date) |
 
 - Archived vehicles are left out of every count and list. A platform user gets 403.
-- An Org User gets the same shape covering only their assigned vehicles (7.2 above); with no assignments in Demo v1, that is all zeros and empty lists.
+- An Org User gets the same shape covering only their assigned vehicles (7.2 above) once task 5 adds assignments; until then the whole organisation (3.5).
 - **Screen:** the dashboard (the existing home page for organisation users): cards for overdue, due soon, not road legal, unknown and OK, each a link to the Vehicles list with that filter; a table of due items by obligation; the next 30 days list, each plate a link to the vehicle; the first five open to-dos from `GET /api/todos`, with a link to the To-dos page. Works at 360 px.
 
 **Acceptance criteria**
@@ -56,5 +56,5 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/todos.md`. Where thi
 **Decided while building task 4** (Hugo approved the plan, 2026-12-12)
 - `dueByObligation` always has the four obligations, in the vehicle page's order (registration, WoF, CoF, RUC), with zeros where nothing is due.
 - `next30Days` holds only items with a due date: an item limited by distance alone (RUC) has no day to be listed on (FR-C3a); it is in the counts and has a to-do. Overdue items come by date, earliest first; ties by plate.
-- The Org Admin is told from an Org User by `vehicle:write`; an Org User gets zeros and empty lists until assignments exist.
+- Every role with `dashboard:read` gets the whole organisation until roles have a vehicle scope (3.5; task 5). Until the editable roles (2026-12-13) an Org User got zeros and empty lists.
 - A platform user keeps the existing system status page at `/`: the platform dashboard comes after Demo v1.

@@ -3,12 +3,12 @@ using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Organisations;
 using FleetCheck.Application.Vehicles;
-using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Common;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Auth;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Roles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -44,7 +44,6 @@ internal sealed partial class OrganisationUpdates(
             throw new FieldInvalidException(_firstAdminEmail, _emailUsed);
         }
 
-        var orgAdmin = await db.Set<Role>().SingleAsync(r => r.Code == SystemRoles.OrgAdmin, cancellationToken);
         var temporaryPassword = TemporaryPasswords.New();
         var tenant = new Tenant(Details(request));
 
@@ -52,13 +51,14 @@ internal sealed partial class OrganisationUpdates(
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(cancellationToken);
 
-        // The user is tenant-owned: written inside the new organisation's scope, which sets its tenant_id.
+        // The roles and the user are tenant-owned: written inside the new organisation's scope, which sets its tenant_id.
         AppUser user;
         using (TenantScope.For(tenant.Id))
         {
+            var roles = await db.CopyRoleTemplatesAsync(cancellationToken);
             user = AppUser.WithTemporaryPassword(email, admin.DisplayName!, hashing.Hash(temporaryPassword));
             db.Add(user);
-            db.Add(new UserRole(user.Id, orgAdmin));
+            db.Add(new UserRole(user.Id, roles[SystemRoles.OrgAdmin]));
             try
             {
                 await db.SaveChangesAsync(cancellationToken);

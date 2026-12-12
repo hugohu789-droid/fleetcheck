@@ -3,9 +3,9 @@ namespace FleetCheck.Application.Users;
 /// <summary>Which users a list shows, and in what order (specs/users.md, <c>GET /api/users</c>).</summary>
 /// <param name="Search">Part of the name or email, any case; null for all.</param>
 /// <param name="Status"><c>active</c> or <c>disabled</c>; null for both.</param>
-/// <param name="Role">A role code the user holds; null for any.</param>
+/// <param name="Role">The ID of a role the user holds; null for any.</param>
 /// <param name="Sort"><c>displayName</c>, <c>email</c> or <c>lastSignedInAt</c>, with a leading <c>-</c> for descending.</param>
-public sealed record UserListQuery(string? Search, string? Status, string? Role, string Sort);
+public sealed record UserListQuery(string? Search, string? Status, Guid? Role, string Sort);
 
 /// <summary>
 /// The users of the current organisation, read through the tenant filter (SPEC 7.1 rule 2). Implemented in

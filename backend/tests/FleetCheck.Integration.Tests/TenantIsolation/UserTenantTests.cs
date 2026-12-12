@@ -3,6 +3,7 @@ using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Integration.Tests.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +36,8 @@ public sealed class UserTenantTests(PostgresFixture postgres) : IClassFixture<Po
             db.Tenants.AddRange(a, b);
             await db.SaveChangesAsync();
             (_tenantA, _tenantB) = (a.Id, b.Id);
+            await AuthTestData.AddRolesAsync(db, a.Id);
+            await AuthTestData.AddRolesAsync(db, b.Id);
         }
 
         // A fresh address per test, because the tests share one database.
@@ -67,7 +70,7 @@ public sealed class UserTenantTests(PostgresFixture postgres) : IClassFixture<Po
         {
             await using var scope = _factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
-            var orgAdmin = await db.Set<Role>().SingleAsync(r => r.Code == "org_admin");
+            var orgAdmin = await db.Set<OrganisationRole>().SingleAsync(r => r.Code == "org_admin");
 
             // Forged: B's user ID, saved by A, so the row gets A's tenant_id. Only the composite foreign
             // key (tenant_id, app_user_id) to app_user (tenant_id, id) can see the two do not belong together.
@@ -85,17 +88,37 @@ public sealed class UserTenantTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task AnotherOrganisationsRoleForAnOwnUserIsRefusedByTheDatabase()
+    {
+        OrganisationRole roleOfB;
+        using (TenantScope.For(_tenantB))
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            roleOfB = await scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>().Set<OrganisationRole>().AsNoTracking().SingleAsync(r => r.Code == "org_admin");
+        }
+
+        using var _ = TenantScope.For(_tenantA);
+        await using var scopeA = _factory.Services.CreateAsyncScope();
+        var db = scopeA.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+
+        // Forged: B's role for A's user. Only the composite foreign key (tenant_id, organisation_role_id) can see it.
+        db.Add(new UserRole(_userA, roleOfB));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
     public async Task ARoleForTheOrganisationsOwnUserIsSaved()
     {
         using var _ = TenantScope.For(_tenantA);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
-        var orgUser = await db.Set<Role>().SingleAsync(r => r.Code == "org_user");
+        var orgUser = await db.Set<OrganisationRole>().SingleAsync(r => r.Code == "org_user");
 
         db.Add(new UserRole(_userA, orgUser));
         await db.SaveChangesAsync();
 
-        Assert.True(await db.Set<UserRole>().AnyAsync(r => r.AppUserId == _userA && r.RoleId == orgUser.Id));
+        Assert.True(await db.Set<UserRole>().AnyAsync(r => r.AppUserId == _userA && r.OrganisationRoleId == orgUser.Id));
     }
 
     [Fact]

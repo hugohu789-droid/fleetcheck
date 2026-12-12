@@ -24,7 +24,7 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       ['overview', ['dashboard', 'todos', 'announcements']],
       ['compliance', ['classes', 'rules', 'reports']],
       ['integrations', ['telematics']],
-      ['administration', ['tenants', 'users', 'logs', 'settings']],
+      ['administration', ['tenants', 'users', 'roles', 'logs', 'settings']],
     ])
   })
 
@@ -34,14 +34,14 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       ['fleet', ['vehicles', 'drivers', 'maintenance', 'costs', 'usage']],
       ['compliance', ['classes', 'rules', 'reports']],
       ['integrations', ['telematics']],
-      ['administration', ['users', 'logs', 'settings']],
+      ['administration', ['users', 'roles', 'logs', 'settings']],
     ])
   })
 
   it('Organisation User: Overview, Fleet and Compliance', () => {
     expect(groupsFor('Organisation User')).toEqual([
       ['overview', ['dashboard', 'todos', 'announcements']],
-      ['fleet', ['vehicles', 'drivers', 'maintenance', 'costs', 'usage']],
+      ['fleet', ['vehicles', 'maintenance', 'costs', 'usage']],
       ['compliance', ['classes', 'rules', 'reports']],
     ])
   })
@@ -66,7 +66,8 @@ describe('menu per role (SPEC 3.3, design-system section 5)', () => {
       ['Compliance', 'Reports', '/reports', 'ChartColumn'],
       ['Integrations', 'Telematics', '/telematics', 'RadioTower'],
       ['Administration', 'Organisations', '/tenants', 'Building2'],
-      ['Administration', 'Users and roles', '/users', 'Users'],
+      ['Administration', 'Users', '/users', 'Users'],
+      ['Administration', 'Roles', '/roles', 'ShieldCheck'],
       ['Administration', 'System logs', '/logs', 'ScrollText'],
       ['Administration', 'Settings', '/settings', 'Settings'],
     ]

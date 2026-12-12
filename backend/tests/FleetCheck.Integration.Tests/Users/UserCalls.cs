@@ -97,7 +97,7 @@ internal static class UserCalls
             .Select(u => new { User = u, RowVersion = EF.Property<uint>(u, "RowVersion") })
             .ToListAsync();
         var roles = await db.Set<UserRole>().AsNoTracking()
-            .Join(db.Set<Role>().AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.AppUserId, r.Code })
+            .Join(db.Set<OrganisationRole>().AsNoTracking(), ur => ur.OrganisationRoleId, r => r.Id, (ur, r) => new { ur.AppUserId, Role = new UserRoleResponse(r.Id, r.Code, r.Name) })
             .ToListAsync();
         // "Last signed in at" is the user's latest successful sign-in in the security log (UserQueries).
         var signIns = (await db.Set<SecurityLogEntry>().AsNoTracking()
@@ -118,7 +118,7 @@ internal static class UserCalls
                 x.User.Phone,
                 x.User.JobTitle,
                 ApiCodes.Of(x.User.Status),
-                roles.Where(r => r.AppUserId == x.User.Id).Select(r => r.Code).Order(StringComparer.Ordinal).ToList(),
+                roles.Where(r => r.AppUserId == x.User.Id).Select(r => r.Role).OrderBy(r => r.Name, StringComparer.Ordinal).ToList(),
                 x.User.IsDemo,
                 x.User.MustChangePassword,
                 signIns.GetValueOrDefault(x.User.Id),

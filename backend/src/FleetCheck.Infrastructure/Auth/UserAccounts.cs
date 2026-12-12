@@ -73,33 +73,27 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
     {
         if (tenantId is null)
         {
-            var platformRoleIds = db.Set<PlatformUserRole>().Where(r => r.PlatformUserId == userId).Select(r => r.RoleId);
-            return await GrantsOfAsync(platformRoleIds, cancellationToken);
+            var platformRoles = db.Set<PlatformUserRole>().Where(r => r.PlatformUserId == userId).Select(r => r.RoleId);
+            return new AccountGrants(
+                await db.Set<Role>().Where(r => platformRoles.Contains(r.Id)).OrderBy(r => r.Name)
+                    .Select(r => new SignedInRole(r.Code, r.Name)).ToListAsync(cancellationToken),
+                await CodesAsync(db.Set<RolePermission>().Where(g => platformRoles.Contains(g.RoleId)).Select(g => g.PermissionId), cancellationToken));
         }
 
-        // user_role is tenant-owned, so only the roles held in this organisation are read.
+        // The organisation's own roles, not the templates they were copied from. All three tables are tenant-owned, so
+        // only what is held in this organisation is read. A disabled role grants nothing.
         using var _ = TenantScope.For(tenantId.Value);
-        var roleIds = db.Set<UserRole>().Where(r => r.AppUserId == userId).Select(r => r.RoleId);
-        return await GrantsOfAsync(roleIds, cancellationToken);
+        var roles = db.Set<OrganisationRole>()
+            .Where(r => r.Status == OrganisationRoleStatus.Active && db.Set<UserRole>().Any(u => u.AppUserId == userId && u.OrganisationRoleId == r.Id));
+        return new AccountGrants(
+            await roles.OrderBy(r => r.Name).Select(r => new SignedInRole(r.Code, r.Name)).ToListAsync(cancellationToken),
+            await CodesAsync(
+                db.Set<OrganisationRolePermission>().Where(g => roles.Any(r => r.Id == g.OrganisationRoleId)).Select(g => g.PermissionId),
+                cancellationToken));
     }
 
-    private async Task<AccountGrants> GrantsOfAsync(IQueryable<Guid> roleIds, CancellationToken cancellationToken)
-    {
-        var roles = await db.Set<Role>()
-            .Where(r => roleIds.Contains(r.Id))
-            .Select(r => r.Code)
-            .OrderBy(c => c)
-            .ToListAsync(cancellationToken);
-
-        var permissions = await db.Set<RolePermission>()
-            .Where(rp => roleIds.Contains(rp.RoleId))
-            .Join(db.Set<Permission>(), rp => rp.PermissionId, p => p.Id, (_, p) => p.Code)
-            .Distinct()
-            .OrderBy(c => c)
-            .ToListAsync(cancellationToken);
-
-        return new AccountGrants(roles, permissions);
-    }
+    private Task<List<string>> CodesAsync(IQueryable<Guid> permissionIds, CancellationToken cancellationToken) =>
+        db.Set<Permission>().Where(p => permissionIds.Contains(p.Id)).Select(p => p.Code).OrderBy(c => c).ToListAsync(cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Sign-in refused: {Count} accounts share the email (app_user and platform_user)")]
     private static partial void LogAmbiguousEmail(ILogger logger, int count);

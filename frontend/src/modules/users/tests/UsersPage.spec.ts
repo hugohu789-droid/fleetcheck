@@ -11,7 +11,7 @@ import { resetMedia } from '@/shared/testing/matchMedia'
 
 import UserPasswordDialog from '../components/UserPasswordDialog.vue'
 
-import { api, id, openUsers, resetApi, userHandlers } from './userTestApp'
+import { api, held, id, openUsers, resetApi, userHandlers } from './userTestApp'
 
 // The Org Admin's users page (specs/users.md, FR-U1 to FR-U3) against answers shaped as the real API's.
 vi.setConfig({ testTimeout: 20_000 })
@@ -85,11 +85,11 @@ describe('the users list (FR-U1)', () => {
     document.body.innerHTML = ''
     uninstallAuth()
 
-    const { wrapper, router } = await openUsers('/users?role=org_admin')
+    const { wrapper, router } = await openUsers(`/users?role=${held(0).id}`)
     expect(cellTexts(wrapper, 0)).toEqual(['Olivia Admin', 'Shared DemoShared'])
     await wrapper.find('[data-test="user-search"] input').setValue('oli')
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.query).toEqual({ role: 'org_admin', search: 'oli' }),
+      expect(router.currentRoute.value.query).toEqual({ role: held(0).id, search: 'oli' }),
     )
     await vi.waitFor(() => expect(cellTexts(wrapper, 0)).toEqual(['Olivia Admin']))
   })
@@ -121,6 +121,8 @@ describe('the users list (FR-U1)', () => {
     const { wrapper } = await openUsers('/users', reader)
     expect(wrapper.find('[data-test="add-user"]').exists()).toBe(false)
     expect(wrapper.find(`[data-test="edit-user-${id(2)}"]`).exists()).toBe(false)
+    // The roles are not theirs to read (role:read), so there is nothing to filter by.
+    expect(wrapper.find('.filters [data-test="user-role"]').exists()).toBe(false)
   })
 })
 
@@ -148,7 +150,7 @@ describe('adding a user (FR-U1)', () => {
       displayName: 'Pat New',
       phone: null,
       jobTitle: 'Mechanic',
-      roles: ['org_user'],
+      roles: [held(1).id],
     })
     await vi.waitFor(() =>
       expect(inBody('[data-test="temporary-password"]').textContent?.trim()).toBe(
@@ -222,9 +224,23 @@ describe('editing a user (FR-U2)', () => {
       displayName: 'Oscar Driver',
       phone: null,
       jobTitle: 'Driver',
-      roles: ['org_user', 'org_admin'],
+      roles: [held(1).id, held(0).id],
       rowVersion: 3,
     })
+  })
+
+  it('offers a disabled role only to a user who has it', async () => {
+    api.users[1] = { ...api.users[1]!, roles: [held(1), held(2)] }
+    const { wrapper } = await openUsers()
+    await wrapper.find(`[data-test="edit-user-${id(1)}"]`).trigger('click')
+    await flushPromises()
+    expect(exists('[data-test="role-org_user"]')).toBe(true)
+    expect(exists('[data-test="role-custom_old"]')).toBe(false)
+    await click('[data-test="cancel"]')
+
+    await wrapper.find(`[data-test="edit-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    expect(inBody('[data-test="role-custom_old"]').textContent).toContain('Old role (disabled)')
   })
 
   it('explains the refusal to remove the last active Org Admin', async () => {
@@ -249,7 +265,7 @@ describe('a user changed by someone else meanwhile (409)', () => {
     await flushPromises()
     await type('user-job-title', 'Typed over the old copy')
     // Another admin made Oscar an Org Admin after this drawer opened.
-    api.users[1] = { ...api.users[1]!, roles: ['org_admin'], jobTitle: 'Lead', rowVersion: 8 }
+    api.users[1] = { ...api.users[1]!, roles: [held(0)], jobTitle: 'Lead', rowVersion: 8 }
     api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
     await click('[data-test="submit"]')
     await vi.waitFor(() =>
@@ -264,7 +280,7 @@ describe('a user changed by someone else meanwhile (409)', () => {
       displayName: 'Oscar Driver',
       phone: '021 555 0101',
       jobTitle: 'Lead',
-      roles: ['org_admin'],
+      roles: [held(0).id],
       rowVersion: 8,
     })
   })

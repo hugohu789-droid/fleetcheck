@@ -33,6 +33,20 @@ public static class DemoAccountRules
         }
     }
 
+    /// <summary>
+    /// For a change to a role of an organisation that has shared accounts: its copies of the templates stay as they are,
+    /// whoever asks, so one visitor cannot take a permission away from everyone who signs in after them. By organisation,
+    /// not by account, because a visitor can also add an Org Admin of their own. The organisation's own roles may change.
+    /// </summary>
+    /// <exception cref="DemoAccountRestrictedException">The role is a template's copy in such an organisation.</exception>
+    public static void EnsureMayChangeRole(Authorization.OrganisationRole role, bool organisationHasSharedAccounts)
+    {
+        if (organisationHasSharedAccounts && role.TemplateRoleId is not null)
+        {
+            throw new DemoAccountRestrictedException("The built-in roles of a shared test organisation cannot be changed.");
+        }
+    }
+
     /// <summary>For deleting an organisation or a user; <paramref name="actor"/> is the account doing it.</summary>
     /// <exception cref="DemoAccountRestrictedException">The actor is a demo account.</exception>
     public static void EnsureMayDelete(IUserAccount actor)

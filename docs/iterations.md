@@ -11,7 +11,7 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
 - [x] 1. Organisations on real data: list, detail, create with the first Org Admin (temporary password), edit, status. The existing screens move from mock data to the API. No subscription yet.
 - [x] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
 - [x] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
-- [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates. The catalogue and the templates include `vehicle:assign` (its screens come in task 5), and Organisation User loses `driver:read`. No vehicle scope yet, in the data or the role editor: every role reaches all vehicles until task 5.
+- [x] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates. The catalogue and the templates include `vehicle:assign` (its screens come in task 5), and Organisation User loses `driver:read`. No vehicle scope yet, in the data or the role editor: every role reaches all vehicles until task 5.
 - [ ] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the vehicle scope: the role's scope field, its enforcement and the Driver role template arrive together. A migration copies the Driver role into every existing organisation; it changes data, so Hugo reviews and merges it. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4).
 
 ## Demo v1 (done)
@@ -32,6 +32,8 @@ One task is one PR: API, UI and tests together (`docs/process.md`). Before each 
 
 Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude/` and the rule docs, sent together in one PR a week (`docs/process.md`, Rule changes). Week of 2026-12-12: the rules PR after #113 (demo reseed exception, record permissions, stale facts).
 
+- From task 4: `GET /api/permissions` is signed-in only but not about the caller's own account (it is the same for everyone and holds no organisation's data; specs/roles-and-permissions.md, 3.4). Add it to the list in `docs/backend.md` and to the exception in `docs/core-rules.md`.
+
 ## Later (frozen)
 
 Not started, or stopped part-way. Each keeps its notes in the archive.
@@ -47,6 +49,11 @@ Not started, or stopped part-way. Each keeps its notes in the archive.
 Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by using the UI normally, missing tests and wording, grouped by area. They wait until after Demo v1. References such as "#67 round 1" are the PR and review round that found them; `CLAUDE.md` step numbers in them refer to the process before 2026-12-10.
 
 ### Organisations, users and roles
+- Task 4: a change to a role's permissions is in the audit log, one row per permission given or taken, but not in the security log as a permission change (specs/system-logs.md). Add it when the security log is next changed.
+- Task 4: `user_role.role_id` is still written for the copies of templates, so that the previous version works while a new one deploys. Drop it in a later migration.
+- Task 4: a visitor of a shared test organisation can add any number of roles, the list is not paged, and the demo reseed does not remove them. Consider a limit, or a clean-up in the reseed.
+- Task 4: two Super Admins adding the same permission to a template at the same moment may get a 500 instead of a 409 (`RoleTemplates.UpdateAsync` takes no lock; read in the code, not reproduced). No wrong data is written.
+- Task 4: leaving the role editor with unsaved changes does not warn.
 - Task 3: the front-end test apps (`vehicleTestApp.ts`, `userTestApp.ts`, `organisationTestApp.ts`) wait for the first page load with `vi.waitFor`'s default of 1 second. `VehicleWrites.spec.ts` ("is not offered to an Org User") failed once with "not loaded" on a busy machine, then passed in three full runs. Probably the short wait; give them a longer one.
 - #123 round 1: in `UserList.vue`, a search typed on one organisation's page less than 300 ms before moving to another by browser history can open the other's list filtered by it (read in the code, not reproduced).
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.

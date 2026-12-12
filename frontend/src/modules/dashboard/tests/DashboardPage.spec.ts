@@ -1,8 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
+import { useAuthStore } from '@/modules/auth'
 import type { ApiSchema } from '@/shared/api/types'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
@@ -81,11 +82,12 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const mounted: { unmount: () => void }[] = []
-async function open(role = 'Organisation Admin') {
+async function open(role = 'Organisation Admin', permissions?: string[]) {
   const app = await openAppAs(
     role,
     '/',
     '[data-test="dashboard-card-overdue"], [data-test="page-error"], [data-test="health-status"], [data-test="health-error"]',
+    permissions,
   )
   mounted.push(app.wrapper)
   return app
@@ -147,6 +149,32 @@ describe('DashboardPage (specs/dashboard.md, Demo v1)', () => {
       status: 'open',
       sort: 'dueDate',
     })
+  })
+
+  it('shows the figures to a role without to-dos or vehicles, and links to neither', async () => {
+    const { wrapper } = await open('Organisation User', ['dashboard:read'])
+
+    expect(wrapper.find('[data-test="page-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="dashboard-card-overdue"]').text()).toContain('3')
+    expect(wrapper.find('[data-test="dashboard-next-30-days"]').text()).toContain('KFT101')
+    expect(wrapper.find('[data-test="dashboard-all-todos"]').exists()).toBe(false)
+    expect(todoQueries).toHaveLength(0)
+    expect(wrapper.findAll('main a[href^="/vehicles"]')).toHaveLength(0)
+    // A group, not a navigation area without links.
+    expect(wrapper.find('.cards').element.tagName).toBe('DIV')
+    expect(wrapper.find('.cards').attributes('role')).toBe('group')
+  })
+
+  it('reads the to-dos when the permission arrives while the page is open', async () => {
+    const { wrapper } = await open('Organisation User', ['dashboard:read'])
+    const auth = useAuthStore()
+
+    auth.user = { ...auth.user!, permissions: ['dashboard:read', 'todo:read'] }
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="dashboard-todos"]').text()).toContain(todo.title),
+    )
+    expect(todoQueries).toHaveLength(1)
   })
 
   it('says so when it could not load', async () => {

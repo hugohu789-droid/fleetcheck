@@ -3,19 +3,14 @@ using FleetCheck.Domain.Common;
 
 namespace FleetCheck.Domain.Users;
 
-/// <summary>A role held by an organisation user.</summary>
+/// <summary>A role held by an organisation user: always one of their own organisation's roles (specs/roles-and-permissions.md, 3.4).</summary>
 public sealed class UserRole : Entity, ITenantOwned
 {
-    /// <exception cref="InvalidOperationException">The role is a platform role. FR-U2: nobody in an organisation can be given Super Admin.</exception>
-    public UserRole(Guid appUserId, Role role)
+    public UserRole(Guid appUserId, OrganisationRole role)
     {
-        if (role.Scope != RoleScope.Organisation)
-        {
-            throw new InvalidOperationException($"Role {role.Code} is a platform role and cannot be given to an organisation user.");
-        }
-
         AppUserId = appUserId;
-        RoleId = role.Id;
+        OrganisationRoleId = role.Id;
+        RoleId = role.TemplateRoleId;
     }
 
     // For EF Core, which sets the stored values.
@@ -27,5 +22,12 @@ public sealed class UserRole : Entity, ITenantOwned
 
     public Guid AppUserId { get; private set; }
 
-    public Guid RoleId { get; private set; }
+    /// <summary>The organisation's role. Null only on a row the version before organisation roles wrote while this one deployed.</summary>
+    public Guid? OrganisationRoleId { get; private set; }
+
+    /// <summary>
+    /// The template the role was copied from, null for an organisation's own role. Read only by the version before
+    /// organisation roles, during the deploy; a later migration drops it.
+    /// </summary>
+    public Guid? RoleId { get; private set; }
 }

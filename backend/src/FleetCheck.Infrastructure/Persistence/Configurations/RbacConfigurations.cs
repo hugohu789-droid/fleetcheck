@@ -1,13 +1,15 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Tenants;
 using FleetCheck.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace FleetCheck.Infrastructure.Persistence.Configurations;
 
-// Roles, permissions and grants are platform reference data, not tenant-owned, and are seeded here
-// (HasData) so every environment gets the same rows from the migrations (docs/database.md).
+// Permissions, the platform role, the role templates and their grants are platform data, not tenant-owned, and are seeded
+// here (HasData) so every environment starts with the same rows (docs/database.md). The Super Admin edits the templates
+// afterwards, so a later migration that adds a grant to one must not assume it is missing (ON CONFLICT DO NOTHING).
 
 internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permission>
 {
@@ -67,5 +69,44 @@ internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<Rol
             CreatedAt = RbacSeed.SeededAt,
             UpdatedAt = RbacSeed.SeededAt,
         }));
+    }
+}
+
+internal sealed class OrganisationRoleConfiguration : IEntityTypeConfiguration<OrganisationRole>
+{
+    public void Configure(EntityTypeBuilder<OrganisationRole> builder)
+    {
+        builder.ToTable("organisation_role", t => t.HasCheckConstraint("ck_organisation_role_status", EnumCheck.Sql<OrganisationRoleStatus>("status")));
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId);
+        builder.Property(r => r.Code).IsRequired();
+        builder.Property(r => r.Name).IsRequired();
+        builder.Property(r => r.Status).HasConversion<string>();
+
+        // Nullable: null for the organisation's own role, which was not copied from a template.
+        builder.HasOne<Role>().WithMany().HasForeignKey(r => r.TemplateRoleId);
+
+        // One copy of a template per organisation; also the foreign key's index.
+        builder.HasIndex(r => new { r.TenantId, r.TemplateRoleId }).IsUnique();
+        builder.HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
+
+        // The target of the composite foreign keys below and of user_role (SPEC 7.1 rule 3).
+        builder.HasAlternateKey(r => new { r.TenantId, r.Id });
+    }
+}
+
+internal sealed class OrganisationRolePermissionConfiguration : IEntityTypeConfiguration<OrganisationRolePermission>
+{
+    public void Configure(EntityTypeBuilder<OrganisationRolePermission> builder)
+    {
+        builder.ToTable("organisation_role_permission");
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(rp => rp.TenantId);
+
+        // Composite: the role must belong to the same organisation as the row.
+        builder.HasOne<OrganisationRole>().WithMany()
+            .HasForeignKey(rp => new { rp.TenantId, rp.OrganisationRoleId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id });
+        builder.HasOne<Permission>().WithMany().HasForeignKey(rp => rp.PermissionId);
+        builder.HasIndex(rp => new { rp.TenantId, rp.OrganisationRoleId, rp.PermissionId }).IsUnique();
+        builder.HasIndex(rp => new { rp.TenantId, rp.PermissionId });
     }
 }

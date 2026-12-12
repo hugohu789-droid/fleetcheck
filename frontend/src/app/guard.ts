@@ -1,6 +1,6 @@
 import type { Router } from 'vue-router'
 
-import { allows } from './menu'
+import { allows, visibleMenu } from './menu'
 
 export interface RouteAccess {
   /** Settles when the session restore at page load has finished (signed in or not). */
@@ -32,7 +32,12 @@ export function installRouteGuard(router: Router, access: RouteAccess) {
     if (access.mustChangePassword() && to.name !== 'profile') {
       return { name: 'profile' }
     }
-    if (!allows(to.meta.permissions ?? [], (code) => access.hasPermission(code))) {
+    const has = (code: string) => access.hasPermission(code)
+    if (!allows(to.meta.permissions ?? [], has)) {
+      // The dashboard is where sign-in, the login page and the error pages lead, and an organisation's own role may
+      // leave it out: that user starts on their first menu entry, or on the profile when they have none.
+      if (to.name === 'dashboard')
+        return { name: visibleMenu(has)[0]?.entries[0]?.key ?? 'profile' }
       return { name: 'forbidden' }
     }
     return true

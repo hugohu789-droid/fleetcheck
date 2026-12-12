@@ -1,4 +1,3 @@
-using FleetCheck.Application.Authorization;
 using FleetCheck.Domain.Users;
 using FluentValidation;
 
@@ -7,13 +6,6 @@ namespace FleetCheck.Application.Users;
 /// <summary>The rules shared by create and edit (FR-U1, FR-U2), each the Domain's own, checked first for a named 400.</summary>
 internal static class UserFieldRules
 {
-    /// <summary>The roles an Org Admin may give with the fixed roles (task 2); a platform role is never one (FR-U2).</summary>
-    public static readonly IReadOnlySet<string> OrganisationRoles = new HashSet<string>(StringComparer.Ordinal)
-    {
-        SystemRoles.OrgAdmin,
-        SystemRoles.OrgUser,
-    };
-
     public static void Apply<T>(AbstractValidator<T> validator, bool rolesRequired)
         where T : IUserFields
     {
@@ -29,9 +21,6 @@ internal static class UserFieldRules
             .NotEmpty()
             .When(r => rolesRequired || r.Roles is not null)
             .WithMessage("Give the user at least one role.");
-        validator.RuleFor(r => r.Roles)
-            .Must(roles => roles is null || roles.All(r => r is not null && OrganisationRoles.Contains(r)))
-            .WithMessage("Only organisation roles can be given.");
     }
 
     public static void ApplyEmail<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> email) =>

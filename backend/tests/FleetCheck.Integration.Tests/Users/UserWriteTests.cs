@@ -23,12 +23,18 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
     private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
     private HttpClient _client = null!; // As above.
     private AuthTestData _data = null!; // As above.
+    private Guid _orgAdminRole; // Organisation A's copies of the templates, and the platform's role. As above.
+    private Guid _orgUserRole;
+    private Guid _superAdminRole;
 
     public async Task InitializeAsync()
     {
         _factory = new ApiFactory(postgres.ConnectionString);
         _client = _factory.CreateClient(RefreshCookie.NoCookieJar);
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
+        _orgAdminRole = await AuthTestData.RoleIdAsync(_factory, _data.TenantA, SystemRoles.OrgAdmin);
+        _orgUserRole = await AuthTestData.RoleIdAsync(_factory, _data.TenantA, SystemRoles.OrgUser);
+        _superAdminRole = await AuthTestData.PlatformRoleIdAsync(_factory);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -45,12 +51,12 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
         var email = $"new-{Guid.NewGuid():N}@example.com";
 
-        using var response = await SendAsync(HttpMethod.Post, _path, token, NewUser($"  {email.ToUpperInvariant()} ", SystemRoles.OrgUser));
+        using var response = await SendAsync(HttpMethod.Post, _path, token, NewUser($"  {email.ToUpperInvariant()} ", _orgUserRole));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<UserWithPasswordResponse>())!;
         Assert.Equal((email, "New Person", "021 555 0100", "Driver", "active"), (created.User.Email, created.User.DisplayName, created.User.Phone, created.User.JobTitle, created.User.Status));
-        Assert.Equal([SystemRoles.OrgUser], created.User.Roles);
+        Assert.Equal([SystemRoles.OrgUser], created.User.Roles.Select(r => r.Code));
         Assert.True(created.User.MustChangePassword);
         Assert.Null(created.User.LastSignedInAt);
         Assert.Equal(16, created.TemporaryPassword.Length);
@@ -71,8 +77,8 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
 
-        using var otherOrganisation = await SendAsync(HttpMethod.Post, _path, token, NewUser(_data.OrgAdminB.Email, SystemRoles.OrgUser));
-        using var platform = await SendAsync(HttpMethod.Post, _path, token, NewUser(_data.SuperAdmin.Email.ToUpperInvariant(), SystemRoles.OrgUser));
+        using var otherOrganisation = await SendAsync(HttpMethod.Post, _path, token, NewUser(_data.OrgAdminB.Email, _orgUserRole));
+        using var platform = await SendAsync(HttpMethod.Post, _path, token, NewUser(_data.SuperAdmin.Email.ToUpperInvariant(), _orgUserRole));
 
         foreach (var refused in new[] { otherOrganisation, platform })
         {
@@ -94,12 +100,12 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var email = $"x-{Guid.NewGuid():N}@example.com";
         object body = invalid switch
         {
-            "platform-role" => new { email, displayName = "X", roles = new[] { SystemRoles.SuperAdmin } },
-            "no-roles" => new { email, displayName = "X", roles = Array.Empty<string>() },
-            "unknown-role" => new { email, displayName = "X", roles = new[] { "pilot" } },
-            "bad-email" => new { email = "not-an-email", displayName = "X", roles = new[] { SystemRoles.OrgUser } },
-            "long-phone" => new { email, displayName = "X", phone = new string('1', 31), roles = new[] { SystemRoles.OrgUser } },
-            _ => new { email, displayName = "X", jobTitle = new string('j', 101), roles = new[] { SystemRoles.OrgUser } },
+            "platform-role" => new { email, displayName = "X", roles = new[] { _superAdminRole } },
+            "no-roles" => new { email, displayName = "X", roles = Array.Empty<Guid>() },
+            "unknown-role" => new { email, displayName = "X", roles = new[] { Guid.NewGuid() } },
+            "bad-email" => new { email = "not-an-email", displayName = "X", roles = new[] { _orgUserRole } },
+            "long-phone" => new { email, displayName = "X", phone = new string('1', 31), roles = new[] { _orgUserRole } },
+            _ => new { email, displayName = "X", jobTitle = new string('j', 101), roles = new[] { _orgUserRole } },
         };
         var expected = invalid switch
         {
@@ -122,9 +128,9 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var shared = await AuthTestData.AddDemoAppUserAsync(_factory, _data.TenantA);
         var token = await AuthTestData.SignInAsync(_client, shared);
 
-        using var used = await SendAsync(HttpMethod.Post, _path, token, NewUser(_data.OrgAdminB.Email, SystemRoles.OrgUser));
-        using var unused = await SendAsync(HttpMethod.Post, _path, token, NewUser($"nobody-{Guid.NewGuid():N}@example.com", SystemRoles.OrgUser));
-        using var onDomain = await SendAsync(HttpMethod.Post, _path, token, NewUser($"new-{Guid.NewGuid():N}@{DemoAccounts.Domain}", SystemRoles.OrgUser));
+        using var used = await SendAsync(HttpMethod.Post, _path, token, NewUser(_data.OrgAdminB.Email, _orgUserRole));
+        using var unused = await SendAsync(HttpMethod.Post, _path, token, NewUser($"nobody-{Guid.NewGuid():N}@example.com", _orgUserRole));
+        using var onDomain = await SendAsync(HttpMethod.Post, _path, token, NewUser($"new-{Guid.NewGuid():N}@{DemoAccounts.Domain}", _orgUserRole));
 
         Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (used.StatusCode, unused.StatusCode));
         var (usedText, unusedText) = (await ProblemTextAsync(used), await ProblemTextAsync(unused));
@@ -144,18 +150,18 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
             displayName = " Promoted User ",
             phone = " ",
             jobTitle = "Depot lead",
-            roles = new[] { SystemRoles.OrgAdmin, SystemRoles.OrgUser, SystemRoles.OrgAdmin },
+            roles = new[] { _orgAdminRole, _orgUserRole, _orgAdminRole },
             rowVersion = read.RowVersion,
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var user = (await response.Content.ReadFromJsonAsync<UserResponse>())!;
         Assert.Equal(("Promoted User", null, "Depot lead"), (user.DisplayName, user.Phone, user.JobTitle));
-        Assert.Equal([SystemRoles.OrgAdmin, SystemRoles.OrgUser], user.Roles);
+        Assert.Equal([SystemRoles.OrgAdmin, SystemRoles.OrgUser], user.Roles.Select(r => r.Code));
 
         // Left out, the roles stay; a stale version is 409.
         using var keep = await SendAsync(HttpMethod.Put, $"{_path}/{_data.OrgUserA.Id}", token, new { displayName = "Kept Roles", rowVersion = user.RowVersion });
-        Assert.Equal([SystemRoles.OrgAdmin, SystemRoles.OrgUser], (await keep.Content.ReadFromJsonAsync<UserResponse>())!.Roles);
+        Assert.Equal([SystemRoles.OrgAdmin, SystemRoles.OrgUser], (await keep.Content.ReadFromJsonAsync<UserResponse>())!.Roles.Select(r => r.Code));
         using var stale = await SendAsync(HttpMethod.Put, $"{_path}/{_data.OrgUserA.Id}", token, new { displayName = "Stale", rowVersion = user.RowVersion });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
     }
@@ -166,7 +172,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
         var self = await GetAsync(token, _data.OrgAdminA.Id);
 
-        using var demote = await SendAsync(HttpMethod.Put, $"{_path}/{self.Id}", token, new { displayName = self.DisplayName, roles = new[] { SystemRoles.OrgUser }, rowVersion = self.RowVersion });
+        using var demote = await SendAsync(HttpMethod.Put, $"{_path}/{self.Id}", token, new { displayName = self.DisplayName, roles = new[] { _orgUserRole }, rowVersion = self.RowVersion });
         using var disable = await SendAsync(HttpMethod.Post, $"{_path}/{self.Id}/disable", token, new { rowVersion = self.RowVersion });
         using var reset = await SendAsync(HttpMethod.Post, $"{_path}/{self.Id}/reset-password", token, new { rowVersion = self.RowVersion });
 
@@ -181,7 +187,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
 
         var after = await GetAsync(token, self.Id);
         Assert.Equal((self.RowVersion, false), (after.RowVersion, after.MustChangePassword));
-        Assert.Equal([SystemRoles.OrgAdmin], after.Roles);
+        Assert.Equal([SystemRoles.OrgAdmin], after.Roles.Select(r => r.Code));
     }
 
     [Fact]
@@ -194,7 +200,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         using var response = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new
         {
             displayName = read.DisplayName,
-            roles = new[] { SystemRoles.OrgUser, SystemRoles.SuperAdmin },
+            roles = new[] { _orgUserRole, _superAdminRole },
             rowVersion = read.RowVersion,
         });
 
@@ -202,7 +208,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Equal(["roles"], await ErrorKeysAsync(response));
         var after = await GetAsync(token, read.Id);
         Assert.Equal(read.RowVersion, after.RowVersion);
-        Assert.Equal([SystemRoles.OrgUser], after.Roles);
+        Assert.Equal([SystemRoles.OrgUser], after.Roles.Select(r => r.Code));
     }
 
     [Fact]
@@ -213,11 +219,11 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
         var read = await GetAsync(token, _data.OrgUserA.Id);
 
-        using var first = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = read.DisplayName, roles = new[] { SystemRoles.OrgAdmin }, rowVersion = read.RowVersion });
-        using var second = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = read.DisplayName, roles = new[] { SystemRoles.OrgUser }, rowVersion = read.RowVersion });
+        using var first = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = read.DisplayName, roles = new[] { _orgAdminRole }, rowVersion = read.RowVersion });
+        using var second = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = read.DisplayName, roles = new[] { _orgUserRole }, rowVersion = read.RowVersion });
 
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.Conflict), (first.StatusCode, second.StatusCode));
-        Assert.Equal([SystemRoles.OrgAdmin], (await GetAsync(token, read.Id)).Roles);
+        Assert.Equal([SystemRoles.OrgAdmin], (await GetAsync(token, read.Id)).Roles.Select(r => r.Code));
     }
 
     [Fact]
@@ -230,7 +236,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         await SetStatusInDatabaseAsync(second.Id, "Disabled");
         var last = await GetAsync(token, _data.OrgAdminA.Id);
 
-        using var demote = await SendAsync(HttpMethod.Put, $"{_path}/{last.Id}", token, new { displayName = last.DisplayName, roles = new[] { SystemRoles.OrgUser }, rowVersion = last.RowVersion });
+        using var demote = await SendAsync(HttpMethod.Put, $"{_path}/{last.Id}", token, new { displayName = last.DisplayName, roles = new[] { _orgUserRole }, rowVersion = last.RowVersion });
         using var disable = await SendAsync(HttpMethod.Post, $"{_path}/{last.Id}/disable", token, new { rowVersion = last.RowVersion });
 
         foreach (var refused in new[] { demote, disable })
@@ -242,7 +248,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
 
         var after = await GetAsync(token, last.Id);
         Assert.Equal("active", after.Status);
-        Assert.Equal([SystemRoles.OrgAdmin], after.Roles);
+        Assert.Equal([SystemRoles.OrgAdmin], after.Roles.Select(r => r.Code));
     }
 
     [Fact]
@@ -380,7 +386,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var read = await GetAsync(bToken, target.Id);
 
         using var response = write == "put"
-            ? await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = "Taken over", roles = new[] { SystemRoles.OrgUser }, rowVersion = read.RowVersion })
+            ? await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = "Taken over", roles = new[] { _orgUserRole }, rowVersion = read.RowVersion })
             : await SendAsync(HttpMethod.Post, $"{_path}/{read.Id}/{write}", token, new { rowVersion = read.RowVersion });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -401,7 +407,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
             _ => null,
         };
 
-        using var create = await SendAsync(HttpMethod.Post, _path, token, NewUser($"z-{Guid.NewGuid():N}@example.com", SystemRoles.OrgUser));
+        using var create = await SendAsync(HttpMethod.Post, _path, token, NewUser($"z-{Guid.NewGuid():N}@example.com", _orgUserRole));
         using var disable = await SendAsync(HttpMethod.Post, $"{_path}/{_data.OrgUserA.Id}/disable", token, new { rowVersion = 1u });
         using var enable = await SendAsync(HttpMethod.Post, $"{_path}/{_data.DisabledA.Id}/enable", token, new { rowVersion = 1u });
         using var reset = await SendAsync(HttpMethod.Post, $"{_path}/{_data.OrgUserA.Id}/reset-password", token, new { rowVersion = 1u });
@@ -417,7 +423,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
 
         var byName = await ListAsync(token, $"?search={Uri.EscapeDataString(_data.OrgUserA.Email[..10].ToUpperInvariant())}");
         var disabled = await ListAsync(token, "?status=disabled");
-        var admins = await ListAsync(token, $"?role={SystemRoles.OrgAdmin}");
+        var admins = await ListAsync(token, $"?role={_orgAdminRole}");
         var emailDescending = await ListAsync(token, "?sort=-email");
         var latestFirst = await ListAsync(token, "?sort=-lastSignedInAt");
 
@@ -432,7 +438,7 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Equal(HttpStatusCode.BadRequest, badSort.StatusCode);
     }
 
-    private static object NewUser(string email, string role) =>
+    private static object NewUser(string email, Guid role) =>
         new { email, displayName = " New Person ", phone = "021 555 0100", jobTitle = "Driver", roles = new[] { role } };
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token, object? body = null)

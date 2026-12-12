@@ -15,8 +15,8 @@ public sealed record SignInSearch(SignInAccount? Account, bool Ambiguous);
 /// <param name="MustChangePassword">Signed in with a temporary password (FR-A1); always false for a platform user, who has no such mark yet.</param>
 public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive, bool IsDemo, string? OrganisationName, bool MustChangePassword);
 
-/// <summary>A user's role codes and the permission codes they grant.</summary>
-public sealed record AccountGrants(IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions);
+/// <summary>A user's roles and the permission codes they grant.</summary>
+public sealed record AccountGrants(IReadOnlyList<SignedInRole> Roles, IReadOnlyList<string> Permissions);
 
 /// <summary>User accounts as sign-in and the session see them. Implemented in Infrastructure.</summary>
 public interface IUserAccounts
