@@ -20,6 +20,11 @@ export function setupAuth(pinia: Pinia, router: Router) {
       auth.clear()
       void router.push({ name: 'login' })
     },
+    // A mark set while signed in (an Org Admin's reset): to the profile page, where it is changed (FR-A1).
+    passwordChangeRequired: () => {
+      auth.passwordChangeRequired()
+      void router.push({ name: 'profile' })
+    },
   })
   // No session (a first visit) is not an error; an unreachable API shows on the page that needs it.
   const restored = auth.restoreSession().catch(() => false)

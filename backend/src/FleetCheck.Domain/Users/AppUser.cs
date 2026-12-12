@@ -41,9 +41,66 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
     /// </summary>
     public bool MustChangePassword { get; private set; }
 
-    /// <summary>A new user with a temporary password (FR-T5): they must change it (FR-A1).</summary>
-    public static AppUser WithTemporaryPassword(string email, string displayName, string passwordHash) =>
-        new(email, displayName, passwordHash) { MustChangePassword = true };
+    public string? Phone { get; private set; }
+
+    public string? JobTitle { get; private set; }
+
+    /// <summary>When the user was disabled, and by whom (FR-U1); both null while active.</summary>
+    public DateTimeOffset? DisabledAt { get; private set; }
+
+    public Guid? DisabledBy { get; private set; }
+
+    /// <summary>A new user with a temporary password (FR-T5, FR-U1): they must change it (FR-A1).</summary>
+    public static AppUser WithTemporaryPassword(string email, string displayName, string passwordHash, string? phone = null, string? jobTitle = null) =>
+        new(email, displayName, passwordHash)
+        {
+            MustChangePassword = true,
+            Phone = UserFields.Optional(phone, UserFields.PhoneMaxLength, nameof(phone)),
+            JobTitle = UserFields.Optional(jobTitle, UserFields.JobTitleMaxLength, nameof(jobTitle)),
+        };
+
+    /// <summary>The fields an Org Admin edits (FR-U1); the email is not one of them.</summary>
+    /// <exception cref="DemoAccountRestrictedException">This is a shared account (FR-A4).</exception>
+    public void UpdateProfile(string displayName, string? phone, string? jobTitle)
+    {
+        DemoAccountRules.EnsureOrganisationMayChange(this);
+        DisplayName = UserFields.DisplayName(displayName);
+        Phone = UserFields.Optional(phone, UserFields.PhoneMaxLength, nameof(phone));
+        JobTitle = UserFields.Optional(jobTitle, UserFields.JobTitleMaxLength, nameof(jobTitle));
+    }
+
+    /// <summary>Stops the user signing in (FR-U1); users are disabled, never deleted. The caller revokes their sessions.</summary>
+    /// <exception cref="DemoAccountRestrictedException">This is a shared account (FR-A4).</exception>
+    public void Disable(Guid by, DateTimeOffset at)
+    {
+        DemoAccountRules.EnsureOrganisationMayChange(this);
+        if (Status == UserStatus.Disabled)
+        {
+            return; // Already disabled: when and by whom stay the first disable's.
+        }
+
+        Status = UserStatus.Disabled;
+        DisabledAt = at;
+        DisabledBy = by;
+    }
+
+    /// <exception cref="DemoAccountRestrictedException">This is a shared account (FR-A4).</exception>
+    public void Enable()
+    {
+        DemoAccountRules.EnsureOrganisationMayChange(this);
+        Status = UserStatus.Active;
+        DisabledAt = null;
+        DisabledBy = null;
+    }
+
+    /// <summary>A new temporary password (FR-U1), which the user must change (FR-A1). The caller revokes their sessions.</summary>
+    /// <exception cref="DemoAccountRestrictedException">This is a shared account (FR-A4), which could never clear the mark.</exception>
+    public void ResetPassword(string passwordHash)
+    {
+        DemoAccountRules.EnsureOrganisationMayChange(this);
+        PasswordHash = UserFields.PasswordHash(passwordHash);
+        MustChangePassword = true;
+    }
 
     /// <summary>
     /// Changes the name shown for the user (FR-U1), through the organisation (the Org Admin). A shared account is

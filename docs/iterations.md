@@ -9,7 +9,7 @@ Goal: the Super Admin manages organisations and their Org Admins; an Org Admin m
 Exit check: on the live site, the Super Admin creates an organisation and its first Org Admin; that admin signs in, adds a Fleet Manager and a Driver, gives the Driver a vehicle, and edits a role; the Driver sees only that vehicle.
 
 - [x] 1. Organisations on real data: list, detail, create with the first Org Admin (temporary password), edit, status. The existing screens move from mock data to the API. No subscription yet.
-- [ ] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
+- [x] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
 - [ ] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
 - [ ] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates.
 - [ ] 5. Vehicle assignment and the Driver role: assign vehicles to users; a role's vehicle scope `assigned` limits vehicles, records, readings, to-dos and the dashboard to them.
@@ -49,8 +49,9 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 ### Organisations, users and roles
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.
-- Task 1: the front end learns of "must change password" only from `GET /api/auth/me` at sign-in; a mark set while the account is signed in (a reset, tasks 2 and 3) shows a generic error on the next request until the next sign-in. Task 2 handles the `password-change-required` 403 in the HTTP client when it adds resets.
 - Task 1: the audit log does not record the organisation's contact and addresses: they are EF complex properties, and `AuditLogInterceptor` walks only scalar properties, so an edit of only an address writes no audit row (FR-L1). Walk the complex properties too, with a test that edits only an address.
+- Task 2: the last-Org-Admin and self-change rules live in Application and Infrastructure (`UserUpdates`, `DisableUser`, `ResetUserPassword`), not in Domain: the last-admin count needs a query. Move them behind a Domain service if another write needs them.
+- Task 2: `AppUser.Rename` is only used by tests now (`UpdateProfile` replaced it in the API); remove it, and its tests, when `AppUser` is next changed.
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.

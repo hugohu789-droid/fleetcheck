@@ -10,13 +10,13 @@ namespace FleetCheck.Integration.Tests.OpenApi;
 public class QueryParameterNamesTests
 {
     [Fact]
-    public async Task TheUserListPublishesPageAndPageSize()
+    public async Task TheUserListPublishesItsQueryParametersInCamelCase()
     {
         var parameters = QueryParameters(await ReadDocumentAsync())
             .Where(p => p.Path == "/api/users" && p.Method == "get")
             .Select(p => p.Name);
 
-        Assert.Equal(["page", "pageSize"], parameters);
+        Assert.Equal(["page", "pageSize", "search", "status", "role", "sort"], parameters);
     }
 
     [Fact]

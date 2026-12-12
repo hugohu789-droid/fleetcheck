@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
@@ -8,6 +7,7 @@ using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Common;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
+using FleetCheck.Infrastructure.Auth;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -30,9 +30,6 @@ internal sealed partial class OrganisationUpdates(
     private const string _emailUsed = "This email is already used.";
     private const string _firstAdminEmail = $"{nameof(CreateOrganisationRequest.FirstAdmin)}.{nameof(FirstAdminRequest.Email)}";
 
-    // Letters and digits that cannot be misread for one another (no 0/O, 1/l/I), for a password read off a screen.
-    private const string _passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-    private const int _passwordLength = 16;
     private const int _revokeAttempts = 3;
 
     public async Task<(Guid OrganisationId, FirstAdminResponse FirstAdmin)> CreateAsync(CreateOrganisationRequest request, CancellationToken cancellationToken)
@@ -48,7 +45,7 @@ internal sealed partial class OrganisationUpdates(
         }
 
         var orgAdmin = await db.Set<Role>().SingleAsync(r => r.Code == SystemRoles.OrgAdmin, cancellationToken);
-        var temporaryPassword = RandomNumberGenerator.GetString(_passwordAlphabet, _passwordLength);
+        var temporaryPassword = TemporaryPasswords.New();
         var tenant = new Tenant(Details(request));
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

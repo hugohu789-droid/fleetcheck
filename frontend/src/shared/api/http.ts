@@ -1,5 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
+import { problemCode } from './errors'
+
 /**
  * The HTTP client for the FleetCheck API. Every API call goes through it. By default it calls the
  * app's own origin, where Nginx (production) or the Vite dev server forwards /api to the back end,
@@ -21,6 +23,11 @@ export interface AuthHandlers {
   refresh(): Promise<boolean>
   /** Called when a refresh is refused: the session has ended. */
   sessionEnded(): void
+  /**
+   * Called when the API refuses a request because the account must change its temporary password first (FR-A1),
+   * for example after an Org Admin reset it while the user was signed in.
+   */
+  passwordChangeRequired?(): void
 }
 
 // Auth calls that must not trigger a refresh: a 401 there means wrong credentials or no session,
@@ -81,6 +88,14 @@ export function installAuth(handlers: AuthHandlers) {
   })
 
   const response = http.interceptors.response.use(undefined, async (error: unknown) => {
+    if (
+      error instanceof AxiosError &&
+      error.response?.status === 403 &&
+      problemCode(error) === 'password-change-required'
+    ) {
+      handlers.passwordChangeRequired?.()
+      throw error
+    }
     if (!(error instanceof AxiosError) || error.response?.status !== 401) {
       throw error
     }

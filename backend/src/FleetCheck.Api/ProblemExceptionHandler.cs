@@ -1,6 +1,7 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
+using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
@@ -25,6 +26,12 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
 
     /// <summary>The account must change its temporary password first (specs/auth.md, FR-A1).</summary>
     public const string PasswordChangeRequiredType = "urn:fleetcheck:problem:password-change-required";
+
+    /// <summary>The change would leave the organisation without an active Org Admin (specs/users.md).</summary>
+    public const string LastOrgAdminType = "urn:fleetcheck:problem:last-org-admin";
+
+    /// <summary>An Org Admin disabling themselves or resetting their own password (specs/users.md).</summary>
+    public const string SelfChangeType = "urn:fleetcheck:problem:self-change";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -79,6 +86,24 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Title = "Forbidden",
                 Type = OrganisationSuspendedType,
                 Detail = suspended.Message,
+            },
+
+            // Disabling the last active Org Admin, or removing their role: its own type, for the users page.
+            LastOrgAdminException last => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Type = LastOrgAdminType,
+                Detail = last.Message,
+            },
+
+            // An Org Admin disabling themselves or resetting their own password: no field to name, so its own type.
+            SelfChangeException self => new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Bad request",
+                Type = SelfChangeType,
+                Detail = self.Message,
             },
 
             // Signed in with a temporary password: its own type, so a client can tell this refusal from a missing permission.

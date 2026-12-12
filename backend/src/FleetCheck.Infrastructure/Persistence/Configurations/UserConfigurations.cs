@@ -23,6 +23,17 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         // False for the users written before the column existed: they chose their own password or are shared demo accounts.
         builder.Property(u => u.MustChangePassword).HasDefaultValue(false);
 
+        // Nullable: optional profile fields (FR-U1); null when not given, and for the users written before the
+        // columns existed. Their lengths are checked in Domain (UserFields).
+        builder.Property(u => u.Phone);
+        builder.Property(u => u.JobTitle);
+
+        // Nullable: the user is active, or was disabled before the columns were added. DisabledBy has no foreign key:
+        // it may name an Org Admin (app_user) or, once the Super Admin manages users (task 3), a platform user, and it
+        // is a record of who did it, kept if that account changes.
+        builder.Property(u => u.DisabledAt);
+        builder.Property(u => u.DisabledBy);
+
         // Lists an organisation's users by email. Email is also unique across all organisations, through
         // ux_app_user_lower_email on lower(email): login is by email alone (FR-A1). EF Core cannot model
         // an index on an expression, so the migration creates it with SQL (docs/database.md, exceptions).

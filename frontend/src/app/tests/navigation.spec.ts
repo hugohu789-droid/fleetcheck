@@ -91,6 +91,27 @@ describe('navigation', () => {
     expect(wrapper.find('[data-test="forbidden"]').text()).toContain('No access')
   })
 
+  it('a password change the API asks for mid-session opens the profile page (FR-A1)', async () => {
+    // An Org Admin reset this account's password while it was signed in: the API refuses every request but the
+    // profile's, and the app takes the account there.
+    const { wrapper, router, auth } = await openApp('/login')
+    await signInAs(wrapper, 'Organisation User')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('dashboard'))
+    server.use(
+      http.get('/api/vehicles', () =>
+        HttpResponse.json(
+          { status: 403, type: 'urn:fleetcheck:problem:password-change-required' },
+          { status: 403 },
+        ),
+      ),
+    )
+
+    await router.push({ name: 'vehicles' })
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile'))
+    expect(auth.mustChangePassword).toBe(true)
+  })
+
   it('an unknown address shows the not-found page', async () => {
     const { wrapper } = await openApp('/no/such/page')
 
