@@ -18,6 +18,11 @@ public static class DependencyInjection
         services.AddScoped<ListUsers>();
         services.AddScoped<GetUser>();
         services.AddScoped<UpdateUser>();
+        services.AddScoped<UserActor>();
+        services.AddScoped<CreateUser>();
+        services.AddScoped<DisableUser>();
+        services.AddScoped<EnableUser>();
+        services.AddScoped<ResetUserPassword>();
         services.AddScoped<ListOrganisations>();
         services.AddScoped<GetOrganisation>();
         services.AddScoped<CreateOrganisation>();

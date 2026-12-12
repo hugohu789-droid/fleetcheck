@@ -294,7 +294,7 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
     private async Task AssertRenameRefusedAsync(string token, Guid sharedId, string request)
     {
         var read = await UserCalls.GetOneAsync(_client, token, sharedId);
-        Assert.True(read.IsDemo, "The target is not a shared account.");
+        Assert.True(read.IsShared, "The target is not a shared account.");
         var before = await StoredAsync(sharedId);
         var audited = (await AuditRows.OfEntityAsync(postgres.ConnectionString, sharedId)).Select(r => r.Id).ToList();
         var body = request switch

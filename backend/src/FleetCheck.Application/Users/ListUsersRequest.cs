@@ -1,6 +1,6 @@
 namespace FleetCheck.Application.Users;
 
-/// <summary>The query of <c>GET /api/users</c>: which page of the organisation's users.</summary>
+/// <summary>The query of <c>GET /api/users</c>: which of the organisation's users, in what order, which page.</summary>
 public sealed record ListUsersRequest
 {
     /// <summary>
@@ -16,4 +16,18 @@ public sealed record ListUsersRequest
 
     /// <summary>Users per page, 1 to 100.</summary>
     public int PageSize { get; init; } = DefaultPageSize;
+
+    /// <summary>Part of the name or email, any case; at most 200 characters.</summary>
+    public string? Search { get; init; }
+
+    /// <summary><c>active</c> or <c>disabled</c>.</summary>
+    public string? Status { get; init; }
+
+    /// <summary>A role code the users hold.</summary>
+    public string? Role { get; init; }
+
+    /// <summary><c>displayName</c> (default), <c>email</c> or <c>lastSignedInAt</c>; a leading <c>-</c> for descending.</summary>
+    public string? Sort { get; init; }
+
+    public static readonly IReadOnlyList<string> SortFields = ["displayName", "email", "lastSignedInAt"];
 }

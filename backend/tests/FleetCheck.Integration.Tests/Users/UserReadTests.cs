@@ -47,8 +47,8 @@ public sealed class UserReadTests(PostgresFixture postgres) : IClassFixture<Post
         var page = await UserCalls.ReadPageAsync(response);
         Assert.Equal((expected.Count, 1, 100), (page.Total, page.Page, page.PageSize));
         Assert.Equal(expected.Select(Shape), page.Items.Select(Shape));
-        Assert.Contains(page.Items, u => u.Status == "Disabled" && u.Id == _data.DisabledA.Id);
-        Assert.Contains(page.Items, u => u.IsDemo);
+        Assert.Contains(page.Items, u => u.Status == "disabled" && u.Id == _data.DisabledA.Id);
+        Assert.Contains(page.Items, u => u.IsShared);
         Assert.Equal([SystemRoles.OrgAdmin], page.Items.Single(u => u.Id == _data.OrgAdminA.Id).Roles);
     }
 
@@ -184,10 +184,10 @@ public sealed class UserReadTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.All(items.Append(user), u =>
         {
             var names = u.EnumerateObject().Select(p => p.Name).ToList();
-            Assert.Equal(["id", "email", "displayName", "status", "roles", "isDemo", "rowVersion"], names);
+            Assert.Equal(["id", "email", "displayName", "phone", "jobTitle", "status", "roles", "isShared", "mustChangePassword", "lastSignedInAt", "disabledAt", "rowVersion"], names);
         });
     }
 
     private static (Guid, string, string, string, string, bool, uint) Shape(UserResponse u) =>
-        (u.Id, u.Email, u.DisplayName, u.Status, string.Join(",", u.Roles), u.IsDemo, u.RowVersion);
+        (u.Id, u.Email, u.DisplayName, u.Status, string.Join(",", u.Roles), u.IsShared, u.RowVersion);
 }

@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Users;
+using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Logs;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -97,6 +99,13 @@ internal static class UserCalls
         var roles = await db.Set<UserRole>().AsNoTracking()
             .Join(db.Set<Role>().AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.AppUserId, r.Code })
             .ToListAsync();
+        // "Last signed in at" is the user's latest successful sign-in in the security log (UserQueries).
+        var signIns = (await db.Set<SecurityLogEntry>().AsNoTracking()
+                .Where(l => l.Event == SecurityEventType.SignInSucceeded && l.AppUserId != null)
+                .GroupBy(l => l.AppUserId!.Value)
+                .Select(g => new { Id = g.Key, Last = g.Max(l => l.OccurredAt) })
+                .ToListAsync())
+            .ToDictionary(x => x.Id, x => (DateTimeOffset?)x.Last);
 
         return users
             .OrderBy(x => x.User.DisplayName, StringComparer.Ordinal)
@@ -106,9 +115,14 @@ internal static class UserCalls
                 x.User.Id,
                 x.User.Email,
                 x.User.DisplayName,
-                x.User.Status.ToString(),
+                x.User.Phone,
+                x.User.JobTitle,
+                ApiCodes.Of(x.User.Status),
                 roles.Where(r => r.AppUserId == x.User.Id).Select(r => r.Code).Order(StringComparer.Ordinal).ToList(),
                 x.User.IsDemo,
+                x.User.MustChangePassword,
+                signIns.GetValueOrDefault(x.User.Id),
+                x.User.DisabledAt,
                 x.RowVersion))
             .ToList();
     }

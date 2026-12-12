@@ -50,6 +50,34 @@ public static class UserFields
         return value;
     }
 
+    public const int PhoneMaxLength = 30;
+    public const int JobTitleMaxLength = 100;
+
+    /// <summary>
+    /// An optional one-line field (phone, job title, FR-U1): trimmed, null when blank, at most
+    /// <paramref name="maxLength"/> characters and plain text.
+    /// </summary>
+    public static string? Optional(string? value, int maxLength, string name)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed.Length > maxLength)
+        {
+            throw new ArgumentException($"At most {maxLength} characters.", name);
+        }
+
+        if (!IsPlainText(trimmed))
+        {
+            throw new ArgumentException(PlainTextMessage, name);
+        }
+
+        return trimmed;
+    }
+
     public const string PlainTextMessage = "A name cannot contain control characters or unpaired surrogates.";
 
     /// <summary>
