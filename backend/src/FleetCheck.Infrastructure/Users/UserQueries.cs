@@ -29,8 +29,8 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{EscapeLike(query.Search.Trim())}%";
-            users = users.Where(u => EF.Functions.ILike(u.DisplayName, pattern, "\\") || EF.Functions.ILike(u.Email, pattern, "\\"));
+            var pattern = LikePattern.Containing(query.Search);
+            users = users.Where(u => EF.Functions.ILike(u.DisplayName, pattern, LikePattern.Escape) || EF.Functions.ILike(u.Email, pattern, LikePattern.Escape));
         }
 
         // The count and the page are two queries with no transaction between them: a user added in between can make
@@ -112,10 +112,6 @@ internal sealed class UserQueries(FleetCheckDbContext db) : IUsers
                 r.RowVersion))
             .ToList();
     }
-
-    // LIKE's own characters, and its escape, matched as typed.
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     // Settable properties, not a positional record: EF Core can sort by members it projected into this way.
     private sealed class Row

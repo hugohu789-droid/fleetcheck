@@ -1470,6 +1470,143 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FleetCheck.Domain.Drivers.Driver", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_driver");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_driver_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .HasDatabaseName("ix_driver_tenant_id_name");
+
+                    b.HasIndex("TenantId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_driver_tenant_id_user_id");
+
+                    b.ToTable("driver", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_driver_status", "status IN ('Active', 'Archived')");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Drivers.VehicleAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_assignment");
+
+                    b.HasIndex("TenantId", "DriverId", "StartDate")
+                        .HasDatabaseName("ix_vehicle_assignment_tenant_id_driver_id_start_date");
+
+                    b.HasIndex("TenantId", "VehicleId", "DriverId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_vehicle_assignment_tenant_id_vehicle_id_driver_id")
+                        .HasFilter("end_date IS NULL");
+
+                    b.HasIndex("TenantId", "VehicleId", "StartDate")
+                        .HasDatabaseName("ix_vehicle_assignment_tenant_id_vehicle_id_start_date");
+
+                    b.ToTable("vehicle_assignment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicle_assignment_dates", "end_date >= start_date");
+                        });
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2939,6 +3076,49 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_due_item_vehicle_tenant_id_vehicle_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Drivers.Driver", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_driver_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Users.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_driver_app_user_tenant_id_user_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Drivers.VehicleAssignment", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_assignment_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Drivers.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DriverId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_assignment_driver_tenant_id_driver_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_assignment_vehicle_tenant_id_vehicle_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>

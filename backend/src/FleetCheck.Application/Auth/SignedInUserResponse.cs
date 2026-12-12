@@ -7,6 +7,7 @@ namespace FleetCheck.Application.Auth;
 /// <param name="OrganisationName">The user's organisation, shown in the sidebar; null for a Super Admin.</param>
 /// <param name="IsDemo">One of the public demo accounts (FR-A4); the header shows a "Demo" tag.</param>
 /// <param name="MustChangePassword">Signed in with a temporary password (FR-A1): the front end sends the account to change it.</param>
+/// <param name="Driver">The driver linked to the user, whose vehicles they work with; null for none, or an archived one.</param>
 public sealed record SignedInUserResponse(
     Guid Id,
     string Email,
@@ -16,7 +17,11 @@ public sealed record SignedInUserResponse(
     IReadOnlyList<string> Permissions,
     string? OrganisationName,
     bool IsDemo,
-    bool MustChangePassword);
+    bool MustChangePassword,
+    SignedInDriver? Driver);
+
+/// <summary>The active driver linked to the signed-in user (specs/vehicles.md, FR-V4).</summary>
+public sealed record SignedInDriver(Guid Id, string Name);
 
 /// <summary>A role of the signed-in user.</summary>
 /// <param name="Name">The role's name, which an organisation may have changed.</param>

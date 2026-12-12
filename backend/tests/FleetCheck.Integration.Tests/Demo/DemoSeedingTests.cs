@@ -152,7 +152,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
 
         // The live site's database was seeded before vehicles existed: its organisations get them at the next start.
-        await ExecuteAsync(database, "DELETE FROM todo; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
+        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM driver; DELETE FROM todo; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
         await using (await StartAsync(database, demoEnabled: true))
         {
         }
@@ -468,6 +468,8 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     [InlineData("added a record")]
     [InlineData("added a reading")]
     [InlineData("closed a to-do")]
+    [InlineData("renamed a driver")]
+    [InlineData("ended an assignment")]
     public async Task ADemoOrganisationAVisitorChangedIsWrittenAgainAtTheNextStart(string change)
     {
         // specs/demo-data.md, Data and criterion 1: anything written by a signed-in user sets off a reseed of that
@@ -492,6 +494,8 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             "added a record" => "UPDATE compliance_record SET created_by = (SELECT id FROM app_user WHERE email = @email), updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT r.id FROM compliance_record r JOIN vehicle v ON v.id = r.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
             "added a reading" => "UPDATE odometer_reading SET created_by = (SELECT id FROM app_user WHERE email = @email), updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT r.id FROM odometer_reading r JOIN vehicle v ON v.id = r.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
             "closed a to-do" => "UPDATE todo SET updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT t.id FROM todo t JOIN vehicle v ON v.id = t.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
+            "renamed a driver" => "UPDATE driver SET name = 'Edited', updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE name = 'Mia Tane'",
+            "ended an assignment" => "UPDATE vehicle_assignment SET end_date = start_date, updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE end_date IS NULL AND vehicle_id = (SELECT id FROM vehicle WHERE plate = 'KFT101')",
             _ => throw new ArgumentOutOfRangeException(nameof(change)),
         };
         await ExecuteAsync(database, sql, new NpgsqlParameter("email", KauriAdmin.Email));
@@ -620,6 +624,44 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(kauriBefore, (string)(await QueryAsync(database, kauri))[0][0]);
         var after = (await QueryAsync(database, Rows)).Single();
         Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public async Task EachDemoOrganisationHasDriversWithOneLinkedToItsOrganisationUserAlsoWhenSeededBeforeDriversExisted()
+    {
+        // specs/demo-data.md, Data (task 5): drivers with current and ended assignments. The live site's demo vehicles are
+        // there without any drivers: the next start writes both again.
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        await AssertDriversAsync(database);
+        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM driver;");
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        await AssertDriversAsync(database);
+    }
+
+    private static async Task AssertDriversAsync(string database)
+    {
+        var linked = await QueryAsync(
+            database,
+            """
+            SELECT u.email, string_agg(v.plate, ',') FROM driver d
+            JOIN app_user u ON u.id = d.user_id AND u.tenant_id = d.tenant_id
+            JOIN vehicle_assignment a ON a.driver_id = d.id AND a.end_date IS NULL
+            JOIN vehicle v ON v.id = a.vehicle_id
+            GROUP BY u.email ORDER BY u.email
+            """);
+        Assert.Equal([("orguser.a@demo.fleetcheck.test", "KFT215"), ("orguser.b@demo.fleetcheck.test", "HBR410")], linked.Select(r => ((string)r[0], (string)r[1])));
+        var perOrganisation = await QueryAsync(
+            database,
+            "SELECT count(DISTINCT d.id), count(*) FILTER (WHERE a.end_date IS NULL), count(a.end_date) FROM driver d JOIN vehicle_assignment a ON a.driver_id = d.id JOIN tenant t ON t.id = d.tenant_id GROUP BY t.name ORDER BY t.name DESC");
+        Assert.Equal([(4L, 4L, 2L), (3L, 3L, 2L)], perOrganisation.Select(r => ((long)r[0], (long)r[1], (long)r[2])));
     }
 
     // A new, migrated database in the class's container.

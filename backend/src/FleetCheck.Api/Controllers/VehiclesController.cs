@@ -1,5 +1,6 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Drivers;
 using FleetCheck.Application.Vehicles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +21,8 @@ public sealed class VehiclesController(
     UpdateVehicle updateVehicle,
     ChangeVehicleStatus changeVehicleStatus,
     AddComplianceRecord addComplianceRecord,
-    AddOdometerReading addOdometerReading) : ControllerBase
+    AddOdometerReading addOdometerReading,
+    ListVehicleAssignments listAssignments) : ControllerBase
 {
     /// <summary>One page of the organisation's vehicles, searched, filtered and sorted; archived ones only when asked for.</summary>
     [Authorize(Policy = Permissions.VehicleRead)]
@@ -87,12 +89,10 @@ public sealed class VehiclesController(
 
     /// <summary>Add a compliance record to a vehicle (FR-V2); answers the vehicle with the record in its history.</summary>
     /// <remarks>
-    /// Both policies: an Org User has <c>vehicle_record:write</c> for the vehicles assigned to them only (SPEC 3.3), and
-    /// assignments come after Demo v1, so for now only a holder of <c>vehicle:write</c> (the Org Admin) adds records
-    /// (specs/vehicles.md, Demo v1, part 2).
+    /// Without <c>vehicle:write</c>, only on a vehicle assigned to the driver linked to the caller; 403 otherwise
+    /// (specs/vehicles.md, "Drivers and assignments").
     /// </remarks>
     [Authorize(Policy = Permissions.VehicleRecordWrite)]
-    [Authorize(Policy = Permissions.VehicleWrite)]
     [HttpPost("{id:guid}/records")]
     [ProducesResponseType<VehicleResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -107,10 +107,9 @@ public sealed class VehiclesController(
 
     /// <summary>
     /// Add an odometer reading to a vehicle (FR-V3), taken now; 400 on <c>readingKm</c> when it is lower than the
-    /// latest (FR-V3a). Both policies, as for records.
+    /// latest (FR-V3a). On which vehicles, as for records.
     /// </summary>
     [Authorize(Policy = Permissions.VehicleRecordWrite)]
-    [Authorize(Policy = Permissions.VehicleWrite)]
     [HttpPost("{id:guid}/odometer-readings")]
     [ProducesResponseType<VehicleResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -122,4 +121,16 @@ public sealed class VehiclesController(
         var vehicle = await addOdometerReading.ExecuteAsync(id, request, cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, vehicle);
     }
+
+    /// <summary>The drivers the vehicle is and was assigned to, current ones first.</summary>
+    /// <remarks>Both policies: past drivers are more than the current names everyone who sees the vehicle gets (FR-V4).</remarks>
+    [Authorize(Policy = Permissions.VehicleRead)]
+    [Authorize(Policy = Permissions.DriverRead)]
+    [HttpGet("{id:guid}/assignments")]
+    [ProducesResponseType<IReadOnlyList<VehicleAssignmentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<VehicleAssignmentResponse>>> Assignments(Guid id, CancellationToken cancellationToken) =>
+        Ok(await listAssignments.ExecuteAsync(id, cancellationToken));
 }

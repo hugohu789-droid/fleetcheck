@@ -27,6 +27,7 @@ public sealed class ListVehiclesRequestValidator : AbstractValidator<ListVehicle
             .When(r => r.ComplianceStatus is not null)
             .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<ComplianceStatus>())}.");
         RuleFor(r => r.NotRoadLegal).Equal(true).When(r => r.NotRoadLegal is not null).WithMessage("Send true, or leave it out.");
+        RuleFor(r => r.AssignedToMe).Equal(true).When(r => r.AssignedToMe is not null).WithMessage("Send true, or leave it out.");
         RuleFor(r => r.Sort)
             .Must(s => ListVehiclesRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s))
             .WithMessage($"Sort by one of: {string.Join(", ", ListVehiclesRequest.SortFields)}, with - for descending.");

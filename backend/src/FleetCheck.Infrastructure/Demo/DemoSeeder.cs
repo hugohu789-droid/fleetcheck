@@ -5,6 +5,7 @@ using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
@@ -205,7 +206,7 @@ internal sealed partial class DemoSeeder(
     }
 
     // Whether a visitor changed the organisation's demo data since its last seed (specs/demo-data.md, Data): a vehicle,
-    // record, reading or to-do written by a signed-in user carries them in created_by or updated_by. The seed and the
+    // record, reading, to-do, driver or assignment written by a signed-in user carries them in created_by or updated_by. The seed and the
     // daily job write with nobody signed in, and the reseed deletes every one of these rows, so any such row is a
     // change since the last seed. Nothing written with nobody signed in clears a visitor's stamp: the recalculation
     // never writes the vehicle row, and a to-do a person closed is not changed again.
@@ -213,7 +214,9 @@ internal sealed partial class DemoSeeder(
         await ByAVisitor(db.Set<Vehicle>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<ComplianceRecord>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<OdometerReading>()).AnyAsync(cancellationToken)
-        || await ByAVisitor(db.Set<Todo>()).AnyAsync(cancellationToken);
+        || await ByAVisitor(db.Set<Todo>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<Driver>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<VehicleAssignment>()).AnyAsync(cancellationToken);
 
     private static IQueryable<T> ByAVisitor<T>(IQueryable<T> rows) where T : class =>
         rows.Where(r => EF.Property<Guid?>(r, AuditColumns.CreatedBy) != null || EF.Property<Guid?>(r, AuditColumns.UpdatedBy) != null);
@@ -223,17 +226,20 @@ internal sealed partial class DemoSeeder(
     // vehicle's created_at is when the organisation was last seeded. Fewer seeded vehicles than the current set means
     // an older version of the demo data (task 1 wrote three each), which is replaced at once. The count, not the
     // plates, is compared: a visitor may edit a seeded vehicle's plate, but cannot add a seeded vehicle or delete one.
+    // The same goes for the drivers, which a database seeded before they existed has none of.
     private async Task<bool> IsCurrentSeedAsync(string organisation, CancellationToken cancellationToken)
     {
         var seeded = await db.Set<Vehicle>()
             .Where(v => EF.Property<Guid?>(v, AuditColumns.CreatedBy) == null)
             .Select(v => EF.Property<DateTimeOffset>(v, AuditColumns.CreatedAt))
             .ToListAsync(cancellationToken);
+        var drivers = await db.Set<Driver>().CountAsync(d => EF.Property<Guid?>(d, AuditColumns.CreatedBy) == null, cancellationToken);
         return seeded.Count >= DemoVehicles.For(organisation, businessDate.Today).Count
+            && drivers >= DemoDrivers.For(organisation).Count
             && time.GetUtcNow() - seeded.Max() <= VehicleSeedLifetime;
     }
 
-    // Inside the organisation's tenant scope: its vehicles, records and readings (visitors' ones too, which the shared
+    // Inside the organisation's tenant scope: its vehicles, records, readings, drivers and assignments (visitors' ones too, which the shared
     // test organisations do not keep) are deleted, through the tenant filter, and the demo set written.
     // Foreign keys are ON DELETE RESTRICT, so every table that refers to a vehicle is emptied here first: a new one is
     // added to this list, or the reseed fails and keeps the old data. The new vehicles' to-dos are made again by their
@@ -242,12 +248,14 @@ internal sealed partial class DemoSeeder(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var old = await db.Set<Vehicle>().CountAsync(cancellationToken);
+        db.RemoveRange(await db.Set<VehicleAssignment>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<Todo>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<DueItem>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<OdometerReading>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<ComplianceRecord>().ToListAsync(cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
         db.RemoveRange(await db.Set<Vehicle>().ToListAsync(cancellationToken));
+        db.RemoveRange(await db.Set<Driver>().ToListAsync(cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
 
         var seeds = DemoVehicles.For(organisation, businessDate.Today);
@@ -274,6 +282,7 @@ internal sealed partial class DemoSeeder(
             }
         }
 
+        await AddDriversAsync(organisation, seeds.ToDictionary(s => s.Vehicle.Plate, s => s.Vehicle.Id), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         db.ChangeTracker.Clear();
@@ -282,6 +291,34 @@ internal sealed partial class DemoSeeder(
         // Their due items now, rather than at the daily job's next run (each vehicle in its own transaction, as the
         // job does it).
         await recalculation.RecalculateOrganisationAsync(cancellationToken);
+    }
+
+    // The drivers and their assignments, in the same transaction; the caller saves the assignments.
+    private async Task AddDriversAsync(string organisation, Dictionary<string, Guid> vehicleIds, CancellationToken cancellationToken)
+    {
+        var today = businessDate.Today;
+        foreach (var seed in DemoDrivers.For(organisation))
+        {
+            var driver = new Driver(seed.Name);
+            if (seed.UserEmail is not null)
+            {
+                // Null, so not linked, when the Super Admin has changed the shared account's email.
+                driver.LinkTo(await db.Set<AppUser>().Where(u => u.Email == seed.UserEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken));
+            }
+
+            db.Add(driver);
+            await db.SaveChangesAsync(cancellationToken); // Its key, for its assignments.
+            foreach (var a in seed.Assignments)
+            {
+                var assignment = new VehicleAssignment(vehicleIds[a.Plate], driver.Id, today.AddDays(-a.StartedDaysAgo), today);
+                if (a.EndedDaysAgo is { } ended)
+                {
+                    assignment.End(today.AddDays(-ended), today);
+                }
+
+                db.Add(assignment);
+            }
+        }
     }
 
     // Whether any organisation has a user with one of these emails, read in each organisation inside its own tenant

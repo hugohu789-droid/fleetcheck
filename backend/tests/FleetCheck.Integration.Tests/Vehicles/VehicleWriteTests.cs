@@ -497,7 +497,7 @@ public sealed class VehicleWriteTests(PostgresFixture postgres) : IClassFixture<
     [InlineData("POST", "/{id}/odometer-readings")]
     public async Task AnOrgUserAndAPlatformUserGet403OnEveryWriteAndNothingChanges(string method, string path)
     {
-        // An Org User has vehicle_record:write, but only for vehicles assigned to them, which come after Demo v1.
+        // An Org User has vehicle_record:write, but only for vehicles assigned to them (DriverTests); this one is not.
         var id = await VehicleTestData.AddVehicleAsync(_factory, _data.TenantA, "ONE1");
         var before = await VehicleTestData.LoadAsync(_factory, _data.TenantA, id);
         var suffix = path.Replace("/{id}", "", StringComparison.Ordinal);
