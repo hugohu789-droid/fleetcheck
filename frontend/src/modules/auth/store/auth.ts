@@ -35,6 +35,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** The API says the account must change its password (FR-A1): the guard keeps it on the profile page. */
+  function passwordChangeRequired() {
+    if (user.value) {
+      user.value = { ...user.value, mustChangePassword: true }
+    }
+  }
+
   function clear() {
     accessToken.value = null
     user.value = null
@@ -123,6 +130,7 @@ export const useAuthStore = defineStore('auth', () => {
     mustChangePassword,
     hasPermission,
     passwordChanged,
+    passwordChangeRequired,
     login,
     refresh,
     restoreSession,

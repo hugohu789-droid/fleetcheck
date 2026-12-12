@@ -111,11 +111,17 @@ describe('the list checks', () => {
 
   it('finds a built endpoint of a resource listed whole that is missing, by method', () => {
     const list = whole(['GET /api/users', 'GET /api/users/{id}', 'POST /api/users'])
-    expect(openApiProblems(list, built)).toEqual([
-      'built under /api/users but not listed: PUT /api/users/{}',
-    ])
+    const unlisted = [
+      'PUT /api/users/{id}',
+      'POST /api/users/{id}/disable',
+      'POST /api/users/{id}/enable',
+      'POST /api/users/{id}/reset-password',
+    ]
+    expect(openApiProblems(list, built)).toEqual(
+      unlisted.map((e) => `built under /api/users but not listed: ${e.replace('{id}', '{}')}`),
+    )
     expect(
-      openApiProblems(whole([...list.wholeResources[0]!.endpoints, 'PUT /api/users/{id}']), built),
+      openApiProblems(whole([...list.wholeResources[0]!.endpoints, ...unlisted]), built),
     ).toEqual([])
   })
 

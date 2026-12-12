@@ -113,6 +113,45 @@ async function answerOrganisations(page: Page) {
   })
 }
 
+// The Org Admin's users (specs/users.md), answered at the browser context like the organisations: the page uses
+// the real API. A long name and email, so the 360 px check meets the widest content.
+const screenUsers = [
+  ['Olivia Admin', 'orgadmin.a@demo.fleetcheck.test', ['org_admin'], 'active', true],
+  ['Oscar User', 'orguser.a@demo.fleetcheck.test', ['org_user'], 'active', true],
+  [
+    'Wiremu Te Rangi-Hēnare',
+    'wiremu.terangi-henare@kauri-freight-and-logistics.example',
+    ['org_admin', 'org_user'],
+    'active',
+    false,
+  ],
+  ['Dana Former', 'dana@kauri.example', ['org_user'], 'disabled', false],
+].map(([displayName, email, roles, status, isShared], i) => ({
+  id: `01937000-0000-7000-8000-0000000001${String(i).padStart(2, '0')}`,
+  email,
+  displayName,
+  phone: null,
+  jobTitle: i === 2 ? 'Operations manager' : null,
+  status,
+  roles,
+  isShared,
+  mustChangePassword: false,
+  lastSignedInAt: i === 3 ? null : '2026-12-11T20:30:00Z',
+  disabledAt: status === 'disabled' ? '2026-12-01T00:00:00Z' : null,
+  rowVersion: 1,
+}))
+
+async function answerUsers(page: Page) {
+  // By path: a glob such as **/api/users** also matches the page's own module, src/modules/users/api/users.ts.
+  await page.context().route(
+    (url) => url.pathname.startsWith('/api/users'),
+    (route) =>
+      route.fulfill({
+        json: { items: screenUsers, total: screenUsers.length, page: 1, pageSize: 20 },
+      }),
+  )
+}
+
 async function answerDashboardAndTodos(page: Page) {
   await page.context().route('**/api/dashboard', (route) =>
     route.fulfill({
@@ -295,6 +334,37 @@ for (const colorScheme of schemes) {
           .click()
         await expect(page.locator('[data-test="organisation-detail"]')).toBeVisible()
         await capture(page, `organisation-${suffix}`)
+      })
+
+      test('users', async ({ page }) => {
+        await answerDashboardAndTodos(page)
+        await answerUsers(page)
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        if (viewport.width < 1024) {
+          await page.locator('[data-test="open-menu"]').click()
+        }
+        // Through the menu: a reload would end the mock session.
+        await page.getByRole('menuitem', { name: 'Users' }).click()
+        await page.waitForURL('/users')
+        await expect(
+          page.locator('[data-test="data-table"], [data-test="data-cards"]'),
+        ).toBeVisible()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `users-${suffix}`)
+
+        await page.locator('[data-test="add-user"]').click()
+        await expect(page.locator('[data-test="user-email"]')).toBeVisible()
+        // Shot once the drawer has slid in: while it moves it is partly outside the window.
+        await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
+        await capture(page, `user-add-${suffix}`)
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+
+        await page.locator('[data-test^="disable-user-"]').first().click()
+        await expect(page.locator('[data-test="action-text"]')).toBeVisible()
+        await capture(page, `user-disable-${suffix}`)
       })
 
       test('organisations list', async ({ page }) => {

@@ -197,7 +197,8 @@ export const menu: MenuEntry[] = [
     permissions: ['platform_user:manage', 'user:read'],
     group: 'administration',
     icon: Users,
-    // No planned: I1 builds the users API only (docs/iterations.md), and SPEC 13 places no users screen.
+    // specs/users.md: the Org Admin's users (task 2); the Super Admin's platform users are not built yet.
+    component: () => import('@/modules/users/pages/UsersRoute.vue'),
   },
   {
     key: 'logs',
