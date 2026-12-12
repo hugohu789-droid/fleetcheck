@@ -34,25 +34,11 @@ internal static class UserFieldRules
             .WithMessage("Only organisation roles can be given.");
     }
 
-    private static void Optional<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> field, int max)
-        where T : IUserFields =>
-        validator.RuleFor(field)
-            .Must(v => v is null || v.Trim().Length <= max)
-            .WithMessage($"At most {max} characters.")
-            .Must(v => v is null || UserFields.IsPlainText(v.Trim()))
-            .WithMessage(UserFields.PlainTextMessage);
-}
-
-public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
-{
-    public CreateUserRequestValidator()
-    {
-        RuleFor(r => r.Email)
+    public static void ApplyEmail<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> email) =>
+        validator.RuleFor(email)
             .NotEmpty()
-            .Must(email => email is null || IsEmail(email))
+            .Must(value => value is null || IsEmail(value))
             .WithMessage("Enter a valid email.");
-        UserFieldRules.Apply(this, rolesRequired: true);
-    }
 
     // The Domain's shape rule (UserFields.Email): one '@' with text on both sides, within the length.
     private static bool IsEmail(string email)
@@ -66,6 +52,23 @@ public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserReq
         {
             return false;
         }
+    }
+
+    private static void Optional<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> field, int max)
+        where T : IUserFields =>
+        validator.RuleFor(field)
+            .Must(v => v is null || v.Trim().Length <= max)
+            .WithMessage($"At most {max} characters.")
+            .Must(v => v is null || UserFields.IsPlainText(v.Trim()))
+            .WithMessage(UserFields.PlainTextMessage);
+}
+
+public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+{
+    public CreateUserRequestValidator()
+    {
+        UserFieldRules.ApplyEmail(this, r => r.Email);
+        UserFieldRules.Apply(this, rolesRequired: true);
     }
 }
 
