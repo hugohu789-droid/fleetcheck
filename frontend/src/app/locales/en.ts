@@ -304,7 +304,7 @@ export default {
     errors: {
       rowChanged: 'Someone else changed this user. The list has been read again; try once more.',
       lastAdmin: 'The organisation must keep at least one active Organisation Admin.',
-      self: 'You cannot disable your own account or remove your own Organisation Admin role.',
+      self: 'You cannot disable your own account or reset your own password here. Change your password on your profile page.',
       shared: 'This is a shared account: only FleetCheck support can change it.',
       notFound: 'This user is no longer there. The list has been read again.',
       unreachable: 'FleetCheck could not be reached. Please try again in a moment.',

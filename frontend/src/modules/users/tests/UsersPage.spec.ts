@@ -101,12 +101,13 @@ describe('the users list (FR-U1)', () => {
     await vi.waitFor(() => expect(cellTexts(wrapper, 1)[0]).toBe('dana@kauri.example'))
   })
 
-  it('offers no change to a shared account, and no disable on the own account', async () => {
+  it('offers no change to a shared account, and no disable or reset on the own account', async () => {
     const { wrapper } = await openUsers()
     expect(wrapper.find(`[data-test="edit-user-${id(4)}"]`).exists()).toBe(false)
     expect(wrapper.find(`[data-test="reset-user-${id(4)}"]`).exists()).toBe(false)
     expect(wrapper.find(`[data-test="edit-user-${id(1)}"]`).exists()).toBe(true)
     expect(wrapper.find(`[data-test="disable-user-${id(1)}"]`).exists()).toBe(false)
+    expect(wrapper.find(`[data-test="reset-user-${id(1)}"]`).exists()).toBe(false)
     expect(wrapper.find(`[data-test="disable-user-${id(2)}"]`).exists()).toBe(true)
     expect(wrapper.find(`[data-test="enable-user-${id(3)}"]`).exists()).toBe(true)
   })
@@ -172,7 +173,7 @@ describe('adding a user (FR-U1)', () => {
   })
 
   it("shows the API's refusal under the email", async () => {
-    api.reply = problem(400, { errors: { Email: ['This email is already used.'] } })
+    api.reply = problem(400, { errors: { email: ['This email is already used.'] } })
     const { wrapper } = await openUsers()
     await wrapper.find('[data-test="add-user"]').trigger('click')
     await flushPromises()
@@ -296,5 +297,25 @@ describe('disabling, enabling and resetting (FR-U1)', () => {
       expect(inBody('[data-test="action-error"]').textContent).toContain('Someone else changed'),
     )
     expect(exists('[data-test="action-dialog"]')).toBe(true)
+  })
+
+  it('tries once more with the version read again after a 409', async () => {
+    const { wrapper } = await openUsers()
+    await wrapper.find(`[data-test="disable-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    // Someone else changed Oscar after the list was read: the first try is refused, and the list read again.
+    api.users[1] = { ...api.users[1]!, jobTitle: 'Senior driver', rowVersion: 8 }
+    api.reply = problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
+    await click('[data-test="action-confirm"]')
+    await vi.waitFor(() => expect(exists('[data-test="action-error"]')).toBe(true))
+    await flushPromises()
+
+    await click('[data-test="action-confirm"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(2))
+    expect(api.sent.map((s) => s.body)).toEqual([{ rowVersion: 3 }, { rowVersion: 8 }])
+    await vi.waitFor(() =>
+      expect(wrapper.find(`[data-test="enable-user-${id(2)}"]`).exists()).toBe(true),
+    )
   })
 })

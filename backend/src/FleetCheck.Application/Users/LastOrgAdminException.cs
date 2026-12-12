@@ -7,6 +7,14 @@ namespace FleetCheck.Application.Users;
 public sealed class LastOrgAdminException()
     : Exception("The organisation must keep at least one active Org Admin.");
 
-/// <summary>An Org Admin disabling themselves (specs/users.md): 400 problem details.</summary>
-public sealed class SelfDisableException()
-    : Exception("You cannot disable your own account.");
+/// <summary>
+/// An Org Admin disabling themselves or resetting their own password (specs/users.md): 400 problem details with its own
+/// type. A self-reset would sign them out with a password only shown on the page that sign-out leaves.
+/// </summary>
+public sealed class SelfChangeException(string message) : Exception(message)
+{
+    public static SelfChangeException Disable() => new("You cannot disable your own account.");
+
+    public static SelfChangeException ResetPassword() =>
+        new("You cannot reset your own password here. Change it on your profile page.");
+}

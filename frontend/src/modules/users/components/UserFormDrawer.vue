@@ -14,7 +14,7 @@ import {
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { problemCode } from '@/shared/api/errors'
+import { errorStatus, problemCode } from '@/shared/api/errors'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { useForm } from '@/shared/composables/useForm'
 
@@ -127,7 +127,8 @@ async function submit() {
     }
     show.value = false
   } catch (e) {
-    if (problemCode(e) === 'row-changed') emit('stale')
+    // Changed by someone else, or gone: the page reads the list again (and this user with it).
+    if (problemCode(e) === 'row-changed' || errorStatus(e) === 404) emit('stale')
     formError.value = showServerErrors(e) ? formError.value : userWriteError(e, t)
   } finally {
     saving.value = false

@@ -30,6 +30,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
     /// <summary>The change would leave the organisation without an active Org Admin (specs/users.md).</summary>
     public const string LastOrgAdminType = "urn:fleetcheck:problem:last-org-admin";
 
+    /// <summary>An Org Admin disabling themselves or resetting their own password (specs/users.md).</summary>
+    public const string SelfChangeType = "urn:fleetcheck:problem:self-change";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = exception switch
@@ -94,11 +97,12 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Detail = last.Message,
             },
 
-            // An Org Admin disabling themselves (specs/users.md): no field to name, so a plain 400.
-            SelfDisableException self => new ProblemDetails
+            // An Org Admin disabling themselves or resetting their own password: no field to name, so its own type.
+            SelfChangeException self => new ProblemDetails
             {
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Bad request",
+                Type = SelfChangeType,
                 Detail = self.Message,
             },
 

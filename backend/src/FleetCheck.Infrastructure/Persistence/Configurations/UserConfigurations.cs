@@ -28,7 +28,9 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.Phone);
         builder.Property(u => u.JobTitle);
 
-        // Nullable: the user is active, or was disabled before the columns were added.
+        // Nullable: the user is active, or was disabled before the columns were added. DisabledBy has no foreign key:
+        // it may name an Org Admin (app_user) or, once the Super Admin manages users (task 3), a platform user, and it
+        // is a record of who did it, kept if that account changes.
         builder.Property(u => u.DisabledAt);
         builder.Property(u => u.DisabledBy);
 

@@ -57,7 +57,7 @@ public sealed class DisableUser(IUserUpdates updates, GetUser getUser, UserActor
     {
         if (id == actor.Id)
         {
-            throw new SelfDisableException();
+            throw SelfChangeException.Disable();
         }
 
         await updates.DisableAsync(id, request.RowVersion!.Value, actor.Id, cancellationToken);
@@ -76,10 +76,15 @@ public sealed class EnableUser(IUserUpdates updates, GetUser getUser)
 }
 
 /// <summary>Use case for <c>POST /api/users/{id}/reset-password</c> (FR-U1): a new temporary password, shown once.</summary>
-public sealed class ResetUserPassword(IUserUpdates updates, GetUser getUser)
+public sealed class ResetUserPassword(IUserUpdates updates, GetUser getUser, UserActor actor)
 {
     public async Task<UserWithPasswordResponse> ExecuteAsync(Guid id, UserVersionRequest request, CancellationToken cancellationToken)
     {
+        if (id == actor.Id)
+        {
+            throw SelfChangeException.ResetPassword();
+        }
+
         var password = await updates.ResetPasswordAsync(id, request.RowVersion!.Value, cancellationToken);
         return new UserWithPasswordResponse(await getUser.ExecuteAsync(id, cancellationToken), password);
     }

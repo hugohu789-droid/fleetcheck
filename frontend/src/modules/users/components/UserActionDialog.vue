@@ -3,7 +3,7 @@ import { NAlert, NButton, NModal } from 'naive-ui'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { problemCode } from '@/shared/api/errors'
+import { errorStatus, problemCode } from '@/shared/api/errors'
 
 import { runUserAction } from '../api/users'
 import { userWriteError } from '../errors'
@@ -31,7 +31,8 @@ async function confirm() {
     emit('done', await runUserAction(props.user.id, props.action, props.user.rowVersion))
     show.value = false
   } catch (e) {
-    if (problemCode(e) === 'row-changed') emit('stale')
+    // Changed by someone else, or gone: the page reads the list again (and this user with it).
+    if (problemCode(e) === 'row-changed' || errorStatus(e) === 404) emit('stale')
     error.value = userWriteError(e, t)
   } finally {
     saving.value = false

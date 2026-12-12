@@ -26,8 +26,14 @@ namespace FleetCheck.Infrastructure.Users;
 /// <para>
 /// Optimistic concurrency on the user row: the version read is compared before the change (a stale copy gets 409 even
 /// when nothing changes), and the UPDATE matches the version loaded, so a write committed in between matches nothing.
-/// Lock order, the same as <see cref="PasswordChanges"/> after the organisation: the user row, then its unrevoked
-/// refresh tokens FOR UPDATE in ID order.
+/// </para>
+/// <para>
+/// Disable and reset, which revoke the user's refresh tokens, use the lock order of <see cref="PasswordChanges"/> after
+/// the organisation: the user row FOR UPDATE, then its unrevoked refresh tokens FOR UPDATE in ID order. FOR UPDATE on the user
+/// row, not the FOR NO KEY UPDATE of a plain UPDATE, is what blocks the FOR KEY SHARE a new token's foreign-key check
+/// takes: a sign-in or rotation that inserts a token waits until disable or reset commits, and then fails (disabled, or
+/// a different password hash), so no token escapes the revoke. Without it, a rotation committing mid-revoke left its
+/// successor unrevoked, and the reverse order could deadlock with a password change.
 /// </para>
 /// </remarks>
 internal sealed partial class UserUpdates(
@@ -52,10 +58,12 @@ internal sealed partial class UserUpdates(
 
         var roles = await RolesAsync(user.Roles, cancellationToken);
         var password = TemporaryPasswords.New();
+        // Hashed before the transaction: the hash is slow on purpose, and the organisation's lock would be held meanwhile.
+        var hash = hashing.Hash(password);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockOrganisationAsync(cancellationToken);
-        var created = AppUser.WithTemporaryPassword(user.Email, user.DisplayName, hashing.Hash(password), user.Phone, user.JobTitle);
+        var created = AppUser.WithTemporaryPassword(user.Email, user.DisplayName, hash, user.Phone, user.JobTitle);
         db.Add(created);
         foreach (var role in roles)
         {
@@ -69,6 +77,7 @@ internal sealed partial class UserUpdates(
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: _emailIndex })
         {
             // An organisation user, in this or any organisation, has the email (accepted, specs/users.md).
+            LogEmailUsed(logger, created.Id);
             throw new FieldInvalidException(nameof(CreateUserRequest.Email), _emailUsed);
         }
 
@@ -108,10 +117,19 @@ internal sealed partial class UserUpdates(
         }
 
         // Replace the roles: remove the ones not kept, add the new ones.
-        db.RemoveRange(current.Where(r => roles.All(role => role.Id != r.RoleId)));
-        foreach (var role in roles.Where(role => current.All(r => r.RoleId != role.Id)))
+        var removed = current.Where(r => roles.All(role => role.Id != r.RoleId)).ToList();
+        var added = roles.Where(role => current.All(r => r.RoleId != role.Id)).ToList();
+        db.RemoveRange(removed);
+        foreach (var role in added)
         {
             db.Add(new UserRole(id, role));
+        }
+
+        // The roles live in their own table, so a change to them alone would not touch the user row and its version:
+        // a second edit from the same read would then overwrite this one unseen. Marking the row changed moves the version.
+        if (removed.Count > 0 || added.Count > 0)
+        {
+            db.Entry(user).State = EntityState.Modified;
         }
 
         await SaveAsync(id, cancellationToken);
@@ -123,7 +141,7 @@ internal sealed partial class UserUpdates(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockOrganisationAsync(cancellationToken);
-        var user = await LoadAsync(id, rowVersion, cancellationToken);
+        var user = await LoadAsync(id, rowVersion, cancellationToken, lockRow: true);
         user.Disable(actorId, time.GetUtcNow());
 
         var orgAdminId = await OrgAdminRoleIdAsync(cancellationToken);
@@ -152,9 +170,10 @@ internal sealed partial class UserUpdates(
     public async Task<string> ResetPasswordAsync(Guid id, uint rowVersion, CancellationToken cancellationToken)
     {
         var password = TemporaryPasswords.New();
+        var hash = hashing.Hash(password);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var user = await LoadAsync(id, rowVersion, cancellationToken);
-        user.ResetPassword(hashing.Hash(password));
+        var user = await LoadAsync(id, rowVersion, cancellationToken, lockRow: true);
+        user.ResetPassword(hash);
         await RevokeTokensAsync(id, cancellationToken);
         await SaveAsync(id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -171,10 +190,15 @@ internal sealed partial class UserUpdates(
         _ = await db.Tenants.FromSql($"SELECT *, xmin FROM tenant WHERE id = {tenantId} FOR UPDATE").Select(t => t.Id).SingleAsync(cancellationToken);
     }
 
-    // The user, through the tenant filter; then the version (FR-A4's 403 is the Domain change's, after this).
-    private async Task<AppUser> LoadAsync(Guid id, uint rowVersion, CancellationToken cancellationToken)
+    // The user, through the tenant filter, which EF Core adds around raw SQL too: another organisation's user is not
+    // found. Locked FOR UPDATE when its refresh tokens are revoked next (remarks). Then the shared account (FR-A4) and
+    // the version.
+    private async Task<AppUser> LoadAsync(Guid id, uint rowVersion, CancellationToken cancellationToken, bool lockRow = false)
     {
-        var user = await db.Set<AppUser>().SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
+        var users = lockRow
+            ? db.Set<AppUser>().FromSql($"SELECT *, xmin FROM app_user WHERE id = {id} FOR UPDATE")
+            : db.Set<AppUser>().Where(u => u.Id == id);
+        var user = await users.SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("User", id);
         DemoAccountRules.EnsureOrganisationMayChange(user);
         if (db.Entry(user).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion)
@@ -229,10 +253,17 @@ internal sealed partial class UserUpdates(
         catch (DbUpdateConcurrencyException)
         {
             // Another write committed between the load and the save.
+            LogConflict(logger, id);
             throw new ConflictException("User", id);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} {Change}")]
     private static partial void LogWrite(ILogger logger, string change, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} not saved: changed by another write since it was read")]
+    private static partial void LogConflict(ILogger logger, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} not created: the email is already used")]
+    private static partial void LogEmailUsed(ILogger logger, Guid userId);
 }

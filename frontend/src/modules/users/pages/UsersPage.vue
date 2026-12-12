@@ -66,6 +66,16 @@ function actionDone(result: User | UserWithPassword) {
   void table.reload()
 }
 
+// After a 409 (changed by someone else) or a 404, the list is read again, and an open drawer or dialog takes the user
+// as now read, so trying once more sends the current version instead of the stale one again.
+async function refreshHeld() {
+  await table.reload()
+  const current = (held: User | null) =>
+    held ? (table.rows.value.find((u) => u.id === held.id) ?? held) : held
+  editing.value = current(editing.value)
+  actionUser.value = current(actionUser.value)
+}
+
 // The search box updates the URL once typing pauses, so each key press does not send a request.
 const search = ref(table.query.value.filters.search ?? '')
 const debouncedSearch = refDebounced(search, 300)
@@ -93,13 +103,17 @@ function actionButtons(user: User) {
       { size: 'small', quaternary: true, 'data-test': `${test}-${user.id}`, onClick },
       () => label,
     )
-  const self = user.id === auth.user?.id
+  // The own account is not disabled or reset here (the API refuses both): a reset would sign the admin out, with the
+  // temporary password on a page that sign-out leaves. Their own password is changed on the profile page.
+  if (user.id === auth.user?.id) {
+    return h('div', { class: 'row-actions' }, [
+      button(t('users.edit'), 'edit-user', () => edit(user)),
+    ])
+  }
   return h('div', { class: 'row-actions' }, [
     button(t('users.edit'), 'edit-user', () => edit(user)),
     user.status === 'active'
-      ? self
-        ? null
-        : button(t('users.actions.disable.open'), 'disable-user', () => ask(user, 'disable'))
+      ? button(t('users.actions.disable.open'), 'disable-user', () => ask(user, 'disable'))
       : button(t('users.actions.enable.open'), 'enable-user', () => ask(user, 'enable')),
     button(t('users.actions.reset-password.open'), 'reset-user', () => ask(user, 'reset-password')),
   ])
@@ -167,14 +181,14 @@ const columns = computed<DataColumn<User>[]>(() => [
       :user="editing"
       @created="(r) => (showPassword(r), void table.reload())"
       @saved="table.reload"
-      @stale="table.reload"
+      @stale="refreshHeld"
     />
     <UserActionDialog
       v-model:show="actionOpen"
       :user="actionUser"
       :action="action"
       @done="actionDone"
-      @stale="table.reload"
+      @stale="refreshHeld"
     />
     <UserPasswordDialog v-model:show="passwordOpen" :result="password" @closed="password = null" />
 

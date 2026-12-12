@@ -74,6 +74,11 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
     public void Disable(Guid by, DateTimeOffset at)
     {
         DemoAccountRules.EnsureOrganisationMayChange(this);
+        if (Status == UserStatus.Disabled)
+        {
+            return; // Already disabled: when and by whom stay the first disable's.
+        }
+
         Status = UserStatus.Disabled;
         DisabledAt = at;
         DisabledBy = by;

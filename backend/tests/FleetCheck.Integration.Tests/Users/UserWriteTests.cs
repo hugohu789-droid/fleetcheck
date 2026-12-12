@@ -161,18 +161,63 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
     }
 
     [Fact]
-    public async Task AnOrgAdminCannotRemoveTheirOwnOrgAdminRoleOrDisableThemselves()
+    public async Task AnOrgAdminCannotRemoveTheirOwnOrgAdminRoleDisableThemselvesOrResetTheirOwnPassword()
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
         var self = await GetAsync(token, _data.OrgAdminA.Id);
 
         using var demote = await SendAsync(HttpMethod.Put, $"{_path}/{self.Id}", token, new { displayName = self.DisplayName, roles = new[] { SystemRoles.OrgUser }, rowVersion = self.RowVersion });
         using var disable = await SendAsync(HttpMethod.Post, $"{_path}/{self.Id}/disable", token, new { rowVersion = self.RowVersion });
+        using var reset = await SendAsync(HttpMethod.Post, $"{_path}/{self.Id}/reset-password", token, new { rowVersion = self.RowVersion });
 
         Assert.Equal(HttpStatusCode.BadRequest, demote.StatusCode);
         Assert.Equal(["roles"], await ErrorKeysAsync(demote));
-        Assert.Equal(HttpStatusCode.BadRequest, disable.StatusCode);
-        Assert.Equal([SystemRoles.OrgAdmin], (await GetAsync(token, self.Id)).Roles);
+        foreach (var refused in new[] { disable, reset })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("urn:fleetcheck:problem:self-change", problem.GetProperty("type").GetString());
+        }
+
+        var after = await GetAsync(token, self.Id);
+        Assert.Equal((self.RowVersion, false), (after.RowVersion, after.MustChangePassword));
+        Assert.Equal([SystemRoles.OrgAdmin], after.Roles);
+    }
+
+    [Fact]
+    public async Task AnEditCannotGrantAPlatformRole()
+    {
+        // FR-U2: on PUT as on POST, a platform role is 400 on roles, and the stored roles stay.
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await GetAsync(token, _data.OrgUserA.Id);
+
+        using var response = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new
+        {
+            displayName = read.DisplayName,
+            roles = new[] { SystemRoles.OrgUser, SystemRoles.SuperAdmin },
+            rowVersion = read.RowVersion,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(["roles"], await ErrorKeysAsync(response));
+        var after = await GetAsync(token, read.Id);
+        Assert.Equal(read.RowVersion, after.RowVersion);
+        Assert.Equal([SystemRoles.OrgUser], after.Roles);
+    }
+
+    [Fact]
+    public async Task ASecondRoleEditFromTheSameReadIsAConflict()
+    {
+        // The roles live in their own table: a change to them alone must still move the user's version, or the second
+        // edit below would overwrite the first unseen.
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await GetAsync(token, _data.OrgUserA.Id);
+
+        using var first = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = read.DisplayName, roles = new[] { SystemRoles.OrgAdmin }, rowVersion = read.RowVersion });
+        using var second = await SendAsync(HttpMethod.Put, $"{_path}/{read.Id}", token, new { displayName = read.DisplayName, roles = new[] { SystemRoles.OrgUser }, rowVersion = read.RowVersion });
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.Conflict), (first.StatusCode, second.StatusCode));
+        Assert.Equal([SystemRoles.OrgAdmin], (await GetAsync(token, read.Id)).Roles);
     }
 
     [Fact]
@@ -211,9 +256,26 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
         var firstRead = await GetAsync(firstToken, _data.OrgAdminA.Id);
         var secondRead = await GetAsync(firstToken, second.Id);
 
-        var answers = await Task.WhenAll(
+        // Both requests are made to overlap for certain: the organisation's row is held from another connection until
+        // both are seen waiting for it, then released. Without the lock in the writes, neither would wait, the check
+        // below would time out, and the two could both pass.
+        await using var holder = new NpgsqlConnection(postgres.ConnectionString);
+        await holder.OpenAsync();
+        await using var hold = await holder.BeginTransactionAsync();
+        await using (var lockTenant = new NpgsqlCommand("SELECT 1 FROM tenant WHERE id = @id FOR UPDATE", holder, hold))
+        {
+            lockTenant.Parameters.AddWithValue("id", _data.TenantA);
+            await lockTenant.ExecuteNonQueryAsync();
+        }
+
+        var requests = new[]
+        {
             SendAsync(HttpMethod.Post, $"{_path}/{second.Id}/disable", firstToken, new { rowVersion = secondRead.RowVersion }),
-            SendAsync(HttpMethod.Post, $"{_path}/{_data.OrgAdminA.Id}/disable", secondToken, new { rowVersion = firstRead.RowVersion }));
+            SendAsync(HttpMethod.Post, $"{_path}/{_data.OrgAdminA.Id}/disable", secondToken, new { rowVersion = firstRead.RowVersion }),
+        };
+        await WaitForLockWaitersAsync(2);
+        await hold.CommitAsync();
+        var answers = await Task.WhenAll(requests);
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], answers.Select(a => a.StatusCode).Order());
         foreach (var answer in answers)
@@ -427,6 +489,27 @@ public sealed class UserWriteTests(PostgresFixture postgres) : IClassFixture<Pos
             "SELECT count(*) = count(revoked_at) AND count(*) > 0 FROM refresh_token WHERE app_user_id = @user", connection);
         command.Parameters.AddWithValue("user", userId);
         return (bool)(await command.ExecuteScalarAsync())!;
+    }
+
+    // Waits until `count` sessions of this database wait for a lock, for at most ten seconds. Only the first request
+    // waits for the holder itself; the second queues behind the first for the same row.
+    private async Task WaitForLockWaitersAsync(int count)
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            await using var command = new NpgsqlCommand(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'", connection);
+            if ((long)(await command.ExecuteScalarAsync())! >= count)
+            {
+                return;
+            }
+
+            await Task.Delay(50);
+        }
+
+        Assert.Fail($"{count} requests never waited for the organisation's lock.");
     }
 
     private async Task SetStatusInDatabaseAsync(Guid userId, string status) =>
