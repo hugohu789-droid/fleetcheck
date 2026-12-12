@@ -1,12 +1,14 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { NSelect } from 'naive-ui'
+import { NModal, NSelect } from 'naive-ui'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia } from '@/shared/testing/matchMedia'
+
+import TemporaryPasswordDialog from '../components/TemporaryPasswordDialog.vue'
 
 import { api, id, openAsSuperAdmin, organisationHandlers, resetApi } from './organisationTestApp'
 
@@ -155,6 +157,44 @@ describe('creating an organisation (FR-T5)', () => {
       ),
     )
     expect(exists('[data-test="password-dialog"]')).toBe(false)
+  })
+})
+
+describe('the temporary password dialog (FR-T5)', () => {
+  async function createOne() {
+    const { wrapper } = await openAsSuperAdmin('/tenants')
+    await wrapper.find('[data-test="add-organisation"]').trigger('click')
+    await flushPromises()
+    await fillNew()
+    await click('[data-test="submit"]')
+    await vi.waitFor(() => expect(exists('[data-test="temporary-password"]')).toBe(true))
+    return wrapper
+  }
+
+  it('says so when the browser refuses the copy, and keeps the password on screen', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('not allowed'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await createOne()
+
+    await click('[data-test="copy-password"]')
+
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('The password could not be copied.'),
+    )
+    expect(writeText).toHaveBeenCalledWith('Tmp7pass9word2Kx')
+    expect(inBody('[data-test="temporary-password"]').textContent?.trim()).toBe('Tmp7pass9word2Kx')
+  })
+
+  it('drops the password from the page once the dialog has closed', async () => {
+    const wrapper = await createOne()
+
+    await click('[data-test="password-done"]')
+    // Test utils stub transitions, so the modal's after-leave (fired in a browser when the fade ends) is sent here.
+    const dialog = wrapper.findComponent(TemporaryPasswordDialog)
+    dialog.findComponent(NModal).vm.$emit('after-leave')
+    await flushPromises()
+
+    expect(dialog.props('created')).toBeNull()
   })
 })
 

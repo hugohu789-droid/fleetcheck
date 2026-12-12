@@ -81,7 +81,7 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Detail = suspended.Message,
             },
 
-            // Signed in with a temporary password: its own type, so the front end opens the change-password page.
+            // Signed in with a temporary password: its own type, so a client can tell this refusal from a missing permission.
             PasswordChangeRequiredException required => new ProblemDetails
             {
                 Status = StatusCodes.Status403Forbidden,

@@ -48,6 +48,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 
 ### Organisations, users and roles
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
+- Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.
+- Task 1: the front end learns of "must change password" only from `GET /api/auth/me` at sign-in; a mark set while the account is signed in (a reset, tasks 2 and 3) shows a generic error on the next request until the next sign-in. Task 2 handles the `password-change-required` 403 in the HTTP client when it adds resets.
 - Task 1: the audit log does not record the organisation's contact and addresses: they are EF complex properties, and `AuditLogInterceptor` walks only scalar properties, so an edit of only an address writes no audit row (FR-L1). Walk the complex properties too, with a test that edits only an address.
 
 ### Compliance engine
