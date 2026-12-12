@@ -81,11 +81,12 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const mounted: { unmount: () => void }[] = []
-async function open(role = 'Organisation Admin') {
+async function open(role = 'Organisation Admin', permissions?: string[]) {
   const app = await openAppAs(
     role,
     '/',
     '[data-test="dashboard-card-overdue"], [data-test="page-error"], [data-test="health-status"], [data-test="health-error"]',
+    permissions,
   )
   mounted.push(app.wrapper)
   return app
@@ -147,6 +148,17 @@ describe('DashboardPage (specs/dashboard.md, Demo v1)', () => {
       status: 'open',
       sort: 'dueDate',
     })
+  })
+
+  it('shows the figures to a role without to-dos or vehicles, and links to neither', async () => {
+    const { wrapper } = await open('Organisation User', ['dashboard:read'])
+
+    expect(wrapper.find('[data-test="page-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="dashboard-card-overdue"]').text()).toContain('3')
+    expect(wrapper.find('[data-test="dashboard-next-30-days"]').text()).toContain('KFT101')
+    expect(wrapper.find('[data-test="dashboard-all-todos"]').exists()).toBe(false)
+    expect(todoQueries).toHaveLength(0)
+    expect(wrapper.findAll('main a[href^="/vehicles"]')).toHaveLength(0)
   })
 
   it('says so when it could not load', async () => {

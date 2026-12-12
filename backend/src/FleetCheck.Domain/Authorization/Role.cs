@@ -27,7 +27,7 @@ public sealed class Role : Entity
 
     public RoleScope Scope { get; private set; }
 
-    /// <summary>Seeded by the platform; cannot be changed or removed by users.</summary>
+    /// <summary>Seeded by the platform, never added or removed by users. The Super Admin may rename a template and change its permissions.</summary>
     public bool IsSystem { get; private set; }
 
     /// <summary>A new name for a template (the Super Admin).</summary>

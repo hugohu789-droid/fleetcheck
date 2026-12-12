@@ -51,7 +51,7 @@ export default {
       title: 'Page not found',
       body: 'There is no page at this address.',
     },
-    backToDashboard: 'Back to the dashboard',
+    backToDashboard: 'Back to the start page',
   },
   layout: {
     openMenu: 'Open menu',

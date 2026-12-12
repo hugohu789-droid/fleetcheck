@@ -15,13 +15,19 @@ import { installAuth } from '@/shared/api/http'
  * element matching `loaded` is shown. For page tests of modules built against the real API, which answer their own
  * calls with MSW.
  */
-export async function openAppAs(role: string, path: string, loaded: string) {
+export async function openAppAs(
+  role: string,
+  path: string,
+  loaded: string,
+  permissions?: string[],
+) {
   const pinia = createPinia()
   const auth = useAuthStore(pinia)
   const account = mockDemoAccounts.find(
     (a) => a.role === role && a.organisation === 'Kauri Freight',
   )
   auth.user = account ? mockUser(account) : { ...mockSuperAdmin, isDemo: false }
+  if (permissions) auth.user = { ...auth.user, permissions }
   auth.accessToken = 'test-access-token'
   installAuth({
     accessToken: () => auth.accessToken,

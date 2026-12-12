@@ -51,7 +51,7 @@ const columns = computed<DataColumn<Todo>[]>(() => {
       key: 'vehicle',
       title: t('todos.columns.vehicle'),
       render: (todo) =>
-        todo.vehicle
+        todo.vehicle && auth.hasPermission('vehicle:read')
           ? h(
               RouterLink,
               {
@@ -60,7 +60,7 @@ const columns = computed<DataColumn<Todo>[]>(() => {
               },
               () => todo.vehicle!.plate,
             )
-          : '',
+          : (todo.vehicle?.plate ?? ''),
     },
     {
       key: 'dueDate',

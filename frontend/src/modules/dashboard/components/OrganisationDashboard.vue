@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
+import { useAuthStore } from '@/modules/auth'
 import { listTodos, type Todo } from '@/modules/todos'
 import { complianceStatusType } from '@/modules/vehicles'
 import PageState from '@/shared/components/PageState.vue'
@@ -13,6 +14,12 @@ import { formatDate } from '@/shared/utils/dates'
 import { getDashboard, type Dashboard } from '../api/dashboard'
 
 const { t } = useI18n()
+
+// A role may have the dashboard without to-dos or vehicles (specs/roles-and-permissions.md, 3.5): then the to-dos are
+// not read, and nothing links to a page the user cannot open.
+const auth = useAuthStore()
+const canReadTodos = computed(() => auth.hasPermission('todo:read'))
+const canReadVehicles = computed(() => auth.hasPermission('vehicle:read'))
 
 const dashboard = ref<Dashboard | null>(null)
 const todos = ref<Todo[]>([])
@@ -28,7 +35,9 @@ async function load() {
   try {
     const [figures, open] = await Promise.all([
       getDashboard(),
-      listTodos({ pageSize: todosShown, status: 'open', sort: 'dueDate' }),
+      canReadTodos.value
+        ? listTodos({ pageSize: todosShown, status: 'open', sort: 'dueDate' })
+        : { items: [] },
     ])
     dashboard.value = figures
     todos.value = open.items
@@ -99,16 +108,17 @@ const cards = computed<Card[]>(() => {
   >
     <div v-if="dashboard" class="dashboard">
       <nav class="cards" :aria-label="t('dashboard.cardsLabel')">
-        <RouterLink
+        <component
+          :is="canReadVehicles ? RouterLink : 'div'"
           v-for="card in cards"
           :key="card.key"
-          :to="card.to"
+          :to="canReadVehicles ? card.to : undefined"
           class="card"
           :data-test="`dashboard-card-${card.key}`"
         >
           <span class="count" data-test="dashboard-count">{{ card.count }}</span>
           <StatusTag :label="t(`dashboard.cards.${card.key}`)" :type="card.type" />
-        </RouterLink>
+        </component>
       </nav>
 
       <div class="panels">
@@ -142,11 +152,13 @@ const cards = computed<Card[]>(() => {
             >
               <span class="date">{{ formatDate(item.date) }}</span>
               <RouterLink
+                v-if="canReadVehicles"
                 :to="{ name: 'vehicle', params: { vehicleId: item.vehicleId } }"
                 class="plate"
               >
                 {{ item.plate }}
               </RouterLink>
+              <span v-else class="plate">{{ item.plate }}</span>
               <span class="what">{{ item.obligationName }}</span>
               <StatusTag
                 :label="t(`vehicles.complianceStatuses.${item.status}`)"
@@ -156,7 +168,7 @@ const cards = computed<Card[]>(() => {
           </ul>
         </NCard>
 
-        <NCard :title="t('dashboard.todos.title')" size="small">
+        <NCard v-if="canReadTodos" :title="t('dashboard.todos.title')" size="small">
           <template #header-extra>
             <RouterLink :to="{ name: 'todos' }" data-test="dashboard-all-todos">{{
               t('dashboard.todos.all')
@@ -208,7 +220,7 @@ const cards = computed<Card[]>(() => {
   outline-offset: 2px;
 }
 
-.card:hover {
+a.card:hover {
   border-color: var(--fc-primary);
 }
 

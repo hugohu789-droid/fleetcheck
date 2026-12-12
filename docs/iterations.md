@@ -51,6 +51,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 ### Organisations, users and roles
 - Task 4: a change to a role's permissions is in the audit log, one row per permission given or taken, but not in the security log as a permission change (specs/system-logs.md). Add it when the security log is next changed.
 - Task 4: `user_role.role_id` is still written for the copies of templates, so that the previous version works while a new one deploys. Drop it in a later migration.
+- Task 4: a visitor of a shared test organisation can add any number of roles, the list is not paged, and the demo reseed does not remove them. Consider a limit, or a clean-up in the reseed.
+- Task 4: two Super Admins adding the same permission to a template at the same moment may get a 500 instead of a 409 (`RoleTemplates.UpdateAsync` takes no lock; read in the code, not reproduced). No wrong data is written.
 - Task 4: leaving the role editor with unsaved changes does not warn.
 - Task 3: the front-end test apps (`vehicleTestApp.ts`, `userTestApp.ts`, `organisationTestApp.ts`) wait for the first page load with `vi.waitFor`'s default of 1 second. `VehicleWrites.spec.ts` ("is not offered to an Org User") failed once with "not loaded" on a busy machine, then passed in three full runs. Probably the short wait; give them a longer one.
 - #123 round 1: in `UserList.vue`, a search typed on one organisation's page less than 300 ms before moving to another by browser history can open the other's list filtered by it (read in the code, not reproduced).

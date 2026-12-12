@@ -158,6 +158,9 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
         foreach (var (method, path) in new[]
                  {
                      (HttpMethod.Post, "/api/vehicles"), (HttpMethod.Put, $"/api/vehicles/{id}"), (HttpMethod.Post, $"/api/vehicles/{id}/records"),
+                     (HttpMethod.Post, $"/api/vehicles/{id}/status"), (HttpMethod.Post, $"/api/vehicles/{id}/odometer-readings"),
+                     (HttpMethod.Post, $"/api/todos/{id}/done"), (HttpMethod.Post, $"/api/todos/{id}/dismiss"),
+                     (HttpMethod.Post, $"/api/users/{id}/disable"), (HttpMethod.Post, $"/api/users/{id}/enable"),
                      (HttpMethod.Post, "/api/users"), (HttpMethod.Put, $"/api/users/{id}"), (HttpMethod.Post, $"/api/users/{id}/reset-password"),
                      (HttpMethod.Post, _path), (HttpMethod.Put, $"{_path}/{id}"), (HttpMethod.Post, $"{_path}/{id}/disable"), (HttpMethod.Post, $"{_path}/{id}/enable"),
                  })
