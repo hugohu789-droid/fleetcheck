@@ -4,7 +4,10 @@ using FleetCheck.Application.Demo;
 
 namespace FleetCheck.Application.Users;
 
-/// <summary>The signed-in Org Admin making a change: their ID, and whether theirs is a shared account (FR-A4).</summary>
+/// <summary>
+/// Who is making a change: the signed-in Org Admin, or the Super Admin through a platform endpoint. Their ID, and
+/// whether theirs is a shared account of the organisation (FR-A4), which the Super Admin's never is.
+/// </summary>
 public sealed class UserActor(ICurrentUser currentUser, ICurrentTenant currentTenant, IUserAccounts accounts)
 {
     public Guid Id => currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionInvalid);

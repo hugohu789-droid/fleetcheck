@@ -2,7 +2,8 @@ namespace FleetCheck.Application.Common;
 
 /// <summary>
 /// An explicit tenant for code that runs outside a web request: background jobs, the daily
-/// recalculation, imports and the telematics processor (SPEC 7.1 rule 4, CLAUDE.md):
+/// recalculation, imports and the telematics processor (SPEC 7.1 rule 4, CLAUDE.md). Also for the Super Admin's
+/// platform endpoints, for the organisation in their route (SPEC 7.1 rule 1, exception):
 /// <code>
 /// using (TenantScope.For(tenantId))
 /// {

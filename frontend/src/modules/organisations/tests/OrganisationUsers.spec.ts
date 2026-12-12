@@ -56,7 +56,17 @@ describe("an organisation's users (Super Admin)", () => {
   it("lists this organisation's users, with no edit and no buttons on a shared account", async () => {
     const { card } = await openHarbour()
     expect(card().text()).toContain('Dana Former')
-    expect(card().text()).toContain('Shared Demo')
+    // Olivia's and Dana's whole rows: name, email, roles, status and last sign-in; then the shared tag.
+    const rows = card().findAll('tbody tr')
+    expect(rows).toHaveLength(3)
+    for (const text of ['olivia@harbour.example', 'Organisation Admin', 'Active', '12 Dec 2026']) {
+      expect(rows[0]!.text()).toContain(text)
+    }
+    for (const text of ['dana@harbour.example', 'Organisation User', 'Disabled', 'Never']) {
+      expect(rows[1]!.text()).toContain(text)
+    }
+    expect(card().findAll('[data-test="shared-tag"]')).toHaveLength(1)
+    expect(rows[2]!.find('[data-test="shared-tag"]').exists()).toBe(true)
     expect(card().text()).not.toContain('Sam Reid')
     expect(card().find(`[data-test="disable-user-${olivia}"]`).exists()).toBe(true)
     expect(card().find(`[data-test="enable-user-${dana}"]`).exists()).toBe(true)
