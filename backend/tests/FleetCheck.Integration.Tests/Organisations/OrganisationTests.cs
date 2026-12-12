@@ -106,13 +106,66 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
             }
         }
 
-        using var signIn = await _client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email, password = created.FirstAdmin.TemporaryPassword });
-        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
-        var accessToken = (await signIn.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
-        using var users = await SendAsync(HttpMethod.Get, "/api/users", accessToken);
+        // The first admin signs in with the temporary password; the next test shows what it may do with it.
+        var accessToken = await SignInWithAsync(email, created.FirstAdmin.TemporaryPassword);
+        using var me = await AuthTestData.GetMeAsync(_client, accessToken);
+        var signedIn = await me.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal([SystemRoles.OrgAdmin], signedIn.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
+        Assert.True(signedIn.GetProperty("mustChangePassword").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TheFirstAdminCanOnlyChangeTheTemporaryPasswordUntilItIsChanged()
+    {
+        // FR-A1, must change password: every endpoint but me, change password, refresh and logout is 403 with its own
+        // type until the password is changed; the mark is read from the database, so the same token works after.
+        var superToken = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);
+        var email = $"first-admin-{Guid.NewGuid():N}@example.com";
+        var created = await CreateAsync(superToken, email);
+        var token = await SignInWithAsync(email, created.FirstAdmin.TemporaryPassword);
+
+        using (var users = await SendAsync(HttpMethod.Get, "/api/users", token))
+        using (var vehicles = await SendAsync(HttpMethod.Get, "/api/vehicles", token))
+        using (var badBody = await SendAsync(HttpMethod.Post, "/api/vehicles", token, new { }))
+        {
+            // The malformed create is refused before validation: 403, not 400.
+            foreach (var refused in new[] { users, vehicles, badBody })
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+                var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Equal("urn:fleetcheck:problem:password-change-required", problem.GetProperty("type").GetString());
+            }
+        }
+
+        // Sign-out is allowed (a second session, so this one stays).
+        var second = await RefreshCookie.SessionFromAsync(await _client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email, password = created.FirstAdmin.TemporaryPassword }));
+        using (var logout = await RefreshCookie.LogoutAsync(_client, second.AccessToken, second.RefreshToken))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        }
+
+        using (var change = await SendAsync(HttpMethod.Post, "/api/auth/change-password", token, new { currentPassword = created.FirstAdmin.TemporaryPassword, newPassword = "My-own-password-7" }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+        }
+
+        using var after = await SendAsync(HttpMethod.Get, "/api/users", token);
+        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+        using var me = await AuthTestData.GetMeAsync(_client, token);
+        Assert.False((await me.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("mustChangePassword").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AnAccountWithoutTheMarkIsNotHeldBack()
+    {
+        // The demo and seeded accounts have no mark: their requests reach the endpoint as before.
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+
+        using var users = await SendAsync(HttpMethod.Get, "/api/users", token);
+        using var me = await AuthTestData.GetMeAsync(_client, token);
+
         Assert.Equal(HttpStatusCode.OK, users.StatusCode);
-        var listed = (await users.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
-        Assert.Equal(email, Assert.Single(listed.EnumerateArray()).GetProperty("email").GetString());
+        Assert.False((await me.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("mustChangePassword").GetBoolean());
     }
 
     [Fact]
@@ -198,17 +251,19 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (get.StatusCode, put.StatusCode));
     }
 
-    [Fact]
-    public async Task SuspendingEndsTheUsersSessionsAndStopsSignInUntilActiveAgain()
+    [Theory]
+    [InlineData("suspended")]
+    [InlineData("cancelled")]
+    public async Task SuspendingOrCancellingEndsTheUsersSessionsAndStopsSignInUntilActiveAgain(string closed)
     {
         var superToken = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);
         var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
         var otherSession = await RefreshCookie.SignInAsync(_client, _data.OrgAdminB);
         var read = await GetAsync(superToken, _data.TenantA);
 
-        var suspended = await ChangeStatusAsync(superToken, _data.TenantA, "suspended", read.RowVersion, "Unpaid invoice");
+        var suspended = await ChangeStatusAsync(superToken, _data.TenantA, closed, read.RowVersion, "Unpaid invoice");
 
-        Assert.Equal("suspended", suspended.Status);
+        Assert.Equal(closed, suspended.Status);
         Assert.True(await AllRevokedAsync(_data.TenantA));
         using (var refresh = await RefreshCookie.RefreshAsync(_client, session.RefreshToken))
         {
@@ -221,6 +276,10 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
             var problem = await signIn.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("urn:fleetcheck:problem:organisation-suspended", problem.GetProperty("type").GetString());
         }
+
+        // The refused sign-in is in the security log with its reason (FR-L2).
+        var logged = await SecurityLogRows.OfUserAsync(postgres.ConnectionString, _data.OrgAdminA.Id);
+        Assert.Contains(logged, r => (r.Event, r.Reason) == ("SignInRefused", "OrganisationInactive"));
 
         // A wrong password is still the usual answer, so the status is not told to someone without the password.
         using (var wrong = await _client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email = _data.OrgAdminA.Email, password = "wrong-password-1" }))
@@ -240,6 +299,23 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
 
         await ChangeStatusAsync(superToken, _data.TenantA, "active", suspended.RowVersion);
         Assert.NotEmpty(await AuthTestData.SignInAsync(_client, _data.OrgAdminA));
+    }
+
+    [Theory]
+    [InlineData("Suspended")]
+    [InlineData("Cancelled")]
+    public async Task ARefreshTokenStillLiveWhenTheOrganisationClosedIsRefusedAndRevoked(string closed)
+    {
+        // FR-A2: the refresh checks the organisation itself. A token issued after the status change read the tokens
+        // to revoke (a login or refresh racing it) is still live; the status is set in the database here, so the
+        // token is not revoked first and only the refresh-time check can refuse it.
+        var session = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
+        await ExecuteAsync("UPDATE tenant SET status = @status WHERE id = @tenant", ("status", closed), ("tenant", _data.TenantA));
+
+        using var refresh = await RefreshCookie.RefreshAsync(_client, session.RefreshToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        Assert.True(await AllRevokedAsync(_data.TenantA));
     }
 
     [Fact]
@@ -264,13 +340,17 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
         using var list = await SendAsync(HttpMethod.Get, _path, token);
         using var get = await SendAsync(HttpMethod.Get, $"{_path}/{_data.TenantB}", token);
         using var create = await SendAsync(HttpMethod.Post, _path, token, NewOrganisation($"y-{Guid.NewGuid():N}@example.com"));
-        using var put = await SendAsync(HttpMethod.Put, $"{_path}/{_data.TenantB}", token, Fields("Taken over"));
-        using var status = await SendAsync(HttpMethod.Post, $"{_path}/{_data.TenantB}/status", token, new { status = "suspended", rowVersion = 1 });
+        var b = await GetAsync(await AuthTestData.SignInAsync(_client, _data.SuperAdmin), _data.TenantB);
+        var takeOver = Fields("Taken over");
+        takeOver["rowVersion"] = b.RowVersion;
+        using var put = await SendAsync(HttpMethod.Put, $"{_path}/{_data.TenantB}", token, takeOver);
+        using var status = await SendAsync(HttpMethod.Post, $"{_path}/{_data.TenantB}/status", token, new { status = "suspended", rowVersion = b.RowVersion });
         using var anonymous = await SendAsync(HttpMethod.Get, _path, token: null);
 
         Assert.All([list, get, create, put, status], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal("active", (await GetAsync(await AuthTestData.SignInAsync(_client, _data.SuperAdmin), _data.TenantB)).Status);
+        var after = await GetAsync(await AuthTestData.SignInAsync(_client, _data.SuperAdmin), _data.TenantB);
+        Assert.Equal(("active", b.TradingName), (after.Status, after.TradingName));
     }
 
     private static JsonObject Fields(string tradingName) => new()
@@ -352,6 +432,26 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand("SELECT count(*) FROM tenant", connection);
         return (long)(await command.ExecuteScalarAsync())!;
+    }
+
+    private async Task<string> SignInWithAsync(string email, string password)
+    {
+        using var response = await _client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email, password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        await command.ExecuteNonQueryAsync();
     }
 
     private async Task<bool> AllRevokedAsync(Guid tenantId)

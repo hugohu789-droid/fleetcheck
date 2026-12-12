@@ -63,6 +63,7 @@ public sealed class AuthController(
     // Architecture.Tests/EndpointTests, CLAUDE.md).
     [Authorize]
     [HttpPost("logout")]
+    [AllowedWithTemporaryPassword]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
@@ -81,6 +82,7 @@ public sealed class AuthController(
     // (signed-in-only allow-list in Architecture.Tests/EndpointTests, CLAUDE.md).
     [Authorize]
     [HttpPost("change-password")]
+    [AllowedWithTemporaryPassword]
     // The rate limit (FR-A3) runs before every other action filter, validation included, so every attempt counts.
     [ServiceFilter<ChangePasswordRateLimitFilter>(Order = int.MinValue)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -114,6 +116,7 @@ public sealed class AuthController(
     // Architecture.Tests/EndpointTests, docs/backend.md).
     [Authorize]
     [HttpGet("me")]
+    [AllowedWithTemporaryPassword]
     [ProducesResponseType<SignedInUserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
     public async Task<ActionResult<SignedInUserResponse>> Me(CancellationToken cancellationToken)

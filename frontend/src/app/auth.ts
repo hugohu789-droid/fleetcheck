@@ -27,5 +27,6 @@ export function setupAuth(pinia: Pinia, router: Router) {
     restored: () => restored,
     isSignedIn: () => auth.isSignedIn,
     hasPermission: (code) => auth.hasPermission(code),
+    mustChangePassword: () => auth.mustChangePassword,
   })
 }

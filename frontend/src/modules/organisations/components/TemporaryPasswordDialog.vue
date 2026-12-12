@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NAlert, NButton, NModal } from 'naive-ui'
+import { NAlert, NButton, NModal, useMessage } from 'naive-ui'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -9,13 +9,27 @@ import type { CreatedOrganisation } from '../types'
 // dialog says to pass it on now. They are asked to choose their own password after signing in (FR-A1).
 defineProps<{ created: CreatedOrganisation | null }>()
 const show = defineModel<boolean>('show', { required: true })
+// Once the dialog has gone, so the page can drop the password from memory.
+const emit = defineEmits<{ closed: [] }>()
 
 const { t } = useI18n()
+const message = useMessage()
 const copied = ref(false)
 
+function left() {
+  copied.value = false
+  emit('closed')
+}
+
 async function copy(password: string) {
-  await navigator.clipboard.writeText(password)
-  copied.value = true
+  try {
+    await navigator.clipboard.writeText(password)
+    copied.value = true
+  } catch {
+    // The browser can refuse the clipboard (no permission, or not served over HTTPS): the password stays on
+    // screen to copy by hand.
+    message.error(t('organisations.created.copyFailed'))
+  }
 }
 </script>
 
@@ -27,7 +41,7 @@ async function copy(password: string) {
     :mask-closable="false"
     class="dialog"
     data-test="password-dialog"
-    @after-leave="copied = false"
+    @after-leave="left"
   >
     <template v-if="created">
       <p>

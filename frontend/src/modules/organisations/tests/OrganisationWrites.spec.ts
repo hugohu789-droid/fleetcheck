@@ -180,6 +180,23 @@ describe('editing an organisation (FR-T1)', () => {
     )
   })
 
+  it('disables the submit button while saving, so the form cannot be sent twice', async () => {
+    let release!: () => void
+    api.hold = new Promise((resolve) => (release = resolve))
+    const { wrapper } = await openAsSuperAdmin(`/tenants/${id(1)}`)
+    await wrapper.find('[data-test="edit-organisation"]').trigger('click')
+    await flushPromises()
+    await click('[data-test="submit"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(1))
+    expect((inBody('[data-test="submit"]') as HTMLButtonElement).disabled).toBe(true)
+    release()
+    await vi.waitFor(() =>
+      expect((inBody('[data-test="submit"]') as HTMLButtonElement).disabled).toBe(false),
+    )
+    expect(api.sent).toHaveLength(1)
+  })
+
   it('says someone else changed it on a 409 and reads it again', async () => {
     api.reply = HttpResponse.json(
       { status: 409, type: 'urn:fleetcheck:problem:row-changed' },
@@ -214,6 +231,21 @@ describe('changing the status (FR-T1)', () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-test="status-tag"]').text()).toBe('Suspended'),
     )
+  })
+
+  it('disables the submit button while saving, so the change cannot be sent twice', async () => {
+    let release!: () => void
+    api.hold = new Promise((resolve) => (release = resolve))
+    const { wrapper } = await openAsSuperAdmin(`/tenants/${id(1)}`)
+    await wrapper.find('[data-test="change-status"]').trigger('click')
+    await flushPromises()
+    await select(wrapper, 'status-choice', 'trial')
+    await click('[data-test="status-submit"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(1))
+    expect((inBody('[data-test="status-submit"]') as HTMLButtonElement).disabled).toBe(true)
+    release()
+    await vi.waitFor(() => expect(wrapper.find('[data-test="status-tag"]').text()).toBe('Trial'))
   })
 
   it('offers only the other statuses', async () => {

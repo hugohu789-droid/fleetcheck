@@ -41,6 +41,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - Sign-in with the right password for a user of a suspended or cancelled organisation is 403 with problem type `urn:fleetcheck:problem:organisation-suspended` and the security log reason `OrganisationInactive`; the sign-in page says "Your organisation's access has been suspended. Contact FleetCheck support." Refresh is 401 and revokes the user's refresh tokens, as for a disabled account.
   - The organisations written before these fields existed keep them empty in the database; the API answers them as null and every edit sets them. The demo seeder fills in the two shared test organisations' details once, at start, while their legal name is empty (invented details, emails on the test domain), and never changes them after.
   - The list's active user count reads every organisation's users through `PlatformQuery` (SPEC 7.1 rule 2), with its reason logged.
+  - The first Org Admin's "must change password" (FR-A1) is enforced in this task: any other endpoint is 403 with problem type `urn:fleetcheck:problem:password-change-required`, `GET /api/auth/me` returns `mustChangePassword`, and the front end keeps the account on the profile page, with the change-password form open, until it is changed. Only organisation users carry the mark so far; platform users get it with the user management task.
 
 #### Subscription and payments (FR-T2 to FR-T4)
 

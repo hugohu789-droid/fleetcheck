@@ -2,6 +2,16 @@
 
 Entries moved from `docs/agent-log.md`, which keeps only the latest 20 (trimmed on 2026-12-10, then one at a time). Newest first.
 
+## 2026-12-08 Old Super Admin retirement: a wrong security log reason in the design, and a start-up step that stopped the API without a database
+- What happened, in PR [#82](https://github.com/hugohu789-droid/fleetcheck/pull/82) (squashed as 4ce5d6b):
+  - The design closed the sign-in race by filtering `IssueForSignInAsync` on `status = 'Active'`, but a refused sign-in would still have been recorded as `PasswordChangedDuringSignIn`, wrong data in the security log (FR-L2).
+  - The first code resolved the database context and opened its connection outside any guard, so with a missing or malformed connection string the new start-up step threw and the API did not start, where it must start and report the database down.
+  - Two new files were written with CRLF line endings, so `dotnet format --verify-no-changes` failed the local checks.
+  - The guard then added catches every exception but cancellation, wider than the database errors `docs/backend.md` allows, and one condition of the "another Super Admin" check has no test.
+- How it was caught: design review round 1 on #82 (must-fix); `HealthEndpointTests` and `dotnet format` in the local checks before the push; code review round 1 (should-fix: bug and missing test).
+- Fix: the design was corrected before any code (`SignInIssue`, with `InactiveAccount` recorded and tested); commit d1865c2 on #82 for the guard; the line endings before the push. The round 1 findings are under "Known issues (not fixed yet)" in `docs/iterations.md`.
+- Guard added: none new; the design review step, `HealthEndpointTests` and `dotnet format` caught them.
+
 ## 2026-12-08 FleetAdmin from secrets: a design that broke the PlatformQuery rule, a push with failing checks, and tests that prove less than they say
 - What happened, in PR [#79](https://github.com/hugohu789-droid/fleetcheck/pull/79) (squashed as ba294f0):
   - The design (and the #80 rules text) had the start-up step look for an organisation user with FleetAdmin's email through `PlatformQuery`, which only handlers reached from Super-Admin-only actions may take; the first code failed `PlatformQueryCallerTests`. The code now checks each organisation inside `TenantScope.For`, but the `CLAUDE.md` line #80 added still names the old use.

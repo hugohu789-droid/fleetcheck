@@ -140,6 +140,7 @@ export default {
       tooManyAttempts: 'Too many attempts. Please wait a minute and try again.',
       unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
       changed: 'Password changed. Your other sessions are signed out.',
+      temporary: 'You signed in with a temporary password. Choose your own password to continue.',
     },
   },
   home: {
@@ -336,6 +337,7 @@ export default {
       once: 'This password is shown only now. Copy it before you close this window.',
       copy: 'Copy password',
       copied: 'Copied',
+      copyFailed: 'The password could not be copied. Select it and copy it by hand.',
       done: 'Done',
     },
   },

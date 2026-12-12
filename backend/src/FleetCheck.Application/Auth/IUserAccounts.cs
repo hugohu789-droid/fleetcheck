@@ -12,7 +12,8 @@ public sealed record SignInSearch(SignInAccount? Account, bool Ambiguous);
 /// <summary>A user's profile fields.</summary>
 /// <param name="IsDemo">One of the seeded demo accounts, whose credentials are public (FR-A4).</param>
 /// <param name="OrganisationName">The name of the user's organisation; null for a platform user (Super Admin).</param>
-public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive, bool IsDemo, string? OrganisationName);
+/// <param name="MustChangePassword">Signed in with a temporary password (FR-A1); always false for a platform user, who has no such mark yet.</param>
+public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive, bool IsDemo, string? OrganisationName, bool MustChangePassword);
 
 /// <summary>A user's role codes and the permission codes they grant.</summary>
 public sealed record AccountGrants(IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions);
@@ -40,4 +41,10 @@ public interface IUserAccounts
     /// Always true for a platform user (null), who belongs to no organisation.
     /// </summary>
     Task<bool> IsOrganisationOpenAsync(Guid? tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the user is still marked "must change password" (FR-A1), read from the database on every request so a
+    /// change applies at once. False for a platform user (null organisation) and for a user not found there.
+    /// </summary>
+    Task<bool> MustChangePasswordAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken);
 }

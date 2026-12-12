@@ -20,9 +20,19 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isSignedIn = computed(() => user.value !== null)
   const permissions = computed(() => new Set(user.value?.permissions ?? []))
+  // Signed in with a temporary password (FR-A1): the API refuses everything but changing it, so the route
+  // guard keeps the user on the profile page until it is changed.
+  const mustChangePassword = computed(() => user.value?.mustChangePassword ?? false)
 
   function hasPermission(code: string) {
     return permissions.value.has(code)
+  }
+
+  /** After the password is changed: the API has cleared the mark, so the other pages open again. */
+  function passwordChanged() {
+    if (user.value) {
+      user.value = { ...user.value, mustChangePassword: false }
+    }
   }
 
   function clear() {
@@ -110,7 +120,9 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     user,
     isSignedIn,
+    mustChangePassword,
     hasPermission,
+    passwordChanged,
     login,
     refresh,
     restoreSession,

@@ -11,11 +11,26 @@ function setup(access: Partial<RouteAccess> & { permissions?: string[] } = {}) {
     restored: access.restored ?? (() => Promise.resolve()),
     isSignedIn: access.isSignedIn ?? (() => false),
     hasPermission: access.hasPermission ?? ((code) => permissions.has(code)),
+    mustChangePassword: access.mustChangePassword ?? (() => false),
   })
   return router
 }
 
 describe('route guard (SPEC 6.3)', () => {
+  it('keeps a user who must change the temporary password on the profile page (FR-A1)', async () => {
+    const router = setup({
+      isSignedIn: () => true,
+      permissions: ['vehicle:read'],
+      mustChangePassword: () => true,
+    })
+
+    await router.push('/vehicles')
+    expect(router.currentRoute.value.name).toBe('profile')
+
+    await router.push('/profile')
+    expect(router.currentRoute.value.name).toBe('profile')
+  })
+
   it('sends a visitor who is not signed in to the login page, with the page to come back to', async () => {
     const router = setup()
 

@@ -48,7 +48,7 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 
 ### Organisations, users and roles
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
-- Task 1: the first Org Admin has "must change password" set, but nothing asks them to change it yet: the sign-in that makes a flagged user choose a new password comes with task 2, where every new user gets a temporary password.
+- Task 1: the audit log does not record the organisation's contact and addresses: they are EF complex properties, and `AuditLogInterceptor` walks only scalar properties, so an edit of only an address writes no audit row (FR-L1). Walk the complex properties too, with a test that edits only an address.
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.

@@ -23,6 +23,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
     /// <summary>Sign-in refused because the organisation is suspended or cancelled (specs/auth.md, FR-A1).</summary>
     public const string OrganisationSuspendedType = "urn:fleetcheck:problem:organisation-suspended";
 
+    /// <summary>The account must change its temporary password first (specs/auth.md, FR-A1).</summary>
+    public const string PasswordChangeRequiredType = "urn:fleetcheck:problem:password-change-required";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = exception switch
@@ -76,6 +79,15 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Title = "Forbidden",
                 Type = OrganisationSuspendedType,
                 Detail = suspended.Message,
+            },
+
+            // Signed in with a temporary password: its own type, so the front end opens the change-password page.
+            PasswordChangeRequiredException required => new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Forbidden",
+                Type = PasswordChangeRequiredType,
+                Detail = required.Message,
             },
 
             // One message whatever went wrong (unknown email, wrong password, disabled account), so the

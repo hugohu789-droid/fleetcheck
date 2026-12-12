@@ -2,6 +2,7 @@
 import { NAlert, NButton, NCard, useMessage } from 'naive-ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
 import PageHeader from '@/shared/components/PageHeader.vue'
@@ -14,6 +15,7 @@ import ChangePasswordDrawer from '../components/ChangePasswordDrawer.vue'
 const { t, te } = useI18n()
 const auth = useAuthStore()
 const message = useMessage()
+const router = useRouter()
 
 const user = computed(() => auth.user)
 const roles = computed(() =>
@@ -24,9 +26,16 @@ const roles = computed(() =>
 // The Super Admin belongs to no organisation: "Platform", as in the context pill.
 const organisation = computed(() => user.value?.organisationName ?? t('layout.platform'))
 
-const changing = ref(false)
+// FR-A1: an account on a temporary password lands here (app/guard.ts) with the form already open; once it is
+// changed, the rest of the app opens and the user goes on to the dashboard.
+const temporary = computed(() => auth.mustChangePassword)
+const changing = ref(temporary.value)
 function changed() {
   message.success(t('profile.password.changed'))
+  if (temporary.value) {
+    auth.passwordChanged()
+    void router.push({ name: 'dashboard' })
+  }
 }
 </script>
 
@@ -58,6 +67,9 @@ function changed() {
         {{ t('profile.password.shared') }}
       </NAlert>
       <template v-else>
+        <NAlert v-if="temporary" type="warning" class="temporary" data-test="profile-temporary">
+          {{ t('profile.password.temporary') }}
+        </NAlert>
         <p class="hint">{{ t('profile.password.hint') }}</p>
         <NButton data-test="change-password" @click="changing = true">
           {{ t('profile.password.open') }}
@@ -94,6 +106,10 @@ dt {
 dd {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
+}
+
+.temporary {
+  margin-bottom: 12px;
 }
 
 .hint {

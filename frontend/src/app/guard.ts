@@ -7,6 +7,8 @@ export interface RouteAccess {
   restored(): Promise<unknown>
   isSignedIn(): boolean
   hasPermission(code: string): boolean
+  /** Signed in with a temporary password that must be changed first (FR-A1). */
+  mustChangePassword(): boolean
 }
 
 /**
@@ -24,6 +26,11 @@ export function installRouteGuard(router: Router, access: RouteAccess) {
     await access.restored()
     if (!access.isSignedIn()) {
       return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
+    }
+    // FR-A1: until the temporary password is changed, the API refuses every page's data, so the profile page,
+    // where it is changed, is the only one shown.
+    if (access.mustChangePassword() && to.name !== 'profile') {
+      return { name: 'profile' }
     }
     if (!allows(to.meta.permissions ?? [], (code) => access.hasPermission(code))) {
       return { name: 'forbidden' }

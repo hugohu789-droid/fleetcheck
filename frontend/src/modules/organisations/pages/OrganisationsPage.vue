@@ -129,7 +129,11 @@ const columns = computed<DataColumn<OrganisationSummary>[]>(() => [
       </template>
     </PageHeader>
     <OrganisationFormDrawer v-model:show="adding" @created="onCreated" />
-    <TemporaryPasswordDialog v-model:show="showPassword" :created="created" />
+    <TemporaryPasswordDialog
+      v-model:show="showPassword"
+      :created="created"
+      @closed="created = null"
+    />
 
     <div class="filters">
       <NInput

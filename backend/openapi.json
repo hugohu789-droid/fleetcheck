@@ -3289,7 +3289,8 @@
           "roles",
           "permissions",
           "organisationName",
-          "isDemo"
+          "isDemo",
+          "mustChangePassword"
         ],
         "type": "object",
         "properties": {
@@ -3325,6 +3326,9 @@
             ]
           },
           "isDemo": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
             "type": "boolean"
           }
         }

@@ -140,6 +140,12 @@ internal sealed partial class OrganisationUpdates(
                     entry.State = EntityState.Detached;
                 }
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Still racing after the last try: the transaction rolls back (the status is not changed), and the
+                // Super Admin gets the usual 409 to try again rather than a 500.
+                throw new ConflictException("Organisation", tenantId);
+            }
         }
     }
 

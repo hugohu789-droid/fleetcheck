@@ -2088,6 +2088,7 @@ export interface components {
             permissions: string[];
             organisationName: null | string;
             isDemo: boolean;
+            mustChangePassword: boolean;
         };
         TodoPersonResponse: {
             /** Format: uuid */

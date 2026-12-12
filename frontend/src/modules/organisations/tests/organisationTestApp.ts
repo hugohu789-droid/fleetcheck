@@ -74,6 +74,8 @@ export function seed(): Organisation[] {
       timeZone: 'Australia/Sydney',
       currency: 'AUD',
       nzbn: null,
+      gstNumber: null,
+      primaryContact: { name: 'Sam Reid', email: 'sam@southerncross.example', phone: null },
       status: 'suspended',
     }),
     // Written before the organisation fields existed: only the name, code, time zone and status.
@@ -99,14 +101,17 @@ export interface FakeApi {
   sent: { method: string; path: string; body: unknown }[]
   /** An answer for the next write instead of the fake's own, when set. */
   reply: Response | undefined
+  /** When set, every write waits for it before answering: the page is seen while saving. */
+  hold: Promise<void> | undefined
 }
 
-export const api: FakeApi = { organisations: seed(), sent: [], reply: undefined }
+export const api: FakeApi = { organisations: seed(), sent: [], reply: undefined, hold: undefined }
 
 export function resetApi() {
   api.organisations = seed()
   api.sent = []
   api.reply = undefined
+  api.hold = undefined
 }
 
 const summary = (o: Organisation): OrganisationSummary => ({
@@ -122,6 +127,7 @@ const summary = (o: Organisation): OrganisationSummary => ({
 
 async function record(request: Request, path: string) {
   api.sent.push({ method: request.method, path, body: await request.json() })
+  await api.hold
   const reply = api.reply
   api.reply = undefined
   return reply

@@ -43,7 +43,10 @@ describe('organisation page (FR-T1)', () => {
     expect(text(kauri, 'postal-address')).toBe('Same as the physical address')
     expect(text(kauri, 'internal-notes')).toBe('No notes.')
     document.body.innerHTML = ''
-    expect(text((await openAsSuperAdmin(`/tenants/${id(3)}`)).wrapper, 'nzbn')).toBe('None')
+    const southern = (await openAsSuperAdmin(`/tenants/${id(3)}`)).wrapper
+    expect(text(southern, 'nzbn')).toBe('None')
+    expect(text(southern, 'gst-number')).toBe('None')
+    expect(text(southern, 'contact-phone')).toBe('None')
     document.body.innerHTML = ''
     // An organisation written before the organisation fields existed.
     const older = (await openAsSuperAdmin(`/tenants/${id(4)}`)).wrapper

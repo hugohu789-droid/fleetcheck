@@ -54,9 +54,14 @@ describe('organisations list (FR-T1)', () => {
     await vi.waitFor(() => expect(cellTexts(wrapper, 0)).toEqual(['Harbour Rentals']))
   })
 
-  it('sorts by trading name from the header button, descending on the second click', async () => {
+  it('sorts by trading name from the header button, descending on the second click (NFR-4)', async () => {
     const { wrapper, router } = await openAsSuperAdmin('/tenants')
-    await wrapper.find('thead [data-test="sort-tradingName"]').trigger('click')
+    // A button, so the keyboard reaches the sort; columns that do not sort have none.
+    const button = wrapper.find('thead [data-test="sort-tradingName"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.text()).toBe('Trading name')
+    expect(wrapper.find('thead [data-test="sort-jurisdiction"]').exists()).toBe(false)
+    await button.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ sort: 'tradingName' }))
     await vi.waitFor(() => expect(cellTexts(wrapper, 0)[0]).toBe('Blue Mountains Coaches'))
     await wrapper.find('thead [data-test="sort-tradingName"]').trigger('click')

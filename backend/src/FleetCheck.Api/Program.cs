@@ -20,6 +20,9 @@ builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 // the validator is the one place a request's rules live.
 builder.Services.AddControllers(options =>
 {
+    // Before every other MVC filter (an authorization filter runs before binding and validation): an account still
+    // on its temporary password is refused, except on the endpoints that let it change it (FR-A1).
+    options.Filters.Add<TemporaryPasswordFilter>();
     options.Filters.Add<ValidationFilter>();
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
 });
