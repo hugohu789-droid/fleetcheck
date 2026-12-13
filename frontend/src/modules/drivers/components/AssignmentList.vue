@@ -4,12 +4,13 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
-import { formatDate } from '@/shared/utils/dates'
+import { formatDate, formatDateTime } from '@/shared/utils/dates'
 
 import type { VehicleAssignment } from '../types'
 
 // The assignments of a driver (naming the vehicles) or of a vehicle (naming the drivers), in the API's order: current
-// ones first, each with End, and who assigned and ended it (nobody when the system did).
+// ones first, each with End, and who assigned and ended it (nobody when the system did)
+// and when, to the second: the two dates can be earlier days, entered afterwards.
 defineProps<{ assignments: VehicleAssignment[]; names: 'vehicle' | 'driver' }>()
 defineEmits<{ end: [assignment: VehicleAssignment] }>()
 
@@ -47,10 +48,14 @@ const auth = useAuthStore()
         <span class="people" data-test="assigned-by">{{
           t('drivers.assignments.assignedBy', {
             name: a.assignedBy?.displayName ?? t('app.system'),
+            time: formatDateTime(a.assignedAt),
           })
         }}</span>
-        <span v-if="a.endDate" class="people" data-test="ended-by">{{
-          t('drivers.assignments.endedBy', { name: a.endedBy?.displayName ?? t('app.system') })
+        <span v-if="a.endedAt" class="people" data-test="ended-by">{{
+          t('drivers.assignments.endedBy', {
+            name: a.endedBy?.displayName ?? t('app.system'),
+            time: formatDateTime(a.endedAt),
+          })
         }}</span>
       </div>
       <NButton

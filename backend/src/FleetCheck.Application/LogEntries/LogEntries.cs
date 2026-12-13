@@ -12,6 +12,7 @@ namespace FleetCheck.Application.LogEntries;
 /// <param name="PaymentMethod"><c>company</c> or <c>personal</c>.</param>
 /// <param name="ObligationCode">For <c>compliance</c>, its record's: <c>wof</c>, <c>cof</c>, <c>rego</c> or <c>ruc</c>.</param>
 /// <param name="AddedBy">Null when the system added it.</param>
+/// <param name="AddedAt">When it was entered, UTC; <paramref name="Date"/> is the day it happened.</param>
 /// <param name="CanChange">The caller may change or remove it now.</param>
 /// <param name="Files">Its receipts and photos, oldest first.</param>
 /// <param name="RowVersion">A change sends back the one read, and a stale one gets 409.</param>
@@ -37,6 +38,7 @@ public sealed record LogEntryResponse(
     string? Title,
     string? ObligationCode,
     PersonResponse? AddedBy,
+    DateTimeOffset AddedAt,
     bool CanChange,
     IReadOnlyList<FileResponse> Files,
     uint RowVersion);

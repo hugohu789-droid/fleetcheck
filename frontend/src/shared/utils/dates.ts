@@ -27,8 +27,8 @@ export function setOrganisationTimeZone(timeZone: string | null | undefined) {
 }
 
 /**
- * Display text for an event time sent as an ISO 8601 UTC string (docs/frontend.md, Dates), in the
- * organisation's time zone.
+ * Display text for an event time sent as an ISO 8601 UTC string (docs/frontend.md, Dates), to the second, in
+ * the organisation's time zone.
  */
 export function formatDateTime(
   instant: string,
@@ -45,6 +45,7 @@ export function formatDateTime(
     year: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    second: '2-digit',
     timeZone,
   }).format(date)
 }

@@ -97,6 +97,7 @@ public sealed record DueItemRuleResponse(string Code, int Version, string Source
 /// <param name="PlaceName">Who did the inspection.</param>
 /// <param name="OdometerKm">The reading on the paper.</param>
 /// <param name="AddedBy">Null when the system added it (demo data, an import).</param>
+/// <param name="AddedAt">When it was entered, UTC.</param>
 /// <param name="Amount">What it cost, from its log entry; null when there is none or the caller may not see that entry.</param>
 /// <param name="Currency">With an amount.</param>
 /// <param name="CanAddCost">It has no cost, not even one the caller may not see, and the caller may add it.</param>
@@ -115,6 +116,7 @@ public sealed record ComplianceRecordResponse(
     string? PlaceAddress,
     int? OdometerKm,
     PersonResponse? AddedBy,
+    DateTimeOffset AddedAt,
     decimal? Amount,
     string? Currency,
     bool CanAddCost,

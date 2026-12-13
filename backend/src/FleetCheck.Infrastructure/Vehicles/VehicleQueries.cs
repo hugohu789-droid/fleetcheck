@@ -161,7 +161,7 @@ internal sealed class VehicleQueries(
             .Where(r => r.VehicleId == id)
             .OrderByDescending(r => r.IssuedOn)
             .ThenByDescending(r => r.Id)
-            .Select(r => new { Record = r, AddedBy = EF.Property<Guid?>(r, AuditColumns.CreatedBy) })
+            .Select(r => new { Record = r, AddedBy = EF.Property<Guid?>(r, AuditColumns.CreatedBy), AddedAt = EF.Property<DateTimeOffset>(r, AuditColumns.CreatedAt) })
             .ToListAsync(cancellationToken);
         var readings = await visible.Readings
             .AsNoTracking()
@@ -228,7 +228,7 @@ internal sealed class VehicleQueries(
             v.FirstRegisteredAnywhere,
             readingResponses.FirstOrDefault(),
             dueItems.Select(ToResponse).ToList(),
-            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), costs.GetValueOrDefault(r.Record.Id), CanAddCost(r.Record), files[r.Record.Id])).ToList(),
+            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), r.AddedAt, costs.GetValueOrDefault(r.Record.Id), CanAddCost(r.Record), files[r.Record.Id])).ToList(),
             readingResponses,
             myAssignmentId,
             nextService?.Date,
@@ -314,7 +314,8 @@ internal sealed class VehicleQueries(
         _ => 3,
     };
 
-    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy, LogEntry? cost, bool canAddCost, IEnumerable<Attachment> files) =>
+    private static ComplianceRecordResponse ToResponse(
+        ComplianceRecord r, PersonResponse? addedBy, DateTimeOffset addedAt, LogEntry? cost, bool canAddCost, IEnumerable<Attachment> files) =>
         new(
             r.Id,
             ApiCodes.Of(r.ObligationCode),
@@ -329,6 +330,7 @@ internal sealed class VehicleQueries(
             r.PlaceAddress,
             r.OdometerKm,
             addedBy,
+            addedAt,
             cost?.Amount,
             cost?.Currency,
             canAddCost,

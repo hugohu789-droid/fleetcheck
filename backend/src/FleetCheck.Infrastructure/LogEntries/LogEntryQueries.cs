@@ -147,6 +147,7 @@ internal sealed class LogEntryQueries(
                     e.Title,
                     e.ComplianceRecordId is { } record && obligations.TryGetValue(record, out var code) ? ApiCodes.Of(code) : null,
                     r.CreatedBy is { } by ? people.GetValueOrDefault(by) : null,
+                    r.CreatedAt,
                     canChange,
                     files[e.Id].Select(f => f.ToResponse()).ToList(),
                     r.RowVersion);

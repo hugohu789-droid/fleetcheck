@@ -282,6 +282,8 @@ const screenAssignment = (
   startDate,
   endDate,
   assignedBy: { id: '01937000-0000-7000-8000-000000000602', displayName: 'Olivia Admin' },
+  assignedAt: `${startDate}T20:05:07Z`,
+  endedAt: endDate ? `${endDate}T03:30:45Z` : null,
   endedBy: endDate
     ? { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' }
     : null,
@@ -333,6 +335,7 @@ const screenVehicle = {
       placeAddress: '12 Paul Matthews Road, Rosedale',
       odometerKm: 409500,
       addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
+      addedAt: '2026-12-11T20:05:07Z',
       amount: 189.5,
       currency: 'NZD',
       canAddCost: false,
@@ -352,6 +355,7 @@ const screenVehicle = {
       placeAddress: '12 Paul Matthews Road, Rosedale',
       odometerKm: null,
       addedBy: null,
+      addedAt: '2026-12-11T20:05:07Z',
       amount: null,
       currency: null,
       canAddCost: true,
@@ -402,6 +406,7 @@ const screenEntry = (
   title: null,
   obligationCode: null,
   addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
+  addedAt: '2026-12-11T20:05:07Z',
   canChange: true,
   files: [] as object[],
   rowVersion: 1,
@@ -435,6 +440,7 @@ const screenEntries = [
     nextServiceKm: 429500,
     notes: 'Rear left brake pad at 4 mm; look again at the next service.',
     addedBy: { id: '01937000-0000-7000-8000-000000000602', displayName: 'Olivia Admin' },
+    addedAt: '2026-12-11T20:05:07Z',
     canChange: false,
   }),
 ]

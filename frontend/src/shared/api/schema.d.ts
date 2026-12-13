@@ -5075,6 +5075,8 @@ export interface components {
             /** Format: int32 */
             odometerKm: null | number | string;
             addedBy: null | components["schemas"]["PersonResponse"];
+            /** Format: date-time */
+            addedAt: string;
             /** Format: double */
             amount: null | number | string;
             currency: null | string;
@@ -5327,6 +5329,8 @@ export interface components {
             title: null | string;
             obligationCode: null | string;
             addedBy: null | components["schemas"]["PersonResponse"];
+            /** Format: date-time */
+            addedAt: string;
             canChange: boolean;
             files: components["schemas"]["FileResponse"][];
             /** Format: uint32 */
@@ -5702,7 +5706,11 @@ export interface components {
             /** Format: date */
             endDate: null | string;
             assignedBy: null | components["schemas"]["PersonResponse"];
+            /** Format: date-time */
+            assignedAt: string;
             endedBy: null | components["schemas"]["PersonResponse"];
+            /** Format: date-time */
+            endedAt: null | string;
         };
         VehicleResponse: {
             /** Format: uuid */

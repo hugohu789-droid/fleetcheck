@@ -6130,6 +6130,7 @@
           "placeAddress",
           "odometerKm",
           "addedBy",
+          "addedAt",
           "amount",
           "currency",
           "canAddCost",
@@ -6215,6 +6216,10 @@
                 "$ref": "#/components/schemas/PersonResponse"
               }
             ]
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "amount": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -7255,6 +7260,7 @@
           "title",
           "obligationCode",
           "addedBy",
+          "addedAt",
           "canChange",
           "files",
           "rowVersion"
@@ -7393,6 +7399,10 @@
                 "$ref": "#/components/schemas/PersonResponse"
               }
             ]
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "canChange": {
             "type": "boolean"
@@ -9068,7 +9078,9 @@
           "startDate",
           "endDate",
           "assignedBy",
-          "endedBy"
+          "assignedAt",
+          "endedBy",
+          "endedAt"
         ],
         "type": "object",
         "properties": {
@@ -9103,6 +9115,10 @@
               }
             ]
           },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "endedBy": {
             "oneOf": [
               {
@@ -9112,6 +9128,13 @@
                 "$ref": "#/components/schemas/PersonResponse"
               }
             ]
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

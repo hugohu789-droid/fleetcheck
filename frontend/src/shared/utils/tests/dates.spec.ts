@@ -19,10 +19,10 @@ describe('formatDate (docs/frontend.md, Dates)', () => {
 })
 
 describe('formatDateTime (docs/frontend.md, Dates)', () => {
-  it('shows an event time in New Zealand time, summer and winter', () => {
+  it('shows an event time to the second in New Zealand time, summer and winter', () => {
     // NZDT is UTC+13 in December, NZST UTC+12 in June: the day moves forward across midnight.
-    expect(formatDateTime('2026-12-01T22:30:00Z')).toBe('2 Dec 2026, 11:30 am')
-    expect(formatDateTime('2026-06-30T12:15:00Z')).toBe('1 Jul 2026, 12:15 am')
+    expect(formatDateTime('2026-12-01T22:30:05Z')).toBe('2 Dec 2026, 11:30:05 am')
+    expect(formatDateTime('2026-06-30T12:15:00Z')).toBe('1 Jul 2026, 12:15:00 am')
   })
 
   it('shows anything that is not a time as it came', () => {
@@ -50,7 +50,7 @@ describe("the organisation's time zone", () => {
     setOrganisationTimeZone('Australia/Sydney')
     expect(today()).toBe('2026-12-13')
     expect(isAfterToday(new Date(2026, 11, 14).getTime())).toBe(true)
-    expect(formatDateTime('2026-12-13T11:30:00Z')).toBe('13 Dec 2026, 10:30 pm')
+    expect(formatDateTime('2026-12-13T11:30:00Z')).toBe('13 Dec 2026, 10:30:00 pm')
 
     setOrganisationTimeZone(null)
     expect(today()).toBe('2026-12-14')

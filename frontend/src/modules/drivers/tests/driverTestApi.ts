@@ -23,7 +23,10 @@ export function assignment(
     startDate,
     endDate,
     assignedBy: { id: id(100), displayName: 'Olivia Admin' },
+    // 9:05:07 am and 4:30:45 pm in Auckland.
+    assignedAt: '2026-11-02T20:05:07Z',
     endedBy: endDate ? { id: id(101), displayName: 'Oscar User' } : null,
+    endedAt: endDate ? '2026-11-30T03:30:45Z' : null,
   }
 }
 

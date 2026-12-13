@@ -47,6 +47,9 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
         _today = DriverCalls.Today(_factory);
     }
 
+    // The API's clock.
+    private DateTimeOffset Now() => _factory.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+
     public Task DisposeAsync() => Task.CompletedTask;
 
     public void Dispose()
@@ -74,8 +77,10 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task EachTypeSavesWithItsOwnFields(string type, string fields)
     {
         var body = JsonSerializer.Deserialize<Dictionary<string, object?>>(fields)!;
+        var before = Now();
         var entry = await AddAsync(_driver, type, body);
 
+        Assert.InRange(entry.AddedAt, before.AddMilliseconds(-1), Now().AddMilliseconds(1)); // Stored to the microsecond.
         var stored = JsonSerializer.SerializeToElement(entry, JsonSerializerOptions.Web);
         Assert.All(body, f => Assert.True(JsonElement.DeepEquals((JsonElement)f.Value!, stored.GetProperty(f.Key)), f.Key));
         Assert.Equal(
