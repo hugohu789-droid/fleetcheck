@@ -149,3 +149,117 @@ Approved by Hugo, 2026-12-13. The rules are FR-V4 above; this part adds the API,
 6. Someone with `vehicle:read` but not `driver:read` sees the current drivers' names on a vehicle, and gets 403 on the driver list and the history.
 7. Another organisation's vehicle, driver, user or assignment cannot be read, linked, assigned or ended (a cross-tenant test per endpoint).
 8. The pages work at 360 px, in light and dark.
+
+## Vehicle photos, local deployment only (FR-V1)
+
+Asked for by Hugo, 2026-12-14; for Hugo's review. It builds on receipts and photos (`specs/maintenance-and-usage.md`, "Vehicle log", task 3): the same switch, store, size limit, checks of the first bytes, and shrinking in the page. What follows is only what is new.
+
+**What the user gets**
+- **Adding:** the Add vehicle form and the vehicle page take photos, from the device or straight from the phone's camera. At most 5 for each vehicle.
+- **The size, said before choosing:** "Photos over 1 MB are made smaller automatically, to under 1 MB, before they are sent" (the organisation's own limit). After choosing: the preview with the size before and after, such as "5.2 MB, sent as 640 KB".
+- **Vehicles list:** a small photo to the left of the plate, 64 by 48 px, with rounded corners; on a phone, at the top left of the card. A vehicle without a photo has a quiet truck icon of the same size, so the plates stay in line.
+- **Vehicle page:** the main photo beside the details, 4:3 and 320 px wide, with the others as small ones under it. On a phone the main photo is the full width, above the details.
+- **Looking closer:** a click on any of them, also in the list, opens the large photo over the page, with previous and next, the number ("2 of 4"), and the plate. Escape, the close button or a click outside closes it; the arrow keys move.
+- **The main photo** is the oldest one not removed. "Make main photo" is not built: remove and add again.
+
+**Who:** adding and removing need `vehicle:write`, which the Org Admin and the Fleet Manager role have. No new role: Fleet Manager is already the one who manages vehicles, and an organisation that wants a narrower one makes it on the Roles page. Everyone who sees the vehicle sees its photos (3.6).
+
+**On the live site** (no `Files__Path`): no photo, icon, or upload button anywhere, and the list and page look as they do today. The form says nothing about photos.
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `POST /api/vehicles/{id}/files` | `vehicle:write` | `file` and `thumbnail` (multipart) | 201: File |
+| `GET /api/files/{id}` | as for seeing the vehicle | `size=small` for the small one; without it the large one | The picture |
+| `POST /api/files/{id}/remove` | `vehicle:write` | | 204 |
+
+- **The small picture:** a list of 20 vehicles must not load 20 MB, and the API has no picture library. So the page draws a second, small JPEG (at most 480 px on its long side) and sends it with the photo. The API checks it as it checks the photo, with 200 KB as its limit (400 on `thumbnail`), and stores it beside it.
+- **Vehicle responses:** the list gives `mainPhotoId` (null for none), the vehicle page `photos` (as the files of an entry). Each is null or empty with files off.
+- **A new vehicle's photos** are sent after the vehicle is saved, one by one. If one fails the vehicle stays, and the page says which photo was not added and opens the vehicle, where it can be added again.
+- **An archived vehicle** keeps its photos; none can be added (400 on `file`).
+- **Database:** `attachment` gets `vehicle_id` (nullable, composite foreign key with `tenant_id`). Its check becomes "exactly one of the three owners". No existing row changes.
+- **Deployment:** Nginx allows 11 MB on this upload path too, so Hugo merges the PR. The demo reseed deletes the photos of the shared test organisations with their vehicles.
+
+**Acceptance criteria**
+1. Locally, a 7 MB photo chosen in the Add vehicle form arrives under the organisation's limit, shows in the list and on the vehicle page, opens large on a click, and is still there after a restart.
+2. With no `Files__Path`, no page shows anything of photos, the endpoint is 404 `files-disabled`, and adding a vehicle works as before.
+3. A PDF, a renamed program, a photo over the limit, a thumbnail over 200 KB or missing, and a sixth photo are 400 on their field, with nothing left on disk.
+4. The list asks for small pictures only, one for each vehicle with a photo.
+5. A Driver opens the photos of an assigned vehicle (read only) and gets 404 on any other's; an Organisation User gets 403 on adding.
+6. Another organisation's vehicle cannot be given a photo, and its photos cannot be opened or removed, large or small (cross-tenant tests).
+7. When one of three photos of a new vehicle fails, the vehicle and the two others are there, and the page says so.
+8. The large view works with the keyboard, at 360 px, and in light and dark.
+
+## Driver licences and their reminder (FR-V4)
+
+Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A driver adds the expiry date of their own licence; FleetCheck then warns before it expires, and an expired licence stops new assignments. It works on the live site too.
+
+**What is stored** (Hugo): one optional date on the driver, `licenceExpiresOn`. A New Zealand card has an expiry date for each class and endorsement, in the table on its back (NZTA, "Your driver licence explained"), so the form asks for "the earliest expiry date of the classes you use for work".
+- No licence number: NZTA tells drivers not to give it out without a genuine reason ("Keeping your driver licence details safe"), and the reminder does not need it. No class and no photo of the card either.
+- A date in the past is taken, since it is what the card says.
+
+**Who**
+
+| | Sees it | Changes it |
+|---|---|---|
+| The driver, when their user is linked | their own, on Profile | their own |
+| `driver:write` (Org Admin, Fleet Manager) | all | all, on the driver page |
+| `driver:read` with all vehicles | all | no |
+| Anyone else, also who sees the driver's name on a vehicle | no | no |
+
+- A user with no linked driver has no licence card on Profile. An archived driver's date stays, without a reminder.
+- Changes are in the audit log, like any of the driver's.
+
+**The status**, a pure rule in Domain of the date and today (`IBusinessDate`), recalculated when the date changes and daily:
+
+| Status | When | Shown as | To-do |
+|---|---|---|---|
+| none | no date | "Not given" | none |
+| `ok` | more than 6 months away | the date | none |
+| `renewable` | within 6 months | "Can be renewed" | low priority |
+| `due_soon` | within 60 days | warning | normal priority |
+| `overdue` | after the date; the day itself is still valid | error | high priority |
+
+- **6 months** (Hugo: from the day it can be renewed): New South Wales takes a renewal up to 6 months early and keeps the expiry date (NSW Government, "Early or late renewal"). New Zealand takes one at any time, and within the last 12 months no time is lost (NZTA, "Renew your licence"). So from 6 months both can be renewed with nothing lost.
+- **60 days:** NZTA sends its own reminder about 8 weeks before, and the new card takes 2 to 3 weeks (the same page). Both are settings of the product, not legal rules.
+
+**The to-do:** one open for each driver, source `driver_licence`: "Driver licence of Tom Driver expires on 5 February 2027", or "expired on". Its priority follows the status. A later date on the driver closes it, or updates it when the new date is still within 6 months. Closed by hand, it stays closed until the date or the status changes, so a reminder dismissed at 6 months comes back at 60 days. Archiving the driver dismisses it.
+- **Who sees it:** the driver themself, and holders of `driver:read` whose roles cover all vehicles. It is closed by the driver or with `driver:write`.
+
+**An expired licence stops new assignments** (Hugo)
+- Assigning a vehicle to a driver whose licence is `overdue` today is 400 on `driverId`: "This driver's licence expired on 5 February 2027. Update the date once it is renewed." The form shows such a driver greyed out, with the reason. Nobody can pass over it: whoever may assign may also enter the new date.
+- **Within 60 days** the form warns, and the vehicle can be assigned.
+- **No date given:** the form says so, and the vehicle can be assigned. FleetCheck cannot say a licence is expired that it knows nothing about, and no fleet would be able to assign anything on the first day.
+- **A vehicle the driver already has** is not taken away: the assignment says who has the vehicle, which stays true until they return it. The to-do becomes high priority, and the driver's dashboard and the vehicle page say: "Licence expired: must not drive."
+- The check reads the date inside the assignment's transaction, under the driver's row lock, so a date changed at the same moment counts.
+- Someone who may assign but not see licences gets the refusal without the date: "This driver's licence has expired."
+- Comparing the licence's class with the vehicle is FR-V8, later.
+
+**Grounds**, read 2026-12-14:
+- **New Zealand:** a person may not drive on a road without an appropriate current driver licence (Land Transport Act 1998, s 5(1)(a)). That section is about the driver. The business has its own duty to keep workers and others safe, so far as is reasonably practicable, with safe systems of work (Health and Safety at Work Act 2015, s 36).
+- **New South Wales:** nobody may drive unlicensed, nor "employ or permit" someone unlicensed to drive (Road Transport Act 2013, s 53(1)). Read on a law firm's page, since the official site could not be opened: check it there before the rule's source is written in the code.
+- FleetCheck says that the licence date has passed; it gives no legal advice. None of these laws says that software must block an assignment: that is the product's choice.
+
+**Shown:** a "Licence" column on the Drivers list and a line on the driver page; a card "Driver licences" on the dashboard (expired, due soon), opening the Drivers list with that filter; and for the driver, a line at the top of their own dashboard from `due_soon`, with a link to update the date.
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `GET /api/auth/me/licence` | signed in, with a linked active driver (404 otherwise) | | `expiresOn`, `status`, `rowVersion` |
+| `PUT /api/auth/me/licence` | the same | `expiresOn` (null clears it), `rowVersion` | the same |
+| `PUT /api/drivers/{id}/licence` | `driver:write` | the same | Driver |
+
+- The drivers list gets `licence` (null without the right to see it), a `licenceStatus` filter and the sort `licenceExpiresOn`. The list to choose a driver from when assigning says which are expired. The dashboard gets `driverLicences` (`overdue`, `dueSoon`), null without the right.
+- **Shared test organisations:** a visitor may change a date there like the rest of the demo data, and it is reseeded.
+- **Database:** `driver` gets one nullable column, `todo` a nullable `driver_id` (composite foreign key). No existing row changes. The demo data gives one driver a licence due soon and one an expired licence.
+
+**Acceptance criteria**
+1. A linked driver adds the date on Profile on a phone; the Org Admin sees it on the driver page, and the other way round.
+2. The status changes on the right day, before and after each limit (6 months, 60 days, the expiry day and the day after), in the organisation's date and not UTC's.
+3. Each status has the to-do of the table; saving the same date makes no second one; a date two years away closes it; dismissed at 6 months, it comes back at 60 days. The daily job does this as days pass.
+4. With an expired licence, assigning is 400 on `driverId`, also when the date changes at the same moment; on the expiry day itself, with no date, and after the new date is entered it works.
+5. A vehicle the driver already has stays assigned when the licence expires, and both pages say it.
+6. A Driver sees only their own date and its to-do. A colleague's is 404, also on done and dismiss.
+7. A user whose driver is unlinked or archived meanwhile gets 404 on the next request. A stale version is 409.
+8. Another organisation's driver, licence and to-do cannot be read or changed (cross-tenant tests), and the daily job for one leaves the other's alone.
+9. Works at 360 px, in light and dark, and on the live site.
+
+**Order:** one PR for the photos and one for the licences, each with its API, pages and tests. No new package. Both run the reviewer: they touch what a user may see.

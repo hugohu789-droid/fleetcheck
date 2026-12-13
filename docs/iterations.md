@@ -27,6 +27,14 @@ Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the F
 - [x] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages, the next service reminder; the Driver role's new permissions (migration, Hugo merges).
 - [x] 3. Receipts and photos on a local disk folder, off on the live site, with a size limit the Super Admin sets for each organisation (1 MB at first) (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
 
+## Next (asked for by Hugo, 2026-12-14): known issues, vehicle photos, driver licences
+
+Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their reminder". In this order:
+
+- [ ] 1. Known issues, one PR per group: what a user can meet (#133), then logs and races, then missing tests and wording.
+- [ ] 2. Vehicle photos, in the local deployment only: on the Add vehicle form, the list and the vehicle page (Nginx and a migration: Hugo merges).
+- [ ] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
+
 ## Demo v1 (done)
 
 Goal: an Org Admin signs in on the live site, sees vehicles with their WoF, CoF, RUC and registration status, sees what is due soon on the dashboard and to-dos, and opens a vehicle to see its dates and history. Nothing else until that works on the live site.
