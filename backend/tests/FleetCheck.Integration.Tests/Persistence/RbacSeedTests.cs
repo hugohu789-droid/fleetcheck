@@ -35,7 +35,7 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         [
             "dashboard:read", // Dashboard: organisation dashboard
             "todo:read", "todo:write", // To-do: all organisation to-dos
-            "vehicle:read", "vehicle:write", "vehicle_record:write", "vehicle:assign", // Vehicles: all, edit vehicle facts and records, assign drivers
+            "vehicle:read", "vehicle:write", "vehicle_record:write", "vehicle:assign", "vehicle:return", // Vehicles: all, edit vehicle facts and records, assign drivers, return their own
             "driver:read", "driver:write", // Drivers: read/write
             "maintenance:read", "maintenance:write", "cost:read", "cost:write", "usage:read", "usage:write", // all vehicles, read/write
             "device:manage", // Telematics devices: organisation devices, link to vehicles
@@ -63,14 +63,14 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         [
             "dashboard:read", // Dashboard
             "todo:read", "todo:write", // To-do
-            "vehicle:read", "vehicle_record:write", // Vehicles: assigned: add records only; others: read
+            "vehicle:read", "vehicle_record:write", "vehicle:return", // Vehicles: assigned: add records only; others: read
             "maintenance:read", "maintenance:write", "cost:read", "cost:write", "usage:read", "usage:write", // assigned vehicles: add and edit own entries
             "class:read", // Vehicle classes: read
             "rule:read", // Compliance rules: read
             "announcement:read", // Announcements: read
             "report:generate", // Reports
         ],
-        ["driver"] = ["dashboard:read", "todo:read", "todo:write", "vehicle:read", "vehicle_record:write"], // 3.6: their own vehicles
+        ["driver"] = ["dashboard:read", "todo:read", "todo:write", "vehicle:read", "vehicle_record:write", "vehicle:return"], // 3.6: their own vehicles
     };
 
     [Fact]

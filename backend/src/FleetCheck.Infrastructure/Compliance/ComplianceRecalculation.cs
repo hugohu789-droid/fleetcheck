@@ -12,7 +12,8 @@ namespace FleetCheck.Infrastructure.Compliance;
 
 /// <summary>
 /// Runs the compliance engine for vehicles of the current organisation, stores the result in <c>due_item</c> (FR-C5),
-/// and brings the vehicle's to-dos in line with it (<see cref="TodoRules"/>; FR-R1, FR-R3). Records are only read, so a
+/// and brings the vehicle's to-dos in line with it and with its failed inspections (<see cref="TodoRules"/>,
+/// <see cref="FailedInspectionTodos"/>; FR-R1, FR-R3). Records are only read, so a
 /// printed expiry is never changed (FR-C4a).
 /// </summary>
 /// <remarks>
@@ -141,6 +142,17 @@ internal sealed partial class ComplianceRecalculation(
             .ToListAsync(cancellationToken);
         var archived = vehicle.OperationalStatus == OperationalStatus.Archived;
         db.AddRange(TodoRules.Reconcile(vehicle.Id, vehicle.Plate, archived, results, todos, today, time.GetUtcNow()));
+
+        var inspections = await db.Set<ComplianceRecord>()
+            .Where(r => r.VehicleId == vehicle.Id && (r.ObligationCode == ObligationCode.Wof || r.ObligationCode == ObligationCode.Cof))
+            .OrderBy(r => r.Id)
+            .Select(r => new InspectionFacts(
+                r.ObligationCode, r.IssuedOn, r.Result == InspectionResult.Failed, EF.Property<DateTimeOffset>(r, AuditColumns.CreatedAt)))
+            .ToListAsync(cancellationToken);
+        var failedTodos = await db.Set<Todo>()
+            .Where(t => t.VehicleId == vehicle.Id && t.Source == TodoSource.FailedInspection)
+            .ToListAsync(cancellationToken);
+        db.AddRange(FailedInspectionTodos.Reconcile(vehicle.Id, vehicle.Plate, archived, inspections, failedTodos, time.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
     }
 

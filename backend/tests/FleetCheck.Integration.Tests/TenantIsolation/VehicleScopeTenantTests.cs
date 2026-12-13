@@ -59,6 +59,11 @@ public sealed class VehicleScopeTenantTests(PostgresFixture postgres) : IClassFi
                 Assert.Equal(HttpStatusCode.NotFound, await user.StatusAsync(HttpMethod.Post, $"/api/todos/{todo.Id}/{action}", new { rowVersion = todo.RowVersion }));
             }
 
+            // The other driver's own assignment, which they could return themselves ("Vehicle log", task 1, criterion 6).
+            var assignment = (await otherUser.ReadAsync<VehicleResponse>($"/api/vehicles/{other}")).MyAssignmentId;
+            Assert.Equal(HttpStatusCode.NotFound, await user.StatusAsync(HttpMethod.Post, $"/api/vehicle-assignments/{assignment}/return", new { readingKm = 10 }));
+            Assert.Equal(assignment, (await otherUser.ReadAsync<VehicleResponse>($"/api/vehicles/{other}")).MyAssignmentId);
+
             Assert.Equal(todo.RowVersion, (await otherUser.ReadAsync<PagedResponse<TodoResponse>>("/api/todos")).Items.Single().RowVersion);
             var unchanged = await VehicleTestData.LoadAsync(_factory, plate == "AONLY1" ? _data.TenantB : _data.TenantA, other);
             Assert.Equal((1, 0), (unchanged.Records, unchanged.Readings));

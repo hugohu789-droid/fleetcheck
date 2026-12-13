@@ -49,6 +49,16 @@ public class ComplianceEngineTests
     }
 
     [Fact]
+    public void AFailedWofLeavesTheEarlierPrintedExpiryAsItStands()
+    {
+        var passed = Wof(new DateOnly(2026, 6, 1), new DateOnly(2027, 6, 1), "W-9");
+        var failed = new RecordFacts(ObligationCode.Wof, new DateOnly(2026, 12, 1), null, null, "W-10", Failed: true);
+
+        Assert.Equal(Evaluate(_car, passed), Evaluate(_car, passed, failed));
+        Assert.Equal(Evaluate(_car), Evaluate(_car, failed));
+    }
+
+    [Fact]
     public void NoWofRecordForAnOlderVehicleIsMissingTheLastExpiry()
     {
         var wof = Item(Evaluate(_car), ObligationCode.Wof);

@@ -16,7 +16,15 @@ export function assignment(
   startDate: string,
   endDate: string | null = null,
 ): VehicleAssignment {
-  return { id: id(n), vehicle: { id: id(500), plate }, driver, startDate, endDate }
+  return {
+    id: id(n),
+    vehicle: { id: id(500), plate },
+    driver,
+    startDate,
+    endDate,
+    assignedBy: { id: id(100), displayName: 'Olivia Admin' },
+    endedBy: endDate ? { id: id(101), displayName: 'Oscar User' } : null,
+  }
 }
 
 function seed(): DriverDetail[] {
@@ -156,6 +164,10 @@ export const driverHandlers = [
     const ended = all.filter((a) => a.id === params.id)
     for (const a of ended) a.endDate = String(body.endDate ?? today())
     return HttpResponse.json(ended[0])
+  }),
+  http.post('/api/vehicle-assignments/:id/return', async ({ request }) => {
+    const { reply } = await record(request)
+    return reply ?? new HttpResponse(null, { status: 204 })
   }),
   http.get('/api/vehicles/:id/assignments', () => {
     api.historyReads++

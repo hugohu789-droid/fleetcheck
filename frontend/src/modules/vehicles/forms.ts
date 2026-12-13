@@ -56,6 +56,16 @@ export const optionalText = (t: Translate, max: number) =>
     value.trim().length <= max ? null : t('vehicles.write.tooLong', { max }),
   )
 
+/** A whole number from `min` to `max`, or none. */
+export const optionalWholeNumber = (t: Translate, min: number, max: () => number) =>
+  rule<number | null>((value) =>
+    value === null ||
+    value === undefined ||
+    (Number.isInteger(value) && value >= min && value <= max())
+      ? null
+      : t('vehicles.write.range', { min, max: max() }),
+  )
+
 /** A whole number from `min` to `max`, required. */
 export const wholeNumber = (t: Translate, min: number, max: () => number) =>
   rule<number | null>((value) => {

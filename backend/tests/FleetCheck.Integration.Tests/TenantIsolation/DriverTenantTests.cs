@@ -54,6 +54,7 @@ public sealed class DriverTenantTests(PostgresFixture postgres) : IClassFixture<
     [InlineData("POST", "/api/drivers/{driver}/restore")]
     [InlineData("GET", "/api/vehicles/{vehicle}/assignments")]
     [InlineData("POST", "/api/vehicle-assignments/{assignment}/end")]
+    [InlineData("POST", "/api/vehicle-assignments/{assignment}/return")]
     public async Task AnotherOrganisationsRecordIs404LikeAMadeUpOneAndStaysUnchanged(string method, string path)
     {
         // One body for every write: each request takes its own fields. The organisation in it and in the query is ignored.

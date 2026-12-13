@@ -17,7 +17,7 @@ namespace FleetCheck.Infrastructure.Drivers;
 /// loaded through the tenant filter (SPEC 7.1 rule 3), and the composite foreign keys back that in the database.
 /// </summary>
 /// <remarks>
-/// Assigning and ending lock the vehicle's row, then the driver's. Archiving a driver locks the driver's row and
+/// Assigning, ending and returning lock the vehicle's row, then the driver's. Archiving a driver locks the driver's row and
 /// archiving a vehicle the vehicle's (<c>VehicleUpdates</c>), so each waits for the other: no assignment is left open on
 /// an archived vehicle or driver. Every write that takes both takes the vehicle first, so two cannot wait for each other.
 /// Archiving a vehicle and its driver at the same moment share only the assignment's row: the second finds it changed
@@ -27,7 +27,10 @@ internal sealed partial class DriverUpdates(
     FleetCheckDbContext db,
     VisibleVehicles visible,
     ICurrentTenant currentTenant,
+    ICurrentUser currentUser,
     IBusinessDate businessDate,
+    ComplianceRecalculation recalculation,
+    TimeProvider time,
     ILogger<DriverUpdates> logger) : IDriverUpdates
 {
     private const string _userIndex = "ux_driver_tenant_id_user_id";
@@ -154,6 +157,62 @@ internal sealed partial class DriverUpdates(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogAssignment(logger, "ended", assignmentId);
+    }
+
+    public async Task ReturnAsync(Guid assignmentId, int? readingKm, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var found = await Mine(assignmentId).AsNoTracking().SingleOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Assignment", assignmentId);
+        if (found.EndDate is not null)
+        {
+            throw new ConflictException("Assignment", assignmentId);
+        }
+
+        try
+        {
+            await visible.LockAsync(found.VehicleId, cancellationToken);
+        }
+        catch (NotFoundException)
+        {
+            // Ended since the read above, and with it the user's sight of the vehicle.
+            throw new ConflictException("Assignment", assignmentId);
+        }
+
+        await LockDriverAsync(found.DriverId, cancellationToken);
+
+        // Read under the locks, as in EndAsync; a driver unlinked from the user meanwhile is no longer theirs.
+        var assignment = await Mine(assignmentId).SingleOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Assignment", assignmentId);
+        if (assignment.EndDate is not null)
+        {
+            throw new ConflictException("Assignment", assignmentId);
+        }
+
+        if (readingKm is { } km)
+        {
+            // Loaded before the assignment ends: after that a driver no longer sees the vehicle.
+            var vehicle = await visible.Vehicles.SingleAsync(v => v.Id == found.VehicleId, cancellationToken);
+            db.Add(vehicle.NewReading(km, await visible.LatestReadingKmAsync(vehicle.Id, cancellationToken), time.GetUtcNow()));
+        }
+
+        assignment.EndToday(await TodayAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+        if (readingKm is not null)
+        {
+            await recalculation.RecalculateAsync(found.VehicleId, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        LogAssignment(logger, "returned", assignmentId);
+    }
+
+    // The assignment, when it is one of the driver linked to the signed-in user, ended or not.
+    private IQueryable<VehicleAssignment> Mine(Guid assignmentId)
+    {
+        var userId = currentUser.UserId;
+        return db.Set<VehicleAssignment>().Where(a =>
+            a.Id == assignmentId && userId != null && db.Set<Driver>().Any(d => d.Id == a.DriverId && d.UserId == userId));
     }
 
     // Found through the tenant filter first, then locked by its ID, as VisibleVehicles.LockAsync does for a vehicle.

@@ -1,6 +1,7 @@
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Users;
+using FleetCheck.Domain.Vehicles;
 using FluentValidation;
 
 namespace FleetCheck.Application.Drivers;
@@ -47,6 +48,10 @@ public sealed record AssignVehicleRequest(Guid? VehicleId, Guid? DriverId, DateO
 /// <summary>The body of <c>POST /api/vehicle-assignments/{id}/end</c>.</summary>
 /// <param name="EndDate">From the start date to today; today when left out.</param>
 public sealed record EndAssignmentRequest(DateOnly? EndDate = null);
+
+/// <summary>The body of <c>POST /api/vehicle-assignments/{id}/return</c>.</summary>
+/// <param name="ReadingKm">The last odometer reading, 0 to 2,000,000 and not lower than the latest (FR-V3a); optional.</param>
+public sealed record ReturnVehicleRequest(int? ReadingKm = null);
 
 public sealed class ListDriversRequestValidator : AbstractValidator<ListDriversRequest>
 {
@@ -109,6 +114,11 @@ public sealed class AssignVehicleRequestValidator : AbstractValidator<AssignVehi
         RuleFor(r => r.VehicleId).NotNull();
         RuleFor(r => r.DriverId).NotNull();
     }
+}
+
+public sealed class ReturnVehicleRequestValidator : AbstractValidator<ReturnVehicleRequest>
+{
+    public ReturnVehicleRequestValidator() => RuleFor(r => r.ReadingKm).InclusiveBetween(0, OdometerReading.MaxReadingKm);
 }
 
 /// <summary>Nothing to check before the assignment is read: Domain checks the date against its start and today.</summary>

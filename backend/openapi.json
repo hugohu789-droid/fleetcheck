@@ -3962,6 +3962,107 @@
         }
       }
     },
+    "/api/vehicle-assignments/{id}/return": {
+      "post": {
+        "tags": [
+          "VehicleAssignments"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnVehicleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnVehicleRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnVehicleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
     "/api/vehicles": {
       "get": {
         "tags": [
@@ -4751,6 +4852,39 @@
               "null",
               "string"
             ]
+          },
+          "result": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placeAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "odometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5079,7 +5213,13 @@
           "expiryDate",
           "endOdometerKm",
           "certificateNumber",
-          "notes"
+          "notes",
+          "result",
+          "failureReason",
+          "placeName",
+          "placeAddress",
+          "odometerKm",
+          "addedBy"
         ],
         "type": "object",
         "properties": {
@@ -5120,6 +5260,46 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "result": {
+            "type": "string"
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "placeAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "odometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "addedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonResponse"
+              }
             ]
           }
         }
@@ -5947,7 +6127,8 @@
           "id",
           "readingKm",
           "source",
-          "recordedAt"
+          "recordedAt",
+          "addedBy"
         ],
         "type": "object",
         "properties": {
@@ -5969,6 +6150,16 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "addedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonResponse"
+              }
+            ]
           }
         }
       },
@@ -6406,6 +6597,22 @@
           }
         }
       },
+      "PersonResponse": {
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -6441,6 +6648,20 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ReturnVehicleRequest": {
+        "type": "object",
+        "properties": {
+          "readingKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -7319,7 +7540,9 @@
           "vehicle",
           "driver",
           "startDate",
-          "endDate"
+          "endDate",
+          "assignedBy",
+          "endedBy"
         ],
         "type": "object",
         "properties": {
@@ -7343,6 +7566,26 @@
               "string"
             ],
             "format": "date"
+          },
+          "assignedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonResponse"
+              }
+            ]
+          },
+          "endedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonResponse"
+              }
+            ]
           }
         }
       },
@@ -7370,6 +7613,7 @@
           "dueItems",
           "records",
           "odometerReadings",
+          "myAssignmentId",
           "rowVersion"
         ],
         "type": "object",
@@ -7487,6 +7731,13 @@
             "items": {
               "$ref": "#/components/schemas/OdometerReadingResponse"
             }
+          },
+          "myAssignmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "rowVersion": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

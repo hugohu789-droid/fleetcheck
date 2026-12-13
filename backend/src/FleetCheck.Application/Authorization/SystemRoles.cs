@@ -33,7 +33,7 @@ public static class SystemRoles
         ]),
         new(OrgAdmin, "Organisation Admin", RoleScope.Organisation,
         [
-            DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleWrite, VehicleRecordWrite, VehicleAssign, DriverRead, DriverWrite,
+            DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleWrite, VehicleRecordWrite, VehicleAssign, VehicleReturn, DriverRead, DriverWrite,
             MaintenanceRead, MaintenanceWrite, CostRead, CostWrite, UsageRead, UsageWrite, DeviceManage, LogRead,
             ClassRead, ClassCustomise, RuleRead, AnnouncementRead, ReportGenerate, UserRead, UserWrite,
             RoleRead, RoleWrite, TenantSettingManage,
@@ -51,12 +51,12 @@ public static class SystemRoles
         ]),
         new(OrgUser, "Organisation User", RoleScope.Organisation,
         [
-            DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite, MaintenanceRead,
+            DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite, VehicleReturn, MaintenanceRead,
             MaintenanceWrite, CostRead, CostWrite, UsageRead, UsageWrite, ClassRead, RuleRead, AnnouncementRead,
             ReportGenerate,
         ]),
         new(Driver, "Driver", RoleScope.Organisation,
-            [DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite],
+            [DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite, VehicleReturn],
             VehicleScope.Assigned),
     ];
 }

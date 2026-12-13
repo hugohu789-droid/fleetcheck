@@ -17,6 +17,16 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
   - [x] Part 2: the vehicle scope and the Driver role, with its migration (#127). The exit check on the live site follows its deploy.
   - [x] Fix found by the exit check: the add-user form no longer ticks Organisation User, which gave a new Driver user every vehicle (#128).
 
+## Next (approved 2026-12-13): vehicle log
+
+Goal: everyone can see who added each record; a driver returns a vehicle and writes down fuel, charging, repairs and other costs on their phone; in the local deployment they add a photo of the receipt. Spec: `specs/maintenance-and-usage.md`, "Vehicle log".
+
+Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the Fleet Manager sees both and the total, and the driver returns the vehicle. On the local stack, the driver also adds a photo of the receipt and the Fleet Manager opens it.
+
+- [x] 1. Who added each record and reading, and who assigned and ended each assignment; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
+- [ ] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages, the next service reminder; the Driver role's new permissions (migration, Hugo merges).
+- [ ] 3. Receipts and photos on a local disk folder, off on the live site, with a size limit the Super Admin sets for each organisation (1 MB at first) (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
+
 ## Demo v1 (done)
 
 Goal: an Org Admin signs in on the live site, sees vehicles with their WoF, CoF, RUC and registration status, sees what is due soon on the dashboard and to-dos, and opens a vehicle to see its dates and history. Nothing else until that works on the live site.
@@ -38,6 +48,8 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 - From task 4: `GET /api/permissions` is signed-in only but not about the caller's own account (it is the same for everyone and holds no organisation's data; specs/roles-and-permissions.md, 3.4). Add it to the list in `docs/backend.md` and to the exception in `docs/core-rules.md`.
 - From task 5: the demo reseed also deletes and rewrites the two shared test organisations' drivers and assignments. `docs/database.md` names only vehicles, records, readings and due items in the exception to "no physical delete": add the two.
 - From task 5: vehicles, records, readings, due items and to-dos are read for a screen only through `VisibleVehicles` (specs/roles-and-permissions.md, 3.6; enforced by `VehicleScopeTests` in `Architecture.Tests`). Add it to `docs/core-rules.md` and `docs/backend.md`.
+
+- From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
 
 ## Later (frozen)
 
@@ -105,7 +117,11 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #62 round 1: `ChangePassword` picks the DemoAccount reason by repeating `account.IsDemo` instead of taking it from the refusal `DemoAccountRules.EnsureMayChangePassword` throws; take the reason from the Domain refusal.
 - Rate-limit mark before the save (#61 and #62 round 1): the sign-in and change-password rate limits mark the window's first refusal before its row is saved, so if that save fails no later refusal of the window is recorded; clear the mark on a failed save, with a test for each limit. (Moved from the task list by Hugo's triage, 2026-12-08: a missing log row.)
 
-- Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; it looks timing dependent (the refusal windows). Find the cause before it fails CI.
+- Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; again on 2026-12-13, in the full run only. The test uses a 2-second window: on a busy machine the window ends before its 11 requests are sent, so none is refused. Give the test a clock it sets itself (with #61's `TimeProvider` item).
+
+### Vehicle log
+- #129 round 1: a failed inspection can be dated in the future (`issuedOn` has no upper limit, as before), so no real pass closes its to-do until that date, only a person. Hugo decides whether a future `issuedOn` is refused.
+- #129 round 1: when a vehicle's use or weight changes so that it needs a CoF instead of a WoF, its open "WoF failed" to-do stays until a person closes it.
 
 ### Audit log
 - #64 round 1: an entity saved with `Update` or `Attach` gets every original value equal to its current one, so the save writes no audit row (`AuditLogInterceptor` remarks); no code does this today. Add a guard (an architecture or banned-API rule against `Update`/`Attach` on audited entities), or say plainly in the remarks that such a save is not audited and name what prevents it.

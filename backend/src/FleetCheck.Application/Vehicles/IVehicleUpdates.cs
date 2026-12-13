@@ -27,6 +27,7 @@ public interface IVehicleUpdates
 
     /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>
     /// <exception cref="ForbiddenException">The caller does not edit vehicles and this one is not assigned to them.</exception>
+    /// <exception cref="FieldInvalidException">Issued today with a reading lower than the vehicle's latest.</exception>
     Task AddRecordAsync(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken);
 
     /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>

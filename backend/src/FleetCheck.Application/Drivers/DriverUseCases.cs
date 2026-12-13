@@ -100,3 +100,10 @@ public sealed class EndAssignment(IDriverUpdates updates, IDrivers drivers)
         return await drivers.FindAssignmentAsync(id, cancellationToken) ?? throw new NotFoundException("Assignment", id);
     }
 }
+
+/// <summary>Use case for <c>POST /api/vehicle-assignments/{id}/return</c>.</summary>
+public sealed class ReturnVehicle(IDriverUpdates updates)
+{
+    public Task ExecuteAsync(Guid id, ReturnVehicleRequest request, CancellationToken cancellationToken) =>
+        updates.ReturnAsync(id, request.ReadingKm, cancellationToken);
+}

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { NSelect } from 'naive-ui'
+import { NInputNumber, NSelect } from 'naive-ui'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
@@ -10,7 +10,7 @@ import type { ApiSchema } from '@/shared/api/types'
 import { resetMedia } from '@/shared/testing/matchMedia'
 import { openAppAs } from '@/shared/testing/openApp'
 
-import { api, assignment, driverHandlers, id, resetApi } from './driverTestApi'
+import { api, assignment, driverHandlers, id, problem, resetApi } from './driverTestApi'
 
 // A vehicle's drivers on the vehicle page (specs/vehicles.md, "Drivers and assignments", criteria 1 and 6).
 vi.setConfig({ testTimeout: 20_000 })
@@ -43,6 +43,7 @@ function resetVehicle() {
     dueItems: [],
     records: [],
     odometerReadings: [],
+    myAssignmentId: null,
     rowVersion: 7,
   } as ApiSchema<'VehicleResponse'>
   api.vehicleAssignments = [
@@ -91,6 +92,25 @@ describe("a vehicle's drivers", () => {
       `/drivers/${mia.id}`,
       `/drivers/${jack.id}`,
     ])
+    const texts = wrapper.findAll('[data-test="assignment"]').map((a) => a.text())
+    expect(texts[0]).toContain('Assigned by Olivia Admin')
+    expect(texts[0]).not.toContain('Ended by')
+    expect(texts[1]).toContain('Ended by Oscar User')
+  })
+
+  it('names the system for an assignment nobody signed in made or ended', async () => {
+    const opened = open()
+    api.vehicleAssignments = [
+      {
+        ...assignment(303, jack, 'KFT303', '2026-08-01', '2026-10-31'),
+        assignedBy: null,
+        endedBy: null,
+      },
+    ]
+    const { wrapper } = await opened
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="assignment"]')).toHaveLength(1))
+    expect(wrapper.find('[data-test="assigned-by"]').text()).toBe('Assigned by System')
+    expect(wrapper.find('[data-test="ended-by"]').text()).toBe('Ended by System')
   })
 
   it('shows only the current names without driver:read, and never asks for the history', async () => {
@@ -124,5 +144,69 @@ describe("a vehicle's drivers", () => {
     vehicle = { ...vehicle, operationalStatus: 'archived', assignedDrivers: [] }
     await opened
     expect(find('assign-driver')).toBeNull()
+  })
+})
+
+describe('returning a vehicle', () => {
+  // What the Driver role may do: no driver:read, so no history is read.
+  const driverRole = ['vehicle:read', 'vehicle_record:write', 'vehicle:return']
+  const openMine = (permissions = driverRole) => {
+    const opened = open(permissions)
+    vehicle = { ...vehicle, assignedToMe: true, myAssignmentId: id(301) }
+    return opened
+  }
+
+  it('asks first, sends the last reading and goes back to the list', async () => {
+    const { wrapper, router } = await openMine()
+    await click('return-vehicle')
+    expect(find('return-text')?.textContent).toContain('You cannot take it back yourself')
+    expect(api.sent).toEqual([])
+
+    wrapper
+      .findAllComponents(NInputNumber)
+      .find((i) => i.attributes('data-test') === 'return-reading')!
+      .vm.$emit('update:value', 410_000)
+    await click('return-confirm')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('vehicles'))
+    expect(api.sent).toEqual([
+      {
+        method: 'POST',
+        path: `/vehicle-assignments/${id(301)}/return`,
+        body: { readingKm: 410_000 },
+      },
+    ])
+    expect(api.historyReads).toBe(0)
+  })
+
+  it('shows a reading the API refuses under its field, and stays', async () => {
+    const { router } = await openMine()
+    api.replies.set(
+      `/vehicle-assignments/${id(301)}/return`,
+      problem(400, { errors: { readingKm: ['A reading cannot be lower than the latest one.'] } }),
+    )
+    await click('return-vehicle')
+    await click('return-confirm')
+
+    await vi.waitFor(() =>
+      expect(find('readingKm-item')?.textContent).toContain('cannot be lower than the latest one'),
+    )
+    expect(router.currentRoute.value.name).toBe('vehicle')
+  })
+
+  it('does not say so to someone who assigns vehicles', async () => {
+    await openMine([...driverRole, 'vehicle:assign'])
+    await click('return-vehicle')
+    expect(find('return-text')?.textContent?.trim()).toBe('You return KFT303 today, at once.')
+  })
+
+  it('is offered only on a vehicle the user has, and with the permission', async () => {
+    await open(driverRole)
+    expect(find('return-vehicle')).toBeNull()
+    document.body.innerHTML = ''
+    uninstallAuth()
+
+    await openMine(['vehicle:read'])
+    expect(find('return-vehicle')).toBeNull()
   })
 })

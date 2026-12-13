@@ -132,6 +132,21 @@ internal sealed partial class VehicleUpdates(
         await visible.LockAsync(id, cancellationToken);
         await visible.EnsureMayHandleAsync(id, cancellationToken);
 
+        // A reading written on the paper today is the vehicle's reading now; an earlier one stays on the record only,
+        // since a reading carries the time the server took it.
+        if (request.OdometerKm is { } km && request.IssuedOn == await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken))
+        {
+            try
+            {
+                db.Add(vehicle.NewReading(km, await visible.LatestReadingKmAsync(id, cancellationToken), time.GetUtcNow()));
+            }
+            catch (OdometerReadingTooLowException tooLow)
+            {
+                // Named after this form's own field.
+                throw new FieldInvalidException(nameof(AddComplianceRecordRequest.OdometerKm), tooLow.Message);
+            }
+        }
+
         // As validated: a known code and an issue date.
         db.Add(new ComplianceRecord(
             vehicle.Id,
@@ -140,7 +155,12 @@ internal sealed partial class VehicleUpdates(
             request.ExpiryDate,
             request.EndOdometerKm,
             request.CertificateNumber,
-            request.Notes));
+            request.Notes,
+            request.Result is null ? InspectionResult.Passed : Code<InspectionResult>(request.Result),
+            request.FailureReason,
+            request.PlaceName,
+            request.PlaceAddress,
+            request.OdometerKm));
         await db.SaveChangesAsync(cancellationToken);
         await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);

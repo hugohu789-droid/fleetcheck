@@ -70,6 +70,19 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
     expect(readings[1]).toContain('Imported')
   })
 
+  it('names who added each record and reading, and the system for the rest', async () => {
+    const { wrapper } = await openAsOrgAdmin(
+      `/vehicles/${vehicleId}`,
+      '[data-test="vehicle-detail"]',
+    )
+    expect(wrapper.findAll('[data-test="added-by"]').map((e) => e.text())).toEqual([
+      'Added by Oscar User',
+      'Added by System',
+      'Added by Olivia Admin',
+      'Added by System',
+    ])
+  })
+
   it('says so when there are no due items, records or readings', async () => {
     answer = vehicle({ records: [], odometerReadings: [], odometer: null })
     const { wrapper } = await open()

@@ -1,3 +1,4 @@
+using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
 
 namespace FleetCheck.Application.Vehicles;
@@ -33,6 +34,7 @@ public sealed record NextDueResponse(string ObligationName, string Status, DateO
 /// <param name="Odometer">The latest reading, or null when there is none.</param>
 /// <param name="Records">Every compliance record, newest <c>issuedOn</c> first.</param>
 /// <param name="OdometerReadings">The latest 20 readings, newest first.</param>
+/// <param name="MyAssignmentId">The signed-in user's own assignment of it, which they can return; null when they have none.</param>
 /// <param name="RowVersion">The row's version; an edit sends back the one it read, and a stale one gets 409.</param>
 public sealed record VehicleResponse(
     Guid Id,
@@ -57,6 +59,7 @@ public sealed record VehicleResponse(
     IReadOnlyList<DueItemResponse> DueItems,
     IReadOnlyList<ComplianceRecordResponse> Records,
     IReadOnlyList<OdometerReadingResponse> OdometerReadings,
+    Guid? MyAssignmentId,
     uint RowVersion);
 
 /// <summary>
@@ -85,6 +88,10 @@ public sealed record DueItemRuleResponse(string Code, int Version, string Source
 /// <param name="ObligationCode"><c>wof</c>, <c>cof</c>, <c>rego</c> or <c>ruc</c>.</param>
 /// <param name="ExpiryDate">The printed expiry; null for RUC.</param>
 /// <param name="EndOdometerKm">The RUC licence's end reading; null for the others.</param>
+/// <param name="Result"><c>passed</c> or <c>failed</c>; only a WoF or CoF can be failed, and then has no expiry.</param>
+/// <param name="PlaceName">Who did the inspection.</param>
+/// <param name="OdometerKm">The reading on the paper.</param>
+/// <param name="AddedBy">Null when the system added it (demo data, an import).</param>
 public sealed record ComplianceRecordResponse(
     Guid Id,
     string ObligationCode,
@@ -92,9 +99,16 @@ public sealed record ComplianceRecordResponse(
     DateOnly? ExpiryDate,
     int? EndOdometerKm,
     string? CertificateNumber,
-    string? Notes);
+    string? Notes,
+    string Result,
+    string? FailureReason,
+    string? PlaceName,
+    string? PlaceAddress,
+    int? OdometerKm,
+    PersonResponse? AddedBy);
 
 /// <summary>An odometer reading.</summary>
 /// <param name="Source"><c>manual</c> or <c>import</c>.</param>
 /// <param name="RecordedAt">When the server took it, UTC.</param>
-public sealed record OdometerReadingResponse(Guid Id, int ReadingKm, string Source, DateTimeOffset RecordedAt);
+/// <param name="AddedBy">Null when the system added it.</param>
+public sealed record OdometerReadingResponse(Guid Id, int ReadingKm, string Source, DateTimeOffset RecordedAt, PersonResponse? AddedBy);
