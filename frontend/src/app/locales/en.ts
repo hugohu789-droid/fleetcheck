@@ -89,6 +89,7 @@ export default {
       organisationSuspended:
         "Your organisation's access has been suspended. Contact FleetCheck support.",
       unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      failed: 'Something went wrong. Please try again in a moment.',
     },
     // docs/design-system.md 7.1: three short lines on what FleetCheck does, beside the sign-in form.
     brand: {
@@ -134,8 +135,10 @@ export default {
       same: 'The new password must differ from the current one.',
       mismatch: 'The two new passwords do not match.',
       shared: 'This is a shared demo account, so its password cannot be changed.',
+      refused: 'The password of this account cannot be changed.',
       tooManyAttempts: 'Too many attempts. Please wait a minute and try again.',
       unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      failed: 'The password could not be changed. Please try again in a moment.',
       changed: 'Password changed. Your other sessions are signed out.',
       temporary: 'You signed in with a temporary password. Choose your own password to continue.',
     },
@@ -225,6 +228,12 @@ export default {
     retry: 'Try again',
     search: 'Search',
     all: 'All',
+    unsaved: {
+      title: 'Leave without saving?',
+      text: 'Your changes on this page are not saved. If you leave now, they are lost.',
+      stay: 'Stay on this page',
+      leave: 'Leave',
+    },
     sampleData: {
       title: 'Sample data',
       body: 'This page is not connected to the server yet. It shows sample data, and changes are lost on reload.',
@@ -265,6 +274,7 @@ export default {
       rolesLiftLimit:
         'With these roles the person sees all vehicles. To show only their assigned vehicles, choose only roles limited to assigned vehicles, such as Driver.',
       rolesFailed: 'The roles could not be loaded. Close this and open it again.',
+      roleBuiltIn: '{name} (built-in)',
       roleDisabled: '{name} (disabled)',
       passwordHint:
         'They get a temporary password, shown once after the user is added, and choose their own when they first sign in.',

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { formatDate, formatDateTime, isAfterToday, today } from '../dates'
+import { formatDate, formatDateTime, isAfterToday, setOrganisationTimeZone, today } from '../dates'
 
 describe('formatDate (docs/frontend.md, Dates)', () => {
   it('shows a calendar date as day, short month and year', () => {
@@ -35,6 +35,25 @@ describe('today', () => {
     // 11:30 UTC on 31 December is already 1 January in Auckland (NZDT, UTC+13).
     expect(today('Pacific/Auckland', new Date('2026-12-31T11:30:00Z'))).toBe('2027-01-01')
     expect(today('Pacific/Auckland', new Date('2026-12-31T10:59:00Z'))).toBe('2026-12-31')
+  })
+})
+
+describe("the organisation's time zone", () => {
+  afterEach(() => {
+    setOrganisationTimeZone(null)
+    vi.useRealTimers()
+  })
+
+  it('is used for today and for event times, and Auckland without one', () => {
+    // 10:30 pm on 13 December in Sydney, when it is 14 December in Auckland.
+    vi.useFakeTimers({ now: new Date('2026-12-13T11:30:00Z') })
+    setOrganisationTimeZone('Australia/Sydney')
+    expect(today()).toBe('2026-12-13')
+    expect(isAfterToday(new Date(2026, 11, 14).getTime())).toBe(true)
+    expect(formatDateTime('2026-12-13T11:30:00Z')).toBe('13 Dec 2026, 10:30 pm')
+
+    setOrganisationTimeZone(null)
+    expect(today()).toBe('2026-12-14')
   })
 })
 

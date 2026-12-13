@@ -56,16 +56,24 @@ const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
 ] as const)
 
 const heldRoles = computed(() => (props.user?.roles ?? []).map((role) => role.id))
-const roleOptions = computed(() =>
-  props.roles
-    .filter((role) => role.status === 'active' || heldRoles.value.includes(role.id))
-    .map((role) => ({
+const roleOptions = computed(() => {
+  const offered = props.roles.filter(
+    (role) => role.status === 'active' || heldRoles.value.includes(role.id),
+  )
+  return offered.map((role) => {
+    // An organisation may have had its own "Driver" before the built-in one came: the two are told apart here.
+    const hasTwin = offered.some(
+      (r) => r.id !== role.id && r.name.toLowerCase() === role.name.toLowerCase(),
+    )
+    const name =
+      hasTwin && role.templateCode ? t('users.form.roleBuiltIn', { name: role.name }) : role.name
+    return {
       id: role.id,
       code: role.code,
-      label:
-        role.status === 'active' ? role.name : t('users.form.roleDisabled', { name: role.name }),
-    })),
-)
+      label: role.status === 'active' ? name : t('users.form.roleDisabled', { name }),
+    }
+  })
+})
 // One role that covers all vehicles lifts the limit of every other (specs/roles-and-permissions.md, 3.4), which is easy
 // to choose by mistake for a driver. A disabled role grants nothing, so it neither limits nor lifts.
 const liftsLimit = computed(() => {

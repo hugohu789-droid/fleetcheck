@@ -37,6 +37,7 @@ public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant cur
             account.MustChangePassword,
             await accounts.FindDriverAsync(userId, tenantId, cancellationToken),
             files.IsEnabled,
-            account.MaxFileSizeMb);
+            account.MaxFileSizeMb,
+            account.TimeZone);
     }
 }

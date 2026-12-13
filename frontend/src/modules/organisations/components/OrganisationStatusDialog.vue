@@ -108,10 +108,6 @@ async function submit() {
 </template>
 
 <style scoped>
-.dialog {
-  width: min(480px, calc(100vw - 32px));
-}
-
 .space {
   margin-bottom: 16px;
 }

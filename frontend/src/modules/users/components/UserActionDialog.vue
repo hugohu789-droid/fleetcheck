@@ -73,10 +73,6 @@ async function confirm() {
 </template>
 
 <style scoped>
-.dialog {
-  width: min(480px, calc(100vw - 32px));
-}
-
 .error {
   margin-top: 12px;
 }

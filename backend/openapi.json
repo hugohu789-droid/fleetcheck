@@ -8203,7 +8203,8 @@
           "mustChangePassword",
           "driver",
           "filesEnabled",
-          "maxFileSizeMb"
+          "maxFileSizeMb",
+          "timeZone"
         ],
         "type": "object",
         "properties": {
@@ -8265,6 +8266,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

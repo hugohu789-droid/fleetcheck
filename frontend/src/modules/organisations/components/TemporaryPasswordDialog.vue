@@ -74,10 +74,6 @@ async function copy(password: string) {
 </template>
 
 <style scoped>
-.dialog {
-  width: min(480px, calc(100vw - 32px));
-}
-
 .credentials {
   display: grid;
   grid-template-columns: max-content 1fr;

@@ -20,3 +20,9 @@ h1 {
   font-weight: 600;
   line-height: 1.4;
 }
+
+/* Every dialog (`<NModal preset="card" class="dialog">`): here and not in the components, since a dialog is drawn outside
+   them, where their scoped styles do not reach. */
+.n-modal.dialog {
+  width: min(480px, calc(100vw - 32px));
+}

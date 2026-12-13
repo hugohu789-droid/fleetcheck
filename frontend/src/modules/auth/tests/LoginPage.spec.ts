@@ -311,6 +311,20 @@ describe('LoginPage', () => {
     expect(router.currentRoute.value.name).toBe('login')
   })
 
+  it('says something went wrong when the server fails', async () => {
+    server.use(http.post('/api/auth/login', () => HttpResponse.json({}, { status: 500 })))
+    const { wrapper } = await openLoginPage()
+    await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))
+
+    await wrapper.find('form').trigger('submit')
+
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="login-error"]').text()).toBe(
+        'Something went wrong. Please try again in a moment.',
+      ),
+    )
+  })
+
   it('says FleetCheck could not be reached when no answer comes', async () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.error()))
     const { wrapper } = await openLoginPage()

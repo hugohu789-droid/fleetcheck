@@ -193,7 +193,7 @@ internal sealed partial class DriverUpdates(
         {
             // Loaded before the assignment ends: after that a driver no longer sees the vehicle.
             var vehicle = await visible.Vehicles.SingleAsync(v => v.Id == found.VehicleId, cancellationToken);
-            db.Add(vehicle.NewReading(km, await visible.LatestReadingKmAsync(vehicle.Id, cancellationToken), time.GetUtcNow()));
+            await visible.AddReadingAsync(vehicle, km, time.GetUtcNow(), cancellationToken);
         }
 
         assignment.EndToday(await TodayAsync(cancellationToken));

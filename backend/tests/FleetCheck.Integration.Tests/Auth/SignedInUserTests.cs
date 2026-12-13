@@ -48,6 +48,7 @@ public sealed class SignedInUserTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal([new SignedInRole(SystemRoles.OrgAdmin, "Organisation Admin")], me.Roles);
         Assert.Equal(_data.OrgAdminA.Permissions.Order(StringComparer.Ordinal), me.Permissions.Order(StringComparer.Ordinal));
         Assert.Equal(_data.OrganisationAName, me.OrganisationName);
+        Assert.Equal("Pacific/Auckland", me.TimeZone);
         Assert.False(me.IsDemo);
     }
 
@@ -66,6 +67,7 @@ public sealed class SignedInUserTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal([new SignedInRole(SystemRoles.SuperAdmin, "Super Admin")], me.Roles);
         Assert.Equal(_data.SuperAdmin.Permissions.Order(StringComparer.Ordinal), me.Permissions.Order(StringComparer.Ordinal));
         Assert.Null(me.OrganisationName); // A Super Admin belongs to no organisation (SPEC 3.1).
+        Assert.Null(me.TimeZone);
         Assert.False(me.IsDemo);
     }
 

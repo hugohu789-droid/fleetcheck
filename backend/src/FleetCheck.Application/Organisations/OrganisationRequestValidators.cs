@@ -184,7 +184,7 @@ public sealed class ListOrganisationsRequestValidator : AbstractValidator<ListOr
             .When(r => r.Status is not null)
             .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<TenantStatus>())}.");
         RuleFor(r => r.Sort)
-            .Must(s => ListOrganisationsRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s))
+            .Must(s => s is not null && ListOrganisationsRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s)) // Null for an empty ?sort=.
             .WithMessage($"Sort by one of: {string.Join(", ", ListOrganisationsRequest.SortFields)}, with - for descending.");
     }
 }

@@ -23,6 +23,7 @@ import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
+import UnsavedChangesDialog from '@/shared/components/UnsavedChangesDialog.vue'
 import { useForm } from '@/shared/composables/useForm'
 
 import { createRole, setRoleStatus, updateRole, updateTemplate } from '../api/roles'
@@ -73,6 +74,16 @@ watch(data, (read) => {
   form.permissions = [...read.permissions]
 })
 void reload()
+
+// Whether leaving loses something. `saved` is what is stored (for a new role, what it started from): a status change
+// keeps what is typed in `data`, so that cannot say. A session that ended goes to the sign-in page unasked.
+const snapshot = (of: { name: string; vehicleScope: string; permissions: string[] }) =>
+  JSON.stringify([of.name.trim(), of.vehicleScope, [...of.permissions].sort()])
+const created = ref(false)
+const isDirty = computed(() => {
+  if (!data.value || readonly.value || created.value || !auth.isSignedIn) return false
+  return snapshot(form) !== snapshot(held.value ?? data.value)
+})
 
 // The Organisation Admin role always reaches every vehicle (3.6).
 const isAdminRole = computed(() => held.value?.isProtected ?? false)
@@ -133,9 +144,10 @@ async function submit() {
     const { vehicleScope } = form
     const permissions = [...form.permissions]
     if (!held.value) {
-      const created = await createRole({ name, vehicleScope, permissions })
+      const role = await createRole({ name, vehicleScope, permissions })
+      created.value = true // Saved, so nothing is lost by going to its own page.
       message.success(t('roles.editor.created'))
-      await router.replace({ name: 'role', params: { roleId: created.id } })
+      await router.replace({ name: 'role', params: { roleId: role.id } })
       return
     }
     const request = { name, vehicleScope, permissions, rowVersion: held.value.rowVersion }
@@ -193,6 +205,7 @@ const subtitle = computed(() =>
 
 <template>
   <section>
+    <UnsavedChangesDialog :dirty="isDirty" />
     <RouterLink :to="{ name: 'roles' }" class="back" data-test="back-to-list">
       <NIcon aria-hidden="true"><ArrowLeft /></NIcon>
       {{ t('roles.editor.back') }}

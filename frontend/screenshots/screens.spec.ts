@@ -883,6 +883,17 @@ for (const colorScheme of schemes) {
         await page.getByRole('link', { name: 'Driver', exact: true }).click()
         await expect(page.locator('[data-test="permission-tree"]')).toBeVisible()
         await capture(page, `role-driver-${suffix}`)
+
+        await page.locator('[data-test="role-name"] input').fill('Couriers')
+        await page.locator('[data-test="back-to-list"]').click()
+        await expect(page.locator('[data-test="unsaved-dialog"]')).toBeVisible()
+        // As wide as a dialog, not as the window; it grows to that while it opens.
+        const width = async () =>
+          (await page.locator('[data-test="unsaved-dialog"]').boundingBox())?.width
+        await expect.poll(width).toBe(Math.min(480, viewport.width - 32))
+        await capture(page, `role-unsaved-${suffix}`)
+        await page.locator('[data-test="unsaved-leave"]').click()
+        await page.waitForURL('/roles')
       })
 
       test('role templates', async ({ page }) => {

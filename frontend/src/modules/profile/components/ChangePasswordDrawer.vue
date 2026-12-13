@@ -31,44 +31,43 @@ const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
   'newPassword',
 ] as const)
 
-// Each time the drawer opens it starts empty, so no password stays in the page after it closes.
-watch(show, (open) => {
-  if (open) {
-    form.currentPassword = ''
-    form.newPassword = ''
-    form.confirmPassword = ''
-    clearErrors()
-    formRef.value?.restoreValidation()
-  }
+// Emptied when it opens and when it closes, so no password stays in the page.
+watch(show, () => {
+  form.currentPassword = ''
+  form.newPassword = ''
+  form.confirmPassword = ''
+  clearErrors()
+  formRef.value?.restoreValidation()
 })
 
 // The same rules as the API's ChangePasswordRequestValidator (SPEC FR-A3): the current password given
 // (NotEmpty: only white space counts as not given) and at most 256 characters; the new one 8 to 256
 // characters, no rules on kinds of characters, and not the same as the current one as typed. Confirming
-// the new password is checked here only: the API never sees it, it only guards against a typing slip.
+// the new password is checked here only: the API never sees it, it only guards against a typing slip. The length is
+// `value.length`, as the API counts: Naive UI's own `min` and `max` count an emoji as one character, the API as two.
 const maxLength = 256
 const minLength = 8
 const given = (message: string): FormItemRule => ({
   trigger: ['blur', 'input'],
   validator: (_rule, value: string) => (value.trim() !== '' ? true : new Error(message)),
 })
+const lengthBetween = (min: number, max: number, message: string): FormItemRule => ({
+  trigger: ['blur', 'input'],
+  validator: (_rule, value: string) =>
+    value.length >= min && value.length <= max ? true : new Error(message),
+})
 const rules: FormRules = {
   currentPassword: [
     given(t('profile.password.currentRequired')),
-    {
-      max: maxLength,
-      message: t('profile.password.tooLong', { max: maxLength }),
-      trigger: ['blur', 'input'],
-    },
+    lengthBetween(0, maxLength, t('profile.password.tooLong', { max: maxLength })),
   ],
   newPassword: [
     given(t('profile.password.newRequired')),
-    {
-      min: minLength,
-      max: maxLength,
-      message: t('profile.password.length', { min: minLength, max: maxLength }),
-      trigger: ['blur', 'input'],
-    },
+    lengthBetween(
+      minLength,
+      maxLength,
+      t('profile.password.length', { min: minLength, max: maxLength }),
+    ),
     {
       trigger: ['blur', 'input'],
       validator: (_rule, value: string) =>
@@ -96,12 +95,14 @@ async function submit() {
   } catch (e) {
     if (errorStatus(e) === 403) {
       // A shared account (FR-A4); the page does not offer the form to one, so this is a fallback.
-      formError.value = t('profile.password.shared')
+      formError.value = t('profile.password.refused')
     } else if (errorStatus(e) === 429) {
       // The change-password rate limit (FR-A3): 5 a minute per account.
       formError.value = t('profile.password.tooManyAttempts')
     } else if (!showServerErrors(e)) {
-      formError.value = t('profile.password.unreachable')
+      formError.value = t(
+        errorStatus(e) === undefined ? 'profile.password.unreachable' : 'profile.password.failed',
+      )
     }
     return
   }

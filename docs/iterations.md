@@ -50,6 +50,7 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 - From task 5: vehicles, records, readings, due items and to-dos are read for a screen only through `VisibleVehicles` (specs/roles-and-permissions.md, 3.6; enforced by `VehicleScopeTests` in `Architecture.Tests`). Add it to `docs/core-rules.md` and `docs/backend.md`.
 
 - From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it, and its costs and maintenance permissions; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
+- From the known-issues fixes: `specs/maintenance-and-usage.md` (Vehicle log, task 1): a failed inspection's to-do is dismissed when the vehicle then needs the other inspection instead (WoF or CoF).
 
 ## Later (frozen)
 
@@ -63,21 +64,16 @@ Not started, or stopped part-way. Each keeps its notes in the archive.
 
 ## Known issues (not fixed yet)
 
-Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by using the UI normally, missing tests and wording, grouped by area. They wait until after Demo v1. References such as "#67 round 1" are the PR and review round that found them; `CLAUDE.md` step numbers in them refer to the process before 2026-12-10.
+Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by using the UI normally, missing tests and wording, grouped by area. Being fixed since 2026-12-14, one PR per group (Hugo): what a user can meet, then logs and races, then missing tests and wording. References such as "#67 round 1" are the PR and review round that found them; `CLAUDE.md` step numbers in them refer to the process before 2026-12-10.
 
 ### Organisations, users and roles
 - Task 4: a change to a role's permissions is in the audit log, one row per permission given or taken, but not in the security log as a permission change (specs/system-logs.md). Add it when the security log is next changed.
 - Task 4: `user_role.role_id` is still written for the copies of templates, so that the previous version works while a new one deploys. Drop it in a later migration.
 - Task 4: a visitor of a shared test organisation can add any number of roles, the list is not paged, and the demo reseed does not remove them. Consider a limit, or a clean-up in the reseed.
 - Task 4: two Super Admins adding the same permission to a template at the same moment may get a 500 instead of a 409 (`RoleTemplates.UpdateAsync` takes no lock; read in the code, not reproduced). No wrong data is written.
-- Task 4: leaving the role editor with unsaved changes does not warn.
-- Task 5: the front end does not know the organisation's time zone (`shared/utils/dates.ts`), so for an organisation on Sydney time the assign and end forms show tomorrow's date from 22:00 to midnight. The right date is stored, since an unchanged date is left to the API.
-- Task 5: an organisation with its own role named "Driver" has two roles of that name after the migration; the list tells them apart by "Built-in", the user form does not. Saving either then asks for another name.
 - Task 3: `LoginPage.spec.ts` failed five tests on 2026-12-13, right after the back-end tests on a busy machine, then passed alone and in a full run: its `vi.waitFor` calls have the default limit of 1 second. `navigation.spec.ts` ("a password change the API asks for mid-session") failed once, probably the same way, with the back-end tests running beside it. Give them a longer limit, as the test apps have since vehicle log 3 (`pageLoad` in `openApp.ts`).
-- #123 round 1: in `UserList.vue`, a search typed on one organisation's page less than 300 ms before moving to another by browser history can open the other's list filtered by it (read in the code, not reproduced).
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.
-- Task 1: the audit log does not record the organisation's contact and addresses: they are EF complex properties, and `AuditLogInterceptor` walks only scalar properties, so an edit of only an address writes no audit row (FR-L1). Walk the complex properties too, with a test that edits only an address.
 - Task 2: the last-Org-Admin and self-change rules live in Application and Infrastructure (`UserUpdates`, `DisableUser`, `ResetUserPassword`), not in Domain: the last-admin count needs a query. Move them behind a Domain service if another write needs them.
 - Task 2: `AppUser.Rename` is only used by tests now (`UpdateProfile` replaced it in the API); remove it, and its tests, when `AppUser` is next changed.
 
@@ -101,8 +97,6 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #82 round 1: no test has an active, non-demo platform user without the Super Admin role, so dropping the role join from the "another Super Admin" check passes every test, and `u.Id != account.Id` is untested; add that case, asserting the old account stays active.
 
 ### Profile
-- #84 round 1 (bug, not fix-now: emoji in a password is not normal use, and the API's 400 still shows under the field): the change-password form checks length with Naive UI's `min`/`max`, which count a surrogate pair as one character, where the API counts UTF-16 units; so 4 emoji are refused here and allowed there, and 200 pass here and are refused there. Check `value.length` in custom validators, with a test using an astral character, and keep the "same rules as the API" comment true.
-- #84 round 1 (bug, not fix-now: shown only when the server fails): every error other than 400, 403 and 429 says "FleetCheck could not be reached", a 500 or 503 included, and `ProfilePage.spec.ts` asserts that wording for a 500. Say "could not be reached" only when no response came, and a general message for other statuses.
 - #84 round 1: `useChangePassword` has no unit test of its own (`docs/frontend.md`, Tests: every composable), such as `saving` back to false after a failure; and no test shows that Escape and the close button close `FormDrawer`, as its comment says.
 
 ### Requests and error keys
@@ -119,10 +113,6 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 
 - Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; again on 2026-12-13, in the full run only. The test uses a 2-second window: on a busy machine the window ends before its 11 requests are sent, so none is refused. Give the test a clock it sets itself (with #61's `TimeProvider` item).
 
-### Vehicle log
-- #130 round 1, not run: an empty `?sort=` on a list endpoint may answer 500 instead of 400 (log entries, vehicles, to-dos and organisations share the pattern).
-- #129 round 1: when a vehicle's use or weight changes so that it needs a CoF instead of a WoF, its open "WoF failed" to-do stays until a person closes it.
-
 ### Audit log
 - #64 round 1: an entity saved with `Update` or `Attach` gets every original value equal to its current one, so the save writes no audit row (`AuditLogInterceptor` remarks); no code does this today. Add a guard (an architecture or banned-API rule against `Update`/`Attach` on audited entities), or say plainly in the remarks that such a save is not audited and name what prevents it.
 - #64 round 1: `Domain/Logs/AuditLog.cs` says audit rows are written only by the audit interceptor, but nothing enforces it, and a row a feature adds by hand is detached at the start of the save without an error; add an architecture test that only `AuditLogInterceptor` constructs these types, or say in the doc that a hand-added row is dropped.
@@ -133,10 +123,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #90 round 1: `listProblems` checks only that a whole resource's `notFinished` is not empty; an endpoint named there but missing from its `endpoints` is not caught. Require every `notFinished` entry that parses as "METHOD /path" to be in `endpoints`.
 - #94 round 1: no test shows that `main.ts` uses `startLiveMocksOrContinue` (going back to `await startLiveMocks()` passes every test); with the #90 round 1 item above, test the start-up choice as one exported function.
 - #95 round 1: no test covers the default time limit (`liveStartTimeoutMs`) that `main.ts` uses; test the no-argument call with fake timers. The test also switches fake timers off only on its last line; use `afterEach` or `try/finally`.
-- #92 round 1 (bug, not fix-now: mock mode only, never on the live site): the mock-only Super Admin is offered change password on the profile page (`isDemo` false), and the mock's 403 shows "This is a shared demo account", which it is not. Answer it with its own message, or hide the form for it, with a test.
 
 ### Shared list components
-- #98 round 1 (bug, not fix-now: only English exists and no page changes its columns): `DataTable` reads its title and detail columns for the cards once, at setup, so a change to `columns` (a locale change, a hidden column) updates the table but not the cards; make them computed.
 - #100 round 1: the only test that sorts from the keyboard is in the screenshot suite, which CI does not run; add a Vitest check that the sort button takes focus and that Enter or Space on it sorts.
 - #100 round 1: `OrganisationsPage.spec.ts` "one sort per click" cannot see two sorts (both calls send the same value), so removing `stopPropagation` passes; check that `update:sort` is emitted once per click.
 
@@ -155,7 +143,6 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 
 ### Vehicles
 - #111 round 1: `VehicleWriteTests.TwoReadingsAtOnceAreBothCheckedAgainstTheLatest` passes without the `FOR UPDATE` lock in `VehicleUpdates.AddReadingAsync` (both requests then see no latest reading, and the test accepts two 201s); make the race deterministic (hold the vehicle row lock from the test while both requests start) and assert a lower reading never lands after a higher one.
-- #111 round 1: a reading lower than the latest is refused with 400 but not logged, as FR-V3a and `docs/core-rules.md` (Telematics) ask; log the refusal with the vehicle ID and both readings, with a test of the line.
 
 ### Comment and doc wording (docs and comments only)
 - #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.
@@ -170,7 +157,6 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #79 round 1: the comment on the deploy step "Check the FleetAdmin secrets" (`.github/workflows/main.yml`) says it does the same checks as `FleetAdminOptions.Validator`, but it counts the email in code points, not UTF-16 units, and Python's white space and lower-casing differ from .NET's for a few characters; count in UTF-16 units, or say "the same checks for ordinary values" (Hugo merges: workflow).
 - #83 round 1: the #82 entry in `docs/agent-log.md` says "one condition" of the "another Super Admin" check has no test, where #82 round 1 named two (the role join and `u.Id != account.Id`), and leaves out the design-round slips (race tests that did not wait on the lock, the wrong row-version claim) and the iterations line for the mock-only Super Admin that #82 did not write.
 - #86 design round 1: SPEC 7.2 lists no `page`/`pageSize` and no order for the Org Admin's `GET /api/subscription/history` and `/payments`, where the platform versions have both (newest first) and `docs/backend.md` pages every list; add them (Hugo merges: SPEC).
-- #84 round 1: `ChangePasswordDrawer.vue` says "no password stays in the page after it closes", but the fields are emptied only when it opens again; empty them on close (and after a change), or say it starts empty each time it opens.
 - #87 round 1: the #86 entry in `docs/agent-log.md` leaves out two doc slips (round 1: no paging or order on the Org Admin's `/api/subscription/history` and `/payments`; round 2: 7180d12 made every `/status` change revoke the refresh tokens, fixed in ca42f59), and its "Fix:" line says every round 1 should-fix is on a task line, where the paging wording is on this list.
 - #88 design round 2: SPEC 6.3 (No stale entry) says "when an API task builds an endpoint, the test fails until the list is updated", which does not hold for a resource listed whole: its endpoints are already listed, and only its API task takes it off (Hugo merges: SPEC). Limit the sentence to endpoints not listed whole, or have the test fail once every endpoint the "not finished" entry still names is in `backend/openapi.json`.
 - #89 round 1: the #88 entry in `docs/agent-log.md` says "Hugo agreed to fold round 1's should-fixes in", where only the wording and test-rule ones were folded in (the problem `type` placement was not); say so.

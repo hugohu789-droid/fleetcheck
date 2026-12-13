@@ -25,7 +25,7 @@ public sealed class ListTodosRequestValidator : AbstractValidator<ListTodosReque
             .When(r => r.Priority is not null)
             .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<TodoPriority>())}.");
         RuleFor(r => r.Sort)
-            .Must(s => ListTodosRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s))
+            .Must(s => s is not null && ListTodosRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s)) // Null for an empty ?sort=.
             .WithMessage($"Sort by one of: {string.Join(", ", ListTodosRequest.SortFields)}, with - for descending.");
     }
 }

@@ -120,6 +120,7 @@ export function mockUser(account: DemoAccount): SignedInUser {
     // As on the live site: mock mode keeps no files.
     filesEnabled: false,
     maxFileSizeMb: 1,
+    timeZone: 'Pacific/Auckland',
   }
 }
 
@@ -142,6 +143,7 @@ export const mockSuperAdmin: SignedInUser = {
   driver: null,
   filesEnabled: false,
   maxFileSizeMb: null,
+  timeZone: null,
 }
 
 // The mock "refresh-token cookie": who is signed in. It lives in the page's memory, so in mock mode a
