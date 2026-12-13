@@ -15,7 +15,7 @@ Org Admins can manage these for all vehicles; Org Users for their assigned vehic
 
 What people do to and spend on a vehicle, who wrote it down, and the papers that prove it. Three tasks, one PR each. Where this part differs from 4.9 above or from `specs/vehicles.md`, this part wins.
 
-**Not in these tasks:** service schedules that create due items (FR-M2), usage history (FR-M4), cost reports (FR-M5), fault reports by a driver, accidents, fines, and following a repayment until it is paid.
+**Not in these tasks:** repeating service schedules ("every 10,000 km or 12 months", FR-M2; a reminder for the next service typed in is in task 2), usage history (FR-M4), cost reports (FR-M5), fault reports by a driver, accidents, fines, and following a repayment until it is paid.
 
 **Decided by Hugo, 2026-12-13:** failed inspections are recorded; "paid personally" is only a mark; receipts are optional; files can be uploaded only in the local deployment, since the live demo has no file storage (Azure charges for it).
 
@@ -69,7 +69,11 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 - **Money:** `amount` is what was paid, GST included, in the organisation's currency. `gstAmount` is optional, typed from the receipt and never calculated; it cannot be above the amount.
 - **Reading:** an entry dated today with `odometerKm` also adds an odometer reading, under the rule of FR-V3a. With an earlier date it stays on the entry only.
 - **One cost, one entry.** The compliance record form has an optional amount, GST and payment method. Filled in, they make a `compliance` entry linked to the record in the same transaction, with the record's issue date as its date and its place as the supplier. That type cannot be added by hand, and the record shows its amount from the entry. Sending an amount without `cost:write` is 403.
-- **Next service** is stored and shown on the vehicle page. It gives no due item or to-do yet (FR-M2), and the page says so.
+- **Next service reminder.** The vehicle's latest `service` entry (by date) that is not removed, and has a next date, a next reading or both, gives one to-do, source `service`: "Service due 5 March 2027 for ABC123", or "Service due at 120,000 km for ABC123".
+  - It opens 30 days before the date, or 1,000 km before the reading, whichever comes first: the same limits as `specs/compliance-engine.md`. Each limit is checked on its own; a date is never compared with a distance. Priority is `normal`, and `high` once a limit is passed.
+  - It is worked out with the due items, on every entry or reading and in the daily job, by a pure function. It is not an obligation: it never changes the compliance status or "not road legal".
+  - A newer `service` entry closes it as done, and starts the next reminder if it has a next date or reading. Closed by hand, it stays closed for those limits. An archived vehicle gets none.
+  - The vehicle page shows the next service date and reading.
 
 **Who sees and changes what**
 - Types under Maintenance need `maintenance:read` and `maintenance:write`; the others `cost:read` and `cost:write`.
@@ -94,8 +98,9 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 3. A WoF record with an amount makes one entry, counted once in the total.
 4. A Driver user sees their own entries only, also in the total; a colleague's entry on the same vehicle is 404. A Fleet Manager sees both.
 5. A driver changes their own entry on day 7 and gets 403 on day 8, or once the vehicle is returned (404, as for any vehicle they no longer see).
-6. A removed entry leaves the lists and the total, and stays in the database and the audit log.
-7. Another organisation's entry or vehicle is 404 on every endpoint and unchanged (cross-tenant tests).
+6. A next service 30 days away, or 1,000 km away, opens one to-do; 31 days and 1,001 km away open none; recalculating makes no second one. A newer service closes it. The compliance status stays as it was throughout.
+7. A removed entry leaves the lists and the total, and stays in the database and the audit log.
+8. Another organisation's entry or vehicle is 404 on every endpoint and unchanged (cross-tenant tests).
 
 ### Task 3: receipts and photos, local deployment only
 
@@ -112,19 +117,20 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 | `POST /api/files/{id}/remove` | as for adding one | | 204 |
 
 - **`attachment`** (tenant-owned): its log entry or its compliance record (exactly one), the file name, type, size, who added it, and the status `active` or `removed`. An entry and a record list their files: `id`, `fileName`, `contentType`, `size`.
-- **Allowed:** JPEG, PNG and PDF, checked by the file's first bytes and not only its name; at most 10 MB each and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
+- **Allowed:** JPEG, PNG and PDF, checked by the file's first bytes and not only its name; at most 5 MB each and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
+- **Photos are made smaller before they are sent:** the page scales a photo to at most 2,000 pixels on its long side and saves it as JPEG, with the browser's own canvas (no library). A receipt stays readable at well under 1 MB in most cases, and the place and time stored inside the photo are dropped. A PDF is sent as it is. The 5 MB limit is checked by the API, on what arrives.
 - **Safety:** the path on disk is the organisation's ID and the file's own ID, never the name from the request. A file is sent only through the API after the same checks as its entry or record, with `nosniff`; there are no public links, which replaces the short-lived links of section 7.1 here.
 - **Who may open it:** on a compliance record, everyone who sees the vehicle, so the form says not to add a photo that shows a price they should not see. On an entry, whoever sees the entry.
 - **Order of writing:** the file first, then the row. If the row fails the file is deleted again. A file whose row is there but which is missing on disk is 404, and logged.
 - **Optional:** with files on, the lists mark an entry that has an amount and no file "No receipt". With files off, they do not.
-- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 11 MB for the upload paths only; the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
+- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 6 MB for the upload paths only; the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
 - **Keeping them:** the files live in the Docker volume `files`. `docker compose down` keeps it; `docker compose down -v` deletes it together with the database. The README says so.
 - The demo reseed deletes the files of the two shared test organisations with their entries.
 
 **Acceptance criteria**
 1. Locally, a photo and a PDF are added to an entry and to a record, opened again after a restart, and removed.
 2. With no `Files__Path`, the upload button is not shown and the endpoints answer 404 `files-disabled`; adding entries and records works as before.
-3. A program renamed to `.jpg`, a file over 10 MB and a sixth file are 400 with a clear message, and nothing is left on disk.
-4. A driver cannot open the file of a colleague's entry (404).
+3. A program renamed to `.jpg`, a file over 5 MB and a sixth file are 400 with a clear message, and nothing is left on disk.
+4. A large photo from a phone arrives at 2,000 pixels or less, without its location. A driver cannot open the file of a colleague's entry (404).
 5. Another organisation's file cannot be opened, removed or added to (cross-tenant tests); a name such as `../../x` changes nothing about where the file is stored.
 6. After the deploy, the live site shows no upload button.
