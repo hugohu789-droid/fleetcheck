@@ -11,6 +11,8 @@ export default defineConfig((configEnv) =>
       include: ['src/**/*.spec.ts'],
       exclude: [...configDefaults.exclude],
       root: fileURLToPath(new URL('./', import.meta.url)),
+      // Longer than the 10 seconds a test waits for a page to load (pageLoad in openApp.ts).
+      testTimeout: 20_000,
       setupFiles: ['src/shared/testing/setup.ts'],
     },
   }),

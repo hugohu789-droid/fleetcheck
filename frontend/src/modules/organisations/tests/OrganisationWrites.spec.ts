@@ -13,7 +13,6 @@ import TemporaryPasswordDialog from '../components/TemporaryPasswordDialog.vue'
 import { api, id, openAsSuperAdmin, organisationHandlers, resetApi } from './organisationTestApp'
 
 // The Super Admin's writes (FR-T1, FR-T5) through the pages, against answers shaped as the real API's.
-vi.setConfig({ testTimeout: 20_000 })
 
 const server = setupServer(...handlers, ...organisationHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

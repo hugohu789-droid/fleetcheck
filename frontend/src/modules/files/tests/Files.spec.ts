@@ -24,7 +24,6 @@ import { fakePicture } from './fakeCanvas'
 
 // Receipts and photos on the pages (specs/maintenance-and-usage.md, "Vehicle log", task 3), against answers shaped as
 // the real API's.
-vi.setConfig({ testTimeout: 20_000 })
 
 const id = (n: number) => `01937000-0000-7000-8000-${String(n).padStart(12, '0')}`
 const file = (n: number): StoredFile => ({

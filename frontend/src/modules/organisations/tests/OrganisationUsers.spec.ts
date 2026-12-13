@@ -10,7 +10,6 @@ import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 import { api, id, openAsSuperAdmin, organisationHandlers, resetApi } from './organisationTestApp'
 
 // The users on an organisation's page, for the Super Admin (specs/users.md, An organisation's users, task 3).
-vi.setConfig({ testTimeout: 20_000 })
 
 const server = setupServer(...handlers, ...organisationHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

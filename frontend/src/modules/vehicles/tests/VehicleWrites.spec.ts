@@ -16,7 +16,6 @@ import { openAs, openAsOrgAdmin, summary, vehicle, vehicleId } from './vehicleTe
 
 // Each test starts the whole app and fills a form of many Naive UI inputs; the file's first test also loads
 // them, which in the full parallel run takes longer than Vitest's 5 s default. A time limit, not a wait.
-vi.setConfig({ testTimeout: 15_000 })
 
 // The writes of specs/vehicles.md, Demo v1, part 2, through the pages, against MSW answers shaped as the
 // real API's (docs/frontend.md, Tests). Each test records what was sent.

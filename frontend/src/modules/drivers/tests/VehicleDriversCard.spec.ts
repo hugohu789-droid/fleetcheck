@@ -14,7 +14,6 @@ import { openAppAs } from '@/shared/testing/openApp'
 import { api, assignment, driverHandlers, id, problem, resetApi } from './driverTestApi'
 
 // A vehicle's drivers on the vehicle page (specs/vehicles.md, "Drivers and assignments", criteria 1 and 6).
-vi.setConfig({ testTimeout: 20_000 })
 
 const mia = { id: id(1), name: 'Mia Tane' }
 const jack = { id: id(2), name: 'Jack Wilson' }

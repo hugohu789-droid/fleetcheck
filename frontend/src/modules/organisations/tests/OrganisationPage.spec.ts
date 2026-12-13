@@ -8,8 +8,6 @@ import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
 import { id, openAsSuperAdmin, organisationHandlers, resetApi } from './organisationTestApp'
 
-vi.setConfig({ testTimeout: 15_000 })
-
 const server = setupServer(...handlers, ...organisationHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {

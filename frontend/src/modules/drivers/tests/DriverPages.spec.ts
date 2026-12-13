@@ -13,7 +13,6 @@ import { api, driverHandlers, id, problem, resetApi } from './driverTestApi'
 
 // The Drivers page and a driver's page (specs/vehicles.md, "Drivers and assignments") against answers shaped as the
 // real API's. Each test starts the whole app, which the first one also loads: a time limit, not a wait.
-vi.setConfig({ testTimeout: 20_000 })
 
 const server = setupServer(...driverHandlers, ...handlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
