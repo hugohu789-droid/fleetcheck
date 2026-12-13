@@ -32,7 +32,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 - It ends the assignment today, at once, with no approval. The optional last reading is added in the same transaction, under the rule of FR-V3a: a lower one is 400 on `readingKm`, and nothing ends.
 - Only an assignment of the driver linked to the user; any other is 404. One already ended is 409. It takes the vehicle's row lock first, as ending does.
 - A driver cannot assign a vehicle to themselves, the one just returned included: that needs `vehicle:assign`. The button asks for confirmation and says so.
-- The assignment history shows who ended each assignment, and when: `endedBy`.
+- **The assignment history names both people:** who assigned the vehicle (`assignedBy`) and who ended or returned it (`endedBy`, null while current), each `{ id, displayName }` or null ("System"), beside the driver and the two dates. Both are read from what is already stored, so older assignments show them too. Ended by archiving the vehicle or the driver, it names whoever archived it. The vehicle page and the driver page show both; the history still needs `driver:read`, so a Driver user does not see it.
 - **`vehicle:return`** is a new permission (Vehicles menu, needs `vehicle:read`), so an organisation can switch it off. The templates Organisation Admin, Organisation User and Driver get it. A migration gives it to the organisations' copies of those three, found by their link to the template, and is safe to run twice. It changes data, so Hugo merges that PR.
 
 **Fuller compliance records.** New fields, all optional but `result`:
@@ -46,7 +46,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 
 **Acceptance criteria**
 1. A record and a reading show the name of whoever added them, also those from before this task; a seeded one shows "System".
-2. A driver returns their own vehicle, with and without a last reading; their next request no longer finds the vehicle, and the history names them. Another driver's assignment is 404, an ended one 409, a lower reading 400 with the assignment still open.
+2. A driver returns their own vehicle, with and without a last reading; their next request no longer finds the vehicle, and the history names who assigned it and, as the one who ended it, the driver's user. Another driver's assignment is 404, an ended one 409, a lower reading 400 with the assignment still open.
 3. Without `vehicle:return` the button is not shown and the API answers 403. The migration gives it to the three roles in an existing organisation, adds nothing on a second run, and leaves the organisation's own roles alone.
 4. A failed WoF leaves the due item and the compliance status as they were and opens one to-do; a later pass closes it.
 5. A failed registration or RUC record, a failed record with an expiry date or without a reason, and a passed one with a failure reason are 400 on the field.

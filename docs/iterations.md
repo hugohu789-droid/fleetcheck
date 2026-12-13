@@ -23,7 +23,7 @@ Goal: everyone can see who added each record; a driver returns a vehicle and wri
 
 Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the Fleet Manager sees both and the total, and the driver returns the vehicle. On the local stack, the driver also adds a photo of the receipt and the Fleet Manager opens it.
 
-- [ ] 1. Who added each record and reading; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
+- [ ] 1. Who added each record and reading, and who assigned and ended each assignment; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
 - [ ] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages; the Driver role's new permissions (migration, Hugo merges).
 - [ ] 3. Receipts and photos on a local disk folder, off on the live site (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
 
