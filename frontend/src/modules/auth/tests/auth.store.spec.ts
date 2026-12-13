@@ -14,6 +14,7 @@ import {
   runningRefresh,
   uninstallAuth,
 } from '@/shared/api/http'
+import { today } from '@/shared/utils/dates'
 
 // The same MSW handlers as mock mode.
 const server = setupServer(...handlers)
@@ -56,6 +57,29 @@ describe('auth store', () => {
     expect(auth.accessToken).not.toBeNull()
     expect(auth.hasPermission('vehicle:write')).toBe(true)
     expect(auth.hasPermission('tenant:manage')).toBe(false)
+  })
+
+  it("takes today from the signed-in user's organisation, and from Auckland again once signed out", async () => {
+    // 10:30 in the evening of the 14th in Sydney, half past midnight on the 15th in Auckland.
+    const now = new Date('2026-12-14T11:30:00Z')
+    server.use(
+      http.get('/api/auth/me', () =>
+        HttpResponse.json({
+          ...orgAdmin,
+          permissions: [],
+          roles: [],
+          timeZone: 'Australia/Sydney',
+        }),
+      ),
+    )
+    const auth = useAuthStore()
+    expect(today(undefined, now)).toBe('2026-12-15')
+
+    await auth.login({ email: orgAdmin.email, password: mockDemoPassword })
+    expect(today(undefined, now)).toBe('2026-12-14')
+
+    auth.clear()
+    expect(today(undefined, now)).toBe('2026-12-15')
   })
 
   it('never writes the token to web storage', async () => {

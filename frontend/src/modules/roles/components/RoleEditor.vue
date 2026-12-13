@@ -75,8 +75,8 @@ watch(data, (read) => {
 })
 void reload()
 
-// Whether leaving loses something. `saved` is what is stored (for a new role, what it started from): a status change
-// keeps what is typed in `data`, so that cannot say. A session that ended goes to the sign-in page unasked.
+// Whether leaving loses something. `held` is the role as stored; a new role has none, so `data`, what it started from,
+// stands in. Not `data` for both: a status change puts what is typed in it. A session that ended goes to the sign-in page unasked.
 const snapshot = (of: { name: string; vehicleScope: string; permissions: string[] }) =>
   JSON.stringify([of.name.trim(), of.vehicleScope, [...of.permissions].sort()])
 const created = ref(false)

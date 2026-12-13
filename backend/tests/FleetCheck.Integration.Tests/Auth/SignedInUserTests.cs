@@ -53,6 +53,19 @@ public sealed class SignedInUserTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task TheTimeZoneIsTheUsersOwnOrganisations()
+    {
+        await TestDatabases.ExecuteAsync(
+            postgres.ConnectionString, "UPDATE tenant SET time_zone = 'Australia/Sydney' WHERE id = @id", new Npgsql.NpgsqlParameter("id", _data.TenantA));
+
+        foreach (var (account, timeZone) in new[] { (_data.OrgAdminA, "Australia/Sydney"), (_data.OrgAdminB, "Pacific/Auckland") })
+        {
+            using var response = await AuthTestData.GetMeAsync(_client, await AuthTestData.SignInAsync(_client, account));
+            Assert.Equal(timeZone, (await response.Content.ReadFromJsonAsync<SignedInUserResponse>())!.TimeZone);
+        }
+    }
+
+    [Fact]
     public async Task ASuperAdminSeesThemselvesAsAPlatformUser()
     {
         var token = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);

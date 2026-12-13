@@ -50,7 +50,7 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 - From task 5: vehicles, records, readings, due items and to-dos are read for a screen only through `VisibleVehicles` (specs/roles-and-permissions.md, 3.6; enforced by `VehicleScopeTests` in `Architecture.Tests`). Add it to `docs/core-rules.md` and `docs/backend.md`.
 
 - From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it, and its costs and maintenance permissions; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
-- From the known-issues fixes: `specs/maintenance-and-usage.md` (Vehicle log, task 1): a failed inspection's to-do is dismissed when the vehicle then needs the other inspection instead (WoF or CoF).
+- From the known-issues fixes: `specs/maintenance-and-usage.md` (Vehicle log, task 1): a failed inspection's to-do is dismissed when the vehicle then needs the other inspection instead (WoF or CoF), and one entered for an inspection the vehicle no longer needs makes none. `GET /api/auth/me` gives `timeZone`, the organisation's (null for a platform user), for "today" and event times on the pages: `specs/auth.md`.
 
 ## Later (frozen)
 

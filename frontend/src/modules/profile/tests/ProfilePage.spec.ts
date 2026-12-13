@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { NDrawer } from 'naive-ui'
+import { NDrawer, NForm } from 'naive-ui'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { handlers } from '@/mocks/handlers'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth, uninstallAuth } from '@/shared/api/http'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
+import ChangePasswordDrawer from '../components/ChangePasswordDrawer.vue'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
 // The mock handlers, as in mock mode; a test that needs another answer replaces change-password.
@@ -374,13 +375,17 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await vi.waitFor(() => expect(formDrawer(wrapper).props('show')).toBe(false))
   })
 
-  it('starts empty each time it opens, so no password stays in the page', async () => {
+  it('is emptied when it closes, so no password stays in the page', async () => {
     const { wrapper } = await openProfile()
     await openDrawer(wrapper)
     await fill('old-password', 'a new password')
+    const model = wrapper.findComponent(ChangePasswordDrawer).findComponent(NForm).props('model')
+    expect(model).toMatchObject({ currentPassword: 'old-password' })
 
     inBody('[data-test="change-password-cancel"]')!.click()
     await flushPromises()
+    // Looked at before it opens again, which empties it too.
+    expect(model).toEqual({ currentPassword: '', newPassword: '', confirmPassword: '' })
     await openDrawer(wrapper)
 
     for (const name of ['current-password', 'new-password', 'confirm-password']) {

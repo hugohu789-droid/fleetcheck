@@ -4,7 +4,10 @@ using FleetCheck.Integration.Tests.Drivers;
 
 namespace FleetCheck.Integration.Tests.Http;
 
-/// <summary>An empty <c>?sort=</c> on each paged list is 400 on <c>sort</c>, never a 500 (docs/backend.md, Endpoints).</summary>
+/// <summary>
+/// An empty <c>?sort=</c> is 400 on <c>sort</c>, never a 500 (docs/backend.md, Endpoints), on the lists named in the
+/// test. <c>/api/users</c> is not one of them: there an empty sort means the default order.
+/// </summary>
 public sealed class EmptySortTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     [Fact]
