@@ -45,6 +45,9 @@ public sealed class Tenant : Entity
     // Columns are text; lengths are checked by the request validators, not by the database (docs/database.md).
     public const int NameMaxLength = 200;
 
+    /// <summary>The largest photo an organisation may be allowed, in MB; the server takes no more (specs/maintenance-and-usage.md, task 3).</summary>
+    public const int MaxFileSizeMbLimit = 10;
+
     /// <summary>The time zone of both shared test organisations, and the default (specs/compliance-engine.md, Demo v1).</summary>
     public const string DefaultTimeZone = "Pacific/Auckland";
 
@@ -102,6 +105,9 @@ public sealed class Tenant : Entity
 
     public string? Currency { get; private set; }
 
+    /// <summary>The largest photo its users may add, in MB: 1 until the Super Admin changes it.</summary>
+    public int MaxFileSizeMb { get; private set; } = 1;
+
     /// <summary>Notes only the Super Admin sees.</summary>
     public string? InternalNotes { get; private set; }
 
@@ -125,6 +131,11 @@ public sealed class Tenant : Entity
         TimeZone = ValidTimeZone(details.TimeZone);
         Apply(details);
     }
+
+    /// <summary>Sets the size limit of a photo. Files already kept stay when it goes down.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Not 1 to <see cref="MaxFileSizeMbLimit"/>.</exception>
+    public void LimitFileSize(int megabytes) =>
+        MaxFileSizeMb = megabytes is >= 1 and <= MaxFileSizeMbLimit ? megabytes : throw new ArgumentOutOfRangeException(nameof(megabytes));
 
     /// <summary>Sets the status (FR-T1): any status from any other, but not the one it already has.</summary>
     /// <param name="reason">Trimmed by the caller; null when none was given.</param>

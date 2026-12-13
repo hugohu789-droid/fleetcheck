@@ -4,11 +4,14 @@ import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
+import { useAuthStore } from '@/modules/auth'
+import { FilesDrawer, withFiles, type StoredFile } from '@/modules/files'
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 import { formatDate } from '@/shared/utils/dates'
 
+import { useEntryFiles } from '../composables/useEntryFiles'
 import { useLogEntries } from '../composables/useLogEntries'
 import { formatMoney } from '../format'
 import type { LogEntry, Menu } from '../types'
@@ -23,6 +26,7 @@ import RemoveEntryDialog from './RemoveEntryDialog.vue'
 // entry is added on its vehicle's page.
 const props = defineProps<{ menu: Menu }>()
 const { t } = useI18n()
+const auth = useAuthStore()
 const table = useLogEntries(props.menu)
 
 const editing = ref<LogEntry | null>(null)
@@ -31,6 +35,11 @@ const removing = ref<LogEntry | null>(null)
 function edit(entry: LogEntry) {
   editing.value = entry
   formOpen.value = true
+}
+
+const { filesOf, openFiles } = useEntryFiles()
+function filesChanged(id: string, files: StoredFile[]) {
+  table.rows.value = withFiles(table.rows.value, id, files)
 }
 
 async function removed() {
@@ -73,8 +82,13 @@ const columns = computed<DataColumn<LogEntry>[]>(() => [
     key: 'actions',
     title: t('logEntries.columns.actions'),
     render: (e) =>
-      e.canChange
-        ? h(LogEntryActions, { entry: e, onEdit: edit, onRemove: (r) => (removing.value = r) })
+      e.canChange || (auth.filesEnabled && e.files.length > 0)
+        ? h(LogEntryActions, {
+            entry: e,
+            onEdit: edit,
+            onRemove: (r) => (removing.value = r),
+            onFiles: openFiles,
+          })
         : '–',
   },
 ])
@@ -122,6 +136,7 @@ const columns = computed<DataColumn<LogEntry>[]>(() => [
       @stale="table.reload"
     />
     <RemoveEntryDialog v-model:entry="removing" @saved="removed" @stale="removed" />
+    <FilesDrawer v-model:owner="filesOf" @changed="filesChanged" @stale="table.reload" />
   </section>
 </template>
 

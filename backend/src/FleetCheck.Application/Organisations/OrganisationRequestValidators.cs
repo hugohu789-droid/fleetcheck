@@ -146,6 +146,9 @@ public sealed class UpdateOrganisationRequestValidator : AbstractValidator<Updat
     {
         Include(new OrganisationFieldsValidator());
 
+        RuleFor(r => r.MaxFileSizeMb).Must(m => m is null or (>= 1 and <= Tenant.MaxFileSizeMbLimit))
+            .WithMessage($"A whole number from 1 to {Tenant.MaxFileSizeMbLimit}.");
+
         // A missing version is refused, not taken as 0.
         RuleFor(r => r.RowVersion).NotNull();
     }

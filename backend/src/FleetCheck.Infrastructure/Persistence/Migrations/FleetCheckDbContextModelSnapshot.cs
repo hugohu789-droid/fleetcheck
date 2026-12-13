@@ -26,6 +26,88 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
             modelBuilder.HasSequence<int>("tenant_code_seq");
 
+            modelBuilder.Entity("FleetCheck.Domain.Attachments.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ComplianceRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compliance_record_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid?>("LogEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("log_entry_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachment");
+
+                    b.HasIndex("TenantId", "ComplianceRecordId")
+                        .HasDatabaseName("ix_attachment_tenant_id_compliance_record_id");
+
+                    b.HasIndex("TenantId", "LogEntryId")
+                        .HasDatabaseName("ix_attachment_tenant_id_log_entry_id");
+
+                    b.ToTable("attachment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_attachment_owner", "num_nonnulls(log_entry_id, compliance_record_id) = 1");
+
+                            t.HasCheckConstraint("ck_attachment_size", "size > 0");
+
+                            t.HasCheckConstraint("ck_attachment_status", "status IN ('Active', 'Removed')");
+
+                            t.HasCheckConstraint("ck_attachment_type", "type IN ('Jpeg', 'Png')");
+                        });
+                });
+
             modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1866,6 +1948,9 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_log_entry");
 
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_log_entry_tenant_id_id");
+
                     b.HasIndex("TenantId", "ComplianceRecordId")
                         .IsUnique()
                         .HasDatabaseName("ux_log_entry_tenant_id_compliance_record_id")
@@ -2367,6 +2452,11 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("legal_name");
 
+                    b.Property<int>("MaxFileSizeMb")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("max_file_size_mb");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2497,6 +2587,8 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.ToTable("tenant", null, t =>
                         {
                             t.HasCheckConstraint("ck_tenant_jurisdiction_code", "jurisdiction_code IN ('NZ', 'AU-NSW')");
+
+                            t.HasCheckConstraint("ck_tenant_max_file_size_mb", "max_file_size_mb BETWEEN 1 AND 10");
 
                             t.HasCheckConstraint("ck_tenant_status", "status IN ('Trial', 'Active', 'Suspended', 'Cancelled')");
                         });
@@ -3324,6 +3416,30 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_vehicle_use", "use IN ('Private', 'Rental', 'Commercial')");
                         });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.Attachments.Attachment", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachment_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.ComplianceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ComplianceRecordId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachment_compliance_record_tenant_id_compliance_record_id");
+
+                    b.HasOne("FleetCheck.Domain.LogEntries.LogEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LogEntryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachment_log_entry_tenant_id_log_entry_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRole", b =>

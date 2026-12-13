@@ -14,7 +14,6 @@ import UserPasswordDialog from '../components/UserPasswordDialog.vue'
 import { api, held, id, openUsers, resetApi, userHandlers } from './userTestApp'
 
 // The Org Admin's users page (specs/users.md, FR-U1 to FR-U3) against answers shaped as the real API's.
-vi.setConfig({ testTimeout: 20_000 })
 
 const server = setupServer(...handlers, ...userHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

@@ -5,6 +5,7 @@ using FleetCheck.Application.Auth;
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Demo;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Integration.Tests.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -468,6 +469,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     [InlineData("added a record")]
     [InlineData("added a reading")]
     [InlineData("added a log entry")]
+    [InlineData("added a photo")]
     [InlineData("closed a to-do")]
     [InlineData("renamed a driver")]
     [InlineData("ended an assignment")]
@@ -500,6 +502,11 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
                 SELECT gen_random_uuid(), r.tenant_id, r.vehicle_id, 'Compliance', 'Active', r.id, r.issued_on, 80, 'NZD', 'Company', now(), now(), u.id, u.id
                 FROM compliance_record r JOIN app_user u ON u.tenant_id = r.tenant_id WHERE u.email = @email LIMIT 1
                 """,
+            "added a photo" => """
+                INSERT INTO attachment (id, tenant_id, compliance_record_id, file_name, type, size, status, created_at, updated_at, created_by, updated_by)
+                SELECT gen_random_uuid(), r.tenant_id, r.id, 'wof.jpg', 'Jpeg', 10, 'Active', now(), now(), u.id, u.id
+                FROM compliance_record r JOIN app_user u ON u.tenant_id = r.tenant_id WHERE u.email = @email LIMIT 1
+                """,
             "closed a to-do" => "UPDATE todo SET updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT t.id FROM todo t JOIN vehicle v ON v.id = t.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
             "renamed a driver" => "UPDATE driver SET name = 'Edited', updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE name = 'Mia Tane'",
             "ended an assignment" => "UPDATE vehicle_assignment SET end_date = start_date, updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE end_date IS NULL AND vehicle_id = (SELECT id FROM vehicle WHERE plate = 'KFT101')",
@@ -523,6 +530,40 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         }
 
         Assert.Equal(kauriAfter, await VehicleIdsAsync(database, DemoAccounts.OrganisationA));
+    }
+
+    [Fact]
+    public async Task TheReseedDeletesTheFilesOfItsOrganisationOnly()
+    {
+        using var files = new FileTestData();
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        // A photo on one record of Kauri Freight and one of Harbour Rentals; only Kauri's was added by a visitor.
+        var rows = await QueryAsync(
+            database,
+            """
+            INSERT INTO attachment (id, tenant_id, compliance_record_id, file_name, type, size, status, created_at, updated_at, created_by)
+            SELECT DISTINCT ON (u.tenant_id) gen_random_uuid(), u.tenant_id, r.id, 'wof.jpg', 'Jpeg', 10, 'Active', now(), now(), CASE WHEN t.name = 'Kauri Freight' THEN u.id END
+            FROM compliance_record r JOIN app_user u ON u.tenant_id = r.tenant_id JOIN tenant t ON t.id = u.tenant_id
+            RETURNING tenant_id, id, created_by IS NOT NULL
+            """);
+        Assert.Equal(2, rows.Count);
+        foreach (var row in rows)
+        {
+            Directory.CreateDirectory(Path.Combine(files.Root, row[0].ToString()!));
+            await File.WriteAllBytesAsync(Path.Combine(files.Root, row[0].ToString()!, row[1].ToString()!), FileTestData.Jpeg);
+        }
+
+        await using (await StartAsync(database, demoEnabled: true, settings: files.Settings))
+        {
+        }
+
+        var kept = rows.Single(r => !(bool)r[2]);
+        Assert.Equal([$"{kept[0]}/{kept[1]}"], files.Kept);
+        Assert.Equal(1L, await CountAsync(database, "attachment"));
     }
 
     [Fact]
@@ -699,7 +740,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     // Starts the API, which seeds during start-up when demo mode is on; returns it for requests.
-    private static Task<ApiFactory> StartAsync(string database, bool? demoEnabled, ILoggerProvider? logs = null)
+    private static Task<ApiFactory> StartAsync(string database, bool? demoEnabled, ILoggerProvider? logs = null, IReadOnlyDictionary<string, string>? settings = null)
     {
         var factory = new ApiFactory(
             database,
@@ -710,7 +751,8 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
                     services.AddSingleton(logs);
                 }
             },
-            demoEnabled: demoEnabled);
+            demoEnabled: demoEnabled,
+            settings: settings);
         _ = factory.Services;
         return Task.FromResult(factory);
     }

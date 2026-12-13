@@ -2,6 +2,7 @@
 import { NButton, NCard } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
+import { FilesButton } from '@/modules/files'
 import { formatMoney } from '@/modules/logEntries'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDate, formatDateTime } from '@/shared/utils/dates'
@@ -10,8 +11,12 @@ import { formatDue, formatKm } from '../format'
 import { complianceStatusType } from '../status'
 import type { ComplianceRecord, Vehicle } from '../types'
 
-defineProps<{ vehicle: Vehicle }>()
-const emit = defineEmits<{ addCost: [record: ComplianceRecord] }>()
+// `canAddRecords`: also adds and removes the records' photos.
+defineProps<{ vehicle: Vehicle; canAddRecords: boolean }>()
+const emit = defineEmits<{
+  addCost: [record: ComplianceRecord]
+  files: [record: ComplianceRecord]
+}>()
 const { t } = useI18n()
 
 /** The name, or "System" for what nobody signed in added: the demo data, an import. */
@@ -100,15 +105,21 @@ const place = (record: ComplianceRecord) =>
         </p>
         <p v-if="record.notes" class="notes">{{ record.notes }}</p>
         <p class="secondary by" data-test="added-by">{{ addedBy(record) }}</p>
-        <NButton
-          v-if="record.canAddCost"
-          size="small"
-          class="add-cost"
-          data-test="add-cost"
-          @click="emit('addCost', record)"
-        >
-          {{ t('vehicles.write.addCost') }}
-        </NButton>
+        <div class="buttons">
+          <NButton
+            v-if="record.canAddCost"
+            size="small"
+            data-test="add-cost"
+            @click="emit('addCost', record)"
+          >
+            {{ t('vehicles.write.addCost') }}
+          </NButton>
+          <FilesButton
+            :files="record.files"
+            :can-change="canAddRecords"
+            @open="emit('files', record)"
+          />
+        </div>
       </li>
     </ul>
   </NCard>
@@ -170,7 +181,13 @@ const place = (record: ComplianceRecord) =>
   overflow-wrap: anywhere;
 }
 
-.add-cost {
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.buttons > * {
   margin-top: 8px;
 }
 

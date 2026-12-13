@@ -81,6 +81,7 @@ internal sealed partial class OrganisationUpdates(
         var tenant = await LoadAsync(id, cancellationToken);
         EnsureVersion(tenant, request.RowVersion!.Value); // Required by the validator.
         tenant.Update(Details(request));
+        tenant.LimitFileSize(request.MaxFileSizeMb ?? tenant.MaxFileSizeMb);
         await SaveVersionedAsync(id, cancellationToken);
     }
 

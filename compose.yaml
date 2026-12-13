@@ -47,7 +47,12 @@ services:
       # none is created; no password for a platform user is written in the repository.
       FleetAdmin__Email: ${FLEETADMIN_EMAIL:-}
       FleetAdmin__InitialPassword: ${FLEETADMIN_INITIAL_PASSWORD:-}
+      # Receipts and photos of log entries and compliance records: on because this names a folder. The live demo sets none,
+      # so there they are off (specs/maintenance-and-usage.md, "Vehicle log", task 3).
+      Files__Path: /files
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=fleetcheck;Username=fleetcheck;Password=${POSTGRES_PASSWORD:-local-dev-only}
+    volumes:
+      - files:/files
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -70,4 +75,5 @@ services:
       retries: 30
 
 volumes:
+  files:
   pgdata:

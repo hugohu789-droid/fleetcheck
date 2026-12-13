@@ -84,6 +84,7 @@ internal sealed class OrganisationQueries(FleetCheckDbContext db) : IOrganisatio
         t.BillingEmail,
         ToResponse(t.PhysicalAddress),
         ToResponse(t.PostalAddress),
+        t.MaxFileSizeMb,
         rowVersion);
 
     private static AddressResponse? ToResponse(OrganisationAddress? a) =>

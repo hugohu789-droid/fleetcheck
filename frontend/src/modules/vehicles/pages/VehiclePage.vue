@@ -7,11 +7,13 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
 import { VehicleDriversCard } from '@/modules/drivers'
+import { FilesDrawer, withFiles, type FilesOwner, type StoredFile } from '@/modules/files'
 import { VehicleLogCard } from '@/modules/logEntries'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
+import { formatDate } from '@/shared/utils/dates'
 
 import ReadingFormDrawer from '../components/ReadingFormDrawer.vue'
 import RecordCostDrawer from '../components/RecordCostDrawer.vue'
@@ -60,6 +62,23 @@ function costSaved(changed: Vehicle) {
 function costStale() {
   logVersion.value++
   void reload()
+}
+const filesOf = ref<FilesOwner | null>(null)
+function openFiles(record: ComplianceRecord) {
+  filesOf.value = {
+    kind: 'record',
+    id: record.id,
+    name: t('vehicles.detail.record.filesOf', {
+      record: t(`vehicles.obligations.${record.obligationCode}`),
+      date: formatDate(record.issuedOn),
+    }),
+    files: record.files,
+    canChange: canAddRecords.value,
+  }
+}
+function filesChanged(id: string, files: StoredFile[]) {
+  if (vehicle.value)
+    vehicle.value = { ...vehicle.value, records: withFiles(vehicle.value.records, id, files) }
 }
 function saved(changed: Vehicle) {
   vehicle.value = changed
@@ -135,7 +154,12 @@ const subtitle = computed(() =>
         <VehicleDetailsCard :vehicle="vehicle" />
         <VehicleDriversCard :vehicle="vehicle" @changed="reload" @returned="returned" />
         <VehicleLogCard v-if="canReadLog" :key="logVersion" :vehicle="vehicle" @changed="reload" />
-        <VehicleHistoryCards :vehicle="vehicle" @add-cost="(record) => (addingCostTo = record)" />
+        <VehicleHistoryCards
+          :vehicle="vehicle"
+          :can-add-records="canAddRecords"
+          @add-cost="(record) => (addingCostTo = record)"
+          @files="openFiles"
+        />
       </div>
     </PageState>
 
@@ -148,6 +172,7 @@ const subtitle = computed(() =>
         @saved="costSaved"
         @stale="costStale"
       />
+      <FilesDrawer v-model:owner="filesOf" @changed="filesChanged" @stale="reload" />
       <ReadingFormDrawer v-model:show="addingReading" :vehicle="vehicle" @saved="saved" />
     </template>
   </section>

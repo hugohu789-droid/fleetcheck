@@ -104,7 +104,7 @@ internal sealed partial class LogEntryUpdates(
 
         // Read again under the lock: it may have been changed or removed, or the vehicle returned, while this waited.
         var entry = await visible.LogEntries.SingleOrDefaultAsync(e => e.Id == id, cancellationToken) ?? throw new NotFoundException("Log entry", id);
-        await EnsureMayChangeAsync(entry, cancellationToken);
+        await visible.EnsureMayChangeAsync(entry, time.GetUtcNow(), cancellationToken);
         if (db.Entry(entry).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion)
         {
             LogConflict(logger, id);
@@ -115,27 +115,6 @@ internal sealed partial class LogEntryUpdates(
         await db.SaveChangesAsync(cancellationToken);
         await recalculation.RecalculateAsync(vehicleId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private async Task EnsureMayChangeAsync(LogEntry entry, CancellationToken cancellationToken)
-    {
-        currentUser.EnsureMayWrite(entry.Type);
-        if (currentUser.Holds(Permissions.VehicleWrite))
-        {
-            return;
-        }
-
-        var row = db.Entry(entry);
-        if (!IsOwnAndRecent(
-            row.Property<Guid?>(AuditColumns.CreatedBy).CurrentValue,
-            row.Property<DateTimeOffset>(AuditColumns.CreatedAt).CurrentValue,
-            currentUser.UserId,
-            time.GetUtcNow()))
-        {
-            throw new ForbiddenException("You can change only your own entries, within 7 days of adding them.");
-        }
-
-        await visible.EnsureMayHandleAsync(entry.VehicleId, cancellationToken);
     }
 
     private async Task<DateOnly> EnsureNotFutureAsync(LogEntryDetails details, CancellationToken cancellationToken)

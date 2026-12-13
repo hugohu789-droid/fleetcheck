@@ -2,6 +2,7 @@ using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.Files;
 using FleetCheck.Application.Roles;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
@@ -45,6 +46,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
     /// <summary>Assigning a vehicle to a driver who already has it (specs/vehicles.md, FR-V4).</summary>
     public const string AlreadyAssignedType = "urn:fleetcheck:problem:already-assigned";
 
+    /// <summary>No place to keep files is set (specs/maintenance-and-usage.md, "Vehicle log", task 3).</summary>
+    public const string FilesDisabledType = "urn:fleetcheck:problem:files-disabled";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problem = exception switch
@@ -71,6 +75,15 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
             {
                 Status = StatusCodes.Status404NotFound,
                 Title = "Not found",
+            },
+
+            // Where no files are kept, their endpoints do not exist either.
+            FilesDisabledException disabled => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Not found",
+                Type = FilesDisabledType,
+                Detail = disabled.Message,
             },
 
             // FR-A4: a shared account may not change its password or delete organisations or users, and only the

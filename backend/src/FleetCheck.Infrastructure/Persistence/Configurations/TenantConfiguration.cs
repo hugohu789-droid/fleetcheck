@@ -16,6 +16,7 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.ToTable("tenant", t =>
         {
             t.HasCheckConstraint("ck_tenant_status", EnumCheck.Sql<TenantStatus>("status"));
+            t.HasCheckConstraint("ck_tenant_max_file_size_mb", $"max_file_size_mb BETWEEN 1 AND {Tenant.MaxFileSizeMbLimit}");
             t.HasCheckConstraint(
                 "ck_tenant_jurisdiction_code",
                 $"jurisdiction_code IN ({string.Join(", ", Jurisdictions.All.Select(j => $"'{j}'"))})");
@@ -44,6 +45,9 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasConversion<string>()
             .HasDefaultValue(TenantStatus.Active)
             .HasSentinel((TenantStatus)(-1));
+
+        // The default is for the organisations already there, and for any the old version adds during the deploy.
+        builder.Property(t => t.MaxFileSizeMb).HasDefaultValue(1).ValueGeneratedNever();
 
         // Nullable, all of the organisation's details below: the two shared test organisations were written before
         // these fields existed (the demo seeder fills them in at start). Every create and edit sets the required ones.

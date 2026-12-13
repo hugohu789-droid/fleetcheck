@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { useAuthStore } from '@/modules/auth'
 import { OrganisationUsersCard } from '@/modules/users'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
@@ -19,6 +20,7 @@ import { organisationStatusType } from '../status'
 import type { Address, Organisation, OrganisationStatus } from '../types'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const route = useRoute()
 const organisationId = computed(() => String(route.params.organisationId))
 const { organisation, loading, failed, notFound, reload } = useOrganisation(organisationId)
@@ -182,6 +184,20 @@ function addressLines(address: Address) {
           <p class="notes" data-test="internal-notes">
             {{ organisation.internalNotes || t('organisations.detail.noNotes') }}
           </p>
+        </NCard>
+
+        <NCard
+          v-if="auth.filesEnabled"
+          :title="t('organisations.detail.sections.settings')"
+          size="small"
+        >
+          <NDescriptions :column="columns" label-placement="top" :label-style="labelStyle">
+            <NDescriptionsItem :label="t('organisations.detail.fields.maxFileSizeMb')">
+              <span class="num" data-test="max-file-size-shown">{{
+                organisation.maxFileSizeMb
+              }}</span>
+            </NDescriptionsItem>
+          </NDescriptions>
         </NCard>
 
         <OrganisationUsersCard :key="organisation.id" :organisation-id="organisation.id" />

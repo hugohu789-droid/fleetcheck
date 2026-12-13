@@ -28,6 +28,7 @@ export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
     obligationCode: null,
     addedBy: { id: 'u1', displayName: 'Oscar User' },
     canChange: true,
+    files: [],
     rowVersion: 5,
     ...overrides,
   }

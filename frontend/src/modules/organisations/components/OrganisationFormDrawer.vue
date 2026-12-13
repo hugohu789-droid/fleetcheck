@@ -6,12 +6,14 @@ import {
   NForm,
   NFormItem,
   NInput,
+  NInputNumber,
   NSelect,
   type FormInst,
 } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAuthStore } from '@/modules/auth'
 import { problemCode } from '@/shared/api/errors'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { useForm } from '@/shared/composables/useForm'
@@ -44,7 +46,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const editing = computed(() => !!props.organisation)
+// Where files are off the setting is not shown, and left out of the request, which keeps it as it is.
+const hasFileLimit = computed(() => editing.value && auth.filesEnabled)
 const saving = ref(false)
 const formRef = ref<FormInst | null>(null)
 const { form, fill, fields, firstAdmin, chooseJurisdiction, rules } = useOrganisationForm(t)
@@ -76,6 +81,7 @@ async function submit() {
     if (props.organisation) {
       const saved = await updateOrganisation(props.organisation.id, {
         ...fields(),
+        ...(hasFileLimit.value ? { maxFileSizeMb: form.maxFileSizeMb } : {}),
         rowVersion: props.organisation.rowVersion,
       })
       show.value = false
@@ -267,6 +273,20 @@ const addressParts = ['line1', 'line2', 'city', 'region', 'postcode'] as const
           data-test="internal-notes"
         />
       </NFormItem>
+
+      <template v-if="hasFileLimit">
+        <h3 class="group">{{ t('organisations.detail.sections.settings') }}</h3>
+        <NFormItem
+          :label="t('organisations.detail.fields.maxFileSizeMb')"
+          v-bind="item('maxFileSizeMb')"
+        >
+          <NInputNumber
+            v-model:value="form.maxFileSizeMb"
+            placeholder=""
+            data-test="max-file-size"
+          />
+        </NFormItem>
+      </template>
 
       <template v-if="!editing">
         <h3 class="group">{{ t('organisations.write.firstAdmin') }}</h3>

@@ -10,7 +10,6 @@ import { openAsSuperAdmin, organisationHandlers, resetApi } from './organisation
 
 // The whole app per test; the file's first test also loads Naive UI, which in the full parallel run can
 // take longer than Vitest's 5 s default. A time limit, not a wait.
-vi.setConfig({ testTimeout: 15_000 })
 
 const server = setupServer(...handlers, ...organisationHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

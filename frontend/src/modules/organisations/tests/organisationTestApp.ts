@@ -11,6 +11,7 @@ import { mockSuperAdmin } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
+import { pageLoad } from '@/shared/testing/openApp'
 
 import type { CreatedOrganisation, Organisation, OrganisationSummary } from '../types'
 
@@ -43,6 +44,7 @@ export function organisation(overrides: Partial<Organisation> = {}): Organisatio
       country: 'NZ',
     },
     postalAddress: null,
+    maxFileSizeMb: 1,
     rowVersion: 7,
     ...overrides,
   }
@@ -292,10 +294,10 @@ export const organisationHandlers = [
 ]
 
 /** The app at `path`, signed in as the Super Admin, once the page has loaded (or failed). */
-export async function openAsSuperAdmin(path: string) {
+export async function openAsSuperAdmin(path: string, filesEnabled = false) {
   const pinia = createPinia()
   const auth = useAuthStore(pinia)
-  auth.user = { ...mockSuperAdmin, isDemo: false }
+  auth.user = { ...mockSuperAdmin, isDemo: false, filesEnabled }
   auth.accessToken = `mock-access-token:${mockSuperAdmin.email}`
   installAuth({
     accessToken: () => auth.accessToken,
@@ -314,7 +316,7 @@ export async function openAsSuperAdmin(path: string) {
       '[data-test="organisation-detail"], [data-test="empty-state"], [data-test="page-error"], [data-test="data-table"], [data-test="data-cards"]',
     )
     if (!done.exists()) throw new Error('not loaded')
-  })
+  }, pageLoad)
   await flushPromises()
   return { wrapper, router }
 }

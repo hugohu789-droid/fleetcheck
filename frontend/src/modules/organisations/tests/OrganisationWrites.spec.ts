@@ -13,7 +13,6 @@ import TemporaryPasswordDialog from '../components/TemporaryPasswordDialog.vue'
 import { api, id, openAsSuperAdmin, organisationHandlers, resetApi } from './organisationTestApp'
 
 // The Super Admin's writes (FR-T1, FR-T5) through the pages, against answers shaped as the real API's.
-vi.setConfig({ testTimeout: 20_000 })
 
 const server = setupServer(...handlers, ...organisationHandlers)
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -297,5 +296,40 @@ describe('changing the status (FR-T1)', () => {
     )!
     const offered = (choice.props() as { options: { value: string }[] }).options.map((o) => o.value)
     expect(offered).toEqual(['trial', 'suspended', 'cancelled'])
+  })
+})
+
+describe('the size limit of photos (specs/maintenance-and-usage.md, "Vehicle log", task 3)', () => {
+  it('is shown and changed where files are on, as a whole number from 1 to 10', async () => {
+    const { wrapper } = await openAsSuperAdmin(`/tenants/${id(1)}`, true)
+    expect(wrapper.find('[data-test="max-file-size-shown"]').text()).toBe('1')
+    await click('[data-test="edit-organisation"]')
+    for (const wrong of ['0', '11', '1.5', '']) {
+      await type('max-file-size', wrong)
+      await click('[data-test="submit"]')
+      expect(inBody('[data-test="maxFileSizeMb-item"]').textContent).toContain(
+        'A whole number from 1 to 10.',
+      )
+    }
+    expect(api.sent).toEqual([])
+    await type('max-file-size', '3')
+    await click('[data-test="submit"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(1))
+    expect(api.sent[0]!.body).toMatchObject({ maxFileSizeMb: 3 })
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="max-file-size-shown"]').text()).toBe('3'),
+    )
+  })
+
+  it('is neither shown nor sent where files are off', async () => {
+    const { wrapper } = await openAsSuperAdmin(`/tenants/${id(1)}`)
+    expect(wrapper.find('[data-test="max-file-size-shown"]').exists()).toBe(false)
+    await click('[data-test="edit-organisation"]')
+    expect(exists('[data-test="max-file-size"]')).toBe(false)
+    await click('[data-test="submit"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(1))
+    expect(api.sent[0]!.body).not.toHaveProperty('maxFileSizeMb')
   })
 })

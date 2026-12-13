@@ -66,6 +66,8 @@ Open http://localhost:8080 and sign in with a demo account (Docker Compose turns
 
 This starts PostgreSQL, applies the database migrations (the one-shot `migrate` service), then starts the API and Nginx. Only Nginx is published (port 8080), as in production; PostgreSQL is also on `127.0.0.1:5432` for local tools. The database password is a local-only default; set `POSTGRES_PASSWORD` in a `.env` file (git-ignored) to change it. To have FleetAdmin, the Super Admin, locally, set `FLEETADMIN_EMAIL` and `FLEETADMIN_INITIAL_PASSWORD` there too (both or neither; see Deployment).
 
+Receipts and photos can be added here, not on the live demo: `compose.yaml` sets `Files__Path`, and without it they are off. They are kept in the Docker volume `files`, beside the database's `pgdata`. `docker compose down` keeps both; `docker compose down -v` deletes both, with everything in them. The demo organisations' photos go earlier: when a visitor changed one of them, its data is written again at the next start of the API, and its photos are deleted with it.
+
 ### Front end alone, on mock data
 
 ```bash

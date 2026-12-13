@@ -4,12 +4,14 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useAuthStore } from '@/modules/auth'
+import { FilesDrawer, withFiles, type StoredFile } from '@/modules/files'
 import type { ApiSchema } from '@/shared/api/types'
 import PageState from '@/shared/components/PageState.vue'
 import { useLoad } from '@/shared/composables/useLoad'
 import { formatDate } from '@/shared/utils/dates'
 
 import { listLogEntries } from '../api/logEntries'
+import { useEntryFiles } from '../composables/useEntryFiles'
 import { formatMoney } from '../format'
 import type { LogEntry } from '../types'
 
@@ -56,6 +58,10 @@ function open(entry: LogEntry | null) {
   editing.value = entry
   formOpen.value = true
 }
+const { filesOf, openFiles } = useEntryFiles()
+function filesChanged(id: string, files: StoredFile[]) {
+  if (data.value) data.value = { ...data.value, items: withFiles(data.value.items, id, files) }
+}
 async function changed() {
   emit('changed')
   await reload()
@@ -87,9 +93,14 @@ async function changed() {
                 formatMoney(entry.amount, entry.currency)
               }}</strong>
             </div>
-            <div class="line">
+            <div class="line foot">
               <span class="num secondary">{{ formatDate(entry.date) }}</span>
-              <LogEntryActions :entry="entry" @edit="open" @remove="(e) => (removing = e)" />
+              <LogEntryActions
+                :entry="entry"
+                @edit="open"
+                @remove="(e) => (removing = e)"
+                @files="openFiles"
+              />
             </div>
           </li>
         </ul>
@@ -103,6 +114,9 @@ async function changed() {
         />
       </template>
     </PageState>
+    <p v-if="canAdd && !auth.filesEnabled" class="files-off" data-test="files-off">
+      {{ t('files.off') }}
+    </p>
     <LogEntryFormDrawer
       v-model:show="formOpen"
       :vehicle-id="vehicle.id"
@@ -112,6 +126,7 @@ async function changed() {
       @stale="changed"
     />
     <RemoveEntryDialog v-model:entry="removing" @saved="changed" @stale="changed" />
+    <FilesDrawer v-model:owner="filesOf" @changed="filesChanged" @stale="changed" />
   </NCard>
 </template>
 
@@ -141,6 +156,16 @@ async function changed() {
   justify-content: space-between;
 }
 
+/* On a phone three buttons go under the date together. */
+.foot {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.foot > :last-child {
+  margin-left: auto;
+}
+
 .line > :first-child {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -155,6 +180,11 @@ async function changed() {
   margin-bottom: 12px;
 }
 
+.files-off {
+  margin: 12px 0 0;
+}
+
+.files-off,
 .none,
 .secondary {
   color: var(--fc-text-secondary);

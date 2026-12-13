@@ -18,10 +18,11 @@ internal sealed class DriverCalls(HttpClient client, string token)
     public static DateOnly Today(ApiFactory factory) => factory.Services.GetRequiredService<IBusinessDate>().Today;
 
     /// <summary>The caller disposes the response.</summary>
+    /// <param name="body">Sent as JSON, or as it is when it is content already, such as a form with a file.</param>
     public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-        request.Content = body is null ? null : JsonContent.Create(body);
+        request.Content = body is null ? null : body as HttpContent ?? JsonContent.Create(body);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await client.SendAsync(request);
     }

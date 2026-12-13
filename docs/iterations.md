@@ -25,7 +25,7 @@ Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the F
 
 - [x] 1. Who added each record and reading, and who assigned and ended each assignment; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
 - [x] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages, the next service reminder; the Driver role's new permissions (migration, Hugo merges).
-- [ ] 3. Receipts and photos on a local disk folder, off on the live site, with a size limit the Super Admin sets for each organisation (1 MB at first) (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
+- [x] 3. Receipts and photos on a local disk folder, off on the live site, with a size limit the Super Admin sets for each organisation (1 MB at first) (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
 
 ## Demo v1 (done)
 
@@ -73,7 +73,7 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Task 4: leaving the role editor with unsaved changes does not warn.
 - Task 5: the front end does not know the organisation's time zone (`shared/utils/dates.ts`), so for an organisation on Sydney time the assign and end forms show tomorrow's date from 22:00 to midnight. The right date is stored, since an unchanged date is left to the API.
 - Task 5: an organisation with its own role named "Driver" has two roles of that name after the migration; the list tells them apart by "Built-in", the user form does not. Saving either then asks for another name.
-- Task 3: the front-end test apps (`vehicleTestApp.ts`, `userTestApp.ts`, `organisationTestApp.ts`) wait for the first page load with `vi.waitFor`'s default of 1 second. `VehicleWrites.spec.ts` ("is not offered to an Org User") failed once with "not loaded" on a busy machine, then passed in three full runs. Probably the short wait; give them a longer one. `LoginPage.spec.ts` failed five tests the same way on 2026-12-13, right after the back-end tests on a busy machine, then passed alone and in a full run: its `vi.waitFor` calls have the same 1 second default.
+- Task 3: `LoginPage.spec.ts` failed five tests on 2026-12-13, right after the back-end tests on a busy machine, then passed alone and in a full run: its `vi.waitFor` calls have the default limit of 1 second. `navigation.spec.ts` ("a password change the API asks for mid-session") failed once, probably the same way, with the back-end tests running beside it. Give them a longer limit, as the test apps have since vehicle log 3 (`pageLoad` in `openApp.ts`).
 - #123 round 1: in `UserList.vue`, a search typed on one organisation's page less than 300 ms before moving to another by browser history can open the other's list filtered by it (read in the code, not reproduced).
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.

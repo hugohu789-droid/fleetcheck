@@ -16,7 +16,6 @@ import { entryId, entryList, kft101, logEntry } from './logEntryTestApi'
 
 // The Log card of a vehicle and the Costs and Maintenance pages (specs/maintenance-and-usage.md, "Vehicle log", task 2),
 // against answers shaped as the real API's.
-vi.setConfig({ testTimeout: 20_000 })
 
 let entries: LogEntry[] = []
 let asked: string[] = []

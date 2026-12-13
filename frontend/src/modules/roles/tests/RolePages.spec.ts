@@ -14,7 +14,6 @@ import type { Role } from '../types'
 import { catalogue, role, roleId, seedRoles, template } from './roleFixtures'
 
 // The Roles screens (specs/roles-and-permissions.md, 3.5) against answers shaped as the real API's.
-vi.setConfig({ testTimeout: 20_000 })
 
 let roles: Role[] = []
 let sent: { path: string; body: unknown }[] = []

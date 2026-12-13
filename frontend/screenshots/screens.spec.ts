@@ -90,6 +90,7 @@ const screenOrganisations = [
     country: 'NZ',
   },
   postalAddress: null,
+  maxFileSizeMb: 1,
   rowVersion: 1,
 }))
 
@@ -335,6 +336,7 @@ const screenVehicle = {
       amount: 189.5,
       currency: 'NZD',
       canAddCost: false,
+      files: [],
     },
     {
       id: '01937000-0000-7000-8000-000000000701',
@@ -353,6 +355,7 @@ const screenVehicle = {
       amount: null,
       currency: null,
       canAddCost: true,
+      files: [],
     },
   ],
   odometerReadings: [
@@ -400,6 +403,7 @@ const screenEntry = (
   obligationCode: null,
   addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
   canChange: true,
+  files: [] as object[],
   rowVersion: 1,
   ...own,
 })
@@ -410,6 +414,14 @@ const screenEntries = [
     odometerKm: 409500,
     supplier: 'BP Connect Albany',
     paymentMethod: 'personal',
+    files: [
+      {
+        id: '01937000-0000-7000-8000-000000000901',
+        fileName: 'fuel-receipt.jpg',
+        contentType: 'image/jpeg',
+        size: 412000,
+      },
+    ],
   }),
   screenEntry(2, 'compliance', '2026-12-11', 189.5, {
     obligationCode: 'cof',
@@ -426,6 +438,30 @@ const screenEntries = [
     canChange: false,
   }),
 ]
+
+/** Receipts and photos as in the local deployment; mock mode has them off, as the live site. */
+async function turnFilesOn(page: Page) {
+  await page.context().route('**/api/files/*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" font-family="monospace">
+        <rect width="300" height="400" fill="white"/><text x="40" y="60" font-size="20">BP Connect Albany</text>
+        <text x="40" y="120">Diesel 168.25 L</text><text x="40" y="150">Total $312.40</text></svg>`,
+    }),
+  )
+  await page.evaluate(() => {
+    const root = document.querySelector('#app') as unknown as {
+      __vue_app__: {
+        config: {
+          globalProperties: { $pinia: { state: { value: { auth: { user: object } } } } }
+        }
+      }
+    }
+    Object.assign(root.__vue_app__.config.globalProperties.$pinia.state.value.auth.user, {
+      filesEnabled: true,
+    })
+  })
+}
 
 async function answerDriversAndVehicles(page: Page) {
   await page.context().route('**/api/log-entries?*', (route) => {
@@ -652,6 +688,14 @@ for (const colorScheme of schemes) {
         await expect(page.locator('[data-test="user-email"]')).toBeVisible()
         await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
         await capture(page, `organisation-add-admin-${suffix}`)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+
+        await turnFilesOn(page)
+        await page.locator('[data-test="edit-organisation"]').click()
+        await page.locator('[data-test="max-file-size"]').scrollIntoViewIfNeeded()
+        await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
+        await capture(page, `organisation-size-limit-${suffix}`)
       })
 
       test('users', async ({ page }) => {
@@ -790,6 +834,26 @@ for (const colorScheme of schemes) {
           await page.locator('.n-base-select-option', { hasText: type }).click()
           await expect(page.locator('.n-base-select-menu')).toBeHidden()
           await capture(page, `add-entry-${type.toLowerCase()}-${suffix}`)
+        }
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+
+        await turnFilesOn(page)
+        await page.locator('[data-test="vehicle-log"]').scrollIntoViewIfNeeded()
+        await expect(page.locator('[data-test="no-receipt"]')).toHaveCount(2)
+        await capture(page, `vehicle-log-files-${suffix}`)
+        for (const [name, list] of [
+          ['entry', 'vehicle-log'],
+          ['record', 'records'],
+        ]) {
+          await page.locator(`[data-test="${list}"] [data-test="open-files"]`).first().click()
+          await expect(page.locator('[data-test="add-file"]')).toBeVisible()
+          if (name === 'entry')
+            await expect(page.locator('[data-test="file-link"] img')).toBeVisible()
+          await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
+          await capture(page, `photos-${name}-${suffix}`)
+          await page.keyboard.press('Escape')
+          await expect(page.locator('.n-drawer')).toHaveCount(0)
         }
       })
 

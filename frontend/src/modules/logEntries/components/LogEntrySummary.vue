@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAuthStore } from '@/modules/auth'
+import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDate } from '@/shared/utils/dates'
 
 import { formatNumber } from '../format'
@@ -10,6 +12,7 @@ import type { LogEntry } from '../types'
 // What an entry is: its type, what its own fields say, and who was paid, paid it and wrote it down.
 const props = defineProps<{ entry: LogEntry }>()
 const { t } = useI18n()
+const auth = useAuthStore()
 
 const name = computed(() => {
   const e = props.entry
@@ -49,6 +52,10 @@ const people = computed(() => {
     <span v-if="facts.length" class="secondary">{{ facts.join(' · ') }}</span>
     <span v-if="entry.notes" class="text secondary">{{ entry.notes }}</span>
     <span class="secondary">{{ people.join(' · ') }}</span>
+    <!-- Only where one could have been added. -->
+    <span v-if="auth.filesEnabled && entry.amount !== null && entry.files.length === 0">
+      <StatusTag :label="t('logEntries.noReceipt')" type="default" data-test="no-receipt" />
+    </span>
   </span>
 </template>
 

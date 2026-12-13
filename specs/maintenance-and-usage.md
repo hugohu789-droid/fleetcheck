@@ -127,13 +127,13 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 |---|---|---|---|
 | `POST /api/log-entries/{id}/files`, `POST /api/compliance-records/{id}/files` | as for changing the entry, or adding the record | one file (multipart) | 201: File |
 | `GET /api/files/{id}` | as for seeing its entry or record | | The file |
-| `POST /api/files/{id}/remove` | as for adding one | | 204 |
+| `POST /api/files/{id}/remove` | as for adding one | | 204. The row is marked `removed`; the file stays on disk, like the rest of what is removed |
 
 - **`attachment`** (tenant-owned): its log entry or its compliance record (exactly one), the file name, type, size, who added it, and the status `active` or `removed`. An entry and a record list their files: `id`, `fileName`, `contentType`, `size`.
 - **Allowed:** pictures only, JPEG and PNG (Hugo, 2026-12-13); a PDF is refused. Checked by the file's first bytes and not only its name; at most the organisation's size limit each (below), and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
 - **Photos are made smaller before they are sent:** the page scales a photo to at most 2,000 pixels on its long side and saves it as JPEG, with the browser's own canvas (no library). If it is still over the limit, the page saves it again at a lower quality, and says so if it cannot get it under. The place and time stored inside the photo are dropped.
 - **Size limit for each organisation** (Hugo, 2026-12-13): `maxFileSizeMb`, a whole number from 1 to 10, 1 for every organisation until it is changed.
-  - Only the Super Admin sets it, on the organisation's page under Settings (`tenant:manage`), through the existing edit of an organisation and its row version. An Org Admin can neither see nor change the setting; the upload form names the limit to whoever uploads.
+  - Only the Super Admin sets it, on the organisation's page under Settings (`tenant:manage`), through the existing edit of an organisation and its row version; a request without it leaves it as it is. An Org Admin can neither see nor change the setting; the upload form names the limit to whoever uploads.
   - The API checks the size of what arrives against the organisation's own limit, read from the database on each upload, so a change counts at once. Files already stored stay when the limit goes down.
   - `GET /api/auth/me` gives `maxFileSizeMb` beside `filesEnabled`, so the page can check before it sends. Where files are off, the setting is not shown.
   - 10 MB is the most the server itself accepts, whatever is set. The change is in the platform audit log, like any other edit of an organisation.

@@ -5,6 +5,7 @@ using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Users;
+using FleetCheck.Infrastructure.Files;
 using FleetCheck.Infrastructure.Persistence;
 using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +112,10 @@ internal sealed class LogEntryQueries(
         var assignedToMe = await visible.AssignedToMe
             .Where(a => vehicleIds.Contains(a.VehicleId)).Select(a => a.VehicleId).ToListAsync(cancellationToken);
 
+        var entryIds = rows.Select(r => (Guid?)r.Entry.Id).ToList();
+        var files = (await visible.Attachments.AsNoTracking().Where(a => entryIds.Contains(a.LogEntryId)).OrderBy(a => a.Id).ToListAsync(cancellationToken))
+            .ToLookup(a => a.LogEntryId!.Value); // Not null: filtered above.
+
         var now = time.GetUtcNow();
         return rows
             .Where(r => plates.ContainsKey(r.Entry.VehicleId)) // Unless it left the user's sight between the two queries.
@@ -143,6 +148,7 @@ internal sealed class LogEntryQueries(
                     e.ComplianceRecordId is { } record && obligations.TryGetValue(record, out var code) ? ApiCodes.Of(code) : null,
                     r.CreatedBy is { } by ? people.GetValueOrDefault(by) : null,
                     canChange,
+                    files[e.Id].Select(f => f.ToResponse()).ToList(),
                     r.RowVersion);
             })
             .ToList();

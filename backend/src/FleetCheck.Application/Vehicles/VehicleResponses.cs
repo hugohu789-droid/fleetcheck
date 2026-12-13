@@ -1,5 +1,6 @@
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.Files;
 
 namespace FleetCheck.Application.Vehicles;
 
@@ -99,6 +100,7 @@ public sealed record DueItemRuleResponse(string Code, int Version, string Source
 /// <param name="Amount">What it cost, from its log entry; null when there is none or the caller may not see that entry.</param>
 /// <param name="Currency">With an amount.</param>
 /// <param name="CanAddCost">It has no cost, not even one the caller may not see, and the caller may add it.</param>
+/// <param name="Files">Its photos, oldest first; everyone who sees the vehicle sees them.</param>
 public sealed record ComplianceRecordResponse(
     Guid Id,
     string ObligationCode,
@@ -115,7 +117,8 @@ public sealed record ComplianceRecordResponse(
     PersonResponse? AddedBy,
     decimal? Amount,
     string? Currency,
-    bool CanAddCost);
+    bool CanAddCost,
+    IReadOnlyList<FileResponse> Files);
 
 /// <summary>An odometer reading.</summary>
 /// <param name="Source"><c>manual</c> or <c>import</c>.</param>
