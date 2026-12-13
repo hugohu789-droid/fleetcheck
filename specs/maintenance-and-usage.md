@@ -32,7 +32,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 - It ends the assignment today, at once, with no approval. The optional last reading is added in the same transaction, under the rule of FR-V3a: a lower one is 400 on `readingKm`, and nothing ends.
 - The vehicle's response gives the user's own assignment, `myAssignmentId`, or null: a driver may not read the history. After returning, the page goes back to the list, since a driver no longer sees the vehicle.
 - Only an assignment of the driver linked to the user; any other is 404. One already ended is 409. It takes the vehicle's row lock first, as ending does.
-- A driver cannot assign a vehicle to themselves, the one just returned included: that needs `vehicle:assign`. The button asks for confirmation and says so.
+- A driver cannot assign a vehicle to themselves, the one just returned included: that needs `vehicle:assign`. The button asks for confirmation and says so to whoever lacks it.
 - **The assignment history names both people:** who assigned the vehicle (`assignedBy`) and who ended or returned it (`endedBy`, null while current), each `{ id, displayName }` or null ("System"), beside the driver and the two dates. Both are read from what is already stored, so older assignments show them too. Ended by archiving the vehicle or the driver, it names whoever archived it. The vehicle page and the driver page show both; the history still needs `driver:read`, so a Driver user does not see it.
 - **`vehicle:return`** is a new permission (Vehicles menu, needs `vehicle:read`), so an organisation can switch it off. The templates Organisation Admin, Organisation User and Driver get it. A migration gives it to the organisations' copies of those three, found by their link to the template, and is safe to run twice. A role or template without `vehicle:read` does not get it, since it needs that one. It changes data, so Hugo merges that PR.
 
@@ -43,7 +43,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 
 **A failed inspection** is never the "latest record" of `specs/compliance-engine.md`: it changes no due item, due date or status, since the earlier record's printed expiry still stands as printed (FR-C4a). FleetCheck says nothing about whether the vehicle may be driven meanwhile; a rule about that needs a cited source first.
 - It makes one open to-do of high priority, source `failed_inspection`: "WoF failed on 12 December 2026 for ABC123". Another failure of the same obligation updates that to-do. It stands beside the due item's own to-do, if there is one: that one says the certificate runs out, this one that the vehicle needs fixing.
-- A passed record for the same obligation, issued on or after that day, closes it. Closed by hand, it stays closed until a failure is entered after that, also one of the same day. Archiving the vehicle dismisses it.
+- A passed record for the same obligation, issued on or after that day, closes it. Closed by hand, it stays closed until a failure is entered after that, also one of the same day or an earlier one. Archiving the vehicle dismisses it.
 
 **Acceptance criteria**
 1. A record and a reading show the name of whoever added them, also those from before this task; a seeded one shows "System".

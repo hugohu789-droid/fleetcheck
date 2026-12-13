@@ -159,7 +159,7 @@ describe('returning a vehicle', () => {
   it('asks first, sends the last reading and goes back to the list', async () => {
     const { wrapper, router } = await openMine()
     await click('return-vehicle')
-    expect(find('return-text')?.textContent).toContain('You return KFT303 today')
+    expect(find('return-text')?.textContent).toContain('You cannot take it back yourself')
     expect(api.sent).toEqual([])
 
     wrapper
@@ -192,6 +192,12 @@ describe('returning a vehicle', () => {
       expect(find('readingKm-item')?.textContent).toContain('cannot be lower than the latest one'),
     )
     expect(router.currentRoute.value.name).toBe('vehicle')
+  })
+
+  it('does not say so to someone who assigns vehicles', async () => {
+    await openMine([...driverRole, 'vehicle:assign'])
+    await click('return-vehicle')
+    expect(find('return-text')?.textContent?.trim()).toBe('You return KFT303 today, at once.')
   })
 
   it('is offered only on a vehicle the user has, and with the permission', async () => {

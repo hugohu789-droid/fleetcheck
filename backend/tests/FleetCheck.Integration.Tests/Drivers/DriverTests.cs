@@ -213,13 +213,15 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
         var vehicle = await AddVehicleAsync("ARC1");
         var driver = await _admin.AddAsync("Archie");
         var old = await _admin.AssignAsync(vehicle, driver.Id, _today.AddDays(-9));
-        await _admin.EndAsync(old.Id, _today.AddDays(-5));
+        var manager = await AuthTestData.AddNamedAppUserAsync(_factory, _data.TenantA, "Manager", SystemRoles.FleetManager);
+        await (await AsAsync(manager)).EndAsync(old.Id, _today.AddDays(-5));
         var open = await _admin.AssignAsync(vehicle, driver.Id, _today.AddDays(-3));
 
         Assert.Equal(HttpStatusCode.OK, await ArchiveAsync(archived, vehicle, driver));
 
         var history = await HistoryAsync(vehicle);
         Assert.Equal([(open.Id, _today), (old.Id, _today.AddDays(-5))], history.Select(a => (a.Id, a.EndDate!.Value)));
+        Assert.Equal([_data.OrgAdminA.Id, manager.Id], history.Select(a => a.EndedBy?.Id)); // Archiving ended the open one only.
         using var refused = await _admin.PostAsync("/api/vehicle-assignments", new { vehicleId = vehicle, driverId = driver.Id });
         await DriverCalls.AssertFieldErrorAsync(refused, $"{archived}Id");
 

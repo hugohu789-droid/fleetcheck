@@ -34,16 +34,24 @@ public static class FailedInspectionTodos
             var ofThis = inspections.Where(i => i.Obligation == rule.Obligation).ToList();
             var open = todos.SingleOrDefault(t => t.ObligationCode == rule.Obligation && t.Status == TodoStatus.Open);
 
-            // The latest failure; of two on one day, the one entered last (the sort keeps their order).
-            var failure = ofThis.Where(i => i.Failed).OrderBy(i => i.IssuedOn).LastOrDefault();
+            // Those that still need a to-do: not passed on that day or later, and entered since a person last closed one.
+            // The second goes by when a failure was entered, not by its date: one forgotten, or entered again after a
+            // mistyped date (records are never changed), is of an earlier day than the one that was closed.
+            var lastClosed = todos.Where(t => t.ObligationCode == rule.Obligation && t.ClosedByPerson).Max(t => t.CompletedAt);
+            var failures = ofThis.Where(i =>
+                i.Failed
+                && !ofThis.Any(p => !p.Failed && p.IssuedOn >= i.IssuedOn)
+                && (lastClosed is null || i.EnteredAt > lastClosed));
+
+            // The latest of them; of two on one day, the one entered last (the sort keeps their order).
+            var failure = failures.OrderBy(i => i.IssuedOn).LastOrDefault();
 
             if (archived)
             {
                 open?.CloseBySystem(TodoStatus.Dismissed, now);
             }
-            else if (failure is null || ofThis.Any(i => !i.Failed && i.IssuedOn >= failure.IssuedOn))
+            else if (failure is null)
             {
-                // Passed that day or later.
                 open?.CloseBySystem(TodoStatus.Done, now);
             }
             else
@@ -53,9 +61,8 @@ public static class FailedInspectionTodos
                 {
                     open.Follow(title, TodoPriority.High, failure.IssuedOn, null);
                 }
-                else if (!todos.Any(t => t.ObligationCode == rule.Obligation && t.ClosedByPerson && t.CompletedAt >= failure.EnteredAt))
+                else
                 {
-                    // Closed by a person, it stays closed until a failure is entered after that, also one of the same day.
                     added.Add(new Todo(vehicleId, rule.Obligation, title, TodoPriority.High, failure.IssuedOn, null, TodoSource.FailedInspection));
                 }
             }

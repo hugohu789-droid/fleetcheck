@@ -4,7 +4,7 @@ using FleetCheck.Domain.Todos;
 namespace FleetCheck.Application.Todos;
 
 /// <summary>A to-do (specs/todos.md, 7.2; Demo v1).</summary>
-/// <param name="Source"><c>due_item</c> or <c>manual</c>.</param>
+/// <param name="Source"><c>due_item</c>, <c>failed_inspection</c> or <c>manual</c>.</param>
 /// <param name="Priority"><c>high</c>, <c>normal</c> or <c>low</c>.</param>
 /// <param name="Status"><c>open</c>, <c>done</c> or <c>dismissed</c>.</param>
 /// <param name="Assignee">Always null in Demo v1: assignees come later.</param>

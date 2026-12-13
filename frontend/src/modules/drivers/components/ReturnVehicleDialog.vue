@@ -3,6 +3,7 @@ import { NAlert, NButton, NFormItem, NInputNumber, NModal } from 'naive-ui'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAuthStore } from '@/modules/auth'
 import type { ApiSchema } from '@/shared/api/types'
 import { useForm } from '@/shared/composables/useForm'
 
@@ -16,6 +17,7 @@ const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ returned: []; stale: [] }>()
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const readingKm = ref<number | null>(null)
 const saving = ref(false)
 const { fieldErrors, formError, clearErrors, showServerErrors } = useForm(['readingKm'] as const)
@@ -53,6 +55,9 @@ async function confirm() {
   >
     <p data-test="return-text">
       {{ t('drivers.assignments.returnText', { plate: vehicle.plate }) }}
+      <template v-if="!auth.hasPermission('vehicle:assign')">
+        {{ t('drivers.assignments.returnNoWayBack') }}
+      </template>
     </p>
     <NFormItem
       :label="t('drivers.assignments.returnReading')"

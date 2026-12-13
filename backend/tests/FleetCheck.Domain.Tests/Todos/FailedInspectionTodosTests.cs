@@ -72,6 +72,26 @@ public class FailedInspectionTodosTests
         Assert.Equal((TodoStatus.Open, _day), (again.Status, again.DueDate));
     }
 
+    [Theory]
+    [InlineData(-2)] // One forgotten, of an earlier day.
+    [InlineData(-380)] // The closed one had a mistyped date, a year too late.
+    public void ClosedByAPersonAFailureOfAnEarlierDayEnteredAfterThatOpensOneUntilItsOwnPass(int days)
+    {
+        var closed = Assert.Single(Reconcile([Failed(_day)], []));
+        closed.MarkDone(Guid.NewGuid(), _now.AddHours(1));
+        var earlier = Failed(_day.AddDays(days), entered: _now.AddHours(2));
+
+        var again = Assert.Single(Reconcile([Failed(_day), earlier], [closed]));
+
+        // It is about the one entered since, and stays so when the vehicle is calculated again.
+        Assert.Empty(Reconcile([Failed(_day), earlier], [closed, again]));
+        Assert.Equal((TodoStatus.Open, earlier.IssuedOn), (again.Status, again.DueDate));
+
+        var pass = new InspectionFacts(ObligationCode.Wof, earlier.IssuedOn.AddDays(1), false, _now.AddHours(3));
+        Assert.Empty(Reconcile([Failed(_day), earlier, pass], [closed, again]));
+        Assert.Equal(TodoStatus.Done, again.Status);
+    }
+
     [Fact]
     public void AnArchivedVehicleGetsNoneAndItsOpenOneIsDismissed()
     {

@@ -543,8 +543,9 @@ export default {
       endedBy: 'Ended by {name}',
       return: 'Return vehicle',
       returnTitle: 'Return vehicle',
-      returnText:
-        'You return {plate} today, at once. You cannot take it back yourself: someone who assigns vehicles has to give it to you again.',
+      returnText: 'You return {plate} today, at once.',
+      returnNoWayBack:
+        'You cannot take it back yourself: someone who assigns vehicles has to give it to you again.',
       returnReading: 'Last odometer reading (km), optional',
       end: 'End',
       endFor: 'End {driver} on {plate}',

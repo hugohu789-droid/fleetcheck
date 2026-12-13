@@ -65,7 +65,7 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         }
     }
 
-    /// <summary>Every Demo v1 to-do comes from a due item and has a vehicle.</summary>
+    /// <summary>Every to-do so far comes from a due item or a failed inspection, and has a vehicle.</summary>
     public IQueryable<Todo> Todos
     {
         get
