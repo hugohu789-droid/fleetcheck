@@ -56,7 +56,10 @@ public static class SystemRoles
             ReportGenerate,
         ]),
         new(Driver, "Driver", RoleScope.Organisation,
-            [DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite, VehicleReturn],
+            [
+                DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite, VehicleReturn, MaintenanceRead,
+                MaintenanceWrite, CostRead, CostWrite,
+            ],
             VehicleScope.Assigned),
     ];
 }

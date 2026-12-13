@@ -26,8 +26,13 @@ public interface IVehicleUpdates
     Task ChangeStatusAsync(Guid id, ChangeVehicleStatusRequest request, CancellationToken cancellationToken);
 
     /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>
-    /// <exception cref="ForbiddenException">The caller does not edit vehicles and this one is not assigned to them.</exception>
-    /// <exception cref="FieldInvalidException">Issued today with a reading lower than the vehicle's latest.</exception>
+    /// <exception cref="ForbiddenException">
+    /// The caller does not edit vehicles and this one is not assigned to them, or sent an amount and may not write costs.
+    /// </exception>
+    /// <exception cref="FieldInvalidException">
+    /// Issued today with a reading lower than the vehicle's latest; or a failed inspection, or a record with an amount, issued
+    /// in the future.
+    /// </exception>
     Task AddRecordAsync(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken);
 
     /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>

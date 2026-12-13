@@ -88,6 +88,9 @@ public sealed record ChangeVehicleStatusRequest(string? OperationalStatus, uint?
 /// The reading on the paper, 0 to 2,000,000. On a record issued today it is also added as a reading, so it may not be
 /// lower than the vehicle's latest (FR-V3a).
 /// </param>
+/// <param name="Amount">What it cost, GST included; makes a log entry of the record, and needs <c>cost:write</c>.</param>
+/// <param name="GstAmount">As printed on the receipt, at most the amount.</param>
+/// <param name="PaymentMethod">With an amount: <c>company</c> (when left out) or <c>personal</c>.</param>
 public sealed record AddComplianceRecordRequest(
     string? ObligationCode,
     DateOnly? IssuedOn,
@@ -99,7 +102,10 @@ public sealed record AddComplianceRecordRequest(
     string? FailureReason = null,
     string? PlaceName = null,
     string? PlaceAddress = null,
-    int? OdometerKm = null);
+    int? OdometerKm = null,
+    decimal? Amount = null,
+    decimal? GstAmount = null,
+    string? PaymentMethod = null);
 
 /// <summary>The body of <c>POST /api/vehicles/{id}/odometer-readings</c> (FR-V3); the time is the server's.</summary>
 /// <param name="ReadingKm">0 to 2,000,000, and not lower than the vehicle's latest reading (FR-V3a).</param>

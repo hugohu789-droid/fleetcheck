@@ -35,6 +35,8 @@ public sealed record NextDueResponse(string ObligationName, string Status, DateO
 /// <param name="Records">Every compliance record, newest <c>issuedOn</c> first.</param>
 /// <param name="OdometerReadings">The latest 20 readings, newest first.</param>
 /// <param name="MyAssignmentId">The signed-in user's own assignment of it, which they can return; null when they have none.</param>
+/// <param name="NextServiceDate">From the latest service entry, for everyone who sees the vehicle; null when it gave none.</param>
+/// <param name="NextServiceKm">As <paramref name="NextServiceDate"/>: a service can give either, or both.</param>
 /// <param name="RowVersion">The row's version; an edit sends back the one it read, and a stale one gets 409.</param>
 public sealed record VehicleResponse(
     Guid Id,
@@ -60,6 +62,8 @@ public sealed record VehicleResponse(
     IReadOnlyList<ComplianceRecordResponse> Records,
     IReadOnlyList<OdometerReadingResponse> OdometerReadings,
     Guid? MyAssignmentId,
+    DateOnly? NextServiceDate,
+    int? NextServiceKm,
     uint RowVersion);
 
 /// <summary>
@@ -92,6 +96,8 @@ public sealed record DueItemRuleResponse(string Code, int Version, string Source
 /// <param name="PlaceName">Who did the inspection.</param>
 /// <param name="OdometerKm">The reading on the paper.</param>
 /// <param name="AddedBy">Null when the system added it (demo data, an import).</param>
+/// <param name="Amount">What it cost, from its log entry; null when there is none or the caller may not see that entry.</param>
+/// <param name="Currency">With an amount.</param>
 public sealed record ComplianceRecordResponse(
     Guid Id,
     string ObligationCode,
@@ -105,7 +111,9 @@ public sealed record ComplianceRecordResponse(
     string? PlaceName,
     string? PlaceAddress,
     int? OdometerKm,
-    PersonResponse? AddedBy);
+    PersonResponse? AddedBy,
+    decimal? Amount,
+    string? Currency);
 
 /// <summary>An odometer reading.</summary>
 /// <param name="Source"><c>manual</c> or <c>import</c>.</param>

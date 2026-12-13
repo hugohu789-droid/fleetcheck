@@ -2,8 +2,10 @@ using System.Data.Common;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Compliance;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.LogEntries;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -12,8 +14,8 @@ namespace FleetCheck.Infrastructure.Compliance;
 
 /// <summary>
 /// Runs the compliance engine for vehicles of the current organisation, stores the result in <c>due_item</c> (FR-C5),
-/// and brings the vehicle's to-dos in line with it and with its failed inspections (<see cref="TodoRules"/>,
-/// <see cref="FailedInspectionTodos"/>; FR-R1, FR-R3). Records are only read, so a
+/// and brings the vehicle's to-dos in line with it, its failed inspections and its next service (<see cref="TodoRules"/>,
+/// <see cref="FailedInspectionTodos"/>, <see cref="ServiceTodos"/>; FR-R1, FR-R3). Records are only read, so a
 /// printed expiry is never changed (FR-C4a).
 /// </summary>
 /// <remarks>
@@ -153,6 +155,13 @@ internal sealed partial class ComplianceRecalculation(
             .Where(t => t.VehicleId == vehicle.Id && t.Source == TodoSource.FailedInspection)
             .ToListAsync(cancellationToken);
         db.AddRange(FailedInspectionTodos.Reconcile(vehicle.Id, vehicle.Plate, archived, inspections, failedTodos, time.GetUtcNow()));
+
+        var nextService = await db.Set<LogEntry>().LatestServiceAsync(vehicle.Id, cancellationToken);
+        var serviceTodos = await db.Set<Todo>()
+            .Where(t => t.VehicleId == vehicle.Id && t.Source == TodoSource.Service)
+            .ToListAsync(cancellationToken);
+        var latestKm = await LatestReadingKmAsync(vehicle.Id, cancellationToken);
+        db.AddRange(ServiceTodos.Reconcile(vehicle.Id, vehicle.Plate, archived, nextService, latestKm, serviceTodos, today, time.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -166,16 +175,18 @@ internal sealed partial class ComplianceRecalculation(
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
 
-        // Lower readings are refused (FR-V3a), so the latest is also the highest.
-        var latestKm = await db.Set<OdometerReading>()
-            .Where(r => r.VehicleId == vehicle.Id)
+        var latestKm = await LatestReadingKmAsync(vehicle.Id, cancellationToken);
+        return ComplianceEngine.Evaluate(VehicleFacts.Of(vehicle), records.Select(RecordFacts.Of).ToList(), latestKm, today);
+    }
+
+    // Lower readings are refused (FR-V3a), so the latest is also the highest.
+    private Task<int?> LatestReadingKmAsync(Guid vehicleId, CancellationToken cancellationToken) =>
+        db.Set<OdometerReading>()
+            .Where(r => r.VehicleId == vehicleId)
             .OrderByDescending(r => r.RecordedAt)
             .ThenByDescending(r => r.Id)
             .Select(r => (int?)r.ReadingKm)
             .FirstOrDefaultAsync(cancellationToken);
-
-        return ComplianceEngine.Evaluate(VehicleFacts.Of(vehicle), records.Select(RecordFacts.Of).ToList(), latestKm, today);
-    }
 
     private Task<DateOnly> TodayAsync(CancellationToken cancellationToken) =>
         OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);

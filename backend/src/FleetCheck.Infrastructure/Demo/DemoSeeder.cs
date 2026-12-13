@@ -6,6 +6,7 @@ using FleetCheck.Application.Demo;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
+using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
@@ -206,7 +207,7 @@ internal sealed partial class DemoSeeder(
     }
 
     // Whether a visitor changed the organisation's demo data since its last seed (specs/demo-data.md, Data): a vehicle,
-    // record, reading, to-do, driver or assignment written by a signed-in user carries them in created_by or updated_by. The seed and the
+    // record, reading, log entry, to-do, driver or assignment written by a signed-in user carries them in created_by or updated_by. The seed and the
     // daily job write with nobody signed in, and the reseed deletes every one of these rows, so any such row is a
     // change since the last seed. Nothing written with nobody signed in clears a visitor's stamp: the recalculation
     // never writes the vehicle row, and a to-do a person closed is not changed again.
@@ -214,6 +215,7 @@ internal sealed partial class DemoSeeder(
         await ByAVisitor(db.Set<Vehicle>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<ComplianceRecord>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<OdometerReading>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<LogEntry>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<Todo>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<Driver>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<VehicleAssignment>()).AnyAsync(cancellationToken);
@@ -239,7 +241,7 @@ internal sealed partial class DemoSeeder(
             && time.GetUtcNow() - seeded.Max() <= VehicleSeedLifetime;
     }
 
-    // Inside the organisation's tenant scope: its vehicles, records, readings, drivers and assignments (visitors' ones too, which the shared
+    // Inside the organisation's tenant scope: its vehicles, records, readings, log entries, drivers and assignments (visitors' ones too, which the shared
     // test organisations do not keep) are deleted, through the tenant filter, and the demo set written.
     // Foreign keys are ON DELETE RESTRICT, so every table that refers to a vehicle is emptied here first: a new one is
     // added to this list, or the reseed fails and keeps the old data. The new vehicles' to-dos are made again by their
@@ -252,6 +254,7 @@ internal sealed partial class DemoSeeder(
         db.RemoveRange(await db.Set<Todo>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<DueItem>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<OdometerReading>().ToListAsync(cancellationToken));
+        db.RemoveRange(await db.Set<LogEntry>().ToListAsync(cancellationToken)); // Before the records they refer to.
         db.RemoveRange(await db.Set<ComplianceRecord>().ToListAsync(cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
         db.RemoveRange(await db.Set<Vehicle>().ToListAsync(cancellationToken));

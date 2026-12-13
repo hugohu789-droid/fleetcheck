@@ -28,7 +28,7 @@ public sealed record PermissionDefinition(string Code, string Description, strin
 /// the driver linked to them (specs/vehicles.md, "Drivers and assignments"). Other vehicles are read-only, and vehicle facts are never editable (no <see cref="VehicleWrite"/>).</item>
 /// <item><see cref="MaintenanceWrite"/>, <see cref="CostWrite"/> and <see cref="UsageWrite"/>: only on
 /// vehicles assigned to them, and only their own entries. They add entries and edit the ones they
-/// created, never another user's.</item>
+/// created, within 7 days, never another user's (specs/maintenance-and-usage.md, "Vehicle log", task 2).</item>
 /// <item><see cref="TodoRead"/>, <see cref="TodoWrite"/> and <see cref="DashboardRead"/> cover the whole organisation for
 /// a role whose vehicle scope is <c>all</c>, otherwise the user's assigned vehicles. Without <see cref="VehicleWrite"/> a
 /// user closes only the to-dos of those (specs/roles-and-permissions.md, 3.6).</item>

@@ -1,9 +1,12 @@
 using FleetCheck.Application.Common;
+using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Drivers;
+using FleetCheck.Infrastructure.LogEntries;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -30,6 +33,7 @@ internal sealed partial class VehicleUpdates(
     FleetCheckDbContext db,
     VisibleVehicles visible,
     ComplianceRecalculation recalculation,
+    ICurrentUser currentUser,
     ICurrentTenant currentTenant,
     IBusinessDate businessDate,
     TimeProvider time,
@@ -123,6 +127,11 @@ internal sealed partial class VehicleUpdates(
 
     public async Task AddRecordAsync(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken)
     {
+        if (request.Amount is not null)
+        {
+            currentUser.EnsureMayWrite(LogEntryType.Compliance);
+        }
+
         // Loaded to answer 404 for a vehicle that is not this organisation's; the composite foreign key
         // (tenant_id, vehicle_id) would refuse such a record anyway (docs/database.md).
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -132,35 +141,46 @@ internal sealed partial class VehicleUpdates(
         await visible.LockAsync(id, cancellationToken);
         await visible.EnsureMayHandleAsync(id, cancellationToken);
 
-        // A reading written on the paper today is the vehicle's reading now; an earlier one stays on the record only,
-        // since a reading carries the time the server took it.
-        if (request.OdometerKm is { } km && request.IssuedOn == await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken))
+        // As validated: a known code and an issue date.
+        var issuedOn = request.IssuedOn!.Value;
+        var result = request.Result is null ? InspectionResult.Passed : Code<InspectionResult>(request.Result);
+        var today = await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);
+        if (issuedOn > today && (result == InspectionResult.Failed || request.Amount is not null))
         {
-            try
-            {
-                db.Add(vehicle.NewReading(km, await visible.LatestReadingKmAsync(id, cancellationToken), time.GetUtcNow()));
-            }
-            catch (OdometerReadingTooLowException tooLow)
-            {
-                // Named after this form's own field.
-                throw new FieldInvalidException(nameof(AddComplianceRecordRequest.OdometerKm), tooLow.Message);
-            }
+            // No real pass would close the to-do of a failure dated next year (Hugo, 2026-12-14); an entry is never in the future.
+            throw new FieldInvalidException(
+                nameof(AddComplianceRecordRequest.IssuedOn),
+                result == InspectionResult.Failed ? "A failed inspection is dated today or earlier." : "A record with an amount is dated today or earlier.");
         }
 
-        // As validated: a known code and an issue date.
-        db.Add(new ComplianceRecord(
+        await db.AddReadingOfTodayAsync(
+            visible, vehicle, request.OdometerKm, issuedOn == today, nameof(AddComplianceRecordRequest.OdometerKm), time.GetUtcNow(), cancellationToken);
+        var record = new ComplianceRecord(
             vehicle.Id,
             Code<ObligationCode>(request.ObligationCode),
-            request.IssuedOn!.Value,
+            issuedOn,
             request.ExpiryDate,
             request.EndOdometerKm,
             request.CertificateNumber,
             request.Notes,
-            request.Result is null ? InspectionResult.Passed : Code<InspectionResult>(request.Result),
+            result,
             request.FailureReason,
             request.PlaceName,
             request.PlaceAddress,
-            request.OdometerKm));
+            request.OdometerKm);
+        db.Add(record); // Gives it its key, which its cost refers to.
+        if (request.Amount is not null)
+        {
+            var details = new LogEntryDetails(
+                issuedOn,
+                request.Amount,
+                request.GstAmount,
+                request.PlaceName,
+                request.OdometerKm,
+                request.PaymentMethod is null ? PaymentMethod.Company : Code<PaymentMethod>(request.PaymentMethod));
+            db.Add(new LogEntry(vehicle.Id, LogEntryType.Compliance, details, await db.CurrencyAsync(currentTenant, cancellationToken), record.Id));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);

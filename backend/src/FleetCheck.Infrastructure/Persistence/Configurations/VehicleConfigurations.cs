@@ -88,6 +88,9 @@ internal sealed class ComplianceRecordConfiguration : IEntityTypeConfiguration<C
         builder.Property(r => r.CertificateNumber);
         builder.Property(r => r.Notes);
 
+        // (tenant_id, id) is the target of a log entry's foreign key, as for a vehicle.
+        builder.HasAlternateKey(r => new { r.TenantId, r.Id });
+
         // A vehicle's records by obligation, latest issue date last; also the index for the vehicle foreign key.
         builder.HasIndex(r => new { r.TenantId, r.VehicleId, r.ObligationCode, r.IssuedOn });
     }
