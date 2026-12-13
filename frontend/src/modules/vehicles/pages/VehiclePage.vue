@@ -56,6 +56,11 @@ function costSaved(changed: Vehicle) {
   saved(changed)
   logVersion.value++
 }
+// Someone else added it meanwhile: the record and the log both show something older.
+function costStale() {
+  logVersion.value++
+  void reload()
+}
 function saved(changed: Vehicle) {
   vehicle.value = changed
 }
@@ -141,7 +146,7 @@ const subtitle = computed(() =>
         v-model:record="addingCostTo"
         :vehicle="vehicle"
         @saved="costSaved"
-        @stale="reload"
+        @stale="costStale"
       />
       <ReadingFormDrawer v-model:show="addingReading" :vehicle="vehicle" @saved="saved" />
     </template>

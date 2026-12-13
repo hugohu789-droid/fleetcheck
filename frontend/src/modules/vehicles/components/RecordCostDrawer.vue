@@ -73,8 +73,12 @@ async function submit() {
     show.value = false
     emit('saved', saved)
   } catch (e) {
-    formError.value = writeErrorMessage(e, showServerErrors, t)
-    if (problemCode(e) === 'row-changed') emit('stale')
+    if (problemCode(e) === 'row-changed') {
+      formError.value = t('vehicles.write.costExists')
+      emit('stale')
+    } else {
+      formError.value = writeErrorMessage(e, showServerErrors, t)
+    }
   }
 }
 

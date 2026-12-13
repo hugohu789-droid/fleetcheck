@@ -62,7 +62,7 @@ public sealed class LogEntryTenantTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
-    public async Task NeitherOrganisationAddsACostToTheOthersRecord()
+    public async Task AnotherOrganisationsRecordGetsNoCost()
     {
         var a = await AddAsync(_data.TenantA, _data.OrgAdminA, "ALOG3", 10);
         var b = await AddAsync(_data.TenantB, _data.OrgAdminB, "BLOG3", 20);

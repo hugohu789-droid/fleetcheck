@@ -497,6 +497,10 @@ describe('adding records and readings', () => {
   it('says when someone else added the cost meanwhile, and shows it', async () => {
     const [cof] = vehicle().records
     current = vehicle({ records: [{ ...cof!, canAddCost: true }] })
+    let logReads = 0
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/api/log-entries') logReads++
+    })
     const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
     await click('[data-test="add-cost"]', wrapper)
     await number(wrapper, 'record-amount-input', 70)
@@ -505,10 +509,13 @@ describe('adding records and readings', () => {
     await click('[data-test="submit"]')
     await settle(1)
 
-    expect(inBody('[data-test="form-error"]')?.textContent).toContain('Someone else changed')
+    expect(inBody('[data-test="form-error"]')?.textContent).toContain(
+      'Someone else has added a cost',
+    )
     await vi.waitFor(() =>
       expect(wrapper.find('[data-test="record-amount"]').text()).toBe('Cost $80.00'),
     )
+    await vi.waitFor(() => expect(logReads).toBe(2))
   })
 
   it('refuses a failed inspection in the future', async () => {

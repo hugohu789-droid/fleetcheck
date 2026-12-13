@@ -744,6 +744,7 @@ export default {
       addRecord: 'Add record',
       addReading: 'Add reading',
       addCost: 'Add cost',
+      costExists: 'Someone else has added a cost to this record. Nothing was saved.',
       costTitle: 'Add the cost of the {record} record of {date}',
       recordTitle: 'Add compliance record',
       readingTitle: 'Add odometer reading',

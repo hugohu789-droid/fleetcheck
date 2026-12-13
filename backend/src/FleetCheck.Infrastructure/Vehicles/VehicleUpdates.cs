@@ -189,7 +189,8 @@ internal sealed partial class VehicleUpdates(
         var record = await visible.Records.SingleOrDefaultAsync(r => r.Id == recordId && r.VehicleId == id, cancellationToken)
             ?? throw new NotFoundException("Compliance record", recordId);
 
-        // Asked under the lock, so of two at once the second one sees the first one's; the unique index backs it up.
+        // Asked under the lock, so of two at once the second one sees the first one's. Every writer of these
+        // entries takes the lock; the unique index would stop one that did not, as a 500.
         if ((await visible.RecordsWithCostAsync(id, cancellationToken)).Contains(recordId))
         {
             throw new ConflictException("Compliance record", recordId);
