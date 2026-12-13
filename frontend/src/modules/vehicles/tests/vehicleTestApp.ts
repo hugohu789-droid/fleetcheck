@@ -105,6 +105,7 @@ export function vehicle(
         amount: null,
         currency: null,
         canAddCost: false,
+        files: [],
       },
       {
         id: 'c2',
@@ -123,6 +124,7 @@ export function vehicle(
         amount: null,
         currency: null,
         canAddCost: false,
+        files: [],
       },
     ],
     odometerReadings: [

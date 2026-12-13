@@ -13,13 +13,14 @@ import { installAuth } from '@/shared/api/http'
 /**
  * The whole app at `path`, signed in as Kauri Freight's shared account with `role` (or the Super Admin), once an
  * element matching `loaded` is shown. For page tests of modules built against the real API, which answer their own
- * calls with MSW.
+ * calls with MSW. `me`: what else differs in the signed-in user.
  */
 export async function openAppAs(
   role: string,
   path: string,
   loaded: string,
   permissions?: string[],
+  me: Partial<NonNullable<ReturnType<typeof useAuthStore>['user']>> = {},
 ) {
   const pinia = createPinia()
   const auth = useAuthStore(pinia)
@@ -28,6 +29,7 @@ export async function openAppAs(
   )
   auth.user = account ? mockUser(account) : { ...mockSuperAdmin, isDemo: false }
   if (permissions) auth.user = { ...auth.user, permissions }
+  auth.user = { ...auth.user, ...me }
   auth.accessToken = 'test-access-token'
   installAuth({
     accessToken: () => auth.accessToken,

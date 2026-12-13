@@ -50,4 +50,5 @@ export const limits = {
   addressLine: 100,
   postcode: 10,
   reason: 500,
+  fileSizeMb: 10,
 } as const

@@ -335,6 +335,7 @@ const screenVehicle = {
       amount: 189.5,
       currency: 'NZD',
       canAddCost: false,
+      files: [],
     },
     {
       id: '01937000-0000-7000-8000-000000000701',
@@ -353,6 +354,7 @@ const screenVehicle = {
       amount: null,
       currency: null,
       canAddCost: true,
+      files: [],
     },
   ],
   odometerReadings: [
@@ -400,6 +402,7 @@ const screenEntry = (
   obligationCode: null,
   addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
   canChange: true,
+  files: [] as object[],
   rowVersion: 1,
   ...own,
 })

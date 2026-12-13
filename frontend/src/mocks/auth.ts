@@ -117,6 +117,9 @@ export function mockUser(account: DemoAccount): SignedInUser {
       account.role === 'Organisation User'
         ? { id: '00000000-0000-7000-8000-0000000000d1', name: account.displayName }
         : null,
+    // As on the live site: mock mode keeps no files.
+    filesEnabled: false,
+    maxFileSizeMb: 1,
   }
 }
 
@@ -137,6 +140,8 @@ export const mockSuperAdmin: SignedInUser = {
   isDemo: false,
   mustChangePassword: false,
   driver: null,
+  filesEnabled: false,
+  maxFileSizeMb: null,
 }
 
 // The mock "refresh-token cookie": who is signed in. It lives in the page's memory, so in mock mode a

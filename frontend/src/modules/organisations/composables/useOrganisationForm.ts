@@ -16,6 +16,7 @@ export const organisationFormFields = [
   'timeZone',
   'currency',
   'internalNotes',
+  'maxFileSizeMb',
   'primaryContact.name',
   'primaryContact.email',
   'primaryContact.phone',
@@ -62,6 +63,7 @@ export function useOrganisationForm(t: Translate) {
     timeZone: 'Pacific/Auckland' as string | null,
     currency: 'NZD' as string | null,
     internalNotes: '',
+    maxFileSizeMb: 1 as number | null,
     primaryContact: { name: '', email: '', phone: '' },
     billingEmail: '',
     physicalAddress: emptyAddress('NZ'),
@@ -95,6 +97,7 @@ export function useOrganisationForm(t: Translate) {
       timeZone: organisation?.timeZone ?? 'Pacific/Auckland',
       currency: organisation?.currency ?? 'NZD',
       internalNotes: organisation?.internalNotes ?? '',
+      maxFileSizeMb: Number(organisation?.maxFileSizeMb ?? 1),
       primaryContact: {
         name: organisation?.primaryContact?.name ?? '',
         email: organisation?.primaryContact?.email ?? '',
@@ -175,6 +178,13 @@ export function useOrganisationForm(t: Translate) {
     timeZone: [chosen(t)],
     currency: [chosen(t)],
     internalNotes: [optionalText(t, limits.internalNotes)],
+    maxFileSizeMb: [
+      rule<number | null>((value) =>
+        value !== null && Number.isInteger(value) && value >= 1 && value <= limits.fileSizeMb
+          ? null
+          : t('organisations.write.maxFileSizeMb', { max: limits.fileSizeMb }),
+      ),
+    ],
     'primaryContact.name': [requiredText(t, limits.contactName)],
     'primaryContact.email': [email(t, limits.email)],
     'primaryContact.phone': [optionalText(t, limits.phone)],

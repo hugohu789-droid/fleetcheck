@@ -24,6 +24,9 @@ export const useAuthStore = defineStore('auth', () => {
   // guard keeps the user on the profile page until it is changed.
   const mustChangePassword = computed(() => user.value?.mustChangePassword ?? false)
 
+  // Receipts and photos: on where the API has a folder for them, which the live site does not.
+  const filesEnabled = computed(() => user.value?.filesEnabled ?? false)
+
   function hasPermission(code: string) {
     return permissions.value.has(code)
   }
@@ -149,6 +152,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     user,
     isSignedIn,
+    filesEnabled,
     mustChangePassword,
     hasPermission,
     passwordChanged,

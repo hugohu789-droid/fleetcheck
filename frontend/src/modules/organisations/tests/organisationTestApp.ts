@@ -43,6 +43,7 @@ export function organisation(overrides: Partial<Organisation> = {}): Organisatio
       country: 'NZ',
     },
     postalAddress: null,
+    maxFileSizeMb: 1,
     rowVersion: 7,
     ...overrides,
   }
@@ -292,10 +293,10 @@ export const organisationHandlers = [
 ]
 
 /** The app at `path`, signed in as the Super Admin, once the page has loaded (or failed). */
-export async function openAsSuperAdmin(path: string) {
+export async function openAsSuperAdmin(path: string, filesEnabled = false) {
   const pinia = createPinia()
   const auth = useAuthStore(pinia)
-  auth.user = { ...mockSuperAdmin, isDemo: false }
+  auth.user = { ...mockSuperAdmin, isDemo: false, filesEnabled }
   auth.accessToken = `mock-access-token:${mockSuperAdmin.email}`
   installAuth({
     accessToken: () => auth.accessToken,

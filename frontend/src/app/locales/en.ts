@@ -408,6 +408,7 @@ export default {
         contact: 'Contact and billing',
         addresses: 'Addresses',
         notes: 'Internal notes',
+        settings: 'Settings',
       },
       fields: {
         legalName: 'Legal name',
@@ -422,6 +423,7 @@ export default {
         billingEmail: 'Billing email',
         physicalAddress: 'Physical address',
         postalAddress: 'Postal address',
+        maxFileSizeMb: 'Largest photo (MB)',
       },
       none: 'None',
       notSet: 'Not set',
@@ -457,6 +459,7 @@ export default {
       required: 'Required.',
       tooLong: 'At most {max} characters.',
       email: 'Enter a valid email.',
+      maxFileSizeMb: 'A whole number from 1 to {max}.',
       nzbn: 'An NZBN has 13 digits, or leave it empty.',
       rowChanged: 'Someone else changed this organisation. It has been read again; try once more.',
       forbidden: 'You cannot change organisations.',
@@ -566,6 +569,29 @@ export default {
       failed: 'The change could not be saved. Try again.',
     },
   },
+  files: {
+    open: 'Photos ({count})',
+    title: 'Photos: {name}',
+    none: 'No photos yet.',
+    off: 'Receipts can be added in the local version.',
+    add: 'Add photo',
+    hint: 'JPEG or PNG, at most {max} photos of {limit} MB each. A large photo is made smaller before it is sent, and the place and time stored inside it are left out.',
+    priceNote:
+      'Everyone who sees this vehicle can open these photos. Do not add one that shows a price they should not see; add it to the log entry instead.',
+    full: 'At most {max} photos. Remove one to add another.',
+    cannotOpen: 'This photo could not be opened.',
+    remove: 'Remove',
+    removeText: 'Remove this photo?',
+    cancel: 'Cancel',
+    errors: {
+      notPicture: 'Choose a JPEG or PNG picture.',
+      tooLarge: 'This photo is over {limit} MB, even made smaller. Try another one.',
+      forbidden: 'You can no longer change these photos.',
+      notFound: 'This photo, or what it belongs to, no longer exists.',
+      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      failed: 'The change could not be saved. Try again.',
+    },
+  },
   logEntries: {
     cardTitle: 'Log',
     add: 'Add entry',
@@ -575,6 +601,8 @@ export default {
     total: 'Total {amount}',
     addedBy: 'Added by {name}',
     paidPersonally: 'Paid personally',
+    noReceipt: 'No receipt',
+    filesOf: '{type}, {date}',
     subtitles: {
       costs: "What your organisation's vehicles cost. Add an entry on the vehicle's page.",
       maintenance:
@@ -818,6 +846,7 @@ export default {
       noRecords: 'No compliance records yet.',
       noReadings: 'No odometer readings yet.',
       record: {
+        filesOf: '{record} record, {date}',
         issuedOn: 'Issued {date}',
         expires: 'Expires {date}',
         endsAt: 'Ends at {km}',
