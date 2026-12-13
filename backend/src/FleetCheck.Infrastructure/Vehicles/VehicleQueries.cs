@@ -3,6 +3,7 @@ using FleetCheck.Application.Drivers;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
+using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -149,6 +150,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             .Where(r => r.VehicleId == id)
             .OrderByDescending(r => r.IssuedOn)
             .ThenByDescending(r => r.Id)
+            .Select(r => new { Record = r, AddedBy = EF.Property<Guid?>(r, AuditColumns.CreatedBy) })
             .ToListAsync(cancellationToken);
         var readings = await visible.Readings
             .AsNoTracking()
@@ -156,7 +158,13 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             .OrderByDescending(r => r.RecordedAt)
             .ThenByDescending(r => r.Id)
             .Take(_readingsShown)
+            .Select(r => new { Reading = r, AddedBy = EF.Property<Guid?>(r, AuditColumns.CreatedBy) })
             .ToListAsync(cancellationToken);
+        var adders = records.Select(r => r.AddedBy).Concat(readings.Select(r => r.AddedBy)).OfType<Guid>().Distinct().ToList();
+        var people = await db.Set<AppUser>().AsNoTracking()
+            .Where(u => adders.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => new PersonResponse(u.Id, u.DisplayName), cancellationToken);
+        PersonResponse? Person(Guid? userId) => userId is { } user ? people.GetValueOrDefault(user) : null;
 
         // Ordered as the engine lists them: registration first, then WoF or CoF, then RUC.
         var dueItems = await visible.DueItems
@@ -166,10 +174,12 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
         dueItems = dueItems.OrderBy(d => DisplayOrder(d.ObligationCode)).ToList();
 
         var drivers = await DriversOfAsync([id], cancellationToken);
-        var assignedToMe = await visible.AssignedToMe.AnyAsync(a => a.VehicleId == id, cancellationToken);
+
+        // At most one: a user is linked to one driver, who has one open assignment of a vehicle.
+        var myAssignmentId = await visible.AssignedToMe.Where(a => a.VehicleId == id).Select(a => (Guid?)a.Id).SingleOrDefaultAsync(cancellationToken);
 
         var v = vehicle.Vehicle;
-        var readingResponses = readings.Select(ToResponse).ToList();
+        var readingResponses = readings.Select(r => ToResponse(r.Reading, Person(r.AddedBy))).ToList();
         return new VehicleResponse(
             v.Id,
             v.Plate,
@@ -182,7 +192,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             ComplianceEngine.NotRoadLegal(dueItems.Select(d => (d.ObligationCode, d.Status))),
             NextDue(dueItems),
             drivers[id].ToList(),
-            assignedToMe,
+            myAssignmentId is not null,
             v.Vin,
             ApiCodes.Of(v.Use),
             v.GvmKg,
@@ -191,9 +201,9 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             v.FirstRegisteredAnywhere,
             readingResponses.FirstOrDefault(),
             dueItems.Select(ToResponse).ToList(),
-            records.Select(r => new ComplianceRecordResponse(
-                r.Id, ApiCodes.Of(r.ObligationCode), r.IssuedOn, r.ExpiryDate, r.EndOdometerKm, r.CertificateNumber, r.Notes)).ToList(),
+            records.Select(r => ToResponse(r.Record, Person(r.AddedBy))).ToList(),
             readingResponses,
+            myAssignmentId,
             vehicle.RowVersion);
     }
 
@@ -275,6 +285,22 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
         _ => 3,
     };
 
-    private static OdometerReadingResponse ToResponse(OdometerReading r) =>
-        new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt);
+    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy) =>
+        new(
+            r.Id,
+            ApiCodes.Of(r.ObligationCode),
+            r.IssuedOn,
+            r.ExpiryDate,
+            r.EndOdometerKm,
+            r.CertificateNumber,
+            r.Notes,
+            ApiCodes.Of(r.Result),
+            r.FailureReason,
+            r.PlaceName,
+            r.PlaceAddress,
+            r.OdometerKm,
+            addedBy);
+
+    private static OdometerReadingResponse ToResponse(OdometerReading r, PersonResponse? addedBy) =>
+        new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt, addedBy);
 }

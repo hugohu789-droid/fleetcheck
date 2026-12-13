@@ -55,6 +55,7 @@ internal static class RbacSeed
         ["role:read"] = new("01a26b79-e05d-7ef0-9863-0d513cbee123"),
         ["role:write"] = new("01a26b79-e05d-738c-bb6e-1b606d57c197"),
         ["role_template:manage"] = new("01a26b79-e05d-76fa-b58a-35a2e349b0a8"),
+        ["vehicle:return"] = new("01a26e9e-e9c1-7d2e-826c-661a835154c3"),
     };
 
     private static readonly Dictionary<string, Guid> _roleIds = new(StringComparer.Ordinal)
@@ -164,6 +165,9 @@ internal static class RbacSeed
         [("driver", "todo:write")] = new("01a26dba-56f1-7ddf-b79f-17d723886822"),
         [("driver", "vehicle:read")] = new("01a26dba-56f1-7012-9f7d-2ec4855c8608"),
         [("driver", "vehicle_record:write")] = new("01a26dba-56f1-750d-9a1e-93f2dfec6ed4"),
+        [("org_admin", "vehicle:return")] = new("01a26e9e-e9c1-7cd2-8cb0-599613940ed6"),
+        [("org_user", "vehicle:return")] = new("01a26e9e-e9c1-7d6d-bc6d-26c2298831eb"),
+        [("driver", "vehicle:return")] = new("01a26e9e-e9c1-7b84-8089-d398748490c6"),
     };
 
     public static Guid PermissionId(string code) =>

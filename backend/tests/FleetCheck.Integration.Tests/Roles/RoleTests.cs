@@ -55,7 +55,7 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
         var menus = (await response.Content.ReadFromJsonAsync<List<PermissionMenuResponse>>())!;
         Assert.Equal(Permissions.All.Select(p => p.Code), menus.SelectMany(m => m.Functions).Select(f => f.Code));
         var vehicles = menus.Single(m => m.Key == "vehicles").Functions;
-        Assert.Equal(["vehicle:read", "vehicle:write", "vehicle_record:write", "vehicle:assign"], vehicles.Select(f => f.Code));
+        Assert.Equal(["vehicle:read", "vehicle:write", "vehicle_record:write", "vehicle:assign", "vehicle:return"], vehicles.Select(f => f.Code));
         Assert.Equal((null, "vehicle:read"), (vehicles[0].Requires, vehicles[3].Requires));
         Assert.Equal("platform", menus.Single(m => m.Key == "tenants").Functions.Single().Scope);
         Assert.Equal(["role:write", "user:write"], menus.SelectMany(m => m.Functions).Where(f => f.AdminOnly).Select(f => f.Code).Order());

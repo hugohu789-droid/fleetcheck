@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Drivers;
@@ -63,8 +64,10 @@ internal sealed class DriverQueries(FleetCheckDbContext db, VisibleVehicles visi
 
     // Current ones first, then the latest start; two from the same day, the one entered last first (UUID v7 keys).
     private Task<List<VehicleAssignmentResponse>> AssignmentsAsync(
-        Expression<Func<VehicleAssignment, bool>> which, CancellationToken cancellationToken) =>
-        visible.Assignments.AsNoTracking().Where(which)
+        Expression<Func<VehicleAssignment, bool>> which, CancellationToken cancellationToken)
+    {
+        var users = db.Set<AppUser>();
+        return visible.Assignments.AsNoTracking().Where(which)
             .Join(visible.Vehicles, a => a.VehicleId, v => v.Id, (a, v) => new { Assignment = a, v.Plate })
             .Join(db.Set<Driver>(), x => x.Assignment.DriverId, d => d.Id, (x, d) => new { x.Assignment, x.Plate, d.Name })
             .OrderBy(x => x.Assignment.EndDate != null)
@@ -75,8 +78,14 @@ internal sealed class DriverQueries(FleetCheckDbContext db, VisibleVehicles visi
                 new AssignedVehicleResponse(x.Assignment.VehicleId, x.Plate),
                 new AssignedDriverResponse(x.Assignment.DriverId, x.Name),
                 x.Assignment.StartDate,
-                x.Assignment.EndDate))
+                x.Assignment.EndDate,
+                users.Where(u => u.Id == EF.Property<Guid?>(x.Assignment, AuditColumns.CreatedBy))
+                    .Select(u => new PersonResponse(u.Id, u.DisplayName)).SingleOrDefault(),
+                // Ending is the only change ever made to an assignment, so whoever changed it last ended it.
+                users.Where(u => x.Assignment.EndDate != null && u.Id == EF.Property<Guid?>(x.Assignment, AuditColumns.UpdatedBy))
+                    .Select(u => new PersonResponse(u.Id, u.DisplayName)).SingleOrDefault()))
             .ToListAsync(cancellationToken);
+    }
 
     private Expression<Func<Driver, Row>> Project()
     {

@@ -1,3 +1,5 @@
+using FleetCheck.Application.Common;
+
 namespace FleetCheck.Application.Drivers;
 
 /// <summary>A driver in the list.</summary>
@@ -22,8 +24,16 @@ public sealed record DriverUserResponse(Guid Id, string DisplayName);
 
 /// <summary>A driver assigned to a vehicle.</summary>
 /// <param name="EndDate">Null while current.</param>
+/// <param name="AssignedBy">Null when the system did (demo data).</param>
+/// <param name="EndedBy">Who ended or returned it, or archived its vehicle or driver; null while current, and when the system did.</param>
 public sealed record VehicleAssignmentResponse(
-    Guid Id, AssignedVehicleResponse Vehicle, AssignedDriverResponse Driver, DateOnly StartDate, DateOnly? EndDate);
+    Guid Id,
+    AssignedVehicleResponse Vehicle,
+    AssignedDriverResponse Driver,
+    DateOnly StartDate,
+    DateOnly? EndDate,
+    PersonResponse? AssignedBy,
+    PersonResponse? EndedBy);
 
 public sealed record AssignedVehicleResponse(Guid Id, string Plate);
 

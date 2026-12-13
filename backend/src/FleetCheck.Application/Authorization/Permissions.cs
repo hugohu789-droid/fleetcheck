@@ -49,6 +49,7 @@ public static class Permissions
     public const string VehicleWrite = "vehicle:write";
     public const string VehicleRecordWrite = "vehicle_record:write";
     public const string VehicleAssign = "vehicle:assign";
+    public const string VehicleReturn = "vehicle:return";
     public const string DriverRead = "driver:read";
     public const string DriverWrite = "driver:write";
     public const string MaintenanceRead = "maintenance:read";
@@ -90,6 +91,7 @@ public static class Permissions
         new(VehicleWrite, "Create, edit and archive vehicles, including vehicle facts", "vehicles", Organisation, VehicleRead),
         new(VehicleRecordWrite, "Add compliance records and odometer readings to vehicles", "vehicles", Organisation, VehicleRead),
         new(VehicleAssign, "Assign vehicles to drivers and end assignments", "vehicles", Organisation, VehicleRead),
+        new(VehicleReturn, "Return a vehicle assigned to oneself", "vehicles", Organisation, VehicleRead),
         new(DriverRead, "See drivers", "drivers", Organisation),
         new(DriverWrite, "Create, edit and archive drivers", "drivers", Organisation, DriverRead),
         new(MaintenanceRead, "See maintenance records and schedules", "maintenance", Organisation),

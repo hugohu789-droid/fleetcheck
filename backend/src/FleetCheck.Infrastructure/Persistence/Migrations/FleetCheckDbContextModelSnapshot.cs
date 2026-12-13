@@ -286,6 +286,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("01a26e9e-e9c1-7d2e-826c-661a835154c3"),
+                            Code = "vehicle:return",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Return a vehicle assigned to oneself",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("01a23b86-f2ac-7f07-90c2-5848b67d06ca"),
                             Code = "driver:read",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -868,6 +876,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("01a26e9e-e9c1-7cd2-8cb0-599613940ed6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26e9e-e9c1-7d2e-826c-661a835154c3"),
+                            RoleId = new Guid("01a23b86-f2ac-71a9-977f-13e72ed929fc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("01a23b86-f2ad-759c-8648-ef54e86799c3"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-7f07-90c2-5848b67d06ca"),
@@ -1332,6 +1348,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("01a26e9e-e9c1-7d6d-bc6d-26c2298831eb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26e9e-e9c1-7d2e-826c-661a835154c3"),
+                            RoleId = new Guid("01a23b86-f2ac-7def-b292-c8b84518faa1"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("01a23b86-f2ad-7192-a4bc-6e46c39862fe"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-78f6-8336-99adc345499c"),
@@ -1447,6 +1471,14 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             Id = new Guid("01a26dba-56f1-750d-9a1e-93f2dfec6ed4"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             PermissionId = new Guid("01a23b86-f2ac-7521-b09b-0b1c47b002ae"),
+                            RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26e9e-e9c1-7b84-8089-d398748490c6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a26e9e-e9c1-7d2e-826c-661a835154c3"),
                             RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
@@ -2381,9 +2413,9 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Status", "DueDate")
                         .HasDatabaseName("ix_todo_tenant_id_status_due_date");
 
-                    b.HasIndex("TenantId", "VehicleId", "ObligationCode")
+                    b.HasIndex("TenantId", "VehicleId", "ObligationCode", "Source")
                         .IsUnique()
-                        .HasDatabaseName("ux_todo_tenant_id_vehicle_id_obligation_code_open")
+                        .HasDatabaseName("ux_todo_tenant_id_vehicle_id_obligation_code_source_open")
                         .HasFilter("status = 'Open'");
 
                     b.ToTable("todo", null, t =>
@@ -2392,7 +2424,7 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_todo_priority", "priority IN ('High', 'Normal', 'Low')");
 
-                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual')");
+                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual', 'FailedInspection')");
 
                             t.HasCheckConstraint("ck_todo_status", "status IN ('Open', 'Done', 'Dismissed')");
                         });
@@ -2852,6 +2884,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("expiry_date");
 
+                    b.Property<string>("FailureReason")
+                        .HasColumnType("text")
+                        .HasColumnName("failure_reason");
+
                     b.Property<DateOnly>("IssuedOn")
                         .HasColumnType("date")
                         .HasColumnName("issued_on");
@@ -2864,6 +2900,25 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("obligation_code");
+
+                    b.Property<int?>("OdometerKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("odometer_km");
+
+                    b.Property<string>("PlaceAddress")
+                        .HasColumnType("text")
+                        .HasColumnName("place_address");
+
+                    b.Property<string>("PlaceName")
+                        .HasColumnType("text")
+                        .HasColumnName("place_name");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Passed")
+                        .HasColumnName("result");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -2896,9 +2951,11 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                     b.ToTable("compliance_record", null, t =>
                         {
-                            t.HasCheckConstraint("ck_compliance_record_limit", "(obligation_code = 'Ruc' AND expiry_date IS NULL AND end_odometer_km IS NOT NULL) OR (obligation_code <> 'Ruc' AND expiry_date IS NOT NULL AND end_odometer_km IS NULL AND expiry_date >= issued_on)");
+                            t.HasCheckConstraint("ck_compliance_record_limit", "(result = 'Failed' AND obligation_code IN ('Wof', 'Cof') AND expiry_date IS NULL AND end_odometer_km IS NULL AND failure_reason IS NOT NULL) OR (result = 'Passed' AND failure_reason IS NULL AND obligation_code = 'Ruc' AND expiry_date IS NULL AND end_odometer_km IS NOT NULL) OR (result = 'Passed' AND failure_reason IS NULL AND obligation_code <> 'Ruc' AND expiry_date IS NOT NULL AND end_odometer_km IS NULL AND expiry_date >= issued_on)");
 
                             t.HasCheckConstraint("ck_compliance_record_obligation_code", "obligation_code IN ('Wof', 'Cof', 'Rego', 'Ruc')");
+
+                            t.HasCheckConstraint("ck_compliance_record_result", "result IN ('Passed', 'Failed')");
                         });
                 });
 

@@ -41,10 +41,12 @@ public sealed record VehicleFacts(
 }
 
 /// <summary>A compliance record as the engine reads it.</summary>
-public sealed record RecordFacts(ObligationCode Obligation, DateOnly IssuedOn, DateOnly? ExpiryDate, int? EndOdometerKm, string? CertificateNumber)
+/// <param name="Failed">A failed inspection: it gives no date, so it is never the record that counts.</param>
+public sealed record RecordFacts(
+    ObligationCode Obligation, DateOnly IssuedOn, DateOnly? ExpiryDate, int? EndOdometerKm, string? CertificateNumber, bool Failed = false)
 {
     public static RecordFacts Of(ComplianceRecord record) =>
-        new(record.ObligationCode, record.IssuedOn, record.ExpiryDate, record.EndOdometerKm, record.CertificateNumber);
+        new(record.ObligationCode, record.IssuedOn, record.ExpiryDate, record.EndOdometerKm, record.CertificateNumber, record.Result == InspectionResult.Failed);
 }
 
 /// <summary>
@@ -258,7 +260,9 @@ public static class ComplianceEngine
     private static RecordFacts? Latest(IReadOnlyList<RecordFacts> records, ObligationCode obligation)
     {
         RecordFacts? latest = null;
-        foreach (var record in records.Where(r => r.Obligation == obligation))
+
+        // A failed inspection leaves the earlier record's printed expiry as it stands (FR-C4a; "Vehicle log", task 1).
+        foreach (var record in records.Where(r => r.Obligation == obligation && !r.Failed))
         {
             // >= so that, of records issued the same day, the one entered last counts.
             if (latest is null || record.IssuedOn >= latest.IssuedOn)

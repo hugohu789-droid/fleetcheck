@@ -90,9 +90,12 @@ public sealed class AddComplianceRecordRequestValidator : AbstractValidator<AddC
                 .InclusiveBetween(0, OdometerReading.MaxReadingKm);
         }).Otherwise(() =>
         {
+            // A failed inspection prints no expiry; every other record does.
+            RuleFor(r => r.ExpiryDate).Null().WithMessage("A failed inspection has no expiry date.").When(Failed);
             RuleFor(r => r.ExpiryDate).NotNull().WithMessage("Give the expiry date printed on the record.")
                 .GreaterThanOrEqualTo(r => r.IssuedOn).When(r => r.IssuedOn is not null, ApplyConditionTo.CurrentValidator)
-                .WithMessage("The expiry date is on or after the issue date.");
+                .WithMessage("The expiry date is on or after the issue date.")
+                .When(r => !Failed(r));
             RuleFor(r => r.EndOdometerKm).Null().WithMessage("Only a RUC licence has an end reading.");
         });
 
@@ -100,7 +103,23 @@ public sealed class AddComplianceRecordRequestValidator : AbstractValidator<AddC
             .WithMessage($"A certificate number has at most {ComplianceRecord.CertificateNumberMaxLength} characters.");
         RuleFor(r => r.Notes).Must(n => (n?.Trim().Length ?? 0) <= ComplianceRecord.NotesMaxLength)
             .WithMessage($"Notes have at most {ComplianceRecord.NotesMaxLength} characters.");
+
+        RuleFor(r => r.Result).Must(r => r is null || ApiCodes.Parse<InspectionResult>(r) is not null)
+            .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<InspectionResult>())}.")
+            .Must((r, _) => !Failed(r) || (ApiCodes.Parse<ObligationCode>(r.ObligationCode) is { } code && ComplianceRecord.CanFail(code)))
+            .WithMessage("Only a WoF or CoF can be failed.");
+        RuleFor(r => r.FailureReason).Must(f => !string.IsNullOrWhiteSpace(f)).WithMessage("Say why it failed.").When(Failed);
+        RuleFor(r => r.FailureReason).Must(string.IsNullOrWhiteSpace).WithMessage("Only a failed inspection has a reason.").When(r => !Failed(r));
+        RuleFor(r => r.FailureReason).Must(f => (f?.Trim().Length ?? 0) <= ComplianceRecord.FailureReasonMaxLength)
+            .WithMessage($"A reason has at most {ComplianceRecord.FailureReasonMaxLength} characters.");
+        RuleFor(r => r.PlaceName).Must(n => (n?.Trim().Length ?? 0) <= ComplianceRecord.PlaceNameMaxLength)
+            .WithMessage($"A place has at most {ComplianceRecord.PlaceNameMaxLength} characters.");
+        RuleFor(r => r.PlaceAddress).Must(a => (a?.Trim().Length ?? 0) <= ComplianceRecord.PlaceAddressMaxLength)
+            .WithMessage($"An address has at most {ComplianceRecord.PlaceAddressMaxLength} characters.");
+        RuleFor(r => r.OdometerKm).InclusiveBetween(0, OdometerReading.MaxReadingKm);
     }
+
+    private static bool Failed(AddComplianceRecordRequest request) => request.Result == ApiCodes.Of(InspectionResult.Failed);
 }
 
 public sealed class AddOdometerReadingRequestValidator : AbstractValidator<AddOdometerReadingRequest>

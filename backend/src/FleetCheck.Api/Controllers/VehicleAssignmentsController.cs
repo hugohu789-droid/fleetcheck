@@ -9,7 +9,7 @@ namespace FleetCheck.Api.Controllers;
 [ApiController]
 [Route("api/vehicle-assignments")]
 [Produces("application/json")]
-public sealed class VehicleAssignmentsController(AssignVehicle assignVehicle, EndAssignment endAssignment) : ControllerBase
+public sealed class VehicleAssignmentsController(AssignVehicle assignVehicle, EndAssignment endAssignment, ReturnVehicle returnVehicle) : ControllerBase
 {
     /// <summary>Assign a vehicle to a driver from today or an earlier day; 409 when they already have it now.</summary>
     [Authorize(Policy = Permissions.VehicleAssign)]
@@ -38,4 +38,22 @@ public sealed class VehicleAssignmentsController(AssignVehicle assignVehicle, En
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<VehicleAssignmentResponse>> End(Guid id, EndAssignmentRequest request, CancellationToken cancellationToken) =>
         Ok(await endAssignment.ExecuteAsync(id, request, cancellationToken));
+
+    /// <summary>
+    /// Return a vehicle assigned to the signed-in user, today, with its last odometer reading if given; 409 when it has
+    /// ended already, 404 for any other driver's assignment.
+    /// </summary>
+    [Authorize(Policy = Permissions.VehicleReturn)]
+    [HttpPost("{id:guid}/return")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Return(Guid id, ReturnVehicleRequest request, CancellationToken cancellationToken)
+    {
+        await returnVehicle.ExecuteAsync(id, request, cancellationToken);
+        return NoContent();
+    }
 }

@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ListVehicleAssignments>();
         services.AddScoped<AssignVehicle>();
         services.AddScoped<EndAssignment>();
+        services.AddScoped<ReturnVehicle>();
         services.AddScoped<GetDashboard>();
         services.AddScoped<ListTodos>();
         services.AddScoped<CloseTodo>();

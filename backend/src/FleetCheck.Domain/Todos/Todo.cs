@@ -20,11 +20,12 @@ public enum TodoPriority
     Low,
 }
 
-/// <summary>Where a to-do came from (FR-R1); Demo v1 makes them from due items only.</summary>
+/// <summary>Where a to-do came from (FR-R1). None is made by hand yet.</summary>
 public enum TodoSource
 {
     DueItem,
     Manual,
+    FailedInspection,
 }
 
 /// <summary>
@@ -36,14 +37,23 @@ public enum TodoSource
 /// A to-do from a due item belongs to its vehicle, obligation and limit: the item's due date, or its RUC end reading
 /// (<see cref="DueOdometerKm"/>). While open it follows the item; once closed it keeps the limit it was closed at, so a
 /// new limit gets a new to-do and the same limit does not (specs/todos.md, Demo v1, decided while building task 4).
+/// One from a failed inspection (<see cref="FailedInspectionTodos"/>) belongs to its vehicle and obligation, stands beside
+/// the due item's own, and has the day of the inspection as its due date.
 /// </remarks>
 public sealed class Todo : Entity, ITenantOwned
 {
-    internal Todo(Guid vehicleId, ObligationCode obligation, string title, TodoPriority priority, DateOnly dueDate, int? dueOdometerKm)
+    internal Todo(
+        Guid vehicleId,
+        ObligationCode obligation,
+        string title,
+        TodoPriority priority,
+        DateOnly dueDate,
+        int? dueOdometerKm,
+        TodoSource source = TodoSource.DueItem)
     {
         VehicleId = vehicleId;
         ObligationCode = obligation;
-        Source = TodoSource.DueItem;
+        Source = source;
         Status = TodoStatus.Open;
         Title = title;
         Priority = priority;
@@ -61,7 +71,7 @@ public sealed class Todo : Entity, ITenantOwned
 
     public Guid VehicleId { get; private set; }
 
-    /// <summary>The due item's obligation.</summary>
+    /// <summary>The obligation of the due item or the failed inspection.</summary>
     public ObligationCode ObligationCode { get; private set; }
 
     public TodoSource Source { get; private set; }

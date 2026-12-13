@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FleetCheck.Infrastructure.Drivers;
 
-/// <summary>What archiving a driver or a vehicle does to its assignments (specs/vehicles.md, FR-V4).</summary>
+/// <summary>What archiving a driver or a vehicle, or returning a vehicle, does to assignments (specs/vehicles.md, FR-V4).</summary>
 internal static class AssignmentRules
 {
     /// <summary>
@@ -17,10 +17,17 @@ internal static class AssignmentRules
     {
         foreach (var assignment in await db.Set<VehicleAssignment>().Where(which).Where(a => a.EndDate == null).ToListAsync(cancellationToken))
         {
-            // It can start after today only when the organisation's time zone was moved back since; it then ends on its
-            // first day, so archiving is never refused for it.
-            var end = assignment.StartDate > today ? assignment.StartDate : today;
-            assignment.End(end, end);
+            assignment.EndToday(today);
         }
+    }
+
+    /// <summary>
+    /// Ends it today. It can start after today only when the organisation's time zone was moved back since; it then ends
+    /// on its first day, so archiving or returning is never refused for it.
+    /// </summary>
+    public static void EndToday(this VehicleAssignment assignment, DateOnly today)
+    {
+        var end = assignment.StartDate > today ? assignment.StartDate : today;
+        assignment.End(end, end);
     }
 }

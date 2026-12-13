@@ -13,11 +13,12 @@ namespace FleetCheck.Integration.Tests.Persistence;
 /// role of scope <c>assigned</c>, found missing by the link to the template, and every other role scope <c>all</c>;
 /// running its statements again changes nothing; and the repair limits a Driver role the previous version wrote while
 /// this one deployed. Runs on its own database: migrated to the previous migration, given rows as that version wrote
-/// them, then migrated to the end.
+/// them, then migrated by this one.
 /// </summary>
 public sealed class DriverRoleMigrationTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private const string _previousMigration = "20261212204212_AddDriversAndAssignments";
+    private const string _thisMigration = "20261213044848_AddRoleVehicleScope";
 
     private const string _everything =
         """
@@ -48,7 +49,7 @@ public sealed class DriverRoleMigrationTests(PostgresFixture postgres) : IClassF
         const string grants = "SELECT organisation_role_id || ' ' || permission_id FROM organisation_role_permission";
         var before = await QueryAsync(grants);
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(_thisMigration);
 
         const string roles = "SELECT t.name || ' ' || r.code || ' ' || r.name || ' ' || r.vehicle_scope FROM organisation_role r JOIN tenant t ON t.id = r.tenant_id WHERE r.name = 'Driver' OR r.vehicle_scope = 'Assigned' ORDER BY 1";
         Assert.Equal(["One driver Driver Assigned", "Two custom_1 Driver All", "Two driver Driver Assigned"], await QueryAsync(roles));

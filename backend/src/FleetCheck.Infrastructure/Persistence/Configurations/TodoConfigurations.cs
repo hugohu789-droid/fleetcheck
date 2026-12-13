@@ -41,12 +41,12 @@ internal sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         // Nullable: null while open.
         builder.Property(t => t.CompletedAt);
 
-        // At most one open to-do per vehicle and obligation (TodoRules); closed ones are kept. Also the index for the
+        // At most one open to-do per vehicle, obligation and source (TodoRules, FailedInspectionTodos); closed ones are kept. Also the index for the
         // vehicle foreign key's lookups of open to-dos.
-        builder.HasIndex(t => new { t.TenantId, t.VehicleId, t.ObligationCode })
+        builder.HasIndex(t => new { t.TenantId, t.VehicleId, t.ObligationCode, t.Source })
             .IsUnique()
             .HasFilter("status = 'Open'")
-            .HasDatabaseName("ux_todo_tenant_id_vehicle_id_obligation_code_open");
+            .HasDatabaseName("ux_todo_tenant_id_vehicle_id_obligation_code_source_open");
 
         // The vehicle foreign key, and reading all of a vehicle's to-dos at recalculation.
         builder.HasIndex(t => new { t.TenantId, t.VehicleId });

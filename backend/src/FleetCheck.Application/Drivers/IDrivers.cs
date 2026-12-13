@@ -1,5 +1,6 @@
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Drivers;
+using FleetCheck.Domain.Vehicles;
 
 namespace FleetCheck.Application.Drivers;
 
@@ -48,6 +49,13 @@ public interface IDriverUpdates
     /// <exception cref="ConflictException">It has ended already.</exception>
     /// <exception cref="AssignmentDateException">The date is outside FR-V4's rules.</exception>
     Task EndAsync(Guid assignmentId, DateOnly? endDate, CancellationToken cancellationToken);
+
+    /// <summary>The signed-in user returns a vehicle assigned to them, today ("Vehicle log", task 1).</summary>
+    /// <param name="readingKm">The last reading, added with it; null for none.</param>
+    /// <exception cref="NotFoundException">No such assignment of the driver linked to the user.</exception>
+    /// <exception cref="ConflictException">It has ended already.</exception>
+    /// <exception cref="OdometerReadingTooLowException">The reading is lower than the latest; the assignment stays open.</exception>
+    Task ReturnAsync(Guid assignmentId, int? readingKm, CancellationToken cancellationToken);
 }
 
 /// <summary>One driver and vehicle cannot have two open assignments (FR-V4). Returned as 409.</summary>

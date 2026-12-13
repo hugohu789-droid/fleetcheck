@@ -53,11 +53,15 @@ internal sealed class ComplianceRecordConfiguration : IEntityTypeConfiguration<C
         {
             t.HasCheckConstraint("ck_compliance_record_obligation_code", EnumCheck.Sql<ObligationCode>("obligation_code"));
 
-            // RUC is limited by distance, the others by a printed expiry; never both (FR-C3a).
+            t.HasCheckConstraint("ck_compliance_record_result", EnumCheck.Sql<InspectionResult>("result"));
+
+            // Only an inspection can fail, with its reason and without an expiry ("Vehicle log", task 1). Otherwise RUC is
+            // limited by distance and the others by a printed expiry; never both (FR-C3a).
             t.HasCheckConstraint(
                 "ck_compliance_record_limit",
-                "(obligation_code = 'Ruc' AND expiry_date IS NULL AND end_odometer_km IS NOT NULL) OR "
-                + "(obligation_code <> 'Ruc' AND expiry_date IS NOT NULL AND end_odometer_km IS NULL AND expiry_date >= issued_on)");
+                "(result = 'Failed' AND obligation_code IN ('Wof', 'Cof') AND expiry_date IS NULL AND end_odometer_km IS NULL AND failure_reason IS NOT NULL) OR "
+                + "(result = 'Passed' AND failure_reason IS NULL AND obligation_code = 'Ruc' AND expiry_date IS NULL AND end_odometer_km IS NOT NULL) OR "
+                + "(result = 'Passed' AND failure_reason IS NULL AND obligation_code <> 'Ruc' AND expiry_date IS NOT NULL AND end_odometer_km IS NULL AND expiry_date >= issued_on)");
         });
         builder.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId);
         builder.HasOne<Vehicle>().WithMany()
@@ -65,7 +69,16 @@ internal sealed class ComplianceRecordConfiguration : IEntityTypeConfiguration<C
             .HasPrincipalKey(v => new { v.TenantId, v.Id });
         builder.Property(r => r.ObligationCode).HasConversion<string>();
 
-        // Nullable: null for RUC, which ends at an odometer reading instead.
+        // The default is for the records there were before results, and for the previous version while this one deploys.
+        builder.Property(r => r.Result).HasConversion<string>().HasDefaultValue(InspectionResult.Passed);
+
+        // Nullable: only a failed inspection has a reason; the place and the reading are optional.
+        builder.Property(r => r.FailureReason);
+        builder.Property(r => r.PlaceName);
+        builder.Property(r => r.PlaceAddress);
+        builder.Property(r => r.OdometerKm);
+
+        // Nullable: null for RUC, which ends at an odometer reading instead, and for a failed inspection.
         builder.Property(r => r.ExpiryDate);
 
         // Nullable: only RUC has an end reading.
