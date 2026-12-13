@@ -143,6 +143,19 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         }
     }
 
+    /// <summary>
+    /// For adding a vehicle: someone limited to assigned vehicles could not see the one they add. Their roles may not hold
+    /// <c>vehicle:write</c>, but an access token from before their roles changed still does, for at most 15 minutes.
+    /// </summary>
+    /// <exception cref="ForbiddenException">No active role of the user covers all vehicles.</exception>
+    public async Task EnsureSeesAllAsync(CancellationToken cancellationToken)
+    {
+        if (!await AllVehiclesRoles.AnyAsync(cancellationToken))
+        {
+            throw new ForbiddenException("Your roles cover only vehicles assigned to you, so you cannot add one.");
+        }
+    }
+
     // A disabled role grants nothing, its scope included (as the permissions, UserAccounts.GetGrantsAsync).
     private IQueryable<OrganisationRole> AllVehiclesRoles =>
         db.Set<OrganisationRole>().Where(r =>

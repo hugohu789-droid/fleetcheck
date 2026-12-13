@@ -40,6 +40,8 @@ internal sealed partial class VehicleUpdates(
 
     public async Task<Guid> CreateAsync(CreateVehicleRequest request, CancellationToken cancellationToken)
     {
+        await visible.EnsureSeesAllAsync(cancellationToken);
+
         // The validator has checked every field is present and one of its codes.
         var vehicle = new Vehicle(
             request.Plate!,
@@ -123,11 +125,14 @@ internal sealed partial class VehicleUpdates(
     {
         // Loaded to answer 404 for a vehicle that is not this organisation's; the composite foreign key
         // (tenant_id, vehicle_id) would refuse such a record anyway (docs/database.md).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var vehicle = await LoadAsync(id, cancellationToken);
+
+        // Asked under the lock, which ending an assignment takes too, as for a reading.
+        await visible.LockAsync(id, cancellationToken);
         await visible.EnsureMayHandleAsync(id, cancellationToken);
 
         // As validated: a known code and an issue date.
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Add(new ComplianceRecord(
             vehicle.Id,
             Code<ObligationCode>(request.ObligationCode),

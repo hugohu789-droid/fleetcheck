@@ -157,7 +157,7 @@ Approved by Hugo, 2026-12-13. The rules are "Vehicle scope" in 3.4; this part sa
 
 **Roles**
 - Roles and templates get `vehicleScope` (`all`, `assigned`) in their requests and responses. It is required when creating or saving one.
-- A role of scope `assigned` cannot hold `vehicle:write` or `vehicle:assign` (400 on `permissions`): it could otherwise add vehicles it cannot see, or assign itself any vehicle. The Organisation Admin role is always `all` (400 on `vehicleScope`).
+- A role of scope `assigned` cannot hold `vehicle:write` or `vehicle:assign` (400 on `permissions`): it could otherwise add vehicles it cannot see, or assign itself any vehicle. The Organisation Admin role is always `all` (400 on `vehicleScope`). A token from before someone's roles were limited still holds `vehicle:write` for up to 15 minutes: adding a vehicle with it is 403.
 - **The Driver template** (`driver`, scope `assigned`): `dashboard:read`, `todo:read`, `todo:write`, `vehicle:read`, `vehicle_record:write`. The dashboard is added to what 3.4 lists, so a driver starts on a page about their own vehicles.
 - The editor shows the scope as two choices, "All vehicles" and "Only vehicles assigned to the person", and unticks and locks the two permissions above for the second.
 - In the shared test organisations the Driver copy is locked like the other copies (3.5).

@@ -137,6 +137,22 @@ public sealed class VehicleScopeTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task ATokenFromBeforeTheRolesWereLimitedAddsNoVehicle()
+    {
+        var editor = await CreateRoleAsync("Editor", "all", "vehicle:read", "vehicle:write");
+        await GiveAsync(editor.Id);
+        var user = await AsAsync(_account);
+        Assert.Equal(HttpStatusCode.Created, await AddAsync("NEW1"));
+
+        await GiveAsync(await AuthTestData.RoleIdAsync(_factory, _data.TenantA, SystemRoles.Driver));
+
+        Assert.Equal(HttpStatusCode.Forbidden, await AddAsync("NEW2"));
+        Assert.Equal(0, (await _admin.ReadAsync<PagedResponse<VehicleSummaryResponse>>("/api/vehicles?search=NEW2")).Total);
+
+        Task<HttpStatusCode> AddAsync(string plate) => user.StatusAsync(HttpMethod.Post, "/api/vehicles", VehicleTestData.VehicleBody(plate));
+    }
+
+    [Fact]
     public async Task ADisabledRoleNoLongerLiftsTheLimit()
     {
         var wide = await CreateRoleAsync("Office", "all");
@@ -172,6 +188,7 @@ public sealed class VehicleScopeTests(PostgresFixture postgres) : IClassFixture<
     [Theory]
     [InlineData("todo", HttpStatusCode.NotFound)]
     [InlineData("reading", HttpStatusCode.Forbidden)]
+    [InlineData("record", HttpStatusCode.Forbidden)]
     public async Task AWriteThatWaitsWhileTheAssignmentEndsIsRefused(string write, HttpStatusCode refused)
     {
         Assert.Equal(HttpStatusCode.Created, await AddReadingAsync(_admin, _mine, 5_000));
@@ -183,10 +200,16 @@ public sealed class VehicleScopeTests(PostgresFixture postgres) : IClassFixture<
         var results = await DriverCalls.WhileLockedAsync(
             postgres.ConnectionString, "vehicle", _mine, "vehicle",
             () => _admin.StatusAsync(HttpMethod.Post, $"/api/vehicle-assignments/{_assignment.Id}/end", new { }),
-            () => write == "todo" ? CloseAsync(_user, todo, "done") : AddReadingAsync(_user, _mine, 10));
+            () => write switch
+            {
+                "todo" => CloseAsync(_user, todo, "done"),
+                "record" => AddRecordAsync(_user, _mine),
+                _ => AddReadingAsync(_user, _mine, 10),
+            });
 
         Assert.Equal([HttpStatusCode.OK, refused], results);
-        Assert.Equal(before.Readings, (await VehicleTestData.LoadAsync(_factory, _data.TenantA, _mine)).Readings);
+        var after = await VehicleTestData.LoadAsync(_factory, _data.TenantA, _mine);
+        Assert.Equal((before.Records, before.Readings), (after.Records, after.Readings));
         Assert.Contains(await TodosAsync(_admin), t => t.Id == todo.Id);
     }
 

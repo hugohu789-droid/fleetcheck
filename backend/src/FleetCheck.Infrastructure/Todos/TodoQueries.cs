@@ -73,7 +73,9 @@ internal sealed partial class TodoQueries(
             .SingleOrDefaultAsync(cancellationToken) ?? throw new NotFoundException("To-do", id);
         await visible.LockAsync(vehicleId, cancellationToken);
 
-        // Asked again under the lock, which ending an assignment takes too: one that ended meanwhile no longer counts.
+        // Asked again under the lock, which ending an assignment and archiving the vehicle take too: an assignment they
+        // ended meanwhile no longer counts. Archiving or unlinking the driver does not take it, so a close at the same
+        // moment may still go through; the next request sees the change.
         var todo = await visible.Todos.SingleOrDefaultAsync(t => t.Id == id, cancellationToken) ?? throw new NotFoundException("To-do", id);
         await visible.EnsureMayHandleAsync(vehicleId, cancellationToken);
 

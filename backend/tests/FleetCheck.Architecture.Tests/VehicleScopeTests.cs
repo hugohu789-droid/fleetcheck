@@ -56,6 +56,8 @@ public class VehicleScopeTests
     }
 
     // From the compiled code, so an alias or a lambda hides nothing. Any mention counts, also as an expression tree's method.
+    // Its limit: the table must be named in the call. A generic helper that reads Set<T>() is not seen, whoever calls it
+    // with one of these types, so such a helper (PlatformQuery is one) must not be used for them.
     private static List<(string Owner, string Table)> DirectReads(string assembly)
     {
         using var module = ModuleDefinition.ReadModule(assembly);

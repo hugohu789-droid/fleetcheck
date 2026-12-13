@@ -35,14 +35,16 @@ public partial class AddRoleVehicleScope : Migration
 
     /// <summary>
     /// Not run by the migration. An organisation created by the previous version while this one deploys gets a Driver role
-    /// that reaches every vehicle, since that version does not know the scope; this repairs it. Safe to run again, and it
-    /// leaves a role an Org Admin has changed since (its <c>updated_at</c> moved).
+    /// that reaches every vehicle, since that version does not know the scope; this repairs it. So does a later
+    /// run of <c>AddOrganisationRoles.CopyTemplates</c>, which does not know the scope either: run this after it. Safe to run
+    /// again; it leaves a role an Org Admin has changed since (its <c>updated_at</c> moved), and does nothing once the
+    /// template itself covers all vehicles.
     /// </summary>
     public const string RepairDriverScope =
         """
         UPDATE organisation_role o SET vehicle_scope = 'Assigned', updated_at = now()
         FROM role r
-        WHERE r.id = o.template_role_id AND r.code = 'driver' AND o.vehicle_scope = 'All' AND o.updated_at = o.created_at;
+        WHERE r.id = o.template_role_id AND r.code = 'driver' AND r.vehicle_scope = 'Assigned' AND o.vehicle_scope = 'All' AND o.updated_at = o.created_at;
         """;
 
     /// <inheritdoc />

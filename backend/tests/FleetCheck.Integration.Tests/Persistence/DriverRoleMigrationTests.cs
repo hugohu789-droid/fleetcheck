@@ -82,6 +82,12 @@ public sealed class DriverRoleMigrationTests(PostgresFixture postgres) : IClassF
         var repaired = await QueryAsync(_everything);
         await ExecuteAsync(AddRoleVehicleScope.RepairDriverScope);
         Assert.Equal(repaired, await QueryAsync(_everything));
+
+        // Once the Super Admin widens the template, a copy that covers all vehicles is right, and stays.
+        await ExecuteAsync("UPDATE role SET vehicle_scope = 'All' WHERE code = 'driver'");
+        await AddOrganisationAsync("Later");
+        await ExecuteAsync(AddRoleVehicleScope.RepairDriverScope);
+        Assert.Equal(["All"], await QueryAsync("SELECT r.vehicle_scope FROM organisation_role r JOIN tenant t ON t.id = r.tenant_id WHERE r.code = 'driver' AND t.name = 'Later'"));
     }
 
     // As the previous version creates one: every template copied with its permissions, and no vehicle scope named.
