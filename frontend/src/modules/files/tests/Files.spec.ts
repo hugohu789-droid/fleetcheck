@@ -1,7 +1,17 @@
 import { flushPromises } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
 import { uninstallAuth } from '@/shared/api/http'
@@ -103,6 +113,8 @@ let entries: ReturnType<typeof entry>[] = []
 let recordFiles: StoredFile[] = []
 let sent: string[] = []
 let listReads = 0
+// What the page puts in the form: the body itself cannot be read back in jsdom.
+let formFields: MockInstance<FormData['append']>
 let refusal: (() => Response) | undefined
 
 const server = setupServer(
@@ -144,6 +156,7 @@ beforeEach(() => {
   listReads = 0
   refusal = undefined
   fakePicture(4000, 3000)
+  formFields = vi.spyOn(FormData.prototype, 'append')
   // jsdom has neither.
   URL.createObjectURL = vi.fn(() => 'blob:picture')
   URL.revokeObjectURL = vi.fn()
@@ -200,6 +213,10 @@ describe('the photos of a log entry', () => {
 
     await choosePhoto()
     await vi.waitFor(() => expect(sent).toEqual([`/api/log-entries/${id(1)}/files`]))
+    // The photo drawn again (1,000 bytes here), not the one chosen (1 byte), which still has its place and time.
+    expect(formFields.mock.calls).toEqual([['file', expect.any(Blob), 'IMG_1.jpg']])
+    const photo = formFields.mock.calls[0]![1] as Blob
+    expect([photo.type, photo.size]).toEqual(['image/jpeg', 1000])
     await vi.waitFor(() =>
       expect(find('file-link')?.querySelector('img')?.alt).toBe('receipt-5.jpg'),
     )

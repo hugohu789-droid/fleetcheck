@@ -10,6 +10,7 @@ import { mockDemoAccounts, mockUser } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
+import { pageLoad } from '@/shared/testing/openApp'
 
 /** The app at `path`, signed in as the shared Org Admin of Kauri Freight, once the page has loaded. */
 export function openAsOrgAdmin(path: string, loaded: string) {
@@ -39,7 +40,7 @@ export async function openAs(role: string, path: string, loaded: string) {
   })
   await vi.waitFor(() => {
     if (!wrapper.find(loaded).exists()) throw new Error('not loaded')
-  })
+  }, pageLoad)
   await flushPromises()
   return { wrapper, router }
 }

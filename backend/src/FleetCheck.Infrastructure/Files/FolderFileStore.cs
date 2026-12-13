@@ -1,16 +1,16 @@
 using FleetCheck.Application.Files;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace FleetCheck.Infrastructure.Files;
 
 /// <summary>
-/// Keeps the files in a folder on the API's own disk, <c>Files:Path</c>: one folder for each organisation, and in it each
+/// Keeps the files in a folder on the API's own disk, <see cref="FilesOptions.Path"/>: one folder for each organisation, and in it each
 /// file under its ID. With no path, files are off (specs/maintenance-and-usage.md, "Vehicle log", task 3).
 /// </summary>
-internal sealed partial class FolderFileStore(IConfiguration configuration, ILogger<FolderFileStore> logger) : IFileStore
+internal sealed partial class FolderFileStore(IOptions<FilesOptions> options, ILogger<FolderFileStore> logger) : IFileStore
 {
-    private readonly string? _root = configuration["Files:Path"] is { } path && !string.IsNullOrWhiteSpace(path) ? Path.GetFullPath(path) : null;
+    private readonly string? _root = string.IsNullOrWhiteSpace(options.Value.Path) ? null : Path.GetFullPath(options.Value.Path);
 
     public bool IsEnabled => _root is not null;
 

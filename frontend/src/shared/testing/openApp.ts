@@ -10,6 +10,9 @@ import { mockDemoAccounts, mockSuperAdmin, mockUser } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth } from '@/shared/api/http'
 
+/** How long a test waits for a page to load: longer than `vi.waitFor`'s 1 second, which a busy machine can exceed. */
+export const pageLoad = { timeout: 10_000 }
+
 /**
  * The whole app at `path`, signed in as Kauri Freight's shared account with `role` (or the Super Admin), once an
  * element matching `loaded` is shown. For page tests of modules built against the real API, which answer their own
@@ -45,7 +48,7 @@ export async function openAppAs(
   })
   await vi.waitFor(() => {
     if (!wrapper.find(loaded).exists()) throw new Error('not loaded')
-  })
+  }, pageLoad)
   await flushPromises()
   return { wrapper, router }
 }

@@ -50,7 +50,7 @@ public sealed class FilesController(AddFile addFile, OpenFile openFile, RemoveFi
     [Authorize(Policy = Permissions.VehicleRead)]
     [HttpGet("files/{id:guid}")]
     [Produces("image/jpeg", "image/png")]
-    [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "image/jpeg", "image/png")]
+    [ProducesResponseType<Stream>(StatusCodes.Status200OK, "image/jpeg", "image/png")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]

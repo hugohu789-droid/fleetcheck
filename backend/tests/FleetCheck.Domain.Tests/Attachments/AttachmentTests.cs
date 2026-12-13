@@ -27,6 +27,14 @@ public class AttachmentTests
         Assert.Equal(new string('a', Attachment.FileNameMaxLength - 5) + ".jpeg", name);
     }
 
+    [Fact]
+    public void ALongNameIsNotCutThroughAnEmoji()
+    {
+        var kept = new string('a', Attachment.FileNameMaxLength - 5); // With ".jpg", one short of the limit.
+
+        Assert.Equal(kept + ".jpg", new Attachment(null, Guid.NewGuid(), kept + "\U0001F69A.jpg", PictureType.Jpeg, 10).FileName);
+    }
+
     [Theory]
     [InlineData("FFD8FFE000104A464946", PictureType.Jpeg)]
     [InlineData("89504E470D0A1A0A0000", PictureType.Png)]

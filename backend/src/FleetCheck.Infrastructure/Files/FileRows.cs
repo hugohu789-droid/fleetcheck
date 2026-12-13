@@ -62,13 +62,16 @@ internal sealed partial class FileRows(
             // The file first: a row is never there without its file.
             await store.SaveAsync(tenantId, attachment.Id, content, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
             store.Delete(tenantId, attachment.Id);
             throw;
         }
+
+        // Outside the try: when the connection breaks here, the row may be there or not. A file without a row is
+        // only wasted space; a row without its file is a lost photo.
+        await transaction.CommitAsync(cancellationToken);
 
         return attachment.ToResponse();
     }

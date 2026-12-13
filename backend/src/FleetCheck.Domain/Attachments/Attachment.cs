@@ -95,6 +95,12 @@ public sealed class Attachment : Entity, ITenantOwned
             stem = "photo";
         }
 
-        return stem[..Math.Min(stem.Length, FileNameMaxLength - ending.Length)] + ending;
+        var length = Math.Min(stem.Length, FileNameMaxLength - ending.Length);
+        if (length < stem.Length && char.IsHighSurrogate(stem[length - 1]))
+        {
+            length--; // Not through the middle of an emoji: half of one is not text the database takes.
+        }
+
+        return stem[..length] + ending;
     }
 }

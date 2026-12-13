@@ -1171,12 +1171,12 @@
             "content": {
               "image/jpeg": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileStreamResult"
+                  "$ref": "#/components/schemas/Stream"
                 }
               },
               "image/png": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileStreamResult"
+                  "$ref": "#/components/schemas/Stream"
                 }
               },
               "application/json": {}
@@ -7060,17 +7060,6 @@
           }
         }
       },
-      "EntityTagHeaderValue": {
-        "type": "object",
-        "properties": {
-          "tag": {
-            "$ref": "#/components/schemas/StringSegment"
-          },
-          "isWeak": {
-            "type": "boolean"
-          }
-        }
-      },
       "FileResponse": {
         "required": [
           "id",
@@ -7097,46 +7086,6 @@
               "string"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "FileStreamResult": {
-        "type": "object",
-        "properties": {
-          "fileStream": {
-            "$ref": "#/components/schemas/Stream"
-          },
-          "contentType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "fileDownloadName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "lastModified": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "entityTag": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/EntityTagHeaderValue"
-              }
-            ]
-          },
-          "enableRangeProcessing": {
-            "type": "boolean"
           }
         }
       },
@@ -8322,42 +8271,6 @@
       "Stream": {
         "type": "string",
         "format": "binary"
-      },
-      "StringSegment": {
-        "type": "object",
-        "properties": {
-          "buffer": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "offset": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "length": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "value": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "hasValue": {
-            "type": "boolean"
-          }
-        }
       },
       "TodoPersonResponse": {
         "required": [

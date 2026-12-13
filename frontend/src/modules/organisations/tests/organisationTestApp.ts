@@ -11,6 +11,7 @@ import { mockSuperAdmin } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
+import { pageLoad } from '@/shared/testing/openApp'
 
 import type { CreatedOrganisation, Organisation, OrganisationSummary } from '../types'
 
@@ -315,7 +316,7 @@ export async function openAsSuperAdmin(path: string, filesEnabled = false) {
       '[data-test="organisation-detail"], [data-test="empty-state"], [data-test="page-error"], [data-test="data-table"], [data-test="data-cards"]',
     )
     if (!done.exists()) throw new Error('not loaded')
-  })
+  }, pageLoad)
   await flushPromises()
   return { wrapper, router }
 }

@@ -1130,8 +1130,8 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "image/jpeg": components["schemas"]["FileStreamResult"];
-                        "image/png": components["schemas"]["FileStreamResult"];
+                        "image/jpeg": components["schemas"]["Stream"];
+                        "image/png": components["schemas"]["Stream"];
                         "application/json": unknown;
                     };
                 };
@@ -5252,10 +5252,6 @@ export interface components {
             /** Format: date */
             endDate?: null | string;
         };
-        EntityTagHeaderValue: {
-            tag?: components["schemas"]["StringSegment"];
-            isWeak?: boolean;
-        };
         FileResponse: {
             /** Format: uuid */
             id: string;
@@ -5263,15 +5259,6 @@ export interface components {
             contentType: string;
             /** Format: int32 */
             size: number | string;
-        };
-        FileStreamResult: {
-            fileStream?: components["schemas"]["Stream"];
-            contentType?: null | string;
-            fileDownloadName?: null | string;
-            /** Format: date-time */
-            lastModified?: null | string;
-            entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
-            enableRangeProcessing?: boolean;
         };
         FirstAdminRequest: {
             email?: null | string;
@@ -5539,15 +5526,6 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
-        StringSegment: {
-            buffer?: null | string;
-            /** Format: int32 */
-            offset?: number | string;
-            /** Format: int32 */
-            length?: number | string;
-            value?: null | string;
-            hasValue?: boolean;
-        };
         TodoPersonResponse: {
             /** Format: uuid */
             id: string;

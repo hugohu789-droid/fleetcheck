@@ -10,6 +10,9 @@ using FleetCheck.Domain.Attachments;
 using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Drivers;
 using FleetCheck.Integration.Tests.Vehicles;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Files;
@@ -23,6 +26,7 @@ public sealed class FileTests(PostgresFixture postgres) : IClassFixture<Postgres
     private const string _disabled = "urn:fleetcheck:problem:files-disabled";
 
     private readonly FileTestData _files = new();
+    private readonly CapturingLoggerProvider _logs = new();
     private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
     private HttpClient _client = null!; // As above.
     private AuthTestData _data = null!; // As above.
@@ -34,7 +38,8 @@ public sealed class FileTests(PostgresFixture postgres) : IClassFixture<Postgres
 
     public async Task InitializeAsync()
     {
-        _factory = new ApiFactory(postgres.ConnectionString, settings: _files.Settings);
+        _factory = new ApiFactory(
+            postgres.ConnectionString, services => services.AddSingleton<ILoggerProvider>(_logs), settings: _files.Settings);
         _client = _factory.CreateClient();
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
         _admin = new DriverCalls(_client, await AuthTestData.SignInAsync(_client, _data.OrgAdminA));
@@ -212,12 +217,45 @@ public sealed class FileTests(PostgresFixture postgres) : IClassFixture<Postgres
     }
 
     [Fact]
-    public async Task AFileMissingOnDiskIs404()
+    public async Task ARecordsPicturesAreNotChangedWithoutTheRightToAddRecords()
+    {
+        var record = await AddRecordAsync(_admin);
+        var file = await AddAsync(_admin, RecordFiles(record), FileTestData.Jpeg);
+        await ExecuteAsync(
+            """
+            DELETE FROM organisation_role_permission g USING organisation_role r, permission p
+            WHERE g.organisation_role_id = r.id AND g.permission_id = p.id
+              AND r.tenant_id = @id AND r.code = 'driver' AND p.code = 'vehicle_record:write'
+            """,
+            _data.TenantA);
+
+        // The vehicle is still assigned to her, so only the missing permission can refuse.
+        var driver = new DriverCalls(_client, await AuthTestData.SignInAsync(_client, _mia));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(driver, RecordFiles(record)));
+        Assert.Equal(HttpStatusCode.Forbidden, await RemoveAsync(driver, file));
+        Assert.Equal(HttpStatusCode.OK, await OpenAsync(driver, file));
+        Assert.Equal([file], (await RecordAsync(driver, record)).Files);
+    }
+
+    [Fact]
+    public async Task AFolderThatCannotBeWrittenToStopsTheApi()
+    {
+        var notAFolder = Path.Combine(_files.Root, "file");
+        await File.WriteAllTextAsync(notAFolder, "x");
+        await using var factory = new ApiFactory(postgres.ConnectionString, settings: new Dictionary<string, string> { ["Files:Path"] = notAFolder });
+
+        var error = Assert.Throws<OptionsValidationException>(() => factory.Services);
+        Assert.Contains("Files__Path", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFileMissingOnDiskIs404AndLogged()
     {
         var file = await AddAsync(_driver, EntryFiles(await AddEntryAsync(_driver)), FileTestData.Jpeg);
         File.Delete(Path.Combine(_files.Root, _data.TenantA.ToString(), file.Id.ToString()));
 
         Assert.Equal(HttpStatusCode.NotFound, await OpenAsync(_driver, file));
+        Assert.Contains(_logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains(file.Id.ToString(), StringComparison.Ordinal));
     }
 
     [Fact]

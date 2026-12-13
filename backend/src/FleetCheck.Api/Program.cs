@@ -8,6 +8,7 @@ using FleetCheck.Application.Demo;
 using FleetCheck.Application.Health;
 using FleetCheck.Application.Logs;
 using FleetCheck.Infrastructure;
+using FleetCheck.Infrastructure.Files;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -67,6 +68,10 @@ builder.Services.AddForwardedHeadersFromOurProxy();
 builder.Services.AddOptions<JobOptions>().BindConfiguration(JobOptions.Section).ValidateOnStart();
 builder.Services.AddHostedService<RefreshTokenCleanupJob>();
 builder.Services.AddHostedService<ComplianceRecalculationJob>();
+
+// Receipts and photos: off without a folder; a folder that cannot be written to stops the API (FilesOptions.Validator).
+builder.Services.AddOptions<FilesOptions>().BindConfiguration(FilesOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<FilesOptions>, FilesOptions.Validator>();
 
 // FleetAdmin, the Super Admin (FR-A4), created at start-up from two secrets; registered before demo mode so it
 // is created first. A half-set or bad secret stops the API (FleetAdminOptions.Validator).
