@@ -120,7 +120,7 @@ public sealed class AddComplianceRecordRequestValidator : AbstractValidator<AddC
         RuleFor(r => r.OdometerKm).InclusiveBetween(0, OdometerReading.MaxReadingKm);
 
         // Its cost, by the rules of the log entry it becomes. Without an amount there is no entry: GST is refused then, and a
-        // payment method (the form always has one) is ignored.
+        // payment method is ignored.
         RuleFor(r => r.PaymentMethod).Must(p => p is null || ApiCodes.Parse<PaymentMethod>(p) is not null)
             .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<PaymentMethod>())}.");
         RuleFor(r => r.GstAmount).Null().When(r => r.Amount is null).WithMessage("GST is part of an amount; give the amount too.");

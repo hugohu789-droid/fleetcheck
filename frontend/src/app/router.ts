@@ -10,7 +10,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Open without signing in (login and the error pages). */
     public?: boolean
-    /** Any one of these lets the user open the page (app/menu.ts). Empty or missing: any signed-in user. */
+    /** Any one item lets the user open the page; a list inside needs all of its own (app/menu.ts). Empty or missing: any signed-in user. */
     permissions?: PagePermissions
     /** vue-i18n key of the page title. */
     titleKey?: string

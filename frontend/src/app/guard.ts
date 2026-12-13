@@ -12,7 +12,7 @@ export interface RouteAccess {
 }
 
 /**
- * SPEC 6.3: a page needs a signed-in user with one of its permissions; otherwise the login page (with the
+ * SPEC 6.3: a page needs a signed-in user with its permissions (allows in menu.ts); otherwise the login page (with the
  * page to come back to) or /403. This only decides what the UI shows; the API checks every request.
  */
 export function installRouteGuard(router: Router, access: RouteAccess) {
