@@ -128,6 +128,9 @@ public sealed record UpdateOrganisationRequest : IOrganisationFields
 
     public AddressRequest? PostalAddress { get; init; }
 
+    /// <summary>The largest photo its users may add, 1 to 10 MB; left out, it stays as it is.</summary>
+    public int? MaxFileSizeMb { get; init; }
+
     /// <summary>The version read; 409 when the organisation changed since.</summary>
     public uint? RowVersion { get; init; }
 }

@@ -19,6 +19,7 @@ public class VehicleScopeTests
         "FleetCheck.Domain.Compliance.DueItem",
         "FleetCheck.Domain.Todos.Todo",
         "FleetCheck.Domain.LogEntries.LogEntry",
+        "FleetCheck.Domain.Attachments.Attachment",
     ];
 
     // The generic methods of DbContext that read a table.

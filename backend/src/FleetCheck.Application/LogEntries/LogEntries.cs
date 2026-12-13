@@ -1,6 +1,7 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.Files;
 using FleetCheck.Domain.LogEntries;
 
 namespace FleetCheck.Application.LogEntries;
@@ -12,6 +13,7 @@ namespace FleetCheck.Application.LogEntries;
 /// <param name="ObligationCode">For <c>compliance</c>, its record's: <c>wof</c>, <c>cof</c>, <c>rego</c> or <c>ruc</c>.</param>
 /// <param name="AddedBy">Null when the system added it.</param>
 /// <param name="CanChange">The caller may change or remove it now.</param>
+/// <param name="Files">Its receipts and photos, oldest first.</param>
 /// <param name="RowVersion">A change sends back the one read, and a stale one gets 409.</param>
 public sealed record LogEntryResponse(
     Guid Id,
@@ -36,6 +38,7 @@ public sealed record LogEntryResponse(
     string? ObligationCode,
     PersonResponse? AddedBy,
     bool CanChange,
+    IReadOnlyList<FileResponse> Files,
     uint RowVersion);
 
 /// <summary>One page of entries, and what all the matching ones cost.</summary>

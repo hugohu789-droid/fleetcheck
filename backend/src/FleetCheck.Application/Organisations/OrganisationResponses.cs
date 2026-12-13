@@ -25,6 +25,7 @@ public sealed record ContactResponse(string Name, string Email, string? Phone);
 /// before they existed and not filled in yet; every create and edit sets the required ones.
 /// </summary>
 /// <param name="PostalAddress">Null when the postal address is the physical one.</param>
+/// <param name="MaxFileSizeMb">The largest photo its users may add, in MB.</param>
 /// <param name="RowVersion">Send it back with an edit or a status change.</param>
 public sealed record OrganisationResponse(
     Guid Id,
@@ -42,6 +43,7 @@ public sealed record OrganisationResponse(
     string? BillingEmail,
     AddressResponse? PhysicalAddress,
     AddressResponse? PostalAddress,
+    int MaxFileSizeMb,
     uint RowVersion);
 
 /// <summary>The first Org Admin, with the temporary password, shown once (FR-T5).</summary>

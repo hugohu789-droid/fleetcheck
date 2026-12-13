@@ -1,6 +1,7 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.LogEntries;
+using FleetCheck.Domain.Attachments;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
@@ -98,6 +99,19 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         }
     }
 
+    /// <summary>The files, not removed, of the log entries and compliance records the user may see.</summary>
+    public IQueryable<Attachment> Attachments
+    {
+        get
+        {
+            var entries = LogEntries;
+            var records = Records;
+            return db.Set<Attachment>().Where(a =>
+                a.Status == AttachmentStatus.Active
+                && (entries.Any(e => e.Id == a.LogEntryId) || records.Any(r => r.Id == a.ComplianceRecordId)));
+        }
+    }
+
     /// <summary>
     /// What the vehicle's latest service says of the next one; null with no service. Everyone who sees the vehicle sees
     /// these two limits, whoever added the entry: they are about the vehicle, and its to-do says them too.
@@ -187,6 +201,33 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         {
             throw new ForbiddenException("This vehicle is not assigned to you.");
         }
+    }
+
+    /// <summary>
+    /// Changing or removing an entry, and its files: whoever may write its type and edits vehicles; anyone else only their
+    /// own, within <see cref="LogEntryUpdates.OwnChangeWindow"/>, on a vehicle still assigned to them.
+    /// </summary>
+    /// <param name="entry">Loaded, and tracked, from <see cref="LogEntries"/>.</param>
+    /// <exception cref="ForbiddenException">The user may not change it.</exception>
+    public async Task EnsureMayChangeAsync(LogEntry entry, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        currentUser.EnsureMayWrite(entry.Type);
+        if (currentUser.Holds(Permissions.VehicleWrite))
+        {
+            return;
+        }
+
+        var row = db.Entry(entry);
+        if (!LogEntryUpdates.IsOwnAndRecent(
+            row.Property<Guid?>(AuditColumns.CreatedBy).CurrentValue,
+            row.Property<DateTimeOffset>(AuditColumns.CreatedAt).CurrentValue,
+            _userId,
+            now))
+        {
+            throw new ForbiddenException("You can change only your own entries, within 7 days of adding them.");
+        }
+
+        await EnsureMayHandleAsync(entry.VehicleId, cancellationToken);
     }
 
     /// <summary>

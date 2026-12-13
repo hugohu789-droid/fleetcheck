@@ -8,6 +8,8 @@ namespace FleetCheck.Application.Auth;
 /// <param name="IsDemo">One of the public demo accounts (FR-A4); the header shows a "Demo" tag.</param>
 /// <param name="MustChangePassword">Signed in with a temporary password (FR-A1): the front end sends the account to change it.</param>
 /// <param name="Driver">The driver linked to the user, whose vehicles they work with; null for none, or an archived one.</param>
+/// <param name="FilesEnabled">Whether receipts and photos can be added here: only where the API has a place to keep them.</param>
+/// <param name="MaxFileSizeMb">The largest photo, in the user's organisation; null for a Super Admin.</param>
 public sealed record SignedInUserResponse(
     Guid Id,
     string Email,
@@ -18,7 +20,9 @@ public sealed record SignedInUserResponse(
     string? OrganisationName,
     bool IsDemo,
     bool MustChangePassword,
-    SignedInDriver? Driver);
+    SignedInDriver? Driver,
+    bool FilesEnabled,
+    int? MaxFileSizeMb);
 
 /// <summary>The active driver linked to the signed-in user (specs/vehicles.md, FR-V4).</summary>
 public sealed record SignedInDriver(Guid Id, string Name);

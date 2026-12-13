@@ -86,7 +86,7 @@ public class DatabaseConventionTests(PostgresFixture postgres) : IClassFixture<P
                 "primary_contact_name text null",
                 "primary_contact_phone text null",
                 "status text not null",
-                "status_reason text null",
+                "status_reason text null", "max_file_size_mb integer not null",
             ],
             columns);
     }

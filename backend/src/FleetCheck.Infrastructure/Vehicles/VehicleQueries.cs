@@ -3,12 +3,14 @@ using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
 using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Vehicles;
+using FleetCheck.Domain.Attachments;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Compliance;
+using FleetCheck.Infrastructure.Files;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -179,6 +181,9 @@ internal sealed class VehicleQueries(
         var costs = await visible.LogEntries.AsNoTracking()
             .Where(e => e.VehicleId == id && e.ComplianceRecordId != null)
             .ToDictionaryAsync(e => e.ComplianceRecordId!.Value, cancellationToken); // Not null: filtered above.
+        var recordIds = records.Select(r => (Guid?)r.Record.Id).ToList();
+        var files = (await visible.Attachments.AsNoTracking().Where(a => recordIds.Contains(a.ComplianceRecordId)).OrderBy(a => a.Id).ToListAsync(cancellationToken))
+            .ToLookup(a => a.ComplianceRecordId!.Value); // As above.
         var nextService = await visible.NextServiceAsync(id, cancellationToken);
 
         // Ordered as the engine lists them: registration first, then WoF or CoF, then RUC.
@@ -223,7 +228,7 @@ internal sealed class VehicleQueries(
             v.FirstRegisteredAnywhere,
             readingResponses.FirstOrDefault(),
             dueItems.Select(ToResponse).ToList(),
-            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), costs.GetValueOrDefault(r.Record.Id), CanAddCost(r.Record))).ToList(),
+            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), costs.GetValueOrDefault(r.Record.Id), CanAddCost(r.Record), files[r.Record.Id])).ToList(),
             readingResponses,
             myAssignmentId,
             nextService?.Date,
@@ -309,7 +314,7 @@ internal sealed class VehicleQueries(
         _ => 3,
     };
 
-    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy, LogEntry? cost, bool canAddCost) =>
+    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy, LogEntry? cost, bool canAddCost, IEnumerable<Attachment> files) =>
         new(
             r.Id,
             ApiCodes.Of(r.ObligationCode),
@@ -326,7 +331,8 @@ internal sealed class VehicleQueries(
             addedBy,
             cost?.Amount,
             cost?.Currency,
-            canAddCost);
+            canAddCost,
+            files.Select(f => f.ToResponse()).ToList());
 
     private static OdometerReadingResponse ToResponse(OdometerReading r, PersonResponse? addedBy) =>
         new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt, addedBy);

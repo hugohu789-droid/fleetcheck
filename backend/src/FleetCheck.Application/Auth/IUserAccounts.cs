@@ -13,7 +13,8 @@ public sealed record SignInSearch(SignInAccount? Account, bool Ambiguous);
 /// <param name="IsDemo">One of the seeded demo accounts, whose credentials are public (FR-A4).</param>
 /// <param name="OrganisationName">The name of the user's organisation; null for a platform user (Super Admin).</param>
 /// <param name="MustChangePassword">Signed in with a temporary password (FR-A1); always false for a platform user, who has no such mark yet.</param>
-public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive, bool IsDemo, string? OrganisationName, bool MustChangePassword);
+/// <param name="MaxFileSizeMb">The organisation's limit of a photo; null for a platform user.</param>
+public sealed record UserAccount(Guid Id, string Email, string DisplayName, bool IsActive, bool IsDemo, string? OrganisationName, bool MustChangePassword, int? MaxFileSizeMb);
 
 /// <summary>A user's roles and the permission codes they grant.</summary>
 public sealed record AccountGrants(IReadOnlyList<SignedInRole> Roles, IReadOnlyList<string> Permissions);

@@ -55,7 +55,7 @@ public sealed class LogEntryTenantTests(PostgresFixture postgres) : IClassFixtur
                 HttpMethod.Post, $"/api/vehicles/{other.Vehicle}/records", new { obligationCode = "wof", issuedOn = own.Entry.Date, expiryDate = "2099-01-01", amount = 5 }));
 
             var unchanged = await other.Admin.ReadAsync<LogEntryListResponse>(_entries);
-            Assert.Equal(other.Entry, Assert.Single(unchanged.Items));
+            Assert.Equivalent(other.Entry, Assert.Single(unchanged.Items), strict: true);
             var vehicle = await VehicleTestData.LoadAsync(_factory, otherTenant, other.Vehicle);
             Assert.Equal((0, 0), (vehicle.Records, vehicle.Readings));
         }
@@ -76,8 +76,8 @@ public sealed class LogEntryTenantTests(PostgresFixture postgres) : IClassFixtur
                 HttpMethod.Post, $"/api/vehicles/{vehicle}/records/{record.Id}/cost", new { amount = 5, tenantId = _data.TenantB }));
         }
 
-        Assert.Equal(b.Entry, Assert.Single((await b.Admin.ReadAsync<LogEntryListResponse>(_entries)).Items));
-        Assert.Equal(a.Entry, Assert.Single((await a.Admin.ReadAsync<LogEntryListResponse>(_entries)).Items));
+        Assert.Equivalent(b.Entry, Assert.Single((await b.Admin.ReadAsync<LogEntryListResponse>(_entries)).Items), strict: true);
+        Assert.Equivalent(a.Entry, Assert.Single((await a.Admin.ReadAsync<LogEntryListResponse>(_entries)).Items), strict: true);
     }
 
     [Fact]

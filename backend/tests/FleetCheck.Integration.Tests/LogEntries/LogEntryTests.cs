@@ -81,7 +81,7 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.Equal(
             (type, _today, "NZD", new PersonResponse(_mia.Id, "Mia Tane"), "LOG1", true),
             (entry.Type, entry.Date, entry.Currency, entry.AddedBy, entry.Vehicle.Plate, entry.CanChange));
-        Assert.Equal(entry, Assert.Single((await ListAsync(_driver)).Items));
+        Assert.Equivalent(entry, Assert.Single((await ListAsync(_driver)).Items), strict: true);
     }
 
     [Theory]
@@ -383,7 +383,7 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.False(after.CanChange);
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(user, after, change: true));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(user, after, change: false));
-        Assert.Equal(after, Assert.Single((await ListAsync(user)).Items));
+        Assert.Equivalent(after, Assert.Single((await ListAsync(user)).Items), strict: true);
     }
 
     [Fact]

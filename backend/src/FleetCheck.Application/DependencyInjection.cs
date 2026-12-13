@@ -1,5 +1,6 @@
 using FleetCheck.Application.Dashboard;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.Files;
 using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Organisations;
 using FleetCheck.Application.Roles;
@@ -45,6 +46,9 @@ public static class DependencyInjection
         services.AddScoped<DisableOrganisationUser>();
         services.AddScoped<EnableOrganisationUser>();
         services.AddScoped<ResetOrganisationUserPassword>();
+        services.AddScoped<AddFile>();
+        services.AddScoped<OpenFile>();
+        services.AddScoped<RemoveFile>();
         services.AddScoped<ListVehicles>();
         services.AddScoped<GetVehicle>();
         services.AddScoped<CreateVehicle>();

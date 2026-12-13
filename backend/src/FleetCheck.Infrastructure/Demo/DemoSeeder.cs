@@ -3,6 +3,8 @@ using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Demo;
+using FleetCheck.Application.Files;
+using FleetCheck.Domain.Attachments;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
@@ -53,6 +55,7 @@ internal sealed partial class DemoSeeder(
     TimeProvider time,
     IBusinessDate businessDate,
     IComplianceRecalculation recalculation,
+    IFileStore fileStore,
     ILogger<DemoSeeder> logger)
     : IDemoSeeder
 {
@@ -207,7 +210,7 @@ internal sealed partial class DemoSeeder(
     }
 
     // Whether a visitor changed the organisation's demo data since its last seed (specs/demo-data.md, Data): a vehicle,
-    // record, reading, log entry, to-do, driver or assignment written by a signed-in user carries them in created_by or updated_by. The seed and the
+    // record, reading, log entry, file, to-do, driver or assignment written by a signed-in user carries them in created_by or updated_by. The seed and the
     // daily job write with nobody signed in, and the reseed deletes every one of these rows, so any such row is a
     // change since the last seed. Nothing written with nobody signed in clears a visitor's stamp: the recalculation
     // never writes the vehicle row, and a to-do a person closed is not changed again.
@@ -216,6 +219,7 @@ internal sealed partial class DemoSeeder(
         || await ByAVisitor(db.Set<ComplianceRecord>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<OdometerReading>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<LogEntry>()).AnyAsync(cancellationToken)
+        || await ByAVisitor(db.Set<Attachment>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<Todo>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<Driver>()).AnyAsync(cancellationToken)
         || await ByAVisitor(db.Set<VehicleAssignment>()).AnyAsync(cancellationToken);
@@ -254,6 +258,8 @@ internal sealed partial class DemoSeeder(
         db.RemoveRange(await db.Set<Todo>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<DueItem>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<OdometerReading>().ToListAsync(cancellationToken));
+        var files = await db.Set<Attachment>().ToListAsync(cancellationToken);
+        db.RemoveRange(files); // Before the entries and records they belong to.
         db.RemoveRange(await db.Set<LogEntry>().ToListAsync(cancellationToken)); // Before the records they refer to.
         db.RemoveRange(await db.Set<ComplianceRecord>().ToListAsync(cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
@@ -289,6 +295,11 @@ internal sealed partial class DemoSeeder(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         db.ChangeTracker.Clear();
+        foreach (var file in files)
+        {
+            fileStore.Delete(file.TenantId, file.Id); // After the commit, so a failed reseed keeps the files with their rows.
+        }
+
         LogVehiclesSeeded(logger, seeds.Count, old);
 
         // Their due items now, rather than at the daily job's next run (each vehicle in its own transaction, as the
