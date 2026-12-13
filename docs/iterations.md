@@ -15,6 +15,7 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
 - [x] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the vehicle scope: the role's scope field, its enforcement and the Driver role template arrive together. A migration copies the Driver role into every existing organisation; it changes data, so Hugo reviews and merges it. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4, 3.6).
   - [x] Part 1: drivers, assignments with history, records and readings by an assigned driver's user, the screens and the demo drivers (#126).
   - [x] Part 2: the vehicle scope and the Driver role, with its migration (#127). The exit check on the live site follows its deploy.
+  - [x] Fix found by the exit check: the add-user form no longer ticks Organisation User, which gave a new Driver user every vehicle (#128).
 
 ## Demo v1 (done)
 

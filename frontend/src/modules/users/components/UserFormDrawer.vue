@@ -66,16 +66,20 @@ const roleOptions = computed(() =>
         role.status === 'active' ? role.name : t('users.form.roleDisabled', { name: role.name }),
     })),
 )
-// A new user starts as an Organisation User, while the organisation gives that role.
-const defaultRoles = computed(() =>
-  roleOptions.value.filter((role) => role.code === 'org_user').map((role) => role.id),
-)
+// One role that covers all vehicles lifts the limit of every other (specs/roles-and-permissions.md, 3.4), which is easy
+// to choose by mistake for a driver. A disabled role grants nothing, so it neither limits nor lifts.
+const liftsLimit = computed(() => {
+  const scopes = props.roles
+    .filter((role) => role.status === 'active' && form.roles.includes(role.id))
+    .map((role) => role.vehicleScope)
+  return scopes.includes('assigned') && scopes.includes('all')
+})
 
 function fill() {
   form.displayName = props.user?.displayName ?? ''
   form.phone = props.user?.phone ?? ''
   form.jobTitle = props.user?.jobTitle ?? ''
-  form.roles = props.user ? [...heldRoles.value] : [...defaultRoles.value]
+  form.roles = props.user ? [...heldRoles.value] : [] // Chosen by the admin: a role ticked for them is easily left on.
 }
 
 // Each time the drawer opens it starts from the user, or empty.
@@ -95,12 +99,6 @@ watch(
     if (show.value && props.user && version !== before) fill()
   },
 )
-
-// The roles may come after the drawer has opened.
-watch(defaultRoles, (roles, before) => {
-  if (show.value && !props.user && before.length === 0 && form.roles.length === 0)
-    form.roles = [...roles]
-})
 
 const triggers = ['blur', 'input', 'change']
 const text = (required: boolean, max: number) => ({
@@ -245,6 +243,9 @@ async function submit() {
           </NSpace>
         </NCheckboxGroup>
       </NFormItem>
+      <NAlert v-if="liftsLimit" type="warning" class="error" data-test="roles-lift-limit">
+        {{ t('users.form.rolesLiftLimit') }}
+      </NAlert>
       <p v-if="!editing" class="hint">{{ t('users.form.passwordHint') }}</p>
       <div class="actions">
         <NButton :disabled="saving" data-test="cancel" @click="show = false">

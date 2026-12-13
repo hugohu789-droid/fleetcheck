@@ -548,6 +548,10 @@ for (const colorScheme of schemes) {
         // Shot once the drawer has slid in: while it moves it is partly outside the window.
         await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
         await capture(page, `user-add-${suffix}`)
+        await page.locator('[data-test="role-driver"]').click()
+        await page.locator('[data-test="role-org_user"]').click()
+        await page.locator('[data-test="roles-lift-limit"]').scrollIntoViewIfNeeded()
+        await capture(page, `user-add-two-roles-${suffix}`)
         await page.locator('[data-test="cancel"]').click()
         await expect(page.locator('.n-drawer')).toHaveCount(0)
 

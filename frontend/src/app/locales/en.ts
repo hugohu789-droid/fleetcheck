@@ -260,6 +260,8 @@ export default {
       tooLong: 'At most {max} characters.',
       emailInvalid: 'Enter a valid email.',
       rolesRequired: 'Choose at least one role.',
+      rolesLiftLimit:
+        'With these roles the person sees all vehicles. To show only their assigned vehicles, choose only roles limited to assigned vehicles, such as Driver.',
       rolesFailed: 'The roles could not be loaded. Close this and open it again.',
       roleDisabled: '{name} (disabled)',
       passwordHint:
