@@ -62,7 +62,8 @@ internal sealed class LogEntryConfiguration : IEntityTypeConfiguration<LogEntry>
         // The organisation's entries by date: the Costs and Maintenance pages.
         builder.HasIndex(e => new { e.TenantId, e.Date });
 
-        // One cost, one entry; also the index for the record foreign key.
-        builder.HasIndex(e => new { e.TenantId, e.ComplianceRecordId }).IsUnique();
+        // One cost, one entry; a removed one can be added again. The foreign key's own check cannot use an
+        // index with a filter; it runs only when a record is deleted, which only the demo reseed does.
+        builder.HasIndex(e => new { e.TenantId, e.ComplianceRecordId }).IsUnique().HasFilter("status = 'Active'");
     }
 }

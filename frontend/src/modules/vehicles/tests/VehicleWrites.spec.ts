@@ -60,6 +60,18 @@ const server = setupServer(
     } as typeof current
     return HttpResponse.json(current)
   }),
+  http.post('/api/vehicles/:id/records/:recordId/cost', async ({ request, params }) => {
+    const answer = await record(request, `records/${String(params.recordId)}/cost`)
+    if (answer) return answer
+    const { amount } = sent[sent.length - 1]!.body as { amount: number }
+    current = {
+      ...current,
+      records: current.records.map((r) =>
+        r.id === params.recordId ? { ...r, amount, currency: 'NZD', canAddCost: false } : r,
+      ),
+    }
+    return HttpResponse.json(current, { status: 201 })
+  }),
   http.post('/api/vehicles/:id/:write', async ({ request, params }) => {
     const answer = await record(request, String(params.write))
     if (answer) return answer
@@ -446,6 +458,64 @@ describe('adding records and readings', () => {
       gstAmount: 10.37,
       paymentMethod: 'company',
     })
+  })
+
+  it('adds the cost of a record that has none, and reads the log again', async () => {
+    const [cof, ruc] = vehicle().records
+    current = vehicle({ records: [{ ...cof!, canAddCost: true }, ruc!] })
+    let logReads = 0
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/api/log-entries') logReads++
+    })
+    const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
+    expect(wrapper.findAll('[data-test="add-cost"]')).toHaveLength(1) // The API says for which.
+    await vi.waitFor(() => expect(logReads).toBe(1))
+
+    await click('[data-test="add-cost"]', wrapper)
+    expect(document.body.textContent).toContain('Add the cost of the CoF record of 2 Jun 2026')
+    await click('[data-test="submit"]')
+    expect(feedback('amount')).toBe('Required.')
+    expect(sent).toEqual([])
+    await number(wrapper, 'record-amount-input', 189.5)
+    await click('[data-test="submit"]')
+    await settle(1)
+
+    expect(sent).toEqual([
+      {
+        method: 'POST',
+        path: 'records/c1/cost',
+        body: { amount: 189.5, gstAmount: null, paymentMethod: 'company' },
+      },
+    ])
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="record-amount"]').text()).toBe('Cost $189.50'),
+    )
+    expect(wrapper.find('[data-test="add-cost"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(logReads).toBe(2))
+  })
+
+  it('says when someone else added the cost meanwhile, and shows it', async () => {
+    const [cof] = vehicle().records
+    current = vehicle({ records: [{ ...cof!, canAddCost: true }] })
+    let logReads = 0
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname === '/api/log-entries') logReads++
+    })
+    const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
+    await click('[data-test="add-cost"]', wrapper)
+    await number(wrapper, 'record-amount-input', 70)
+    current = vehicle({ records: [{ ...cof!, amount: 80, currency: 'NZD' }] })
+    reply = () => problem(409, { type: 'urn:fleetcheck:problem:row-changed' })
+    await click('[data-test="submit"]')
+    await settle(1)
+
+    expect(inBody('[data-test="form-error"]')?.textContent).toContain(
+      'Someone else has added a cost',
+    )
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-test="record-amount"]').text()).toBe('Cost $80.00'),
+    )
+    await vi.waitFor(() => expect(logReads).toBe(2))
   })
 
   it('refuses a failed inspection in the future', async () => {

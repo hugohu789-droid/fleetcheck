@@ -14,6 +14,7 @@ import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 
 import ReadingFormDrawer from '../components/ReadingFormDrawer.vue'
+import RecordCostDrawer from '../components/RecordCostDrawer.vue'
 import RecordFormDrawer from '../components/RecordFormDrawer.vue'
 import VehicleDetailsCard from '../components/VehicleDetailsCard.vue'
 import VehicleFormDrawer from '../components/VehicleFormDrawer.vue'
@@ -21,7 +22,7 @@ import VehicleHistoryCards from '../components/VehicleHistoryCards.vue'
 import VehicleStatusMenu from '../components/VehicleStatusMenu.vue'
 import { useVehicle } from '../composables/useVehicle'
 import { complianceStatusType, operationalStatusType } from '../status'
-import type { Vehicle } from '../types'
+import type { ComplianceRecord, Vehicle } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -48,6 +49,18 @@ const canReadLog = computed(
 const editing = ref(false)
 const addingRecord = ref(false)
 const addingReading = ref(false)
+const addingCostTo = ref<ComplianceRecord | null>(null)
+// A cost added to a record is a new log entry: the Log card starts again with it.
+const logVersion = ref(0)
+function costSaved(changed: Vehicle) {
+  saved(changed)
+  logVersion.value++
+}
+// Someone else added it meanwhile: the record and the log both show something older.
+function costStale() {
+  logVersion.value++
+  void reload()
+}
 function saved(changed: Vehicle) {
   vehicle.value = changed
 }
@@ -121,14 +134,20 @@ const subtitle = computed(() =>
       <div v-if="vehicle" class="sections" data-test="vehicle-detail">
         <VehicleDetailsCard :vehicle="vehicle" />
         <VehicleDriversCard :vehicle="vehicle" @changed="reload" @returned="returned" />
-        <VehicleLogCard v-if="canReadLog" :vehicle="vehicle" @changed="reload" />
-        <VehicleHistoryCards :vehicle="vehicle" />
+        <VehicleLogCard v-if="canReadLog" :key="logVersion" :vehicle="vehicle" @changed="reload" />
+        <VehicleHistoryCards :vehicle="vehicle" @add-cost="(record) => (addingCostTo = record)" />
       </div>
     </PageState>
 
     <template v-if="vehicle">
       <VehicleFormDrawer v-model:show="editing" :vehicle="vehicle" @saved="saved" @stale="reload" />
       <RecordFormDrawer v-model:show="addingRecord" :vehicle="vehicle" @saved="saved" />
+      <RecordCostDrawer
+        v-model:record="addingCostTo"
+        :vehicle="vehicle"
+        @saved="costSaved"
+        @stale="costStale"
+      />
       <ReadingFormDrawer v-model:show="addingReading" :vehicle="vehicle" @saved="saved" />
     </template>
   </section>

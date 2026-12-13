@@ -43,6 +43,16 @@ public sealed class AddComplianceRecord(IVehicleUpdates updates, GetVehicle getV
     }
 }
 
+/// <summary>Use case for <c>POST /api/vehicles/{id}/records/{recordId}/cost</c> (specs/maintenance-and-usage.md, "Vehicle log").</summary>
+public sealed class AddRecordCost(IVehicleUpdates updates, GetVehicle getVehicle)
+{
+    public async Task<VehicleResponse> ExecuteAsync(Guid id, Guid recordId, AddRecordCostRequest request, CancellationToken cancellationToken)
+    {
+        await updates.AddRecordCostAsync(id, recordId, request, cancellationToken);
+        return await getVehicle.ExecuteAsync(id, cancellationToken);
+    }
+}
+
 /// <summary>Use case for <c>POST /api/vehicles/{id}/odometer-readings</c> (FR-V3, FR-V3a).</summary>
 public sealed class AddOdometerReading(IVehicleUpdates updates, GetVehicle getVehicle)
 {

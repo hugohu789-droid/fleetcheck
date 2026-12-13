@@ -108,6 +108,19 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         return db.Set<LogEntry>().Where(e => vehicles.Any(v => v.Id == e.VehicleId)).LatestServiceAsync(vehicleId, cancellationToken);
     }
 
+    /// <summary>
+    /// The vehicle's records that have a cost, whoever added it: a record has one at most, so someone who may not see a
+    /// colleague's is not offered to add another.
+    /// </summary>
+    public async Task<HashSet<Guid>> RecordsWithCostAsync(Guid vehicleId, CancellationToken cancellationToken)
+    {
+        var vehicles = Vehicles;
+        return await db.Set<LogEntry>()
+            .Where(e => e.VehicleId == vehicleId && e.Status == LogEntryStatus.Active && e.ComplianceRecordId != null && vehicles.Any(v => v.Id == e.VehicleId))
+            .Select(e => e.ComplianceRecordId!.Value) // Not null: filtered above.
+            .ToHashSetAsync(cancellationToken);
+    }
+
     /// <summary>The drivers' assignments, past and current, to the vehicles the user may see.</summary>
     public IQueryable<VehicleAssignment> Assignments
     {

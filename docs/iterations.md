@@ -120,7 +120,6 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; again on 2026-12-13, in the full run only. The test uses a 2-second window: on a busy machine the window ends before its 11 requests are sent, so none is refused. Give the test a clock it sets itself (with #61's `TimeProvider` item).
 
 ### Vehicle log
-- #130 round 1: a removed `compliance` entry cannot be added again, since its type is made only with the record. Hugo decides: no removal for this type, a way to add the amount again, or leave it.
 - #130 round 1, not run: an empty `?sort=` on a list endpoint may answer 500 instead of 400 (log entries, vehicles, to-dos and organisations share the pattern).
 - #129 round 1: when a vehicle's use or weight changes so that it needs a CoF instead of a WoF, its open "WoF failed" to-do stays until a person closes it.
 
@@ -146,6 +145,7 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #101 round 1: `useOrganisation` has no unit test (`docs/frontend.md`, Tests: every composable), and its "only the latest answer" guard is untested; add one where an earlier, slower answer arrives after a later one.
 
 ### Front-end tests
+- #131's first CI run: all 543 tests passed, and the run failed on "window is not defined" from `RolePages.spec.ts`. Naive UI's message hides itself with a timer it does not clear on unmount (`MessageEnvironment.js`), so a file that ends within 3 seconds of a message can end after its window is gone. Close the open messages after each test in `shared/testing/setup.ts`.
 - #96 round 1: the long-name screenshot check runs only in the local screenshot suite, not in CI, and drives "Mock Super Admin", which overflowed the base by only about 15 to 20 px; drive a name that clearly cannot fit and assert the ellipsis (`scrollWidth > clientWidth` on the name).
 - #98 round 1: `dates.spec.ts` says "the same day whatever the browser time zone" but never sets one, so dropping `timeZone: 'UTC'` from `formatDate` passes in UTC and in UTC+13; run the case in a zone west of UTC.
 - #98 round 1: no test shows the sample-data banner hidden when none of the page's endpoints is listed (`shown` always true passes every test); add a component test with an unlisted endpoint.

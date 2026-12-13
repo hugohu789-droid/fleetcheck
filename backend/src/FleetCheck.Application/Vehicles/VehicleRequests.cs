@@ -107,6 +107,12 @@ public sealed record AddComplianceRecordRequest(
     decimal? GstAmount = null,
     string? PaymentMethod = null);
 
+/// <summary>The body of <c>POST /api/vehicles/{id}/records/{recordId}/cost</c>: for a record that has no cost, or whose was removed.</summary>
+/// <param name="Amount">Required: what it cost, GST included.</param>
+/// <param name="GstAmount">As printed on the receipt, at most the amount.</param>
+/// <param name="PaymentMethod"><c>company</c> (when left out) or <c>personal</c>.</param>
+public sealed record AddRecordCostRequest(decimal? Amount, decimal? GstAmount = null, string? PaymentMethod = null);
+
 /// <summary>The body of <c>POST /api/vehicles/{id}/odometer-readings</c> (FR-V3); the time is the server's.</summary>
 /// <param name="ReadingKm">0 to 2,000,000, and not lower than the vehicle's latest reading (FR-V3a).</param>
 public sealed record AddOdometerReadingRequest(int? ReadingKm);

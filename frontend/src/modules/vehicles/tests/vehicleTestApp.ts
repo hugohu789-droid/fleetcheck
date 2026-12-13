@@ -104,6 +104,7 @@ export function vehicle(
         addedBy: { id: 'u1', displayName: 'Oscar User' },
         amount: null,
         currency: null,
+        canAddCost: false,
       },
       {
         id: 'c2',
@@ -121,6 +122,7 @@ export function vehicle(
         addedBy: null,
         amount: null,
         currency: null,
+        canAddCost: false,
       },
     ],
     odometerReadings: [

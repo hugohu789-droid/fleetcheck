@@ -1868,7 +1868,8 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ComplianceRecordId")
                         .IsUnique()
-                        .HasDatabaseName("ux_log_entry_tenant_id_compliance_record_id");
+                        .HasDatabaseName("ux_log_entry_tenant_id_compliance_record_id")
+                        .HasFilter("status = 'Active'");
 
                     b.HasIndex("TenantId", "Date")
                         .HasDatabaseName("ix_log_entry_tenant_id_date");

@@ -1,11 +1,14 @@
+using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +23,12 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// The compliance status, not road legal and the next due item are worked out from the stored due items
 /// (specs/compliance-engine.md, Demo v1), in the database, so the list can filter and sort on them.
 /// </remarks>
-internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles visible) : IVehicles
+internal sealed class VehicleQueries(
+    FleetCheckDbContext db,
+    VisibleVehicles visible,
+    ICurrentUser currentUser,
+    ICurrentTenant currentTenant,
+    IBusinessDate businessDate) : IVehicles
 {
     // The latest readings shown on the vehicle page (specs/vehicles.md, Demo v1, part 1).
     private const int _readingsShown = 20;
@@ -185,6 +193,13 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
         // At most one: a user is linked to one driver, who has one open assignment of a vehicle.
         var myAssignmentId = await visible.AssignedToMe.Where(a => a.VehicleId == id).Select(a => (Guid?)a.Id).SingleOrDefaultAsync(cancellationToken);
 
+        // The rules of VehicleUpdates.AddRecordCostAsync, so the button is there only when adding works.
+        var withCost = await visible.RecordsWithCostAsync(id, cancellationToken);
+        var today = await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);
+        var addsCosts = currentUser.Holds(LogEntryPermissions.Write(LogEntryType.Compliance))
+            && (currentUser.Holds(Permissions.VehicleWrite) || myAssignmentId is not null);
+        bool CanAddCost(ComplianceRecord r) => addsCosts && r.IssuedOn <= today && !withCost.Contains(r.Id);
+
         var v = vehicle.Vehicle;
         var readingResponses = readings.Select(r => ToResponse(r.Reading, Person(r.AddedBy))).ToList();
         return new VehicleResponse(
@@ -208,7 +223,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             v.FirstRegisteredAnywhere,
             readingResponses.FirstOrDefault(),
             dueItems.Select(ToResponse).ToList(),
-            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), costs.GetValueOrDefault(r.Record.Id))).ToList(),
+            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), costs.GetValueOrDefault(r.Record.Id), CanAddCost(r.Record))).ToList(),
             readingResponses,
             myAssignmentId,
             nextService?.Date,
@@ -294,7 +309,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
         _ => 3,
     };
 
-    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy, LogEntry? cost) =>
+    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy, LogEntry? cost, bool canAddCost) =>
         new(
             r.Id,
             ApiCodes.Of(r.ObligationCode),
@@ -310,7 +325,8 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             r.OdometerKm,
             addedBy,
             cost?.Amount,
-            cost?.Currency);
+            cost?.Currency,
+            canAddCost);
 
     private static OdometerReadingResponse ToResponse(OdometerReading r, PersonResponse? addedBy) =>
         new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt, addedBy);

@@ -35,6 +35,13 @@ public interface IVehicleUpdates
     /// </exception>
     Task AddRecordAsync(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Adds what a record cost, as a log entry of it.</summary>
+    /// <exception cref="NotFoundException">No such vehicle the caller may see, or no such record of it.</exception>
+    /// <exception cref="ForbiddenException">The caller may not write costs, or does not edit vehicles and this one is not assigned to them.</exception>
+    /// <exception cref="ConflictException">The record has a cost already.</exception>
+    /// <exception cref="FieldInvalidException">The record is issued in the future.</exception>
+    Task AddRecordCostAsync(Guid id, Guid recordId, AddRecordCostRequest request, CancellationToken cancellationToken);
+
     /// <exception cref="NotFoundException">No such vehicle in the current organisation.</exception>
     /// <exception cref="ForbiddenException">As for records.</exception>
     /// <exception cref="OdometerReadingTooLowException">The reading is lower than the vehicle's latest.</exception>

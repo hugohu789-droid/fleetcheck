@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NCard } from 'naive-ui'
+import { NButton, NCard } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
 import { formatMoney } from '@/modules/logEntries'
@@ -11,6 +11,7 @@ import { complianceStatusType } from '../status'
 import type { ComplianceRecord, Vehicle } from '../types'
 
 defineProps<{ vehicle: Vehicle }>()
+const emit = defineEmits<{ addCost: [record: ComplianceRecord] }>()
 const { t } = useI18n()
 
 /** The name, or "System" for what nobody signed in added: the demo data, an import. */
@@ -99,6 +100,15 @@ const place = (record: ComplianceRecord) =>
         </p>
         <p v-if="record.notes" class="notes">{{ record.notes }}</p>
         <p class="secondary by" data-test="added-by">{{ addedBy(record) }}</p>
+        <NButton
+          v-if="record.canAddCost"
+          size="small"
+          class="add-cost"
+          data-test="add-cost"
+          @click="emit('addCost', record)"
+        >
+          {{ t('vehicles.write.addCost') }}
+        </NButton>
       </li>
     </ul>
   </NCard>
@@ -158,6 +168,10 @@ const place = (record: ComplianceRecord) =>
 .notes {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.add-cost {
+  margin-top: 8px;
 }
 
 .by {
