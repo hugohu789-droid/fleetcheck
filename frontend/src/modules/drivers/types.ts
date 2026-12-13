@@ -20,6 +20,3 @@ export interface DriverListQuery {
   status?: string
   sort?: string
 }
-
-/** One choice of a select that searches the API. */
-export type Choice = { value: string; label: string }

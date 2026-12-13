@@ -70,7 +70,11 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
             "announcement:read", // Announcements: read
             "report:generate", // Reports
         ],
-        ["driver"] = ["dashboard:read", "todo:read", "todo:write", "vehicle:read", "vehicle_record:write", "vehicle:return"], // 3.6: their own vehicles
+        ["driver"] = // 3.6: their own vehicles, and their own log entries
+        [
+            "dashboard:read", "todo:read", "todo:write", "vehicle:read", "vehicle_record:write", "vehicle:return",
+            "maintenance:read", "maintenance:write", "cost:read", "cost:write",
+        ],
     };
 
     [Fact]

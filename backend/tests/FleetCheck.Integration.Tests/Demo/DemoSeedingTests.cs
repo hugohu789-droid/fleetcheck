@@ -467,6 +467,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     [InlineData("edited a vehicle")]
     [InlineData("added a record")]
     [InlineData("added a reading")]
+    [InlineData("added a log entry")]
     [InlineData("closed a to-do")]
     [InlineData("renamed a driver")]
     [InlineData("ended an assignment")]
@@ -493,6 +494,12 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             "edited a vehicle" => "UPDATE vehicle SET plate = 'EDIT01', updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE plate = 'KFT112'",
             "added a record" => "UPDATE compliance_record SET created_by = (SELECT id FROM app_user WHERE email = @email), updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT r.id FROM compliance_record r JOIN vehicle v ON v.id = r.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
             "added a reading" => "UPDATE odometer_reading SET created_by = (SELECT id FROM app_user WHERE email = @email), updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT r.id FROM odometer_reading r JOIN vehicle v ON v.id = r.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
+            // Of a seeded record, so the reseed also shows that entries go before the records they refer to.
+            "added a log entry" => """
+                INSERT INTO log_entry (id, tenant_id, vehicle_id, type, status, compliance_record_id, date, amount, currency, payment_method, created_at, updated_at, created_by, updated_by)
+                SELECT gen_random_uuid(), r.tenant_id, r.vehicle_id, 'Compliance', 'Active', r.id, r.issued_on, 80, 'NZD', 'Company', now(), now(), u.id, u.id
+                FROM compliance_record r JOIN app_user u ON u.tenant_id = r.tenant_id WHERE u.email = @email LIMIT 1
+                """,
             "closed a to-do" => "UPDATE todo SET updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE id = (SELECT t.id FROM todo t JOIN vehicle v ON v.id = t.vehicle_id WHERE v.plate = 'KFT215' LIMIT 1)",
             "renamed a driver" => "UPDATE driver SET name = 'Edited', updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE name = 'Mia Tane'",
             "ended an assignment" => "UPDATE vehicle_assignment SET end_date = start_date, updated_by = (SELECT id FROM app_user WHERE email = @email) WHERE end_date IS NULL AND vehicle_id = (SELECT id FROM vehicle WHERE plate = 'KFT101')",

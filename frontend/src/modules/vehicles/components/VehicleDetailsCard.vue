@@ -18,6 +18,14 @@ const columns = computed(() => (wide.value ? 2 : 1))
 // Labels quieter than the values they name.
 const labelStyle = { color: 'var(--fc-text-secondary)' }
 
+// From the latest service entry: a date, a reading, or both, each on its own (FR-C3a).
+const nextService = computed(() =>
+  [
+    props.vehicle.nextServiceDate && formatDate(props.vehicle.nextServiceDate),
+    props.vehicle.nextServiceKm !== null && formatKm(t, props.vehicle.nextServiceKm),
+  ].filter(Boolean),
+)
+
 const dateOrNone = (date: string | null) => (date ? formatDate(date) : t('vehicles.detail.none'))
 const odometer = computed(() =>
   props.vehicle.odometer
@@ -50,6 +58,9 @@ const odometer = computed(() =>
       </NDescriptionsItem>
       <NDescriptionsItem :label="t('vehicles.detail.fields.odometer')">
         <span class="num" data-test="odometer">{{ odometer }}</span>
+      </NDescriptionsItem>
+      <NDescriptionsItem v-if="nextService.length" :label="t('vehicles.detail.fields.nextService')">
+        <span data-test="next-service">{{ nextService.join(t('vehicles.detail.orAt')) }}</span>
       </NDescriptionsItem>
       <NDescriptionsItem :label="t('vehicles.detail.fields.firstRegisteredNz')">
         <span class="num">{{ dateOrNone(vehicle.firstRegisteredNz) }}</span>

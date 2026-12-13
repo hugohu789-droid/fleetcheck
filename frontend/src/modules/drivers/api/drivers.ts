@@ -1,9 +1,9 @@
 import { http } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
+import type { Choice } from '@/shared/composables/useChoices'
 
 import type {
   AssignVehicleRequest,
-  Choice,
   DriverDetail,
   DriverList,
   DriverListQuery,

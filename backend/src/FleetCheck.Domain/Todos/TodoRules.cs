@@ -31,7 +31,7 @@ public static class TodoRules
         DateTimeOffset now)
     {
         var added = new List<Todo>();
-        foreach (var obligation in items.Select(i => i.Rule.Obligation).Concat(todos.Select(t => t.ObligationCode)).Distinct())
+        foreach (var obligation in items.Select(i => i.Rule.Obligation).Concat(todos.Select(t => t.ObligationCode).OfType<ObligationCode>()).Distinct())
         {
             var item = archived ? null : items.SingleOrDefault(i => i.Rule.Obligation == obligation);
             var open = todos.SingleOrDefault(t => t.ObligationCode == obligation && t.Status == TodoStatus.Open);

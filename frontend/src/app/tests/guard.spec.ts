@@ -60,7 +60,10 @@ describe('route guard (SPEC 6.3)', () => {
 
   it.each([
     [['vehicle:read'], 'vehicles'],
-    [['role:read', 'cost:read'], 'costs'],
+    [['role:read', 'usage:read'], 'usage'],
+    // Costs and Maintenance need vehicle:read too, so these roles do not land on a page the API refuses.
+    [['role:read', 'cost:read'], 'roles'],
+    [['role:read', 'maintenance:read'], 'roles'],
     [[], 'profile'],
   ])(
     'starts a role without the dashboard (%j) on its first menu entry',

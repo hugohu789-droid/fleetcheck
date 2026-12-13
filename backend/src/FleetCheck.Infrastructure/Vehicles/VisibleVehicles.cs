@@ -1,11 +1,14 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.LogEntries;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
+using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.LogEntries;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -65,7 +68,7 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         }
     }
 
-    /// <summary>Every to-do so far comes from a due item or a failed inspection, and has a vehicle.</summary>
+    /// <summary>Every to-do so far comes from a due item, a failed inspection or a service, and has a vehicle.</summary>
     public IQueryable<Todo> Todos
     {
         get
@@ -73,6 +76,36 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
             var vehicles = Vehicles;
             return db.Set<Todo>().Where(t => vehicles.Any(v => v.Id == t.VehicleId));
         }
+    }
+
+    /// <summary>
+    /// The log entries the user may see (specs/maintenance-and-usage.md, "Vehicle log", task 2): not removed, of a type
+    /// they may read, on a vehicle they see; and only the ones they added themselves when all their roles are limited to
+    /// assigned vehicles, so a driver does not read what a colleague paid.
+    /// </summary>
+    public IQueryable<LogEntry> LogEntries
+    {
+        get
+        {
+            var vehicles = Vehicles;
+            var all = AllVehiclesRoles;
+            var types = LogEntryPermissions.Readable(currentUser);
+            return db.Set<LogEntry>().Where(e =>
+                e.Status == LogEntryStatus.Active
+                && types.Contains(e.Type)
+                && vehicles.Any(v => v.Id == e.VehicleId)
+                && (all.Any() || EF.Property<Guid?>(e, AuditColumns.CreatedBy) == _userId));
+        }
+    }
+
+    /// <summary>
+    /// What the vehicle's latest service says of the next one; null with no service. Everyone who sees the vehicle sees
+    /// these two limits, whoever added the entry: they are about the vehicle, and its to-do says them too.
+    /// </summary>
+    public Task<NextService?> NextServiceAsync(Guid vehicleId, CancellationToken cancellationToken)
+    {
+        var vehicles = Vehicles;
+        return db.Set<LogEntry>().Where(e => vehicles.Any(v => v.Id == e.VehicleId)).LatestServiceAsync(vehicleId, cancellationToken);
     }
 
     /// <summary>The drivers' assignments, past and current, to the vehicles the user may see.</summary>

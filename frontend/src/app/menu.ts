@@ -36,8 +36,8 @@ export interface MenuEntry {
   labelKey: string
   /** The route path. */
   path: string
-  /** Shows the entry when the user has any of these. Empty: every signed-in user. */
-  permissions: readonly string[]
+  /** Shows the entry when the user has any of these; a list inside needs all of its own. Empty: every signed-in user. */
+  permissions: PagePermissions
   /** Its sidebar group. */
   group: MenuGroupKey
   /** A lucide-vue-next icon, shown in the sidebar and on the Coming soon page. */
@@ -47,6 +47,9 @@ export interface MenuEntry {
   /** For a page not built yet: when it is planned (SPEC 13), shown on the Coming soon page. */
   planned?: Planned
 }
+
+/** Any one item is enough; an item that is a list needs all of its codes. */
+export type PagePermissions = readonly (string | readonly string[])[]
 
 export interface Planned {
   release: 'demo' | 'release2' | 'release3'
@@ -121,19 +124,21 @@ export const menu: MenuEntry[] = [
     key: 'maintenance',
     labelKey: 'menu.maintenance',
     path: '/maintenance',
-    permissions: ['maintenance:read'],
+    // The API also needs vehicle:read, since an entry is of a vehicle.
+    permissions: [['maintenance:read', 'vehicle:read']],
     group: 'fleet',
     icon: Wrench,
-    planned: release2('I7'),
+    // The vehicle log (specs/maintenance-and-usage.md, task 2), as Costs below.
+    component: () => import('@/modules/logEntries/pages/MaintenancePage.vue'),
   },
   {
     key: 'costs',
     labelKey: 'menu.costs',
     path: '/costs',
-    permissions: ['cost:read'],
+    permissions: [['cost:read', 'vehicle:read']],
     group: 'fleet',
     icon: Receipt,
-    planned: release2('I7'),
+    component: () => import('@/modules/logEntries/pages/CostsPage.vue'),
   },
   {
     key: 'usage',
@@ -292,9 +297,12 @@ export const subPages: SubPage[] = [
 /** Every page the router builds from the menu: the sidebar entries and the profile. */
 export const routedEntries: Omit<MenuEntry, 'group'>[] = [...menu, profileEntry]
 
-/** True when the user may open an entry with these permissions (any one of them, or none needed). */
-export function allows(permissions: readonly string[], has: (code: string) => boolean) {
-  return permissions.length === 0 || permissions.some((code) => has(code))
+/** True when the user may open an entry with these permissions (any one item of them, or none needed). */
+export function allows(permissions: PagePermissions, has: (code: string) => boolean) {
+  return (
+    permissions.length === 0 ||
+    permissions.some((item) => (typeof item === 'string' ? has(item) : item.every(has)))
+  )
 }
 
 /** The groups this user sees, each with its visible entries; a group with none is left out. */

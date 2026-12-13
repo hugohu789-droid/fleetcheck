@@ -168,6 +168,10 @@ internal static class RbacSeed
         [("org_admin", "vehicle:return")] = new("01a26e9e-e9c1-7cd2-8cb0-599613940ed6"),
         [("org_user", "vehicle:return")] = new("01a26e9e-e9c1-7d6d-bc6d-26c2298831eb"),
         [("driver", "vehicle:return")] = new("01a26e9e-e9c1-7b84-8089-d398748490c6"),
+        [("driver", "maintenance:read")] = new("01a26f36-e9b0-7dd7-a5bd-eb0d387d9ebe"),
+        [("driver", "maintenance:write")] = new("01a26f36-e9b0-7d5c-b324-6f04b9a0877d"),
+        [("driver", "cost:read")] = new("01a26f36-e9b0-76bb-8c8d-96f8a194d61d"),
+        [("driver", "cost:write")] = new("01a26f36-e9b0-7ab2-9906-ae34dc0a2442"),
     };
 
     public static Guid PermissionId(string code) =>

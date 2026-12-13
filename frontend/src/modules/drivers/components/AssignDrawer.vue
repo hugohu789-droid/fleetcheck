@@ -4,11 +4,11 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import FormDrawer from '@/shared/components/FormDrawer.vue'
+import { useChoices } from '@/shared/composables/useChoices'
 import { useForm } from '@/shared/composables/useForm'
 import { isAfterToday, today } from '@/shared/utils/dates'
 
 import { assignVehicle, findDrivers, findVehicles } from '../api/drivers'
-import { useChoices } from '../composables/useChoices'
 import { driverWriteError, isStale } from '../errors'
 
 // Assigns a vehicle to a driver (FR-V4): the driver page gives the driver and this asks for the vehicle, the vehicle

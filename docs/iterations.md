@@ -24,7 +24,7 @@ Goal: everyone can see who added each record; a driver returns a vehicle and wri
 Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the Fleet Manager sees both and the total, and the driver returns the vehicle. On the local stack, the driver also adds a photo of the receipt and the Fleet Manager opens it.
 
 - [x] 1. Who added each record and reading, and who assigned and ended each assignment; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
-- [ ] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages, the next service reminder; the Driver role's new permissions (migration, Hugo merges).
+- [x] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages, the next service reminder; the Driver role's new permissions (migration, Hugo merges).
 - [ ] 3. Receipts and photos on a local disk folder, off on the live site, with a size limit the Super Admin sets for each organisation (1 MB at first) (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
 
 ## Demo v1 (done)
@@ -49,7 +49,7 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 - From task 5: the demo reseed also deletes and rewrites the two shared test organisations' drivers and assignments. `docs/database.md` names only vehicles, records, readings and due items in the exception to "no physical delete": add the two.
 - From task 5: vehicles, records, readings, due items and to-dos are read for a screen only through `VisibleVehicles` (specs/roles-and-permissions.md, 3.6; enforced by `VehicleScopeTests` in `Architecture.Tests`). Add it to `docs/core-rules.md` and `docs/backend.md`.
 
-- From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
+- From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it, and its costs and maintenance permissions; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
 
 ## Later (frozen)
 
@@ -120,7 +120,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; again on 2026-12-13, in the full run only. The test uses a 2-second window: on a busy machine the window ends before its 11 requests are sent, so none is refused. Give the test a clock it sets itself (with #61's `TimeProvider` item).
 
 ### Vehicle log
-- #129 round 1: a failed inspection can be dated in the future (`issuedOn` has no upper limit, as before), so no real pass closes its to-do until that date, only a person. Hugo decides whether a future `issuedOn` is refused.
+- #130 round 1: a removed `compliance` entry cannot be added again, since its type is made only with the record. Hugo decides: no removal for this type, a way to add the amount again, or leave it.
+- #130 round 1, not run: an empty `?sort=` on a list endpoint may answer 500 instead of 400 (log entries, vehicles, to-dos and organisations share the pattern).
 - #129 round 1: when a vehicle's use or weight changes so that it needs a CoF instead of a WoF, its open "WoF failed" to-do stays until a person closes it.
 
 ### Audit log

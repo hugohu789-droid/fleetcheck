@@ -5,12 +5,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { handlers } from '@/mocks/handlers'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { uninstallAuth } from '@/shared/api/http'
+import { emptyLog } from '@/shared/testing/emptyLog'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
 import { openAsOrgAdmin, vehicle, vehicleId } from './vehicleTestApp'
 
 let answer = vehicle()
 const server = setupServer(
+  emptyLog,
   ...handlers,
   http.get('/api/vehicles/:id/assignments', () => HttpResponse.json([])),
   http.get('/api/vehicles/:id', ({ params }) =>

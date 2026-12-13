@@ -2,6 +2,7 @@
 import { NCard } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
+import { formatMoney } from '@/modules/logEntries'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDate, formatDateTime } from '@/shared/utils/dates'
 
@@ -77,6 +78,17 @@ const place = (record: ComplianceRecord) =>
           </span>
           <span v-if="record.odometerKm !== null" class="num">
             {{ t('vehicles.detail.record.odometer', { km: formatKm(t, record.odometerKm) }) }}
+          </span>
+          <span
+            v-if="record.amount !== null && record.currency"
+            class="num"
+            data-test="record-amount"
+          >
+            {{
+              t('vehicles.detail.record.cost', {
+                amount: formatMoney(record.amount, record.currency),
+              })
+            }}
           </span>
         </div>
         <p v-if="record.failureReason" class="notes" data-test="failure-reason">

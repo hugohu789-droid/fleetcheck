@@ -3,6 +3,7 @@ using FleetCheck.Application.Drivers;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
+using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
@@ -166,6 +167,12 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             .ToDictionaryAsync(u => u.Id, u => new PersonResponse(u.Id, u.DisplayName), cancellationToken);
         PersonResponse? Person(Guid? userId) => userId is { } user ? people.GetValueOrDefault(user) : null;
 
+        // What a record cost, for who may see its entry.
+        var costs = await visible.LogEntries.AsNoTracking()
+            .Where(e => e.VehicleId == id && e.ComplianceRecordId != null)
+            .ToDictionaryAsync(e => e.ComplianceRecordId!.Value, cancellationToken); // Not null: filtered above.
+        var nextService = await visible.NextServiceAsync(id, cancellationToken);
+
         // Ordered as the engine lists them: registration first, then WoF or CoF, then RUC.
         var dueItems = await visible.DueItems
             .AsNoTracking()
@@ -201,9 +208,11 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             v.FirstRegisteredAnywhere,
             readingResponses.FirstOrDefault(),
             dueItems.Select(ToResponse).ToList(),
-            records.Select(r => ToResponse(r.Record, Person(r.AddedBy))).ToList(),
+            records.Select(r => ToResponse(r.Record, Person(r.AddedBy), costs.GetValueOrDefault(r.Record.Id))).ToList(),
             readingResponses,
             myAssignmentId,
+            nextService?.Date,
+            nextService?.Km,
             vehicle.RowVersion);
     }
 
@@ -285,7 +294,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
         _ => 3,
     };
 
-    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy) =>
+    private static ComplianceRecordResponse ToResponse(ComplianceRecord r, PersonResponse? addedBy, LogEntry? cost) =>
         new(
             r.Id,
             ApiCodes.Of(r.ObligationCode),
@@ -299,7 +308,9 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles vis
             r.PlaceName,
             r.PlaceAddress,
             r.OdometerKm,
-            addedBy);
+            addedBy,
+            cost?.Amount,
+            cost?.Currency);
 
     private static OdometerReadingResponse ToResponse(OdometerReading r, PersonResponse? addedBy) =>
         new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt, addedBy);

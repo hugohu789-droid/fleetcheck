@@ -23,7 +23,7 @@ describe('Coming soon page (design-system section 6)', () => {
   // The icon is the entry's own (app/menu.ts), named by lucide's class.
   it.each([
     ['/rules', 'Compliance rules', 'lucide-scale', 'Planned for the demo release, iteration I3.'],
-    ['/maintenance', 'Maintenance', 'lucide-wrench', 'Planned for Release 2, iteration I7.'],
+    ['/usage', 'Usage', 'lucide-gauge', 'Planned for Release 2, iteration I7.'],
     ['/settings', 'Settings', 'lucide-settings', 'Planned for Release 3, iteration I11.'],
   ])(
     '%s shows the feature name, its icon and when it is planned',

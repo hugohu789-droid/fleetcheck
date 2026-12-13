@@ -1,4 +1,5 @@
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Vehicles;
 using FluentValidation;
 
@@ -117,6 +118,19 @@ public sealed class AddComplianceRecordRequestValidator : AbstractValidator<AddC
         RuleFor(r => r.PlaceAddress).Must(a => (a?.Trim().Length ?? 0) <= ComplianceRecord.PlaceAddressMaxLength)
             .WithMessage($"An address has at most {ComplianceRecord.PlaceAddressMaxLength} characters.");
         RuleFor(r => r.OdometerKm).InclusiveBetween(0, OdometerReading.MaxReadingKm);
+
+        // Its cost, by the rules of the log entry it becomes. Without an amount there is no entry: GST is refused then, and a
+        // payment method is ignored.
+        RuleFor(r => r.PaymentMethod).Must(p => p is null || ApiCodes.Parse<PaymentMethod>(p) is not null)
+            .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<PaymentMethod>())}.");
+        RuleFor(r => r.GstAmount).Null().When(r => r.Amount is null).WithMessage("GST is part of an amount; give the amount too.");
+        RuleFor(r => r).Custom((r, context) =>
+        {
+            foreach (var (field, message) in new LogEntryDetails(default, r.Amount, r.GstAmount).Check(LogEntryType.Compliance))
+            {
+                context.AddFailure(field, message);
+            }
+        }).When(r => r.Amount is not null);
     }
 
     private static bool Failed(AddComplianceRecordRequest request) => request.Result == ApiCodes.Of(InspectionResult.Failed);

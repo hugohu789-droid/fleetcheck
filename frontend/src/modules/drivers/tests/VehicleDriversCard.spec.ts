@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { handlers } from '@/mocks/handlers'
 import { uninstallAuth } from '@/shared/api/http'
 import type { ApiSchema } from '@/shared/api/types'
+import { emptyLog } from '@/shared/testing/emptyLog'
 import { resetMedia } from '@/shared/testing/matchMedia'
 import { openAppAs } from '@/shared/testing/openApp'
 
@@ -44,6 +45,8 @@ function resetVehicle() {
     records: [],
     odometerReadings: [],
     myAssignmentId: null,
+    nextServiceDate: null,
+    nextServiceKm: null,
     rowVersion: 7,
   } as ApiSchema<'VehicleResponse'>
   api.vehicleAssignments = [
@@ -53,6 +56,7 @@ function resetVehicle() {
 }
 
 const server = setupServer(
+  emptyLog,
   ...driverHandlers,
   http.get('/api/vehicles/:id', () => HttpResponse.json(vehicle)),
   ...handlers,

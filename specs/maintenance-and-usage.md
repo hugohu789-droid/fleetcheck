@@ -37,7 +37,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 - **`vehicle:return`** is a new permission (Vehicles menu, needs `vehicle:read`), so an organisation can switch it off. The templates Organisation Admin, Organisation User and Driver get it. A migration gives it to the organisations' copies of those three, found by their link to the template, and is safe to run twice. A role or template without `vehicle:read` does not get it, since it needs that one. It changes data, so Hugo merges that PR.
 
 **Fuller compliance records.** New fields, all optional but `result`:
-- `result`: `passed` (the default, and what every existing record gets) or `failed`. Only `wof` and `cof` can be failed. A failed record has `failureReason` (required, at most 1000 characters) and no expiry date.
+- `result`: `passed` (the default, and what every existing record gets) or `failed`. Only `wof` and `cof` can be failed. A failed record has `failureReason` (required, at most 1000 characters) and no expiry date, and is dated today or earlier (400 on `issuedOn`; Hugo, 2026-12-14): otherwise no real pass could close its to-do until that day.
 - `placeName` (at most 100) and `placeAddress` (at most 200): who did the inspection, and where.
 - `odometerKm`: the reading on the paper. With an `issuedOn` of today it is also added as a reading, under the rule of FR-V3a; with an earlier date it stays on the record only.
 
@@ -92,6 +92,15 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 | `POST /api/log-entries/{id}/remove` | by type | `rowVersion` | 204 |
 
 - **Screens:** a Log card on the vehicle page; the Costs and Maintenance pages (the existing menu entries) list the entries of every visible vehicle, with filters and the total. Costs also lists Maintenance entries that have an amount, for a user who may read both. At 360 px the form is one column with number keyboards, since drivers fill it in at the pump.
+
+**Details settled while building it**
+- Every endpoint also needs `vehicle:read`, since an entry is of a vehicle. Asking for a `menu` or `type` whose entries one may not read is 403; changing such an entry is 404.
+- Changing an entry never adds or changes an odometer reading; a wrong reading is corrected as any other. A `compliance` entry keeps its record's date (400 on `date`), and a record with an amount is dated today or earlier (400 on `issuedOn`).
+- "Within 7 days" is 7 times 24 hours from when it was added. The API says with each entry whether the caller may change it (`canChange`).
+- The next service date and reading are shown to everyone who sees the vehicle, whoever added the service: the to-do says them too.
+- An entry keeps the currency the organisation had when it was added. `totalAmount` adds up the entries in the organisation's currency now.
+- With both limits near, the to-do's title names the one that has passed, or else the date. Removing the latest `service` entry makes the one before it the latest again; with none left the to-do is dismissed.
+- The migration gives the four permissions only to a Driver copy that still has `vehicle:read`. Undoing the migration leaves them in place.
 
 **Acceptance criteria**
 1. Each type saves with its own fields; a field of another type, and a missing required one, are 400 on that field.

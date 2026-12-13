@@ -1,7 +1,8 @@
 import { useDebounceFn } from '@vueuse/core'
 import { ref, shallowRef } from 'vue'
 
-import type { Choice } from '../types'
+/** One choice of a select that searches the API. */
+export type Choice = { value: string; label: string }
 
 /**
  * The options of a select that searches the API as the user types. `start` loads the first ones as the form opens; the

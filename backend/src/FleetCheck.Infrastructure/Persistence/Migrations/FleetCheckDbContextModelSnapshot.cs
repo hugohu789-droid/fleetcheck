@@ -1481,6 +1481,38 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                             PermissionId = new Guid("01a26e9e-e9c1-7d2e-826c-661a835154c3"),
                             RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f36-e9b0-7dd7-a5bd-eb0d387d9ebe"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-78f6-8336-99adc345499c"),
+                            RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f36-e9b0-7d5c-b324-6f04b9a0877d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-70b8-ae6c-b6661f85583d"),
+                            RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f36-e9b0-76bb-8c8d-96f8a194d61d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7e31-9d1b-55055b3c8dcc"),
+                            RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01a26f36-e9b0-7ab2-9906-ae34dc0a2442"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionId = new Guid("01a23b86-f2ac-7944-98aa-7e34e61a0cbd"),
+                            RoleId = new Guid("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 
@@ -1710,6 +1742,153 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.ToTable("vehicle_assignment", null, t =>
                         {
                             t.HasCheckConstraint("ck_vehicle_assignment_dates", "end_date >= start_date");
+                        });
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.LogEntries.LogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("ChargingPlace")
+                        .HasColumnType("text")
+                        .HasColumnName("charging_place");
+
+                    b.Property<Guid?>("ComplianceRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compliance_record_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<decimal?>("GstAmount")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("gst_amount");
+
+                    b.Property<bool?>("IsFullTank")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_full_tank");
+
+                    b.Property<decimal?>("Kwh")
+                        .HasColumnType("numeric(8,3)")
+                        .HasColumnName("kwh");
+
+                    b.Property<decimal?>("Litres")
+                        .HasColumnType("numeric(8,3)")
+                        .HasColumnName("litres");
+
+                    b.Property<DateOnly?>("NextServiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_service_date");
+
+                    b.Property<int?>("NextServiceKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_service_km");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<int?>("OdometerKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("odometer_km");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payment_method");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Supplier")
+                        .HasColumnType("text")
+                        .HasColumnName("supplier");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_log_entry");
+
+                    b.HasIndex("TenantId", "ComplianceRecordId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_log_entry_tenant_id_compliance_record_id");
+
+                    b.HasIndex("TenantId", "Date")
+                        .HasDatabaseName("ix_log_entry_tenant_id_date");
+
+                    b.HasIndex("TenantId", "VehicleId", "Date")
+                        .HasDatabaseName("ix_log_entry_tenant_id_vehicle_id_date");
+
+                    b.ToTable("log_entry", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_log_entry_amount", "(amount IS NULL AND gst_amount IS NULL) OR (amount >= 0 AND (gst_amount IS NULL OR gst_amount BETWEEN 0 AND amount))");
+
+                            t.HasCheckConstraint("ck_log_entry_charging_place", "charging_place IN ('Home', 'Work', 'Public')");
+
+                            t.HasCheckConstraint("ck_log_entry_compliance_record", "(type = 'Compliance') = (compliance_record_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_log_entry_payment_method", "payment_method IN ('Company', 'Personal')");
+
+                            t.HasCheckConstraint("ck_log_entry_status", "status IN ('Active', 'Removed')");
+
+                            t.HasCheckConstraint("ck_log_entry_type", "type IN ('Fuel', 'Charging', 'Service', 'Repair', 'Tyres', 'Tolls', 'Parking', 'Insurance', 'Cleaning', 'Other', 'Compliance')");
                         });
                 });
 
@@ -2353,8 +2532,11 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("due_odometer_km");
 
+                    b.Property<DateOnly?>("NextServiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_service_date");
+
                     b.Property<string>("ObligationCode")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("obligation_code");
 
@@ -2413,6 +2595,11 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Status", "DueDate")
                         .HasDatabaseName("ix_todo_tenant_id_status_due_date");
 
+                    b.HasIndex("TenantId", "VehicleId", "Source")
+                        .IsUnique()
+                        .HasDatabaseName("ux_todo_tenant_id_vehicle_id_source_open_service")
+                        .HasFilter("status = 'Open' AND source = 'Service'");
+
                     b.HasIndex("TenantId", "VehicleId", "ObligationCode", "Source")
                         .IsUnique()
                         .HasDatabaseName("ux_todo_tenant_id_vehicle_id_obligation_code_source_open")
@@ -2424,7 +2611,9 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_todo_priority", "priority IN ('High', 'Normal', 'Low')");
 
-                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual', 'FailedInspection')");
+                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual', 'FailedInspection', 'Service')");
+
+                            t.HasCheckConstraint("ck_todo_source_obligation_code", "obligation_code IS NOT NULL OR source NOT IN ('DueItem', 'FailedInspection')");
 
                             t.HasCheckConstraint("ck_todo_status", "status IN ('Open', 'Done', 'Dismissed')");
                         });
@@ -2946,6 +3135,9 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_compliance_record");
 
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_compliance_record_tenant_id_id");
+
                     b.HasIndex("TenantId", "VehicleId", "ObligationCode", "IssuedOn")
                         .HasDatabaseName("ix_compliance_record_tenant_id_vehicle_id_obligation_code_issu");
 
@@ -3250,6 +3442,31 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_vehicle_assignment_vehicle_tenant_id_vehicle_id");
+                });
+
+            modelBuilder.Entity("FleetCheck.Domain.LogEntries.LogEntry", b =>
+                {
+                    b.HasOne("FleetCheck.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_log_entry_tenant_tenant_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.ComplianceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ComplianceRecordId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_log_entry_compliance_record_tenant_id_compliance_record_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_log_entry_vehicle_tenant_id_vehicle_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Logs.AuditLogEntry", b =>

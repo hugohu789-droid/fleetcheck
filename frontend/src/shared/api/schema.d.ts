@@ -975,6 +975,342 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/log-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number | string;
+                    pageSize?: number | string;
+                    vehicleId?: string;
+                    type?: string;
+                    menu?: string;
+                    from?: string;
+                    to?: string;
+                    paymentMethod?: string;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogEntryListResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateLogEntryRequest"];
+                    "text/json": components["schemas"]["CreateLogEntryRequest"];
+                    "application/*+json": components["schemas"]["CreateLogEntryRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogEntryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/log-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateLogEntryRequest"];
+                    "text/json": components["schemas"]["UpdateLogEntryRequest"];
+                    "application/*+json": components["schemas"]["UpdateLogEntryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogEntryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/log-entries/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RemoveLogEntryRequest"];
+                    "text/json": components["schemas"]["RemoveLogEntryRequest"];
+                    "application/*+json": components["schemas"]["RemoveLogEntryRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/organisations": {
         parameters: {
             query?: never;
@@ -4232,6 +4568,11 @@ export interface components {
             placeAddress?: null | string;
             /** Format: int32 */
             odometerKm?: null | number | string;
+            /** Format: double */
+            amount?: null | number | string;
+            /** Format: double */
+            gstAmount?: null | number | string;
+            paymentMethod?: null | string;
         };
         AddOdometerReadingRequest: {
             /** Format: int32 */
@@ -4325,6 +4666,9 @@ export interface components {
             /** Format: int32 */
             odometerKm: null | number | string;
             addedBy: null | components["schemas"]["PersonResponse"];
+            /** Format: double */
+            amount: null | number | string;
+            currency: null | string;
         };
         ContactRequest: {
             name?: null | string;
@@ -4342,6 +4686,34 @@ export interface components {
         };
         CreateDriverRequest: {
             name: null | string;
+        };
+        CreateLogEntryRequest: {
+            /** Format: uuid */
+            vehicleId: null | string;
+            type: null | string;
+            /** Format: date */
+            date: null | string;
+            /** Format: double */
+            amount?: null | number | string;
+            /** Format: double */
+            gstAmount?: null | number | string;
+            supplier?: null | string;
+            /** Format: int32 */
+            odometerKm?: null | number | string;
+            paymentMethod?: null | string;
+            notes?: null | string;
+            /** Format: double */
+            litres?: null | number | string;
+            isFullTank?: null | boolean;
+            /** Format: double */
+            kwh?: null | number | string;
+            chargingPlace?: null | string;
+            description?: null | string;
+            /** Format: date */
+            nextServiceDate?: null | string;
+            /** Format: int32 */
+            nextServiceKm?: null | number | string;
+            title?: null | string;
         };
         CreateOrganisationRequest: {
             tradingName?: null | string;
@@ -4491,6 +4863,53 @@ export interface components {
             /** Format: uint32 */
             rowVersion: null | number | string;
         };
+        LogEntryListResponse: {
+            items: components["schemas"]["LogEntryResponse"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: double */
+            totalAmount: number | string;
+            currency: string;
+        };
+        LogEntryResponse: {
+            /** Format: uuid */
+            id: string;
+            vehicle: components["schemas"]["AssignedVehicleResponse"];
+            type: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            amount: null | number | string;
+            /** Format: double */
+            gstAmount: null | number | string;
+            currency: string;
+            paymentMethod: string;
+            supplier: null | string;
+            /** Format: int32 */
+            odometerKm: null | number | string;
+            notes: null | string;
+            /** Format: double */
+            litres: null | number | string;
+            isFullTank: null | boolean;
+            /** Format: double */
+            kwh: null | number | string;
+            chargingPlace: null | string;
+            description: null | string;
+            /** Format: date */
+            nextServiceDate: null | string;
+            /** Format: int32 */
+            nextServiceKm: null | number | string;
+            title: null | string;
+            obligationCode: null | string;
+            addedBy: null | components["schemas"]["PersonResponse"];
+            canChange: boolean;
+            /** Format: uint32 */
+            rowVersion: number | string;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -4617,6 +5036,10 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        RemoveLogEntryRequest: {
+            /** Format: uint32 */
+            rowVersion: null | number | string;
+        };
         ReturnVehicleRequest: {
             /** Format: int32 */
             readingKm?: null | number | string;
@@ -4715,6 +5138,33 @@ export interface components {
             name: null | string;
             /** Format: uint32 */
             rowVersion: null | number | string;
+        };
+        UpdateLogEntryRequest: {
+            /** Format: date */
+            date: null | string;
+            /** Format: double */
+            amount?: null | number | string;
+            /** Format: double */
+            gstAmount?: null | number | string;
+            supplier?: null | string;
+            /** Format: int32 */
+            odometerKm?: null | number | string;
+            paymentMethod?: null | string;
+            notes?: null | string;
+            /** Format: double */
+            litres?: null | number | string;
+            isFullTank?: null | boolean;
+            /** Format: double */
+            kwh?: null | number | string;
+            chargingPlace?: null | string;
+            description?: null | string;
+            /** Format: date */
+            nextServiceDate?: null | string;
+            /** Format: int32 */
+            nextServiceKm?: null | number | string;
+            title?: null | string;
+            /** Format: uint32 */
+            rowVersion?: null | number | string;
         };
         UpdateOrganisationRequest: {
             tradingName?: null | string;
@@ -4852,6 +5302,10 @@ export interface components {
             odometerReadings: components["schemas"]["OdometerReadingResponse"][];
             /** Format: uuid */
             myAssignmentId: null | string;
+            /** Format: date */
+            nextServiceDate: null | string;
+            /** Format: int32 */
+            nextServiceKm: null | number | string;
             /** Format: uint32 */
             rowVersion: number | string;
         };

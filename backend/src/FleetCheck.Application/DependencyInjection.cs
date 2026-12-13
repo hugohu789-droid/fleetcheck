@@ -1,5 +1,6 @@
 using FleetCheck.Application.Dashboard;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Organisations;
 using FleetCheck.Application.Roles;
 using FleetCheck.Application.Todos;
@@ -62,6 +63,10 @@ public static class DependencyInjection
         services.AddScoped<AssignVehicle>();
         services.AddScoped<EndAssignment>();
         services.AddScoped<ReturnVehicle>();
+        services.AddScoped<ListLogEntries>();
+        services.AddScoped<CreateLogEntry>();
+        services.AddScoped<UpdateLogEntry>();
+        services.AddScoped<RemoveLogEntry>();
         services.AddScoped<GetDashboard>();
         services.AddScoped<ListTodos>();
         services.AddScoped<CloseTodo>();

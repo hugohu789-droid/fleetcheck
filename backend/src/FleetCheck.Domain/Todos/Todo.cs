@@ -26,6 +26,7 @@ public enum TodoSource
     DueItem,
     Manual,
     FailedInspection,
+    Service,
 }
 
 /// <summary>
@@ -38,7 +39,8 @@ public enum TodoSource
 /// (<see cref="DueOdometerKm"/>). While open it follows the item; once closed it keeps the limit it was closed at, so a
 /// new limit gets a new to-do and the same limit does not (specs/todos.md, Demo v1, decided while building task 4).
 /// One from a failed inspection (<see cref="FailedInspectionTodos"/>) belongs to its vehicle and obligation, stands beside
-/// the due item's own, and has the day of the inspection as its due date.
+/// the due item's own, and has the day of the inspection as its due date. One of the next service
+/// (<see cref="ServiceTodos"/>) belongs to its vehicle alone, and keeps both limits the service entry gave.
 /// </remarks>
 public sealed class Todo : Entity, ITenantOwned
 {
@@ -61,6 +63,20 @@ public sealed class Todo : Entity, ITenantOwned
         DueOdometerKm = dueOdometerKm;
     }
 
+    /// <summary>The to-do of a vehicle's next service, which is no obligation.</summary>
+    internal static Todo ForService(Guid vehicleId, string title, TodoPriority priority, NextService next, DateOnly today) =>
+        new()
+        {
+            VehicleId = vehicleId,
+            Source = TodoSource.Service,
+            Status = TodoStatus.Open,
+            Title = title,
+            Priority = priority,
+            DueDate = next.Date ?? today,
+            DueOdometerKm = next.Km,
+            NextServiceDate = next.Date,
+        };
+
     // For EF Core, which sets the stored values.
     private Todo()
     {
@@ -71,8 +87,8 @@ public sealed class Todo : Entity, ITenantOwned
 
     public Guid VehicleId { get; private set; }
 
-    /// <summary>The obligation of the due item or the failed inspection.</summary>
-    public ObligationCode ObligationCode { get; private set; }
+    /// <summary>The obligation of the due item or the failed inspection; null for a service.</summary>
+    public ObligationCode? ObligationCode { get; private set; }
 
     public TodoSource Source { get; private set; }
 
@@ -82,11 +98,17 @@ public sealed class Todo : Entity, ITenantOwned
 
     public TodoStatus Status { get; private set; }
 
-    /// <summary>The item's due date; for an item with only a distance limit, the day the to-do was opened.</summary>
+    /// <summary>The due date; for a to-do with only a distance limit, the day it was opened.</summary>
     public DateOnly DueDate { get; private set; }
 
-    /// <summary>The item's RUC end reading; null for an item with a date limit.</summary>
+    /// <summary>The RUC end reading or the next service's; null when there is only a date limit.</summary>
     public int? DueOdometerKm { get; private set; }
+
+    /// <summary>
+    /// The date the service entry gave for the next one; null when it gave a reading only, and for every other source.
+    /// <see cref="DueDate"/> cannot tell: without a date it is the day the to-do was opened.
+    /// </summary>
+    public DateOnly? NextServiceDate { get; private set; }
 
     /// <summary>Who closed it; null while open, and when the system closed it (FR-R3).</summary>
     public Guid? CompletedBy { get; private set; }
@@ -108,6 +130,9 @@ public sealed class Todo : Entity, ITenantOwned
     /// <summary>Whether the to-do is for this limit: the same RUC end reading, or the same due date.</summary>
     internal bool IsFor(DueItemResult item) =>
         item.DueOdometerKm is { } km ? DueOdometerKm == km : DueOdometerKm is null && DueDate == item.DueDate;
+
+    /// <summary>Whether the service to-do is for these limits: the same date, or none, and the same reading, or none.</summary>
+    internal bool IsFor(NextService next) => DueOdometerKm == next.Km && NextServiceDate == next.Date;
 
     /// <summary>An open to-do takes the item's new state: status, limit, plate.</summary>
     internal void Follow(string title, TodoPriority priority, DateOnly dueDate, int? dueOdometerKm)

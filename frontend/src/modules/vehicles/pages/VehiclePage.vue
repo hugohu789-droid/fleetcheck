@@ -7,6 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
 import { VehicleDriversCard } from '@/modules/drivers'
+import { VehicleLogCard } from '@/modules/logEntries'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
@@ -36,6 +37,10 @@ const canAddRecords = computed(
   () =>
     auth.hasPermission('vehicle_record:write') &&
     (canEdit.value || vehicle.value?.assignedToMe === true),
+)
+// The card shows the entries of the types the user may read ("Vehicle log", task 2).
+const canReadLog = computed(
+  () => auth.hasPermission('cost:read') || auth.hasPermission('maintenance:read'),
 )
 
 // The writes of specs/vehicles.md, Demo v1, part 2: each answers the vehicle as it is now, which the
@@ -116,6 +121,7 @@ const subtitle = computed(() =>
       <div v-if="vehicle" class="sections" data-test="vehicle-detail">
         <VehicleDetailsCard :vehicle="vehicle" />
         <VehicleDriversCard :vehicle="vehicle" @changed="reload" @returned="returned" />
+        <VehicleLogCard v-if="canReadLog" :vehicle="vehicle" @changed="reload" />
         <VehicleHistoryCards :vehicle="vehicle" />
       </div>
     </PageState>

@@ -7,6 +7,7 @@ import type { Component } from 'vue'
 
 import { handlers } from '@/mocks/handlers'
 import { uninstallAuth } from '@/shared/api/http'
+import { emptyLog } from '@/shared/testing/emptyLog'
 import { resetMedia } from '@/shared/testing/matchMedia'
 import { openAppAs } from '@/shared/testing/openApp'
 import { today } from '@/shared/utils/dates'
@@ -30,6 +31,7 @@ const record = async (request: Request, path: string) => {
   return reply?.(path)
 }
 const server = setupServer(
+  emptyLog,
   ...handlers,
   http.get('/api/vehicles', () =>
     HttpResponse.json({ items: [summary()], total: 1, page: 1, pageSize: 20 }),
@@ -409,6 +411,9 @@ describe('adding records and readings', () => {
           placeName: null,
           placeAddress: null,
           odometerKm: null,
+          amount: null,
+          gstAmount: null,
+          paymentMethod: null,
         },
       },
     ])
@@ -416,6 +421,44 @@ describe('adding records and readings', () => {
     const records = wrapper.findAll('[data-test="record"]')
     expect(records[0]!.text()).toContain('WoF')
     expect(records[0]!.text()).toContain('W-1')
+  })
+
+  it('sends what the record cost, with its GST and who paid', async () => {
+    const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
+    await click('[data-test="add-record"]', wrapper)
+    await select(wrapper, 'obligation', 'wof')
+    await date(wrapper, 'issued-on', '2999-12-10')
+    await date(wrapper, 'expiry', '2999-12-31')
+    expect(inBody('[data-test="record-gst-input"]')).toBeNull()
+    await number(wrapper, 'record-amount-input', 79.5)
+    await number(wrapper, 'record-gst-input', 80)
+    await click('[data-test="submit"]')
+    expect(feedback('issuedOn')).toContain('today or earlier')
+    expect(feedback('gstAmount')).toBe('From 0 to the amount, with at most 2 decimals.')
+    expect(sent).toEqual([])
+
+    await date(wrapper, 'issued-on', '2026-12-10')
+    await number(wrapper, 'record-gst-input', 10.37)
+    await click('[data-test="submit"]')
+    await settle(1)
+    expect(sent[0]!.body).toMatchObject({
+      amount: 79.5,
+      gstAmount: 10.37,
+      paymentMethod: 'company',
+    })
+  })
+
+  it('refuses a failed inspection in the future', async () => {
+    const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
+    await click('[data-test="add-record"]', wrapper)
+    await select(wrapper, 'obligation', 'wof')
+    await select(wrapper, 'result', 'failed')
+    await type('failure-reason-input', 'Brakes')
+    await date(wrapper, 'issued-on', '2999-12-10')
+    await click('[data-test="submit"]')
+
+    expect(feedback('issuedOn')).toContain('today or earlier')
+    expect(sent).toEqual([])
   })
 
   it('adds a failed CoF with its reason, place and reading, and asks for no expiry date', async () => {
