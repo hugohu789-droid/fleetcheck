@@ -93,7 +93,7 @@ async function changed() {
                 formatMoney(entry.amount, entry.currency)
               }}</strong>
             </div>
-            <div class="line">
+            <div class="line foot">
               <span class="num secondary">{{ formatDate(entry.date) }}</span>
               <LogEntryActions
                 :entry="entry"
@@ -154,6 +154,16 @@ async function changed() {
   gap: 12px;
   align-items: flex-start;
   justify-content: space-between;
+}
+
+/* On a phone three buttons go under the date together. */
+.foot {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.foot > :last-child {
+  margin-left: auto;
 }
 
 .line > :first-child {
