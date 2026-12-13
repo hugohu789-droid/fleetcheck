@@ -110,6 +110,11 @@ export function mockUser(account: DemoAccount): SignedInUser {
     isDemo: true,
     // A shared account never gets the mark (FR-A4): it could never change its password.
     mustChangePassword: false,
+    // As in the demo data, each Organisation User is linked to a driver (specs/demo-data.md).
+    driver:
+      account.role === 'Organisation User'
+        ? { id: '00000000-0000-7000-8000-0000000000d1', name: account.displayName }
+        : null,
   }
 }
 
@@ -129,6 +134,7 @@ export const mockSuperAdmin: SignedInUser = {
   organisationName: null,
   isDemo: false,
   mustChangePassword: false,
+  driver: null,
 }
 
 // The mock "refresh-token cookie": who is signed in. It lives in the page's memory, so in mock mode a

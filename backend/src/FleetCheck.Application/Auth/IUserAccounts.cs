@@ -47,4 +47,7 @@ public interface IUserAccounts
     /// change applies at once. False for a platform user (null organisation) and for a user not found there.
     /// </summary>
     Task<bool> MustChangePasswordAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken);
+
+    /// <summary>The organisation's active driver linked to the user; null when there is none, and for a platform user.</summary>
+    Task<SignedInDriver?> FindDriverAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken);
 }

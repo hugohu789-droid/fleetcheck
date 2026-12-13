@@ -1,6 +1,10 @@
+using FleetCheck.Application.Common;
+using FleetCheck.Application.Drivers;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Drivers;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +19,7 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// The compliance status, not road legal and the next due item are worked out from the stored due items
 /// (specs/compliance-engine.md, Demo v1), in the database, so the list can filter and sort on them.
 /// </remarks>
-internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
+internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser currentUser) : IVehicles
 {
     // The latest readings shown on the vehicle page (specs/vehicles.md, Demo v1, part 1).
     private const int _readingsShown = 20;
@@ -32,11 +36,17 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var pattern = $"%{EscapeLike(request.Search.Trim())}%";
+            var pattern = LikePattern.Containing(request.Search);
             vehicles = vehicles.Where(v =>
-                EF.Functions.ILike(v.Plate, pattern, "\\")
-                || EF.Functions.ILike(v.Make, pattern, "\\")
-                || EF.Functions.ILike(v.Model, pattern, "\\"));
+                EF.Functions.ILike(v.Plate, pattern, LikePattern.Escape)
+                || EF.Functions.ILike(v.Make, pattern, LikePattern.Escape)
+                || EF.Functions.ILike(v.Model, pattern, LikePattern.Escape));
+        }
+
+        var mine = db.AssignedTo(currentUser.UserId);
+        if (request.AssignedToMe == true)
+        {
+            vehicles = vehicles.Where(v => mine.Any(a => a.VehicleId == v.Id));
         }
 
         // Rank is the vehicle's compliance status as a number, worst highest (ComplianceEngine.VehicleStatus): any
@@ -102,6 +112,8 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
 
         var ids = rows.Select(r => r.Id).ToList();
         var pageItems = await items.Where(d => ids.Contains(d.VehicleId)).ToListAsync(cancellationToken);
+        var drivers = await DriversOfAsync(ids, cancellationToken);
+        var assignedToMe = await mine.Where(a => ids.Contains(a.VehicleId)).Select(a => a.VehicleId).ToListAsync(cancellationToken);
         var summaries = rows
             .Select(v => new VehicleSummaryResponse(
                 v.Id,
@@ -113,7 +125,9 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
                 ApiCodes.Of(v.OperationalStatus),
                 ApiCodes.Of(Status(v.Rank)),
                 v.NotRoadLegal,
-                NextDue(pageItems.Where(d => d.VehicleId == v.Id))))
+                NextDue(pageItems.Where(d => d.VehicleId == v.Id)),
+                drivers[v.Id].ToList(),
+                assignedToMe.Contains(v.Id)))
             .ToList();
         return (summaries, total);
     }
@@ -152,6 +166,9 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
             .ToListAsync(cancellationToken);
         dueItems = dueItems.OrderBy(d => DisplayOrder(d.ObligationCode)).ToList();
 
+        var drivers = await DriversOfAsync([id], cancellationToken);
+        var assignedToMe = await db.AssignedTo(currentUser.UserId).AnyAsync(a => a.VehicleId == id, cancellationToken);
+
         var v = vehicle.Vehicle;
         var readingResponses = readings.Select(ToResponse).ToList();
         return new VehicleResponse(
@@ -165,6 +182,8 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
             ApiCodes.Of(ComplianceEngine.VehicleStatus(dueItems.Select(d => d.Status))),
             ComplianceEngine.NotRoadLegal(dueItems.Select(d => (d.ObligationCode, d.Status))),
             NextDue(dueItems),
+            drivers[id].ToList(),
+            assignedToMe,
             v.Vin,
             ApiCodes.Of(v.Use),
             v.GvmKg,
@@ -177,6 +196,17 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
                 r.Id, ApiCodes.Of(r.ObligationCode), r.IssuedOn, r.ExpiryDate, r.EndOdometerKm, r.CertificateNumber, r.Notes)).ToList(),
             readingResponses,
             vehicle.RowVersion);
+    }
+
+    // The drivers assigned to each vehicle now, by name.
+    private async Task<ILookup<Guid, AssignedDriverResponse>> DriversOfAsync(List<Guid> vehicleIds, CancellationToken cancellationToken)
+    {
+        var assigned = await db.Set<VehicleAssignment>().AsNoTracking()
+            .Where(a => a.EndDate == null && vehicleIds.Contains(a.VehicleId))
+            .Join(db.Set<Driver>(), a => a.DriverId, d => d.Id, (a, d) => new { a.VehicleId, d.Id, d.Name })
+            .OrderBy(d => d.Name).ThenBy(d => d.Id)
+            .ToListAsync(cancellationToken);
+        return assigned.ToLookup(a => a.VehicleId, a => new AssignedDriverResponse(a.Id, a.Name));
     }
 
     /// <summary>
@@ -248,10 +278,4 @@ internal sealed class VehicleQueries(FleetCheckDbContext db) : IVehicles
 
     private static OdometerReadingResponse ToResponse(OdometerReading r) =>
         new(r.Id, r.ReadingKm, ApiCodes.Of(r.Source), r.RecordedAt);
-
-    // The search text is matched as typed: % and _ (and the escape character itself) are not wildcards.
-    private static string EscapeLike(string text) =>
-        text.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal);
 }

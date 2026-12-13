@@ -145,3 +145,42 @@ The API, acceptance criteria and plan for 3.4 without vehicle scope and the Driv
 - **Tests:** a migration test on a database with existing users, one integration test per criterion, a cross-tenant test per endpoint, the disable and give race, component tests for the tree and the editor, and screenshots at 360 and 1440 px.
 - **Size:** one PR as the rules ask, but larger than the usual 800 lines, probably about twice that. No new package.
 - It touches permissions and tenant isolation, so the reviewer runs on it. Hugo merges it because of the migration.
+
+### 3.6 Vehicle scope and the Driver role (task 5, part 2)
+
+Approved by Hugo, 2026-12-13. The rules are "Vehicle scope" in 3.4; this part says how they are applied. Drivers and assignments come first, as part 1 (`specs/vehicles.md`).
+
+**What a limited user sees.** A user is limited when none of their active roles has scope `all`.
+- The Vehicles list and page, records, readings, due items, dashboard and to-dos cover only the vehicles now assigned to their driver. Any other vehicle or to-do is 404. With no linked driver, or an archived one, every list is empty.
+- The scope and the assignments are read from the database on each request, not from the access token. A changed scope or assignment takes effect at once; permissions still change at the next refresh.
+- One place in the code answers "which vehicles may this user see", and every vehicle, due item, record, reading and to-do read for a screen goes through it. An architecture test lists the classes allowed to read those tables directly (the engine, the daily job and the demo seeder).
+
+**Roles**
+- Roles and templates get `vehicleScope` (`all`, `assigned`) in their requests and responses. It is required when creating or saving one.
+- A role of scope `assigned` cannot hold `vehicle:write` or `vehicle:assign` (400 on `permissions`): it could otherwise add vehicles it cannot see, or assign itself any vehicle. The Organisation Admin role is always `all` (400 on `vehicleScope`).
+- **The Driver template** (`driver`, scope `assigned`): `dashboard:read`, `todo:read`, `todo:write`, `vehicle:read`, `vehicle_record:write`. The dashboard is added to what 3.4 lists, so a driver starts on a page about their own vehicles.
+- The editor shows the scope as two choices, "All vehicles" and "Only vehicles assigned to the person", and unticks and locks the two permissions above for the second.
+- In the shared test organisations the Driver copy is locked like the other copies (3.5).
+
+**Seeing and closing to-dos.** The scope decides which to-dos and dashboard figures a user sees. Closing a to-do follows the rule for records: with `vehicle:write` any visible one; without it, only those of vehicles assigned to their driver (403 otherwise). So an Organisation User (scope `all`) sees the whole organisation's dashboard and to-dos, and closes only those of their own vehicles. Where `specs/dashboard.md` and `specs/todos.md` still limit an Organisation User's view to their assigned vehicles, this replaces it; part 2 corrects those lines.
+
+**Database** (one migration; it changes data, so Hugo merges)
+- `role` and `organisation_role` get `vehicle_scope`, `all` for every existing row.
+- It adds the Driver template and copies it into every existing organisation, skipping one that already has a copy by its template link. The statements are safe to run twice.
+- **During the deploy** the old version does not know the scope: an organisation it creates then gets a Driver role of scope `all`. The PR has a query that finds such a role and a statement that repairs it.
+
+**Acceptance criteria**
+1. After the migration every organisation has one Driver role of scope `assigned`, also one that already has its own role named "Driver"; running the statements again changes nothing. Every other role has scope `all`, and its users see what they saw before.
+2. A Driver user sees only the vehicles assigned to their driver: in the list and its total, the search, the dashboard's counts and lists, and the to-dos. Another vehicle of the organisation is 404 on read, record and reading, and its to-do is 404 on done and dismiss.
+3. A Driver user without a linked driver, with an archived one, or whose assignment has ended sees empty lists, from the next request.
+4. A user with a Driver role and a role of scope `all` sees every vehicle. If the second role is disabled or taken away, they are limited again.
+5. A role of scope `assigned` with `vehicle:write` or `vehicle:assign`, and the Organisation Admin role with scope `assigned`, are 400.
+6. An Organisation User sees the whole dashboard and every to-do, and gets 403 on closing one of a vehicle not assigned to them.
+7. Two organisations with a Driver each: neither sees the other's vehicles (cross-tenant test).
+8. The exit check of `docs/iterations.md` works on the live site.
+
+**Plan for task 5, two PRs**
+- **PR 1, drivers and assignments:** two entities and a migration, the endpoints, the Drivers pages, the vehicle page's drivers, records on assigned vehicles, demo drivers. Complete on its own: an Org Admin manages who drives what.
+- **PR 2, vehicle scope and the Driver role:** the scope field, its enforcement and the Driver role together, as decided on 2026-12-13, with the role editor's choice.
+- **Tests:** one integration test per criterion, a cross-tenant test per endpoint, the races, the migration run twice on a database with existing users, component tests for the forms, screenshots at 360 and 1440 px.
+- No new package. Both touch permissions, so the reviewer runs on both.

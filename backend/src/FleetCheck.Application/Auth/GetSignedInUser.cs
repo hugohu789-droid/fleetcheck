@@ -33,6 +33,7 @@ public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant cur
             grants.Permissions,
             account.OrganisationName,
             account.IsDemo,
-            account.MustChangePassword);
+            account.MustChangePassword,
+            await accounts.FindDriverAsync(userId, tenantId, cancellationToken));
     }
 }

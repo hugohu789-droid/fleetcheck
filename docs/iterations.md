@@ -12,7 +12,9 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
 - [x] 2. Users of the own organisation (Org Admin): list, create, edit, roles, disable and enable, reset password, with the fixed roles.
 - [x] 3. The Super Admin manages an organisation's users from its page: add an Org Admin, reset a password, disable and enable.
 - [x] 4. Editable roles: the permission catalogue grouped by menu and function, role templates (Super Admin), each organisation's own roles copied from them (migration for the existing two), the role editor for both, buttons hidden by permission, the Fleet Manager and Compliance Auditor templates. The catalogue and the templates include `vehicle:assign` (its screens come in task 5), and Organisation User loses `driver:read`. No vehicle scope yet, in the data or the role editor: every role reaches all vehicles until task 5.
-- [ ] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the vehicle scope: the role's scope field, its enforcement and the Driver role template arrive together. A migration copies the Driver role into every existing organisation; it changes data, so Hugo reviews and merges it. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4).
+- [ ] 5. Drivers (name and optional linked user), vehicle assignment to drivers with dates and history, and the vehicle scope: the role's scope field, its enforcement and the Driver role template arrive together. A migration copies the Driver role into every existing organisation; it changes data, so Hugo reviews and merges it. Spec: `specs/vehicles.md` (FR-V4), `specs/roles-and-permissions.md` (3.4, 3.6).
+  - [x] Part 1: drivers, assignments with history, records and readings by an assigned driver's user, the screens and the demo drivers (#126).
+  - [ ] Part 2: the vehicle scope and the Driver role, with its migration.
 
 ## Demo v1 (done)
 
@@ -33,6 +35,7 @@ One task is one PR: API, UI and tests together (`docs/process.md`). Before each 
 Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude/` and the rule docs, sent together in one PR a week (`docs/process.md`, Rule changes). Week of 2026-12-12: the rules PR after #113 (demo reseed exception, record permissions, stale facts).
 
 - From task 4: `GET /api/permissions` is signed-in only but not about the caller's own account (it is the same for everyone and holds no organisation's data; specs/roles-and-permissions.md, 3.4). Add it to the list in `docs/backend.md` and to the exception in `docs/core-rules.md`.
+- From task 5: the demo reseed also deletes and rewrites the two shared test organisations' drivers and assignments. `docs/database.md` names only vehicles, records, readings and due items in the exception to "no physical delete": add the two.
 
 ## Later (frozen)
 
@@ -54,7 +57,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Task 4: a visitor of a shared test organisation can add any number of roles, the list is not paged, and the demo reseed does not remove them. Consider a limit, or a clean-up in the reseed.
 - Task 4: two Super Admins adding the same permission to a template at the same moment may get a 500 instead of a 409 (`RoleTemplates.UpdateAsync` takes no lock; read in the code, not reproduced). No wrong data is written.
 - Task 4: leaving the role editor with unsaved changes does not warn.
-- Task 3: the front-end test apps (`vehicleTestApp.ts`, `userTestApp.ts`, `organisationTestApp.ts`) wait for the first page load with `vi.waitFor`'s default of 1 second. `VehicleWrites.spec.ts` ("is not offered to an Org User") failed once with "not loaded" on a busy machine, then passed in three full runs. Probably the short wait; give them a longer one.
+- Task 5: the front end does not know the organisation's time zone (`shared/utils/dates.ts`), so for an organisation on Sydney time the assign and end forms show tomorrow's date from 22:00 to midnight. The right date is stored, since an unchanged date is left to the API.
+- Task 3: the front-end test apps (`vehicleTestApp.ts`, `userTestApp.ts`, `organisationTestApp.ts`) wait for the first page load with `vi.waitFor`'s default of 1 second. `VehicleWrites.spec.ts` ("is not offered to an Org User") failed once with "not loaded" on a busy machine, then passed in three full runs. Probably the short wait; give them a longer one. `LoginPage.spec.ts` failed five tests the same way on 2026-12-13, right after the back-end tests on a busy machine, then passed alone and in a full run: its `vi.waitFor` calls have the same 1 second default.
 - #123 round 1: in `UserList.vue`, a search typed on one organisation's page less than 300 ms before moving to another by browser history can open the other's list filtered by it (read in the code, not reproduced).
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.

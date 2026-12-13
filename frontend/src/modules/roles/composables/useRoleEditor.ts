@@ -1,4 +1,4 @@
-import { useLoad } from './useLoad'
+import { useLoad } from '@/shared/composables/useLoad'
 
 import { getRole, getTemplate, listPermissions } from '../api/roles'
 import { copyablePermissions, organisationMenus } from '../permissions'

@@ -7,7 +7,7 @@ import StatusTag from '@/shared/components/StatusTag.vue'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
-import { openAsOrgAdmin, summary } from './vehicleTestApp'
+import { openAs, openAsOrgAdmin, summary } from './vehicleTestApp'
 
 // The vehicles endpoints have no mock handler (Demo v1 is built against the real API); each test answers
 // the list call itself and keeps the queries it was sent.
@@ -122,6 +122,23 @@ describe('vehicles list (specs/vehicles.md, Demo v1, part 1)', () => {
     )
     await wrapper.find('[data-test="vehicle-not-road-legal"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({}))
+  })
+
+  it('filters to the vehicles assigned to the user, for a user linked to a driver only', async () => {
+    const admin = await open()
+    expect(admin.wrapper.find('[data-test="vehicle-assigned-to-me"]').exists()).toBe(false)
+    admin.wrapper.unmount()
+
+    const { wrapper, router } = await openAs(
+      'Organisation User',
+      '/vehicles',
+      '[data-test="data-table"]',
+    )
+    await wrapper.find('[data-test="vehicle-assigned-to-me"]').trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query).toEqual({ assignedToMe: 'true' }),
+    )
+    await vi.waitFor(() => expect(queries[queries.length - 1]?.get('assignedToMe')).toBe('true'))
   })
 
   it('sorts by compliance and by next due from the header buttons', async () => {

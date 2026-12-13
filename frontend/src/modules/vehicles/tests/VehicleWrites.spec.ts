@@ -34,6 +34,7 @@ const server = setupServer(
   http.get('/api/vehicles', () =>
     HttpResponse.json({ items: [summary()], total: 1, page: 1, pageSize: 20 }),
   ),
+  http.get('/api/vehicles/:id/assignments', () => HttpResponse.json([])),
   http.get('/api/vehicles/:id', () => HttpResponse.json(current)),
   http.post('/api/vehicles', async ({ request }) => {
     const answer = await record(request, '/api/vehicles')
@@ -278,22 +279,31 @@ describe('adding a vehicle (specs/vehicles.md, Demo v1, part 2)', () => {
 })
 
 describe('editing a vehicle and its status', () => {
+  // specs/vehicles.md, "Drivers and assignments": with vehicle:write on any vehicle, without it only on the user's own.
   it.each([
-    [['vehicle:read', 'vehicle:write'], 'none'],
-    [['vehicle:read', 'vehicle:write', 'vehicle_record:write'], ''],
-  ])('offers records and readings only with their own permission (%j)', async (codes, display) => {
-    const { wrapper } = await openAppAs(
-      'Organisation User',
-      `/vehicles/${vehicleId}`,
-      detailLoaded,
-      codes,
-    )
-    const shown = (name: string) =>
-      (wrapper.find(`[data-test="${name}"]`).element as HTMLElement).style.display
-    expect(shown('vehicle-actions')).toBe('')
-    expect(shown('add-record')).toBe(display)
-    expect(shown('add-reading')).toBe(display)
-  })
+    [['vehicle:read', 'vehicle:write'], true, ['edit-vehicle', 'status-menu']],
+    [
+      ['vehicle:read', 'vehicle:write', 'vehicle_record:write'],
+      false,
+      ['edit-vehicle', 'add-record', 'add-reading', 'status-menu'],
+    ],
+    [['vehicle:read', 'vehicle_record:write'], true, ['add-record', 'add-reading']],
+    [['vehicle:read', 'vehicle_record:write'], false, []],
+    [['vehicle:read'], true, []],
+  ])(
+    'offers %j, with the vehicle assigned to the user %s: %j',
+    async (codes, assigned, offered) => {
+      current = { ...writable(), assignedToMe: assigned }
+      const { wrapper } = await openAppAs(
+        'Organisation User',
+        `/vehicles/${vehicleId}`,
+        detailLoaded,
+        codes,
+      )
+      const buttons = ['edit-vehicle', 'add-record', 'add-reading', 'status-menu']
+      expect(buttons.filter((b) => wrapper.find(`[data-test="${b}"]`).exists())).toEqual(offered)
+    },
+  )
 
   it('sends the facts with the row version read, and shows the saved vehicle', async () => {
     const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
@@ -362,11 +372,9 @@ describe('editing a vehicle and its status', () => {
     )
   })
 
-  it('shows no write buttons to an Org User', async () => {
+  it('shows no write buttons to an Org User on a vehicle that is not theirs', async () => {
     const { wrapper } = await openAs('Organisation User', `/vehicles/${vehicleId}`, detailLoaded)
-    expect(
-      (wrapper.find('[data-test="vehicle-actions"]').element as HTMLElement).style.display,
-    ).toBe('none')
+    expect(wrapper.find('[data-test="vehicle-actions"]').exists()).toBe(false)
   })
 })
 

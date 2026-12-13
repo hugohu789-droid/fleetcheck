@@ -1,6 +1,7 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Tenants;
 using FleetCheck.Domain.Users;
 using FleetCheck.Infrastructure.Persistence;
@@ -90,6 +91,20 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
             await CodesAsync(
                 db.Set<OrganisationRolePermission>().Where(g => roles.Any(r => r.Id == g.OrganisationRoleId)).Select(g => g.PermissionId),
                 cancellationToken));
+    }
+
+    public async Task<SignedInDriver?> FindDriverAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken)
+    {
+        if (tenantId is null)
+        {
+            return null;
+        }
+
+        using var _ = TenantScope.For(tenantId.Value);
+        return await db.Set<Driver>().AsNoTracking()
+            .Where(d => d.UserId == userId && d.Status == DriverStatus.Active)
+            .Select(d => new SignedInDriver(d.Id, d.Name))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     private Task<List<string>> CodesAsync(IQueryable<Guid> permissionIds, CancellationToken cancellationToken) =>

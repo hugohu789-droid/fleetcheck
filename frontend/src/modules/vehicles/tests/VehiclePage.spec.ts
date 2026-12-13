@@ -12,6 +12,7 @@ import { openAsOrgAdmin, vehicle, vehicleId } from './vehicleTestApp'
 let answer = vehicle()
 const server = setupServer(
   ...handlers,
+  http.get('/api/vehicles/:id/assignments', () => HttpResponse.json([])),
   http.get('/api/vehicles/:id', ({ params }) =>
     params.id === vehicleId
       ? HttpResponse.json(answer)

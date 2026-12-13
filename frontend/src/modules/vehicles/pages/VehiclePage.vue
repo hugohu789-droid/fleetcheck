@@ -5,6 +5,8 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { useAuthStore } from '@/modules/auth'
+import { VehicleDriversCard } from '@/modules/drivers'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
@@ -24,6 +26,16 @@ const { t } = useI18n()
 const route = useRoute()
 const vehicleId = computed(() => String(route.params.vehicleId))
 const { vehicle, loading, failed, notFound, reload } = useVehicle(vehicleId)
+
+// The API's rules (specs/vehicles.md, "Drivers and assignments"): without vehicle:write, records and readings go only
+// on a vehicle assigned to the driver linked to the user.
+const auth = useAuthStore()
+const canEdit = computed(() => auth.hasPermission('vehicle:write'))
+const canAddRecords = computed(
+  () =>
+    auth.hasPermission('vehicle_record:write') &&
+    (canEdit.value || vehicle.value?.assignedToMe === true),
+)
 
 // The writes of specs/vehicles.md, Demo v1, part 2: each answers the vehicle as it is now, which the
 // page shows at once (a new record or reading at the top of its history).
@@ -64,24 +76,19 @@ const subtitle = computed(() =>
           />
           <StatusTag v-if="vehicle.notRoadLegal" :label="t('vehicles.notRoadLegal')" type="error" />
         </span>
-        <span v-permission="'vehicle:write'" class="buttons" data-test="vehicle-actions">
-          <NButton data-test="edit-vehicle" @click="editing = true">{{
+        <span v-if="canEdit || canAddRecords" class="buttons" data-test="vehicle-actions">
+          <NButton v-if="canEdit" data-test="edit-vehicle" @click="editing = true">{{
             t('vehicles.write.edit')
           }}</NButton>
-          <!-- The API needs both permissions for a record and a reading. -->
-          <NButton
-            v-permission="'vehicle_record:write'"
-            data-test="add-record"
-            @click="addingRecord = true"
-            >{{ t('vehicles.write.addRecord') }}</NButton
-          >
-          <NButton
-            v-permission="'vehicle_record:write'"
-            data-test="add-reading"
-            @click="addingReading = true"
-            >{{ t('vehicles.write.addReading') }}</NButton
-          >
-          <VehicleStatusMenu :vehicle="vehicle" @saved="saved" @stale="reload" />
+          <template v-if="canAddRecords">
+            <NButton data-test="add-record" @click="addingRecord = true">{{
+              t('vehicles.write.addRecord')
+            }}</NButton>
+            <NButton data-test="add-reading" @click="addingReading = true">{{
+              t('vehicles.write.addReading')
+            }}</NButton>
+          </template>
+          <VehicleStatusMenu v-if="canEdit" :vehicle="vehicle" @saved="saved" @stale="reload" />
         </span>
       </template>
     </PageHeader>
@@ -102,6 +109,7 @@ const subtitle = computed(() =>
     >
       <div v-if="vehicle" class="sections" data-test="vehicle-detail">
         <VehicleDetailsCard :vehicle="vehicle" />
+        <VehicleDriversCard :vehicle="vehicle" @changed="reload" />
         <VehicleHistoryCards :vehicle="vehicle" />
       </div>
     </PageState>

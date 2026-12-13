@@ -25,7 +25,7 @@ public sealed record PermissionDefinition(string Code, string Description, strin
 /// </para>
 /// <list type="bullet">
 /// <item><see cref="VehicleRecordWrite"/>: records and odometer readings only on vehicles assigned to
-/// them. Other vehicles are read-only, and vehicle facts are never editable (no <see cref="VehicleWrite"/>).</item>
+/// the driver linked to them (specs/vehicles.md, "Drivers and assignments"). Other vehicles are read-only, and vehicle facts are never editable (no <see cref="VehicleWrite"/>).</item>
 /// <item><see cref="MaintenanceWrite"/>, <see cref="CostWrite"/> and <see cref="UsageWrite"/>: only on
 /// vehicles assigned to them, and only their own entries. They add entries and edit the ones they
 /// created, never another user's.</item>

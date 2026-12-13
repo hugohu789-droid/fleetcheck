@@ -55,6 +55,7 @@ export interface VehicleListQuery {
   operationalStatus?: string
   complianceStatus?: string
   notRoadLegal?: true
+  assignedToMe?: true
   /** `plate`, `nextDueDate` or `complianceStatus`, with `-` for descending. */
   sort?: string
 }

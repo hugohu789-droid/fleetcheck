@@ -1,9 +1,11 @@
 using FleetCheck.Application.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
+using FleetCheck.Application.Drivers;
 using FleetCheck.Application.Roles;
 using FleetCheck.Application.Users;
 using FleetCheck.Application.Vehicles;
+using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using Microsoft.AspNetCore.Diagnostics;
@@ -39,6 +41,9 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
 
     /// <summary>Disabling the Organisation Admin role.</summary>
     public const string ProtectedRoleType = "urn:fleetcheck:problem:protected-role";
+
+    /// <summary>Assigning a vehicle to a driver who already has it (specs/vehicles.md, FR-V4).</summary>
+    public const string AlreadyAssignedType = "urn:fleetcheck:problem:already-assigned";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -113,6 +118,15 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 Detail = inUse.Message,
             },
 
+            // A second open assignment of the same driver and vehicle: its own type, for the assign forms.
+            AlreadyAssignedException assigned => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Type = AlreadyAssignedType,
+                Detail = assigned.Message,
+            },
+
             // Disabling the Organisation Admin role: no field to name, so its own type.
             ProtectedRoleException isProtected => new ProblemDetails
             {
@@ -158,6 +172,8 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problemDeta
                 FieldProblem(httpContext, new FieldInvalidException(nameof(ChangeVehicleStatusRequest.OperationalStatus), blocked.Message)),
             OdometerReadingTooLowException tooLow =>
                 FieldProblem(httpContext, new FieldInvalidException(nameof(AddOdometerReadingRequest.ReadingKm), tooLow.Message)),
+            AssignmentDateException date => FieldProblem(httpContext, new FieldInvalidException(
+                date.IsStart ? nameof(AssignVehicleRequest.StartDate) : nameof(EndAssignmentRequest.EndDate), date.Message)),
             _ => null,
         };
 

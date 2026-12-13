@@ -26,8 +26,8 @@ function set(functions: PermissionFunction[], on: boolean) {
 function note(fn: PermissionFunction): string | null {
   const why = reason(fn)
   if (why) return t(`roles.editor.${why}`)
-  // Records go only onto vehicles the user may edit until vehicles are assigned to drivers (task 5).
-  return fn.code === 'vehicle_record:write' ? t('roles.editor.recordsNeedEdit') : null
+  // specs/vehicles.md, "Drivers and assignments": which vehicles it covers depends on another permission.
+  return fn.code === 'vehicle_record:write' ? t('roles.editor.recordsOnAssigned') : null
 }
 </script>
 

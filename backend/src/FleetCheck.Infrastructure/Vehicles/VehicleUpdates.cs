@@ -1,8 +1,10 @@
+using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Compliance;
+using FleetCheck.Infrastructure.Drivers;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -27,6 +29,9 @@ namespace FleetCheck.Infrastructure.Vehicles;
 internal sealed partial class VehicleUpdates(
     FleetCheckDbContext db,
     ComplianceRecalculation recalculation,
+    ICurrentUser currentUser,
+    ICurrentTenant currentTenant,
+    IBusinessDate businessDate,
     TimeProvider time,
     ILogger<VehicleUpdates> logger) : IVehicleUpdates
 {
@@ -88,6 +93,7 @@ internal sealed partial class VehicleUpdates(
     public async Task ChangeStatusAsync(Guid id, ChangeVehicleStatusRequest request, CancellationToken cancellationToken)
     {
         var vehicle = await LoadAsync(id, cancellationToken);
+        var before = vehicle.OperationalStatus;
 
         // Not road legal (FR-V7) as of today, evaluated now rather than read from the stored items, which the daily
         // job may not have moved on yet.
@@ -100,6 +106,15 @@ internal sealed partial class VehicleUpdates(
         // Recalculated too: archiving a vehicle dismisses its open to-dos (specs/todos.md, Demo v1).
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await SaveVersionedAsync(id, () => db.SaveChangesAsync(cancellationToken));
+        if (vehicle.OperationalStatus == OperationalStatus.Archived && before != OperationalStatus.Archived)
+        {
+            // Archiving ends the open assignments (FR-V4); one already archived has none, and its save locks no row. The save above holds the vehicle's row lock, which assigning
+            // takes first (DriverUpdates): an assignment made before is found here, and one after finds it archived.
+            var today = await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);
+            await db.EndOpenAssignmentsAsync(a => a.VehicleId == id, today, cancellationToken);
+            await SaveVersionedAsync(id, () => db.SaveChangesAsync(cancellationToken));
+        }
+
         await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -109,6 +124,7 @@ internal sealed partial class VehicleUpdates(
         // Loaded to answer 404 for a vehicle that is not this organisation's; the composite foreign key
         // (tenant_id, vehicle_id) would refuse such a record anyway (docs/database.md).
         var vehicle = await LoadAsync(id, cancellationToken);
+        await EnsureMayAddAsync(id, cancellationToken);
 
         // As validated: a known code and an issue date.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -133,6 +149,7 @@ internal sealed partial class VehicleUpdates(
         // lock is ever taken on another organisation's row. A second reading of the same vehicle waits here until
         // this one commits, then reads it as the latest (FR-V3a).
         var vehicle = await LoadAsync(id, cancellationToken);
+        await EnsureMayAddAsync(id, cancellationToken);
         await db.Set<Vehicle>().FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicle.Id} FOR UPDATE").SingleAsync(cancellationToken);
 
         // Lower readings are refused, so the latest is also the highest; the order is the one the vehicle page shows.
@@ -147,6 +164,20 @@ internal sealed partial class VehicleUpdates(
         await db.SaveChangesAsync(cancellationToken);
         await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Records and readings (specs/vehicles.md, "Drivers and assignments"): whoever edits vehicles adds them to any
+    /// vehicle; anyone else only to a vehicle assigned to them now. By permission, not role, so it holds for an
+    /// organisation's own roles too.
+    /// </summary>
+    private async Task EnsureMayAddAsync(Guid vehicleId, CancellationToken cancellationToken)
+    {
+        if (!currentUser.Holds(Permissions.VehicleWrite)
+            && !await db.AssignedTo(currentUser.UserId).AnyAsync(a => a.VehicleId == vehicleId, cancellationToken))
+        {
+            throw new ForbiddenException("This vehicle is not assigned to you.");
+        }
     }
 
     private async Task<Vehicle> LoadAsync(Guid id, CancellationToken cancellationToken) =>

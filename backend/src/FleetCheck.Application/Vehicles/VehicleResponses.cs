@@ -1,3 +1,5 @@
+using FleetCheck.Application.Drivers;
+
 namespace FleetCheck.Application.Vehicles;
 
 /// <summary>A vehicle in the list (specs/vehicles.md, Demo v1, part 1).</summary>
@@ -5,6 +7,8 @@ namespace FleetCheck.Application.Vehicles;
 /// <param name="ComplianceStatus"><c>ok</c>, <c>due_soon</c>, <c>overdue</c> or <c>unknown</c>.</param>
 /// <param name="NotRoadLegal">An overdue registration, WoF or CoF (FR-V7).</param>
 /// <param name="NextDue">The due item that falls due first, or null.</param>
+/// <param name="AssignedDrivers">The drivers assigned now, by name (FR-V4).</param>
+/// <param name="AssignedToMe">One of them is the driver linked to the signed-in user.</param>
 public sealed record VehicleSummaryResponse(
     Guid Id,
     string Plate,
@@ -15,7 +19,9 @@ public sealed record VehicleSummaryResponse(
     string OperationalStatus,
     string ComplianceStatus,
     bool NotRoadLegal,
-    NextDueResponse? NextDue);
+    NextDueResponse? NextDue,
+    IReadOnlyList<AssignedDriverResponse> AssignedDrivers,
+    bool AssignedToMe);
 
 /// <summary>The due item that falls due first (specs/vehicles.md, 7.2).</summary>
 /// <param name="Status"><c>overdue</c>, <c>due_soon</c>, <c>ok</c> or <c>missing_data</c>.</param>
@@ -39,6 +45,8 @@ public sealed record VehicleResponse(
     string ComplianceStatus,
     bool NotRoadLegal,
     NextDueResponse? NextDue,
+    IReadOnlyList<AssignedDriverResponse> AssignedDrivers,
+    bool AssignedToMe,
     string? Vin,
     string Use,
     int GvmKg,

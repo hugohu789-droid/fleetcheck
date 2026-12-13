@@ -30,6 +30,9 @@ public sealed record ListVehiclesRequest
     /// <summary><c>true</c>: only vehicles that are not road legal (FR-V7).</summary>
     public bool? NotRoadLegal { get; init; }
 
+    /// <summary><c>true</c>: only vehicles assigned now to the driver linked to the signed-in user (FR-V4).</summary>
+    public bool? AssignedToMe { get; init; }
+
     /// <summary><c>plate</c>, <c>nextDueDate</c> or <c>complianceStatus</c>, each with a leading <c>-</c> for descending.</summary>
     public string Sort { get; init; } = "plate";
 }
