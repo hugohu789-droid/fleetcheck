@@ -17,6 +17,16 @@ Exit check: on the live site, the Super Admin creates an organisation and its fi
   - [x] Part 2: the vehicle scope and the Driver role, with its migration (#127). The exit check on the live site follows its deploy.
   - [x] Fix found by the exit check: the add-user form no longer ticks Organisation User, which gave a new Driver user every vehicle (#128).
 
+## Next (proposed 2026-12-13): vehicle log
+
+Goal: everyone can see who added each record; a driver returns a vehicle and writes down fuel, charging, repairs and other costs on their phone; in the local deployment they add a photo of the receipt. Spec: `specs/maintenance-and-usage.md`, "Vehicle log".
+
+Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the Fleet Manager sees both and the total, and the driver returns the vehicle. On the local stack, the driver also adds a photo of the receipt and the Fleet Manager opens it.
+
+- [ ] 1. Who added each record and reading; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
+- [ ] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages; the Driver role's new permissions (migration, Hugo merges).
+- [ ] 3. Receipts and photos on a local disk folder, off on the live site (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
+
 ## Demo v1 (done)
 
 Goal: an Org Admin signs in on the live site, sees vehicles with their WoF, CoF, RUC and registration status, sees what is due soon on the dashboard and to-dos, and opens a vehicle to see its dates and history. Nothing else until that works on the live site.
@@ -38,6 +48,8 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 - From task 4: `GET /api/permissions` is signed-in only but not about the caller's own account (it is the same for everyone and holds no organisation's data; specs/roles-and-permissions.md, 3.4). Add it to the list in `docs/backend.md` and to the exception in `docs/core-rules.md`.
 - From task 5: the demo reseed also deletes and rewrites the two shared test organisations' drivers and assignments. `docs/database.md` names only vehicles, records, readings and due items in the exception to "no physical delete": add the two.
 - From task 5: vehicles, records, readings, due items and to-dos are read for a screen only through `VisibleVehicles` (specs/roles-and-permissions.md, 3.6; enforced by `VehicleScopeTests` in `Architecture.Tests`). Add it to `docs/core-rules.md` and `docs/backend.md`.
+
+- From the vehicle log (when it is approved): `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
 
 ## Later (frozen)
 

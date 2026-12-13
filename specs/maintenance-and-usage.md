@@ -10,3 +10,121 @@ Org Admins can manage these for all vehicles; Org Users for their assigned vehic
 - FR-M3 **Costs**: date, category (fuel, charging, road user charges, tolls, parking, insurance, registration, repairs, other), amount, GST, supplier, payment method, receipt attachment, optional fuel litres or kWh and odometer. Maintenance costs are linked to their maintenance record, not entered twice.
 - FR-M4 **Usage history**: who used the vehicle and when: driver (FR-V4), start and end time, start and end odometer, purpose (business, private, travel to work), notes. Entered by hand or created from telematics trips.
 - FR-M5 Cost reports on the dashboard: cost per vehicle, per category and per month; cost per km where odometer data allows.
+
+## Vehicle log (proposed 2026-12-13, for Hugo's review)
+
+What people do to and spend on a vehicle, who wrote it down, and the papers that prove it. Three tasks, one PR each. Where this part differs from 4.9 above or from `specs/vehicles.md`, this part wins.
+
+**Not in these tasks:** service schedules that create due items (FR-M2), usage history (FR-M4), cost reports (FR-M5), fault reports by a driver, accidents, fines, and following a repayment until it is paid.
+
+**Decided by Hugo, 2026-12-13:** failed inspections are recorded; "paid personally" is only a mark; receipts are optional; files can be uploaded only in the local deployment, since the live demo has no file storage (Azure charges for it).
+
+### Task 1: who added it, returning a vehicle, fuller compliance records
+
+**Who added it.** Every compliance record and odometer reading on the vehicle page names who added it: `addedBy` (`{ id, displayName }` or null), read from the stored `created_by`, so older ones show it too. Null (demo data, an import) is shown as "System". Anyone who sees the vehicle sees the name, and nothing else about the person.
+
+**Returning a vehicle.** The driver linked to the signed-in user may end their own current assignment.
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `POST /api/vehicle-assignments/{id}/return` | `vehicle:return` | `readingKm` (optional) | 204 |
+
+- It ends the assignment today, at once, with no approval. The optional last reading is added in the same transaction, under the rule of FR-V3a: a lower one is 400 on `readingKm`, and nothing ends.
+- Only an assignment of the driver linked to the user; any other is 404. One already ended is 409. It takes the vehicle's row lock first, as ending does.
+- A driver cannot assign a vehicle to themselves, the one just returned included: that needs `vehicle:assign`. The button asks for confirmation and says so.
+- The assignment history shows who ended each assignment, and when: `endedBy`.
+- **`vehicle:return`** is a new permission (Vehicles menu, needs `vehicle:read`), so an organisation can switch it off. The templates Organisation Admin, Organisation User and Driver get it. A migration gives it to the organisations' copies of those three, found by their link to the template, and is safe to run twice. It changes data, so Hugo merges that PR.
+
+**Fuller compliance records.** New fields, all optional but `result`:
+- `result`: `passed` (the default, and what every existing record gets) or `failed`. Only `wof` and `cof` can be failed. A failed record has `failureReason` (required, at most 1000 characters) and no expiry date.
+- `placeName` (at most 100) and `placeAddress` (at most 200): who did the inspection, and where.
+- `odometerKm`: the reading on the paper. With an `issuedOn` of today it is also added as a reading, under the rule of FR-V3a; with an earlier date it stays on the record only.
+
+**A failed inspection** is never the "latest record" of `specs/compliance-engine.md`: it changes no due item, due date or status, since the earlier record's printed expiry still stands as printed (FR-C4a). FleetCheck says nothing about whether the vehicle may be driven meanwhile; a rule about that needs a cited source first.
+- It makes one open to-do of high priority, source `failed_inspection`: "WoF failed on 12 December 2026 for ABC123". Another failure of the same obligation updates that to-do. It stands beside the due item's own to-do, if there is one: that one says the certificate runs out, this one that the vehicle needs fixing.
+- A passed record for the same obligation, issued on or after that day, closes it. Closed by hand, it stays closed until a new failure.
+
+**Acceptance criteria**
+1. A record and a reading show the name of whoever added them, also those from before this task; a seeded one shows "System".
+2. A driver returns their own vehicle, with and without a last reading; their next request no longer finds the vehicle, and the history names them. Another driver's assignment is 404, an ended one 409, a lower reading 400 with the assignment still open.
+3. Without `vehicle:return` the button is not shown and the API answers 403. The migration gives it to the three roles in an existing organisation, adds nothing on a second run, and leaves the organisation's own roles alone.
+4. A failed WoF leaves the due item and the compliance status as they were and opens one to-do; a later pass closes it.
+5. A failed registration or RUC record, a failed record with an expiry date or without a reason, and a passed one with a failure reason are 400 on the field.
+6. Another organisation's assignment is 404 and stays unchanged (cross-tenant test).
+
+### Task 2: log entries and costs
+
+One button on the vehicle page, **Add entry**. The type is chosen first and decides the fields.
+
+| Type | Menu | Own fields | Amount |
+|---|---|---|---|
+| `fuel` | Costs | `litres` (required), `isFullTank` | required |
+| `charging` | Costs | `kwh` (required), `chargingPlace` (`home`, `work`, `public`) | required; 0 is allowed |
+| `service`, `repair`, `tyres` | Maintenance | `description` (required), `nextServiceDate`, `nextServiceKm` (`service` only) | optional (warranty work) |
+| `tolls`, `parking`, `insurance`, `cleaning` | Costs | none | required |
+| `other` | Costs | `title` (required, at most 100): what it was | optional |
+| `compliance` | Costs | the compliance record it belongs to | required |
+
+- **Every entry:** date (today or earlier), `supplier` (at most 100), `odometerKm`, `paymentMethod` (`company`, `personal`), notes (at most 1000), and who added it. `personal` is only a mark.
+- **Money:** `amount` is what was paid, GST included, in the organisation's currency. `gstAmount` is optional, typed from the receipt and never calculated; it cannot be above the amount.
+- **Reading:** an entry dated today with `odometerKm` also adds an odometer reading, under the rule of FR-V3a. With an earlier date it stays on the entry only.
+- **One cost, one entry.** The compliance record form has an optional amount, GST and payment method. Filled in, they make a `compliance` entry linked to the record in the same transaction, with the record's issue date as its date and its place as the supplier. That type cannot be added by hand, and the record shows its amount from the entry. Sending an amount without `cost:write` is 403.
+- **Next service** is stored and shown on the vehicle page. It gives no due item or to-do yet (FR-M2), and the page says so.
+
+**Who sees and changes what**
+- Types under Maintenance need `maintenance:read` and `maintenance:write`; the others `cost:read` and `cost:write`.
+- A user whose roles are all of vehicle scope `assigned` sees only the entries they added themselves, on vehicles now assigned to them; any other is 404. That includes the amount on a compliance record. Everyone else sees every entry of the vehicles they can see.
+- Adding follows the rule for records: with `vehicle:write` on any visible vehicle, without it only on one assigned to their driver (403 otherwise).
+- Changing or removing: with `vehicle:write` any visible entry; without it only one's own, within 7 days of adding it, while the vehicle is assigned to them (403 after that). The type and the vehicle cannot be changed.
+- **Removing** keeps the row, with the status `removed`: business data is not deleted (`docs/database.md`). A removed entry is in no list or total. A reading it added stays.
+- The Driver template gets `cost:read`, `cost:write`, `maintenance:read` and `maintenance:write`. A migration gives them to the organisations' copies, as in task 1; Hugo merges that PR.
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `GET /api/log-entries` | by type, above | `vehicleId`, `type`, `menu` (`costs`, `maintenance`), `from`, `to`, `paymentMethod`, `page`, `pageSize`, `sort` (`date`, `amount`; default `-date`) | List of entries, and `totalAmount` of everything the filters match |
+| `POST /api/log-entries` | by type | `vehicleId`, `type` and its fields | 201: Entry |
+| `PUT /api/log-entries/{id}` | by type | the fields, `rowVersion` | Entry |
+| `POST /api/log-entries/{id}/remove` | by type | `rowVersion` | 204 |
+
+- **Screens:** a Log card on the vehicle page; the Costs and Maintenance pages (the existing menu entries) list the entries of every visible vehicle, with filters and the total. Costs also lists Maintenance entries that have an amount, for a user who may read both. At 360 px the form is one column with number keyboards, since drivers fill it in at the pump.
+
+**Acceptance criteria**
+1. Each type saves with its own fields; a field of another type, and a missing required one, are 400 on that field.
+2. An entry dated today with a reading above the latest adds the reading; a lower one is 400 and nothing is saved.
+3. A WoF record with an amount makes one entry, counted once in the total.
+4. A Driver user sees their own entries only, also in the total; a colleague's entry on the same vehicle is 404. A Fleet Manager sees both.
+5. A driver changes their own entry on day 7 and gets 403 on day 8, or once the vehicle is returned (404, as for any vehicle they no longer see).
+6. A removed entry leaves the lists and the total, and stays in the database and the audit log.
+7. Another organisation's entry or vehicle is 404 on every endpoint and unchanged (cross-tenant tests).
+
+### Task 3: receipts and photos, local deployment only
+
+**Where files are kept.** In a folder on the API's own disk: a Docker volume in `compose.yaml`. No file server, no new container, no new package. The API reaches it through one interface, `IFileStore`, so cloud storage can replace the folder later without touching the feature.
+
+- **On or off:** the setting `Files__Path`. `compose.yaml` sets it; the live deployment does not, and nothing changes in `infra/`. With no path, uploads are off.
+- **When off:** uploading and downloading answer 404 with the problem type `files-disabled`. `GET /api/auth/me` gives `filesEnabled`, so the pages show no upload button, only "Receipts can be added in the local version". Nothing else about an entry or a record changes.
+- It also keeps the live demo safe: its passwords are public, so anyone could otherwise store files there.
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `POST /api/log-entries/{id}/files`, `POST /api/compliance-records/{id}/files` | as for changing the entry, or adding the record | one file (multipart) | 201: File |
+| `GET /api/files/{id}` | as for seeing its entry or record | | The file |
+| `POST /api/files/{id}/remove` | as for adding one | | 204 |
+
+- **`attachment`** (tenant-owned): its log entry or its compliance record (exactly one), the file name, type, size, who added it, and the status `active` or `removed`. An entry and a record list their files: `id`, `fileName`, `contentType`, `size`.
+- **Allowed:** JPEG, PNG and PDF, checked by the file's first bytes and not only its name; at most 10 MB each and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
+- **Safety:** the path on disk is the organisation's ID and the file's own ID, never the name from the request. A file is sent only through the API after the same checks as its entry or record, with `nosniff`; there are no public links, which replaces the short-lived links of section 7.1 here.
+- **Who may open it:** on a compliance record, everyone who sees the vehicle, so the form says not to add a photo that shows a price they should not see. On an entry, whoever sees the entry.
+- **Order of writing:** the file first, then the row. If the row fails the file is deleted again. A file whose row is there but which is missing on disk is 404, and logged.
+- **Optional:** with files on, the lists mark an entry that has an amount and no file "No receipt". With files off, they do not.
+- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 11 MB for the upload paths only; the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
+- **Keeping them:** the files live in the Docker volume `files`. `docker compose down` keeps it; `docker compose down -v` deletes it together with the database. The README says so.
+- The demo reseed deletes the files of the two shared test organisations with their entries.
+
+**Acceptance criteria**
+1. Locally, a photo and a PDF are added to an entry and to a record, opened again after a restart, and removed.
+2. With no `Files__Path`, the upload button is not shown and the endpoints answer 404 `files-disabled`; adding entries and records works as before.
+3. A program renamed to `.jpg`, a file over 10 MB and a sixth file are 400 with a clear message, and nothing is left on disk.
+4. A driver cannot open the file of a colleague's entry (404).
+5. Another organisation's file cannot be opened, removed or added to (cross-tenant tests); a name such as `../../x` changes nothing about where the file is stored.
+6. After the deploy, the live site shows no upload button.
