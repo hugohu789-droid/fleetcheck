@@ -1,3 +1,5 @@
+using FleetCheck.Application.Common;
+using FleetCheck.Application.Roles;
 using FleetCheck.Domain.Authorization;
 
 namespace FleetCheck.Application.Authorization;
@@ -18,7 +20,14 @@ public static class RolePermissionRules
     /// <summary>Never removed from the Organisation Admin role, so an organisation can always manage itself.</summary>
     private static readonly string[] _protected = [Permissions.UserRead, Permissions.UserWrite, Permissions.RoleRead, Permissions.RoleWrite];
 
+    /// <summary>
+    /// Not for a role limited to assigned vehicles (3.6): it could add vehicles it cannot see, or assign itself any vehicle.
+    /// </summary>
+    private static readonly HashSet<string> _allVehiclesOnly = new(StringComparer.Ordinal) { Permissions.VehicleWrite, Permissions.VehicleAssign };
+
     public static bool IsAdminOnly(string code) => _adminOnly.Contains(code);
+
+    public static bool NeedsAllVehicles(string code) => _allVehiclesOnly.Contains(code);
 
     /// <summary>False for an unknown code, null, and a permission only a platform role may hold.</summary>
     public static bool IsOrganisationPermission(string? code) =>
@@ -30,13 +39,33 @@ public static class RolePermissionRules
 
     /// <summary>Why the role may not hold exactly <paramref name="codes"/>; null when it may.</summary>
     /// <param name="isOrganisationAdmin">The Organisation Admin role or template.</param>
-    public static string? Problem(IReadOnlyCollection<string> codes, bool isOrganisationAdmin)
+    public static string? Problem(IReadOnlyCollection<string> codes, VehicleScope vehicleScope, bool isOrganisationAdmin)
     {
+        if (vehicleScope == VehicleScope.Assigned && codes.Any(NeedsAllVehicles))
+        {
+            return "A role limited to assigned vehicles cannot edit or assign vehicles.";
+        }
+
         if (isOrganisationAdmin)
         {
             return _protected.All(codes.Contains) ? null : "The Organisation Admin role keeps its users and roles permissions.";
         }
 
         return codes.Any(IsAdminOnly) ? "Only the Organisation Admin role can manage users and roles." : null;
+    }
+
+    /// <summary>Refuses a role or template that may not have this scope or hold exactly <paramref name="codes"/>.</summary>
+    /// <exception cref="FieldInvalidException">On <c>vehicleScope</c> or <c>permissions</c>.</exception>
+    public static void EnsureAllowed(IReadOnlyCollection<string> codes, VehicleScope vehicleScope, bool isOrganisationAdmin)
+    {
+        if (isOrganisationAdmin && vehicleScope != VehicleScope.All)
+        {
+            throw new FieldInvalidException(nameof(IRoleFields.VehicleScope), "The Organisation Admin role always reaches every vehicle.");
+        }
+
+        if (Problem(codes, vehicleScope, isOrganisationAdmin) is { } problem)
+        {
+            throw new FieldInvalidException(nameof(IRoleFields.Permissions), problem);
+        }
     }
 }

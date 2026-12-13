@@ -5,6 +5,7 @@ using FleetCheck.Application.Compliance;
 using FleetCheck.Application.Todos;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Integration.Tests.Auth;
+using FleetCheck.Integration.Tests.Drivers;
 using FleetCheck.Integration.Tests.Users;
 using FleetCheck.Integration.Tests.Vehicles;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,7 +52,7 @@ public sealed class TodoTests(PostgresFixture postgres) : IClassFixture<Postgres
         Assert.Equal(
             ("WoF due 5 January 2027 for TODO1", "due_item", "normal", "open", new DateOnly(2027, 1, 5), (DateTimeOffset?)null),
             (todo.Title, todo.Source, todo.Priority, todo.Status, todo.DueDate, todo.CompletedAt));
-        Assert.Equal(new TodoVehicleResponse(vehicle.Id, "TODO1"), todo.Vehicle);
+        Assert.Equal(new TodoVehicleResponse(vehicle.Id, "TODO1", false), todo.Vehicle);
         Assert.Null(todo.Assignee);
 
         await RunDailyAsync();
@@ -251,17 +252,30 @@ public sealed class TodoTests(PostgresFixture postgres) : IClassFixture<Postgres
     }
 
     [Fact]
-    public async Task AnOrgUserSeesAndClosesTheOrganisationsTodos()
+    public async Task AnOrgUserSeesEveryTodoAndClosesOnlyThoseOfTheirVehicles()
     {
         var vehicle = await CreateAsync("USR1");
         await AddRecordAsync(vehicle.Id, "wof", "2026-01-05", "2027-01-05", null);
         var todo = Assert.Single(await OpenOfAsync(vehicle.Id));
         var userToken = await AuthTestData.SignInAsync(_client, _data.OrgUserA);
 
-        // Every role covers the whole organisation until roles have a vehicle scope (specs/roles-and-permissions.md, 3.5).
-        Assert.Contains((await TodoCalls.ListAsync(_client, userToken, "?pageSize=100")).Items, t => t.Id == todo.Id);
+        // The role reaches every vehicle, and closing needs vehicle:write or the vehicle (specs/roles-and-permissions.md, 3.6).
+        var seen = (await TodoCalls.ListAsync(_client, userToken, "?pageSize=100")).Items.Single(t => t.Id == todo.Id);
+        Assert.False(seen.Vehicle!.AssignedToMe);
+        foreach (var action in new[] { "done", "dismiss" })
+        {
+            using var refused = await TodoCalls.CloseAsync(_client, userToken, todo.Id, action, todo.RowVersion);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        Assert.Equal(todo.RowVersion, Assert.Single(await OpenOfAsync(vehicle.Id)).RowVersion);
+
+        var admin = new DriverCalls(_client, _token);
+        var driver = await admin.LinkAsync(await admin.AddAsync("Oscar"), _data.OrgUserA.Id);
+        await admin.AssignAsync(vehicle.Id, driver.Id);
         using var done = await TodoCalls.CloseAsync(_client, userToken, todo.Id, "done", todo.RowVersion);
         Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        Assert.True((await TodoCalls.ReadAsync(done)).Vehicle!.AssignedToMe);
         Assert.Empty(await OpenOfAsync(vehicle.Id));
     }
 

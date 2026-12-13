@@ -16,14 +16,14 @@ namespace FleetCheck.Infrastructure.Roles;
 /// </summary>
 internal sealed partial class RoleUpdates(FleetCheckDbContext db, ICurrentTenant currentTenant, ILogger<RoleUpdates> logger) : IRoleUpdates
 {
-    public async Task<Guid> CreateAsync(string name, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken)
+    public async Task<Guid> CreateAsync(string name, VehicleScope vehicleScope, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken)
     {
-        EnsureAllowed(permissions, isOrganisationAdmin: false);
+        RolePermissionRules.EnsureAllowed(permissions, vehicleScope, isOrganisationAdmin: false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.LockOrganisationAsync(currentTenant, cancellationToken);
         await EnsureNameFreeAsync(name, exceptId: null, cancellationToken);
 
-        var role = OrganisationRole.Own(name, Guid.CreateVersion7());
+        var role = OrganisationRole.Own(name, vehicleScope, Guid.CreateVersion7());
         db.Add(role);
         var granted = await PermissionIdsAsync(permissions, cancellationToken);
         db.AddRange(granted.Select(permissionId => new OrganisationRolePermission(role.Id, permissionId)));
@@ -34,14 +34,16 @@ internal sealed partial class RoleUpdates(FleetCheckDbContext db, ICurrentTenant
         return role.Id;
     }
 
-    public async Task UpdateAsync(Guid id, string name, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken)
+    public async Task UpdateAsync(
+        Guid id, string name, VehicleScope vehicleScope, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.LockOrganisationAsync(currentTenant, cancellationToken);
         var role = await LoadAsync(id, rowVersion, cancellationToken);
-        EnsureAllowed(permissions, role.IsProtected);
+        RolePermissionRules.EnsureAllowed(permissions, vehicleScope, role.IsProtected);
         await EnsureNameFreeAsync(name, id, cancellationToken);
         role.Rename(name);
+        role.ChangeVehicleScope(vehicleScope);
 
         var current = await db.Set<OrganisationRolePermission>().Where(g => g.OrganisationRoleId == id).ToListAsync(cancellationToken);
         var wanted = await PermissionIdsAsync(permissions, cancellationToken);
@@ -109,14 +111,6 @@ internal sealed partial class RoleUpdates(FleetCheckDbContext db, ICurrentTenant
 
     private Task<List<Guid>> PermissionIdsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         db.Set<Permission>().Where(p => codes.Contains(p.Code)).Select(p => p.Id).ToListAsync(cancellationToken);
-
-    private static void EnsureAllowed(IReadOnlyCollection<string> permissions, bool isOrganisationAdmin)
-    {
-        if (RolePermissionRules.Problem(permissions, isOrganisationAdmin) is { } problem)
-        {
-            throw new FieldInvalidException(nameof(IRoleFields.Permissions), problem);
-        }
-    }
 
     private async Task EnsureNameFreeAsync(string name, Guid? exceptId, CancellationToken cancellationToken)
     {

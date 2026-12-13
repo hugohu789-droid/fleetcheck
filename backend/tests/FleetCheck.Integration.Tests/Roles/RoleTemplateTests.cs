@@ -45,20 +45,20 @@ public sealed class RoleTemplateTests(PostgresFixture postgres) : IClassFixture<
     {
         var template = await FindAsync(SystemRoles.FleetManager);
 
-        using var change = await PutAsync(template, "Yard Manager", ["vehicle:read", "dashboard:read"]);
+        using var change = await PutAsync(template, "Yard Manager", ["vehicle:read", "dashboard:read"], "assigned");
         using var stale = await PutAsync(template, "Other", ["vehicle:read"]);
 
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.Conflict), (change.StatusCode, stale.StatusCode));
         var changed = (await change.Content.ReadFromJsonAsync<RoleTemplateResponse>())!;
-        Assert.Equal(("Yard Manager", "fleet_manager"), (changed.Name, changed.Code));
+        Assert.Equal(("Yard Manager", "fleet_manager", "assigned"), (changed.Name, changed.Code, changed.VehicleScope));
         Assert.Equal(["dashboard:read", "vehicle:read"], changed.Permissions);
 
         var existing = (await RolesAsync(await AuthTestData.SignInAsync(_client, _data.OrgAdminA))).Single(r => r.Code == "fleet_manager");
-        Assert.Equal("Fleet Manager", existing.Name);
+        Assert.Equal(("Fleet Manager", "all"), (existing.Name, existing.VehicleScope));
         Assert.Contains("vehicle:write", existing.Permissions);
 
         var created = (await RolesAsync(await NewOrganisationsAdminAsync())).Single(r => r.Code == "fleet_manager");
-        Assert.Equal(("Yard Manager", "fleet_manager"), (created.Name, created.TemplateCode));
+        Assert.Equal(("Yard Manager", "fleet_manager", "assigned"), (created.Name, created.TemplateCode, created.VehicleScope));
         Assert.Equal(changed.Permissions, created.Permissions);
 
         var rows = await AuditRows.OfEntityAsync(postgres.ConnectionString, template.Id);
@@ -75,12 +75,16 @@ public sealed class RoleTemplateTests(PostgresFixture postgres) : IClassFixture<
         using var withoutUsers = await PutAsync(admin, admin.Name, [.. admin.Permissions.Except(["user:write"])]);
         using var withUsers = await PutAsync(auditor, auditor.Name, [.. auditor.Permissions, "user:write"]);
         using var platform = await PutAsync(auditor, auditor.Name, ["tenant:manage"]);
+        using var limitedAdmin = await PutAsync(admin, admin.Name, [.. admin.Permissions], "assigned");
+        using var limitedWriter = await PutAsync(auditor, auditor.Name, ["vehicle:read", "vehicle:assign"], "assigned");
         using var usedName = await PutAsync(auditor, "ORGANISATION USER", ["vehicle:read"]);
-        using var code = await SendAsync(HttpMethod.Put, $"{_path}/{auditor.Id}", _token, new { name = "X", code = "x", permissions = _vehicleRead, rowVersion = auditor.RowVersion });
+        using var code = await SendAsync(HttpMethod.Put, $"{_path}/{auditor.Id}", _token, new { name = "X", code = "x", vehicleScope = "all", permissions = _vehicleRead, rowVersion = auditor.RowVersion });
 
         Assert.Equal("permissions", await ErrorKeyAsync(withoutUsers));
         Assert.Equal("permissions", await ErrorKeyAsync(withUsers));
         Assert.Equal("permissions", await ErrorKeyAsync(platform));
+        Assert.Equal("vehicleScope", await ErrorKeyAsync(limitedAdmin));
+        Assert.Equal("permissions", await ErrorKeyAsync(limitedWriter));
         Assert.Equal("name", await ErrorKeyAsync(usedName));
         Assert.Equal("code", await ErrorKeyAsync(code));
         Assert.Equivalent(auditor, await FindAsync(SystemRoles.ComplianceAuditor), strict: true);
@@ -92,7 +96,7 @@ public sealed class RoleTemplateTests(PostgresFixture postgres) : IClassFixture<
         var superAdmin = await AuthTestData.PlatformRoleIdAsync(_factory);
 
         using var get = await SendAsync(HttpMethod.Get, $"{_path}/{superAdmin}", _token);
-        using var put = await SendAsync(HttpMethod.Put, $"{_path}/{superAdmin}", _token, new { name = "X", permissions = _vehicleRead, rowVersion = 1 });
+        using var put = await SendAsync(HttpMethod.Put, $"{_path}/{superAdmin}", _token, new { name = "X", vehicleScope = "all", permissions = _vehicleRead, rowVersion = 1 });
 
         Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (get.StatusCode, put.StatusCode));
         Assert.DoesNotContain(await ListAsync(), t => t.Code == SystemRoles.SuperAdmin);
@@ -106,7 +110,7 @@ public sealed class RoleTemplateTests(PostgresFixture postgres) : IClassFixture<
 
         using var list = await SendAsync(HttpMethod.Get, _path, orgAdmin);
         using var get = await SendAsync(HttpMethod.Get, $"{_path}/{template.Id}", orgAdmin);
-        using var put = await SendAsync(HttpMethod.Put, $"{_path}/{template.Id}", orgAdmin, new { name = "X", permissions = _vehicleRead, rowVersion = template.RowVersion });
+        using var put = await SendAsync(HttpMethod.Put, $"{_path}/{template.Id}", orgAdmin, new { name = "X", vehicleScope = "all", permissions = _vehicleRead, rowVersion = template.RowVersion });
         using var roles = await SendAsync(HttpMethod.Get, "/api/roles", _token);
 
         Assert.All([list, get, put, roles], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
@@ -160,8 +164,8 @@ public sealed class RoleTemplateTests(PostgresFixture postgres) : IClassFixture<
 
     private async Task<RoleTemplateResponse> FindAsync(string code) => (await ListAsync()).Single(t => t.Code == code);
 
-    private Task<HttpResponseMessage> PutAsync(RoleTemplateResponse template, string name, string[] permissions) =>
-        SendAsync(HttpMethod.Put, $"{_path}/{template.Id}", _token, new { name, permissions, rowVersion = template.RowVersion });
+    private Task<HttpResponseMessage> PutAsync(RoleTemplateResponse template, string name, string[] permissions, string? vehicleScope = null) =>
+        SendAsync(HttpMethod.Put, $"{_path}/{template.Id}", _token, new { name, vehicleScope = vehicleScope ?? template.VehicleScope, permissions, rowVersion = template.RowVersion });
 
     private static async Task<string> ErrorKeyAsync(HttpResponseMessage response)
     {

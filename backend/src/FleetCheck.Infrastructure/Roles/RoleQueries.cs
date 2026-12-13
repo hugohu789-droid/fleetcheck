@@ -51,6 +51,7 @@ internal sealed class RoleQueries(FleetCheckDbContext db) : IRoles
                     r.Role.Code,
                     r.Role.Name,
                     r.TemplateCode,
+                    ApiCodes.Of(r.Role.VehicleScope),
                     ApiCodes.Of(r.Role.Status),
                     r.Role.IsProtected,
                     IsLocked: shared && r.Role.TemplateRoleId is not null,

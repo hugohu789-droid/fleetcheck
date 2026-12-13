@@ -128,6 +128,7 @@ const fn = (code: string, name: string, requires: string | null = null, adminOnl
   scope: 'organisation',
   requires,
   adminOnly,
+  needsAllVehicles: code === 'vehicle:write' || code === 'vehicle:assign',
 })
 const screenPermissions = [
   { key: 'dashboard', functions: [fn('dashboard:read', "See the dashboard for the user's role")] },
@@ -175,13 +176,15 @@ const screenPermissions = [
 const screenRoles = [
   ['org_admin', 'Organisation Admin', 2],
   ['org_user', 'Organisation User', 1],
+  ['driver', 'Driver', 3],
   ['custom_1', 'Weekend yard and workshop supervisors, Auckland', 0],
 ].map(([code, name, activeUserCount], i) => ({
   id: `01937000-0000-7000-8000-0000000003${String(i).padStart(2, '0')}`,
   code: code as string,
   name: name as string,
-  templateCode: i < 2 ? code : null,
-  status: i < 2 ? 'active' : 'disabled',
+  templateCode: code === 'custom_1' ? null : code,
+  vehicleScope: code === 'driver' ? 'assigned' : 'all',
+  status: code !== 'custom_1' ? 'active' : 'disabled',
   isProtected: i === 0,
   isLocked: false,
   activeUserCount,
@@ -376,7 +379,7 @@ async function answerDashboardAndTodos(page: Page) {
             priority: 'high',
             status: 'open',
             dueDate: '2027-01-05',
-            vehicle: { id: vehicleId, plate: 'KFT1019' },
+            vehicle: { id: vehicleId, plate: 'KFT1019', assignedToMe: false },
             assignee: null,
             completedBy: null,
             completedAt: null,
@@ -606,7 +609,7 @@ for (const colorScheme of schemes) {
         }
         await page.getByRole('menuitem', { name: 'Roles' }).click()
         await page.waitForURL('/roles')
-        await expect(page.locator('[data-test="role-row"]')).toHaveCount(3)
+        await expect(page.locator('[data-test="role-row"]')).toHaveCount(4)
         await expect(page.locator('.n-drawer')).toHaveCount(0)
         await capture(page, `roles-${suffix}`)
 
@@ -617,6 +620,10 @@ for (const colorScheme of schemes) {
         await page.getByRole('link', { name: 'Organisation User' }).click()
         await expect(page.locator('[data-test="permission-tree"]')).toBeVisible()
         await capture(page, `role-edit-${suffix}`)
+        await page.locator('[data-test="back-to-list"]').click()
+        await page.getByRole('link', { name: 'Driver', exact: true }).click()
+        await expect(page.locator('[data-test="permission-tree"]')).toBeVisible()
+        await capture(page, `role-driver-${suffix}`)
       })
 
       test('role templates', async ({ page }) => {
@@ -627,7 +634,7 @@ for (const colorScheme of schemes) {
         }
         await page.getByRole('menuitem', { name: 'Roles' }).click()
         await page.waitForURL('/roles')
-        await expect(page.locator('[data-test="role-row"]')).toHaveCount(3)
+        await expect(page.locator('[data-test="role-row"]')).toHaveCount(4)
         await expect(page.locator('.n-drawer')).toHaveCount(0)
         await capture(page, `role-templates-${suffix}`)
       })

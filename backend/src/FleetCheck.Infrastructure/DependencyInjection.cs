@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleTemplates, RoleTemplates>();
         services.AddScoped<IOrganisations, OrganisationQueries>();
         services.AddScoped<IOrganisationUpdates, OrganisationUpdates>();
+        services.AddScoped<VisibleVehicles>();
         services.AddScoped<IVehicles, VehicleQueries>();
         services.AddScoped<IDrivers, DriverQueries>();
         services.AddScoped<IDriverUpdates, DriverUpdates>();

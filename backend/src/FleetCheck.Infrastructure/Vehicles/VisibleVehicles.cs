@@ -1,0 +1,152 @@
+using FleetCheck.Application.Authorization;
+using FleetCheck.Application.Common;
+using FleetCheck.Domain.Authorization;
+using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Drivers;
+using FleetCheck.Domain.Todos;
+using FleetCheck.Domain.Users;
+using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace FleetCheck.Infrastructure.Vehicles;
+
+/// <summary>
+/// The one answer to "which vehicles may this user see" (specs/roles-and-permissions.md, 3.6): all of the organisation's
+/// when one of their active roles has scope <see cref="VehicleScope.All"/>, otherwise those now assigned to their driver.
+/// Everything read for a screen about vehicles starts from a property here; an architecture test
+/// (<c>VehicleScopeTests</c>) lists the few classes that may read those tables directly, and why.
+/// </summary>
+/// <remarks>
+/// The roles and assignments are part of each query, so they are read from the database every time and not from the access
+/// token: a changed scope or an ended assignment counts from the next request. Every table here is tenant-owned, so the
+/// tenant filter applies as everywhere (SPEC 7.1 rule 2). Nobody signed in, or a platform user, sees nothing.
+/// <para>No query here uses <c>AsNoTracking</c>: inside a filter it would turn tracking off for the whole query, also for
+/// a write that loads its vehicle or to-do from here. A caller that only reads adds it.</para>
+/// </remarks>
+internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser currentUser)
+{
+    private readonly Guid? _userId = currentUser.UserId;
+
+    public IQueryable<Vehicle> Vehicles
+    {
+        get
+        {
+            var all = AllVehiclesRoles;
+            var mine = AssignedToMe;
+            return db.Set<Vehicle>().Where(v => all.Any() || mine.Any(a => a.VehicleId == v.Id));
+        }
+    }
+
+    public IQueryable<DueItem> DueItems
+    {
+        get
+        {
+            var vehicles = Vehicles;
+            return db.Set<DueItem>().Where(d => vehicles.Any(v => v.Id == d.VehicleId));
+        }
+    }
+
+    public IQueryable<ComplianceRecord> Records
+    {
+        get
+        {
+            var vehicles = Vehicles;
+            return db.Set<ComplianceRecord>().Where(r => vehicles.Any(v => v.Id == r.VehicleId));
+        }
+    }
+
+    public IQueryable<OdometerReading> Readings
+    {
+        get
+        {
+            var vehicles = Vehicles;
+            return db.Set<OdometerReading>().Where(r => vehicles.Any(v => v.Id == r.VehicleId));
+        }
+    }
+
+    /// <summary>Every Demo v1 to-do comes from a due item and has a vehicle.</summary>
+    public IQueryable<Todo> Todos
+    {
+        get
+        {
+            var vehicles = Vehicles;
+            return db.Set<Todo>().Where(t => vehicles.Any(v => v.Id == t.VehicleId));
+        }
+    }
+
+    /// <summary>The drivers' assignments, past and current, to the vehicles the user may see.</summary>
+    public IQueryable<VehicleAssignment> Assignments
+    {
+        get
+        {
+            var vehicles = Vehicles;
+            return db.Set<VehicleAssignment>().Where(a => vehicles.Any(v => v.Id == a.VehicleId));
+        }
+    }
+
+    /// <summary>The open assignments to the active driver linked to the user: their "assigned vehicles" (FR-V4).</summary>
+    public IQueryable<VehicleAssignment> AssignedToMe =>
+        db.Set<VehicleAssignment>().Where(a =>
+            a.EndDate == null
+            && _userId != null
+            && db.Set<Driver>().Any(d => d.Id == a.DriverId && d.UserId == _userId && d.Status == DriverStatus.Active));
+
+    /// <summary>
+    /// Locks the vehicle's row until the transaction ends. It is found among the visible ones first, then locked by its
+    /// ID, now known to be this organisation's, so no lock is ever taken on another organisation's row.
+    /// </summary>
+    /// <returns>Its status, which cannot change before the transaction ends.</returns>
+    /// <exception cref="NotFoundException">No such vehicle the user may see.</exception>
+    public async Task<OperationalStatus> LockAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await Vehicles.AnyAsync(v => v.Id == id, cancellationToken))
+        {
+            throw new NotFoundException("Vehicle", id);
+        }
+
+        return await db.Set<Vehicle>().FromSql($"SELECT *, xmin FROM vehicle WHERE id = {id} FOR UPDATE")
+            .AsNoTracking().Select(v => v.OperationalStatus).SingleAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether a vehicle of the organisation other than <paramref name="exceptId"/> has the plate. The whole
+    /// organisation's, seen or not: plates are unique in it.
+    /// </summary>
+    public Task<bool> IsPlateTakenAsync(string plate, Guid? exceptId, CancellationToken cancellationToken) =>
+        db.Set<Vehicle>().AnyAsync(v => v.Plate == plate && v.Id != exceptId, cancellationToken);
+
+    /// <summary>
+    /// The vehicle's latest reading, which a new one may not go below (FR-V3a); null when it has none. Not filtered by
+    /// what the user sees: were their assignment to end meanwhile, the check would find no reading and let any through.
+    /// Lower readings are refused, so the latest is also the highest; the order is the one the vehicle page shows.
+    /// </summary>
+    public Task<int?> LatestReadingKmAsync(Guid vehicleId, CancellationToken cancellationToken) =>
+        db.Set<OdometerReading>()
+            .Where(r => r.VehicleId == vehicleId)
+            .OrderByDescending(r => r.RecordedAt)
+            .ThenByDescending(r => r.Id)
+            .Select(r => (int?)r.ReadingKm)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// Records, readings (specs/vehicles.md, "Drivers and assignments") and closing to-dos (3.6): whoever edits vehicles
+    /// does so for any vehicle they see; anyone else only for a vehicle assigned to them now. By permission, not role, so
+    /// it holds for an organisation's own roles too.
+    /// </summary>
+    /// <exception cref="ForbiddenException">The vehicle is not assigned to the user.</exception>
+    public async Task EnsureMayHandleAsync(Guid vehicleId, CancellationToken cancellationToken)
+    {
+        if (!currentUser.Holds(Permissions.VehicleWrite) && !await AssignedToMe.AnyAsync(a => a.VehicleId == vehicleId, cancellationToken))
+        {
+            throw new ForbiddenException("This vehicle is not assigned to you.");
+        }
+    }
+
+    // A disabled role grants nothing, its scope included (as the permissions, UserAccounts.GetGrantsAsync).
+    private IQueryable<OrganisationRole> AllVehiclesRoles =>
+        db.Set<OrganisationRole>().Where(r =>
+            r.Status == OrganisationRoleStatus.Active
+            && r.VehicleScope == VehicleScope.All
+            && db.Set<UserRole>().Any(u => u.AppUserId == _userId && u.OrganisationRoleId == r.Id));
+}

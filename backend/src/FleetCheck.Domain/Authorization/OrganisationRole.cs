@@ -23,10 +23,11 @@ public sealed class OrganisationRole : Entity, ITenantOwned
     /// </summary>
     public const string OwnCodePrefix = "custom_";
 
-    private OrganisationRole(string code, string name, Guid? templateRoleId)
+    private OrganisationRole(string code, string name, VehicleScope vehicleScope, Guid? templateRoleId)
     {
         Code = code;
         Name = name;
+        VehicleScope = vehicleScope;
         TemplateRoleId = templateRoleId;
         Status = OrganisationRoleStatus.Active;
     }
@@ -37,6 +38,8 @@ public sealed class OrganisationRole : Entity, ITenantOwned
     public string Code { get; private set; }
 
     public string Name { get; private set; }
+
+    public VehicleScope VehicleScope { get; private set; }
 
     /// <summary>The template it was copied from; null for the organisation's own role.</summary>
     public Guid? TemplateRoleId { get; private set; }
@@ -50,14 +53,18 @@ public sealed class OrganisationRole : Entity, ITenantOwned
     /// <exception cref="InvalidOperationException">The role is a platform role. FR-U2: nobody in an organisation can be given Super Admin.</exception>
     public static OrganisationRole CopyOf(Role template) =>
         template.Scope == RoleScope.Organisation
-            ? new OrganisationRole(template.Code, template.Name, template.Id)
+            ? new OrganisationRole(template.Code, template.Name, template.VehicleScope, template.Id)
             : throw new InvalidOperationException($"Role {template.Code} is a platform role and cannot be given to an organisation.");
 
     /// <summary>A role the organisation makes itself.</summary>
     /// <param name="unique">A new unique ID for the code; the organisation never chooses it.</param>
-    public static OrganisationRole Own(string name, Guid unique) => new($"{OwnCodePrefix}{unique:N}", RoleFields.Name(name), templateRoleId: null);
+    public static OrganisationRole Own(string name, VehicleScope vehicleScope, Guid unique) =>
+        new($"{OwnCodePrefix}{unique:N}", RoleFields.Name(name), vehicleScope, templateRoleId: null);
 
     public void Rename(string name) => Name = RoleFields.Name(name);
+
+    /// <exception cref="InvalidOperationException">The Organisation Admin role always reaches every vehicle.</exception>
+    public void ChangeVehicleScope(VehicleScope vehicleScope) => VehicleScope = RoleFields.Scope(vehicleScope, IsProtected);
 
     /// <exception cref="InvalidOperationException">The Organisation Admin role, without which nobody could manage the organisation.</exception>
     public void Disable()

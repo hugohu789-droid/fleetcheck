@@ -5,6 +5,7 @@ using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -12,7 +13,8 @@ namespace FleetCheck.Infrastructure.Todos;
 
 /// <summary>
 /// The to-dos of specs/todos.md, Demo v1. Every to-do is read through the tenant filter (SPEC 7.1 rule 3), so another
-/// organisation's gets the same 404 as a made-up ID (rule 7) and is never changed.
+/// organisation's gets the same 404 as a made-up ID (rule 7) and is never changed. So does one of a vehicle the user may
+/// not see (<see cref="VisibleVehicles"/>).
 /// </summary>
 /// <remarks>
 /// Done and dismiss use optimistic concurrency, as the vehicle writes: the version read must be the stored one, and
@@ -24,15 +26,16 @@ namespace FleetCheck.Infrastructure.Todos;
 /// </remarks>
 internal sealed partial class TodoQueries(
     FleetCheckDbContext db,
+    VisibleVehicles visible,
     ICurrentUser currentUser,
     TimeProvider time,
     ILogger<TodoQueries> logger) : ITodos
 {
     public async Task<(IReadOnlyList<TodoResponse> Items, int Total)> ListAsync(
-        ListTodosRequest request, bool wholeOrganisation, CancellationToken cancellationToken)
+        ListTodosRequest request, CancellationToken cancellationToken)
     {
         var status = ApiCodes.Parse<TodoStatus>(request.Status)!.Value; // Checked by the validator.
-        var todos = Visible(wholeOrganisation).Where(t => t.Status == status);
+        var todos = visible.Todos.AsNoTracking().Where(t => t.Status == status);
         if (ApiCodes.Parse<TodoPriority>(request.Priority) is { } priority)
         {
             todos = todos.Where(t => t.Priority == priority);
@@ -62,20 +65,17 @@ internal sealed partial class TodoQueries(
     }
 
     public async Task<TodoResponse> CloseAsync(
-        Guid id, TodoStatus status, uint rowVersion, bool wholeOrganisation, CancellationToken cancellationToken)
+        Guid id, TodoStatus status, uint rowVersion, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // Found through the tenant filter first, then its vehicle locked by ID, now known to be this organisation's, so
-        // no lock is ever taken on another organisation's row.
-        var vehicleId = await Visible(wholeOrganisation).Where(t => t.Id == id).Select(t => (Guid?)t.VehicleId)
+        var vehicleId = await visible.Todos.Where(t => t.Id == id).Select(t => (Guid?)t.VehicleId)
             .SingleOrDefaultAsync(cancellationToken) ?? throw new NotFoundException("To-do", id);
-        await db.Set<Vehicle>()
-            .FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicleId} FOR UPDATE")
-            .AsNoTracking()
-            .Select(v => v.Id)
-            .SingleAsync(cancellationToken);
-        var todo = await Visible(wholeOrganisation).AsTracking().SingleAsync(t => t.Id == id, cancellationToken);
+        await visible.LockAsync(vehicleId, cancellationToken);
+
+        // Asked again under the lock, which ending an assignment takes too: one that ended meanwhile no longer counts.
+        var todo = await visible.Todos.SingleOrDefaultAsync(t => t.Id == id, cancellationToken) ?? throw new NotFoundException("To-do", id);
+        await visible.EnsureMayHandleAsync(vehicleId, cancellationToken);
 
         // A stale copy, or one no longer open (closed since it was read, which gave it a new version), gets 409.
         if (db.Entry(todo).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion || todo.Status != TodoStatus.Open)
@@ -110,17 +110,13 @@ internal sealed partial class TodoQueries(
         return (await ToResponsesAsync([(todo, saved)], cancellationToken)).Single();
     }
 
-    // An Org User sees the to-dos of the vehicles assigned to them (specs/todos.md, 7.2): none until assignments exist.
-    // Every Demo v1 to-do comes from a due item and has a vehicle.
-    private IQueryable<Todo> Visible(bool wholeOrganisation) =>
-        db.Set<Todo>().AsNoTracking().Where(t => wholeOrganisation);
-
     private async Task<IReadOnlyList<TodoResponse>> ToResponsesAsync(
         IReadOnlyList<(Todo Todo, uint RowVersion)> todos, CancellationToken cancellationToken)
     {
-        // Through the tenant filter, like the to-dos themselves.
+        // Through the same filters as the to-dos themselves.
         var vehicleIds = todos.Select(t => t.Todo.VehicleId).Distinct().ToList();
-        var plates = await db.Set<Vehicle>().AsNoTracking()
+        var assignedToMe = await visible.AssignedToMe.Where(a => vehicleIds.Contains(a.VehicleId)).Select(a => a.VehicleId).ToListAsync(cancellationToken);
+        var plates = await visible.Vehicles.AsNoTracking()
             .Where(v => vehicleIds.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, v => v.Plate, cancellationToken);
         var userIds = todos.Where(t => t.Todo.CompletedBy is not null).Select(t => t.Todo.CompletedBy!.Value).Distinct().ToList();
@@ -135,7 +131,7 @@ internal sealed partial class TodoQueries(
             ApiCodes.Of(t.Todo.Priority),
             ApiCodes.Of(t.Todo.Status),
             t.Todo.DueDate,
-            plates.TryGetValue(t.Todo.VehicleId, out var plate) ? new TodoVehicleResponse(t.Todo.VehicleId, plate) : null,
+            plates.TryGetValue(t.Todo.VehicleId, out var plate) ? new TodoVehicleResponse(t.Todo.VehicleId, plate, assignedToMe.Contains(t.Todo.VehicleId)) : null,
             null,
             t.Todo.CompletedBy is { } by && names.TryGetValue(by, out var name) ? new TodoPersonResponse(by, name) : null,
             t.Todo.CompletedAt,

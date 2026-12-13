@@ -22,9 +22,12 @@ const { t } = useI18n()
 const message = useMessage()
 const table = useTodos()
 
-// Done and Dismiss only for a holder of todo:write; the server checks it too (CLAUDE.md, Permissions).
+// Done and Dismiss only for a holder of todo:write, and without vehicle:write only on their own vehicles
+// (specs/roles-and-permissions.md, 3.6); the server checks both too (CLAUDE.md, Permissions).
 const auth = useAuthStore()
 const canClose = computed(() => auth.hasPermission('todo:write'))
+const isTheirs = (todo: Todo) =>
+  auth.hasPermission('vehicle:write') || todo.vehicle?.assignedToMe === true
 
 // The to-do being closed, so its buttons show the wait and a second click does nothing.
 const closing = ref<string | null>(null)
@@ -83,8 +86,10 @@ const columns = computed<DataColumn<Todo>[]>(() => {
     list.push({
       key: 'actions',
       title: t('todos.columns.actions'),
-      render: (todo) =>
-        h('span', { class: 'actions' }, [
+      render: (todo) => {
+        if (!isTheirs(todo))
+          return h('span', { class: 'caption', 'data-test': 'todo-not-yours' }, t('todos.notYours'))
+        return h('span', { class: 'actions' }, [
           h(
             NButton,
             {
@@ -107,7 +112,8 @@ const columns = computed<DataColumn<Todo>[]>(() => {
             },
             () => t('todos.dismiss'),
           ),
-        ]),
+        ])
+      },
     })
   } else if (table.status() !== 'open') {
     list.push({

@@ -5,15 +5,17 @@ using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
 namespace FleetCheck.Infrastructure.Drivers;
 
 /// <summary>
 /// Every query here runs through the tenant filter (SPEC 7.1 rule 2): drivers, assignments, vehicles and users are all
-/// tenant-owned, so nothing of another organisation is listed, counted or found.
+/// tenant-owned, so nothing of another organisation is listed, counted or found. Assignments, and a driver's number of
+/// vehicles, cover only the vehicles the user may see (<see cref="VisibleVehicles"/>).
 /// </summary>
-internal sealed class DriverQueries(FleetCheckDbContext db) : IDrivers
+internal sealed class DriverQueries(FleetCheckDbContext db, VisibleVehicles visible) : IDrivers
 {
     public async Task<(IReadOnlyList<DriverResponse> Items, int Total)> ListAsync(ListDriversRequest request, CancellationToken cancellationToken)
     {
@@ -52,7 +54,7 @@ internal sealed class DriverQueries(FleetCheckDbContext db) : IDrivers
     }
 
     public async Task<IReadOnlyList<VehicleAssignmentResponse>?> ForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken) =>
-        await db.Set<Vehicle>().AnyAsync(v => v.Id == vehicleId, cancellationToken)
+        await visible.Vehicles.AnyAsync(v => v.Id == vehicleId, cancellationToken)
             ? await AssignmentsAsync(a => a.VehicleId == vehicleId, cancellationToken)
             : null;
 
@@ -62,8 +64,8 @@ internal sealed class DriverQueries(FleetCheckDbContext db) : IDrivers
     // Current ones first, then the latest start; two from the same day, the one entered last first (UUID v7 keys).
     private Task<List<VehicleAssignmentResponse>> AssignmentsAsync(
         Expression<Func<VehicleAssignment, bool>> which, CancellationToken cancellationToken) =>
-        db.Set<VehicleAssignment>().AsNoTracking().Where(which)
-            .Join(db.Set<Vehicle>(), a => a.VehicleId, v => v.Id, (a, v) => new { Assignment = a, v.Plate })
+        visible.Assignments.AsNoTracking().Where(which)
+            .Join(visible.Vehicles, a => a.VehicleId, v => v.Id, (a, v) => new { Assignment = a, v.Plate })
             .Join(db.Set<Driver>(), x => x.Assignment.DriverId, d => d.Id, (x, d) => new { x.Assignment, x.Plate, d.Name })
             .OrderBy(x => x.Assignment.EndDate != null)
             .ThenByDescending(x => x.Assignment.StartDate)
@@ -76,13 +78,17 @@ internal sealed class DriverQueries(FleetCheckDbContext db) : IDrivers
                 x.Assignment.EndDate))
             .ToListAsync(cancellationToken);
 
-    private Expression<Func<Driver, Row>> Project() => d => new Row(
-        d.Id,
-        d.Name,
-        d.Status,
-        db.Set<AppUser>().Where(u => u.Id == d.UserId).Select(u => new DriverUserResponse(u.Id, u.DisplayName)).SingleOrDefault(),
-        db.Set<VehicleAssignment>().Count(a => a.DriverId == d.Id && a.EndDate == null),
-        EF.Property<uint>(d, AuditColumns.RowVersion));
+    private Expression<Func<Driver, Row>> Project()
+    {
+        var assignments = visible.Assignments;
+        return d => new Row(
+            d.Id,
+            d.Name,
+            d.Status,
+            db.Set<AppUser>().Where(u => u.Id == d.UserId).Select(u => new DriverUserResponse(u.Id, u.DisplayName)).SingleOrDefault(),
+            assignments.Count(a => a.DriverId == d.Id && a.EndDate == null),
+            EF.Property<uint>(d, AuditColumns.RowVersion));
+    }
 
     private sealed record Row(Guid Id, string Name, DriverStatus Status, DriverUserResponse? User, int CurrentVehicleCount, uint RowVersion);
 }

@@ -124,7 +124,7 @@ public sealed class DashboardTests(PostgresFixture postgres) : IClassFixture<Pos
         var vehicle = await CreateAsync("USRD");
         await AddRecordAsync(vehicle.Id, "rego", "2026-01-01", "2026-12-05");
 
-        // Every role covers the whole organisation until roles have a vehicle scope (specs/roles-and-permissions.md, 3.5).
+        // The Organisation User role reaches every vehicle (specs/roles-and-permissions.md, 3.6).
         var dashboard = await GetAsync(await AuthTestData.SignInAsync(_client, _data.OrgUserA));
 
         Assert.Equivalent(await GetAsync(_token), dashboard, strict: true);

@@ -47,7 +47,7 @@ public class PermissionPolicyNameTests
         {
             Assert.All(role.Permissions, code => Assert.True(RolePermissionRules.IsOrganisationPermission(code), $"{role.Code}: {code}"));
             Assert.Null(RolePermissionRules.MissingView([.. role.Permissions]));
-            Assert.Null(RolePermissionRules.Problem([.. role.Permissions], role.Code == SystemRoles.OrgAdmin));
+            Assert.Null(RolePermissionRules.Problem([.. role.Permissions], role.VehicleScope, role.Code == SystemRoles.OrgAdmin));
             // An organisation's own role can so never have a template's code (3.4).
             Assert.False(role.Code.StartsWith(OrganisationRole.OwnCodePrefix, StringComparison.Ordinal), role.Code);
         });

@@ -4254,6 +4254,7 @@ export interface components {
         };
         CreateRoleRequest: {
             name: null | string;
+            vehicleScope: null | string;
             permissions: null | string[];
             code?: null | string;
         };
@@ -4494,6 +4495,7 @@ export interface components {
             scope: string;
             requires: null | string;
             adminOnly: boolean;
+            needsAllVehicles: boolean;
         };
         ProblemDetails: {
             type?: null | string;
@@ -4509,6 +4511,7 @@ export interface components {
             code: string;
             name: string;
             templateCode: null | string;
+            vehicleScope: string;
             status: string;
             isProtected: boolean;
             isLocked: boolean;
@@ -4523,6 +4526,7 @@ export interface components {
             id: string;
             code: string;
             name: string;
+            vehicleScope: string;
             isProtected: boolean;
             permissions: string[];
             /** Format: uint32 */
@@ -4580,6 +4584,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             plate: string;
+            assignedToMe: boolean;
         };
         UpcomingDueItemResponse: {
             /** Format: date */
@@ -4613,6 +4618,7 @@ export interface components {
         };
         UpdateRoleRequest: {
             name: null | string;
+            vehicleScope: null | string;
             permissions: null | string[];
             /** Format: uint32 */
             rowVersion: null | number | string;

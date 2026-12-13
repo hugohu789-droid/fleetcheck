@@ -59,6 +59,7 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
         Assert.Equal((null, "vehicle:read"), (vehicles[0].Requires, vehicles[3].Requires));
         Assert.Equal("platform", menus.Single(m => m.Key == "tenants").Functions.Single().Scope);
         Assert.Equal(["role:write", "user:write"], menus.SelectMany(m => m.Functions).Where(f => f.AdminOnly).Select(f => f.Code).Order());
+        Assert.Equal(["vehicle:write", "vehicle:assign"], menus.SelectMany(m => m.Functions).Where(f => f.NeedsAllVehicles).Select(f => f.Code));
     }
 
     [Fact]
@@ -67,11 +68,12 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
         var roles = await ListAsync(_token);
         var other = await ListAsync(await AuthTestData.SignInAsync(_client, _data.OrgAdminB));
 
-        Assert.Equal(["Compliance Auditor", "Fleet Manager", "Organisation Admin", "Organisation User"], roles.Select(r => r.Name));
+        Assert.Equal(["Compliance Auditor", "Driver", "Fleet Manager", "Organisation Admin", "Organisation User"], roles.Select(r => r.Name));
         Assert.All(roles, role =>
         {
             Assert.Equal(role.Code, role.TemplateCode);
             Assert.Equal(("active", false), (role.Status, role.IsLocked));
+            Assert.Equal(role.Code == "driver" ? "assigned" : "all", role.VehicleScope);
             Assert.Equal(SystemRoles.All.Single(r => r.Code == role.Code).Permissions.Order(StringComparer.Ordinal), role.Permissions);
         });
         Assert.Equal(["org_admin"], roles.Where(r => r.IsProtected).Select(r => r.Code));
@@ -83,7 +85,7 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
     [Fact]
     public async Task AUserGivenANewRoleCanDoOnlyWhatItAllows()
     {
-        using var response = await SendAsync(HttpMethod.Post, _path, _token, new { name = "  Yard staff ", permissions = _withRepeat });
+        using var response = await SendAsync(HttpMethod.Post, _path, _token, new { name = "  Yard staff ", vehicleScope = "all", permissions = _withRepeat });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var role = (await response.Content.ReadFromJsonAsync<RoleResponse>())!;
@@ -178,6 +180,10 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
     [InlineData("user:write", "permissions")]
     [InlineData("role:write", "permissions")]
     [InlineData("no view permission", "permissions")]
+    [InlineData("no scope", "vehicleScope")]
+    [InlineData("unknown scope", "vehicleScope")]
+    [InlineData("assigned with vehicle:write", "permissions")]
+    [InlineData("assigned with vehicle:assign", "permissions")]
     [InlineData("template code", "code")]
     [InlineData("own code", "code")]
     [InlineData("blank name", "name")]
@@ -196,6 +202,9 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
             "user:write" => ("X", ["user:read", "user:write"], null),
             "role:write" => ("X", ["role:read", "role:write"], null),
             "no view permission" => ("X", ["vehicle:write"], null),
+            "no scope" or "unknown scope" => ("X", ok, null),
+            "assigned with vehicle:write" => ("X", ["vehicle:read", "vehicle:write"], null),
+            "assigned with vehicle:assign" => ("X", ["vehicle:read", "vehicle:assign"], null),
             "template code" => ("X", ok, "driver"),
             "own code" => ("X", ok, "custom_mine"),
             "blank name" => (" ", ok, null),
@@ -203,8 +212,15 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
             _ => ("fleet MANAGER", ok, null),
         };
 
-        using var create = await SendAsync(HttpMethod.Post, _path, _token, new { name, permissions, code });
-        using var edit = await SendAsync(HttpMethod.Put, $"{_path}/{existing.Id}", _token, new { name, permissions, code, rowVersion = existing.RowVersion });
+        var vehicleScope = what switch
+        {
+            "no scope" => null,
+            "unknown scope" => "mine",
+            _ => what.StartsWith("assigned", StringComparison.Ordinal) ? "assigned" : "all",
+        };
+
+        using var create = await SendAsync(HttpMethod.Post, _path, _token, new { name, vehicleScope, permissions, code });
+        using var edit = await SendAsync(HttpMethod.Put, $"{_path}/{existing.Id}", _token, new { name, vehicleScope, permissions, code, rowVersion = existing.RowVersion });
 
         Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (create.StatusCode, edit.StatusCode));
         Assert.Equal([field], await ErrorKeysAsync(create));
@@ -223,6 +239,10 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
             Assert.Equal(HttpStatusCode.BadRequest, without.StatusCode);
             Assert.Equal(["permissions"], await ErrorKeysAsync(without));
         }
+
+        using var limited = await SendAsync(
+            HttpMethod.Put, $"{_path}/{admin.Id}", _token, new { name = admin.Name, vehicleScope = "assigned", permissions = admin.Permissions, rowVersion = admin.RowVersion });
+        Assert.Equal((HttpStatusCode.BadRequest, "vehicleScope"), (limited.StatusCode, Assert.Single(await ErrorKeysAsync(limited))));
 
         using var disable = await WriteAsync(admin, "disable");
         Assert.Equal((HttpStatusCode.BadRequest, "urn:fleetcheck:problem:protected-role"), (disable.StatusCode, await TypeAsync(disable)));
@@ -339,14 +359,14 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
         foreach (var token in new[] { sharedToken, _token })
         {
             var manager = Of(roles, "fleet_manager");
-            using var edit = await SendAsync(HttpMethod.Put, $"{_path}/{manager.Id}", token, new { name = "Broken", permissions = _vehicleRead, rowVersion = manager.RowVersion });
+            using var edit = await SendAsync(HttpMethod.Put, $"{_path}/{manager.Id}", token, new { name = "Broken", vehicleScope = "all", permissions = _vehicleRead, rowVersion = manager.RowVersion });
             using var disable = await SendAsync(HttpMethod.Post, $"{_path}/{manager.Id}/disable", token, new { rowVersion = manager.RowVersion });
             Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (edit.StatusCode, disable.StatusCode));
         }
 
         var own = await CreateAsync("Visitors", sharedToken, "vehicle:read");
         Assert.False(own.IsLocked);
-        using var change = await SendAsync(HttpMethod.Put, $"{_path}/{own.Id}", sharedToken, new { name = "Guests", permissions = _vehicleRead, rowVersion = own.RowVersion });
+        using var change = await SendAsync(HttpMethod.Put, $"{_path}/{own.Id}", sharedToken, new { name = "Guests", vehicleScope = "all", permissions = _vehicleRead, rowVersion = own.RowVersion });
         Assert.Equal(HttpStatusCode.OK, change.StatusCode);
     }
 
@@ -386,13 +406,13 @@ public sealed class RoleTests(PostgresFixture postgres) : IClassFixture<Postgres
 
     private async Task<RoleResponse> CreateAsync(string name, string token, string permission)
     {
-        using var response = await SendAsync(HttpMethod.Post, _path, token, new { name, permissions = new[] { permission } });
+        using var response = await SendAsync(HttpMethod.Post, _path, token, new { name, vehicleScope = "all", permissions = new[] { permission } });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<RoleResponse>())!;
     }
 
     private Task<HttpResponseMessage> PutAsync(RoleResponse role, string name, params string[] permissions) =>
-        SendAsync(HttpMethod.Put, $"{_path}/{role.Id}", _token, new { name, permissions, rowVersion = role.RowVersion });
+        SendAsync(HttpMethod.Put, $"{_path}/{role.Id}", _token, new { name, vehicleScope = role.VehicleScope, permissions, rowVersion = role.RowVersion });
 
     private Task<HttpResponseMessage> WriteAsync(RoleResponse role, string action) =>
         SendAsync(HttpMethod.Post, $"{_path}/{role.Id}/{action}", _token, new { rowVersion = role.RowVersion });

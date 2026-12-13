@@ -1,4 +1,4 @@
-import type { PermissionFunction, PermissionMenu } from './types'
+import type { PermissionFunction, PermissionMenu, VehicleScope } from './types'
 
 /**
  * The rules of the permission tree (specs/roles-and-permissions.md, 3.5), as pure functions, so the editor sends only
@@ -20,14 +20,32 @@ export function protectedCodes(menus: PermissionMenu[]): string[] {
   return [...new Set(adminOnly.flatMap((f) => (f.requires ? [f.requires, f.code] : [f.code])))]
 }
 
-/** Why a checkbox cannot be changed: kept by the Organisation Admin role, or not for any other role. */
+/**
+ * Why a checkbox cannot be changed: kept by the Organisation Admin role, not for any other role, or not for a role
+ * limited to assigned vehicles.
+ */
 export function lockReason(
   fn: PermissionFunction,
   isAdminRole: boolean,
+  scope: VehicleScope,
   menus: PermissionMenu[],
-): 'kept' | 'adminOnly' | null {
+): 'kept' | 'adminOnly' | 'needsAllVehicles' | null {
   if (isAdminRole) return protectedCodes(menus).includes(fn.code) ? 'kept' : null
-  return fn.adminOnly ? 'adminOnly' : null
+  if (fn.adminOnly) return 'adminOnly'
+  return scope === 'assigned' && fn.needsAllVehicles ? 'needsAllVehicles' : null
+}
+
+/** `codes` without what a role of this scope may not hold. */
+export function withinScope(
+  codes: string[],
+  scope: VehicleScope,
+  menus: PermissionMenu[],
+): string[] {
+  if (scope === 'all') return codes
+  const dropped = allFunctions(menus)
+    .filter((f) => f.needsAllVehicles)
+    .map((f) => f.code)
+  return codes.filter((c) => !dropped.includes(c))
 }
 
 /**

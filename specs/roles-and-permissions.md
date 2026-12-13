@@ -161,13 +161,15 @@ Approved by Hugo, 2026-12-13. The rules are "Vehicle scope" in 3.4; this part sa
 - **The Driver template** (`driver`, scope `assigned`): `dashboard:read`, `todo:read`, `todo:write`, `vehicle:read`, `vehicle_record:write`. The dashboard is added to what 3.4 lists, so a driver starts on a page about their own vehicles.
 - The editor shows the scope as two choices, "All vehicles" and "Only vehicles assigned to the person", and unticks and locks the two permissions above for the second.
 - In the shared test organisations the Driver copy is locked like the other copies (3.5).
+- `GET /api/permissions` also gives `needsAllVehicles` for each function: true for the two a role of scope `assigned` cannot hold, so the editor keeps no list of its own.
+- A role that sees drivers (`driver:read`) but only assigned vehicles sees, of every driver, only the assignments of those vehicles, and counts only those.
 
 **Seeing and closing to-dos.** The scope decides which to-dos and dashboard figures a user sees. Closing a to-do follows the rule for records: with `vehicle:write` any visible one; without it, only those of vehicles assigned to their driver (403 otherwise). So an Organisation User (scope `all`) sees the whole organisation's dashboard and to-dos, and closes only those of their own vehicles. Where `specs/dashboard.md` and `specs/todos.md` still limit an Organisation User's view to their assigned vehicles, this replaces it; part 2 corrects those lines.
 
 **Database** (one migration; it changes data, so Hugo merges)
 - `role` and `organisation_role` get `vehicle_scope`, `all` for every existing row.
 - It adds the Driver template and copies it into every existing organisation, skipping one that already has a copy by its template link. The statements are safe to run twice.
-- **During the deploy** the old version does not know the scope: an organisation it creates then gets a Driver role of scope `all`. The PR has a query that finds such a role and a statement that repairs it.
+- **During the deploy** the old version does not know the scope: an organisation it creates then gets a Driver role of scope `all`. The PR has a query that finds such a role and a statement that repairs it (`AddRoleVehicleScope.RepairDriverScope`). It leaves a role an Org Admin has edited since.
 
 **Acceptance criteria**
 1. After the migration every organisation has one Driver role of scope `assigned`, also one that already has its own role named "Driver"; running the statements again changes nothing. Every other role has scope `all`, and its users see what they saw before.

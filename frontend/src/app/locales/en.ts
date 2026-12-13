@@ -208,6 +208,7 @@ export default {
     },
     done: 'Done',
     dismiss: 'Dismiss',
+    notYours: 'Vehicle not assigned to you',
     markedDone: 'Marked done.',
     dismissed: 'Dismissed.',
     changed:
@@ -317,6 +318,8 @@ export default {
     copyOf: 'Copy of {name}',
     empty: 'No roles',
     builtIn: 'Built-in',
+    assignedOnly: 'Assigned vehicles only',
+    scopes: { all: 'All vehicles', assigned: 'Only vehicles assigned to the person' },
     statuses: { active: 'Active', disabled: 'Disabled' },
     activeUsers: 'No active users | 1 active user | {count} active users',
     permissionCount: 'No permissions | 1 permission | {count} permissions',
@@ -330,12 +333,17 @@ export default {
       title: 'Role',
       newTitle: 'New role',
       name: 'Name',
+      vehicleScope: 'Vehicles',
+      scopeKept: 'The Organisation Admin role always covers all vehicles.',
+      scopeAssigned:
+        'The person sees the vehicles of the driver they are linked to on the Drivers page, and nothing until then. Another role that covers all vehicles lifts this limit.',
       permissions: 'Permissions',
       required: 'Required.',
       tooLong: 'At most {max} characters.',
       permissionsRequired: 'Give the role at least one permission.',
       kept: 'The Organisation Admin role always keeps this.',
       adminOnly: 'Only the Organisation Admin role can have this.',
+      needsAllVehicles: 'Only for a role that covers all vehicles.',
       recordsOnAssigned:
         'Without the permission to edit vehicles, only on vehicles assigned to the driver linked to the user.',
       locked:

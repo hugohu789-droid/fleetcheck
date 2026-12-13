@@ -3,15 +3,21 @@ import { NCheckbox } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
 import { lockReason, setPermissions } from '../permissions'
-import type { PermissionFunction, PermissionMenu } from '../types'
+import type { PermissionFunction, PermissionMenu, VehicleScope } from '../types'
 
 // The permissions of a role, as checkboxes under their menu (specs/roles-and-permissions.md, 3.5). A menu's own
 // checkbox ticks or unticks all its functions that can be changed.
-const props = defineProps<{ menus: PermissionMenu[]; isAdminRole: boolean; readonly: boolean }>()
+const props = defineProps<{
+  menus: PermissionMenu[]
+  isAdminRole: boolean
+  vehicleScope: VehicleScope
+  readonly: boolean
+}>()
 const codes = defineModel<string[]>({ required: true })
 
 const { t } = useI18n()
-const reason = (fn: PermissionFunction) => lockReason(fn, props.isAdminRole, props.menus)
+const reason = (fn: PermissionFunction) =>
+  lockReason(fn, props.isAdminRole, props.vehicleScope, props.menus)
 const changeable = (menu: PermissionMenu) => menu.functions.filter((f) => reason(f) === null)
 const ticked = (fn: PermissionFunction) => codes.value.includes(fn.code)
 const all = (menu: PermissionMenu) => {

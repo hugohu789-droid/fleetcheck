@@ -7,6 +7,8 @@ import {
   NFormItem,
   NIcon,
   NInput,
+  NRadio,
+  NRadioGroup,
   useMessage,
   type FormInst,
   type FormRules,
@@ -26,7 +28,8 @@ import { useForm } from '@/shared/composables/useForm'
 import { createRole, setRoleStatus, updateRole, updateTemplate } from '../api/roles'
 import { useRoleEditor } from '../composables/useRoleEditor'
 import { roleWriteError } from '../errors'
-import { nameMaxLength, newRoleId, type Role } from '../types'
+import { withinScope } from '../permissions'
+import { nameMaxLength, newRoleId, vehicleScopes, type Role, type VehicleScope } from '../types'
 
 import PermissionTree from './PermissionTree.vue'
 
@@ -52,18 +55,32 @@ const canWrite = computed(() => props.templates || auth.hasPermission('role:writ
 const readonly = computed(() => !canWrite.value || role.value?.isLocked === true)
 
 const formRef = ref<FormInst | null>(null)
-const form = reactive({ name: '', permissions: [] as string[] })
+const form = reactive({
+  name: '',
+  vehicleScope: 'all' as VehicleScope,
+  permissions: [] as string[],
+})
 const { fieldErrors, formError, clearErrors, showServerErrors } = useForm([
   'name',
+  'vehicleScope',
   'permissions',
 ] as const)
 // Each read fills the form: the first one, and the one after a 409, so saving again cannot quietly undo the other change.
 watch(data, (read) => {
   if (!read) return
   form.name = read.name
+  form.vehicleScope = read.vehicleScope
   form.permissions = [...read.permissions]
 })
 void reload()
+
+// The Organisation Admin role always reaches every vehicle (3.6).
+const isAdminRole = computed(() => held.value?.isProtected ?? false)
+/** Choosing "assigned" also unticks what such a role may not hold; the tree locks it. */
+function chooseScope(scope: VehicleScope) {
+  form.vehicleScope = scope
+  form.permissions = withinScope(form.permissions, scope, data.value!.menus) // The form shows only with data.
+}
 
 const triggers = ['blur', 'input', 'change']
 const rules = computed<FormRules>(() => ({
@@ -113,20 +130,22 @@ async function submit() {
   }
   await write(async () => {
     const name = form.name.trim()
+    const { vehicleScope } = form
     const permissions = [...form.permissions]
     if (!held.value) {
-      const created = await createRole(name, permissions)
+      const created = await createRole({ name, vehicleScope, permissions })
       message.success(t('roles.editor.created'))
       await router.replace({ name: 'role', params: { roleId: created.id } })
       return
     }
-    const request = { name, permissions, rowVersion: held.value.rowVersion }
+    const request = { name, vehicleScope, permissions, rowVersion: held.value.rowVersion }
     if (props.templates) {
       const template = await updateTemplate(held.value.id, request)
       data.value = {
         ...data.value!,
         template,
         name: template.name,
+        vehicleScope: template.vehicleScope as VehicleScope, // One of the two.
         permissions: template.permissions,
       } // Read before.
       message.success(t('roles.editor.templateSaved'))
@@ -143,6 +162,7 @@ function show(changed: Role) {
     ...data.value!,
     role: changed,
     name: changed.name,
+    vehicleScope: changed.vehicleScope as VehicleScope, // One of the two.
     permissions: changed.permissions,
   } // As above.
 }
@@ -152,7 +172,11 @@ function toggleStatus() {
     const current = role.value! // The button shows only with a role.
     const changed = await setRoleStatus(current, current.status === 'active' ? 'disable' : 'enable')
     // Only the status changed: what is typed and not yet saved stays.
-    const typed = { name: form.name, permissions: [...form.permissions] }
+    const typed = {
+      name: form.name,
+      vehicleScope: form.vehicleScope,
+      permissions: [...form.permissions],
+    }
     data.value = { ...data.value!, role: changed, ...typed } // As above.
     message.success(t(`roles.editor.${changed.status === 'active' ? 'enabled' : 'disabled'}`))
   })
@@ -233,6 +257,36 @@ const subtitle = computed(() =>
           />
         </NFormItem>
         <NFormItem
+          :label="t('roles.editor.vehicleScope')"
+          path="vehicleScope"
+          :validation-status="fieldErrors.vehicleScope ? 'error' : undefined"
+          :feedback="fieldErrors.vehicleScope"
+        >
+          <div>
+            <NRadioGroup
+              :value="form.vehicleScope"
+              :disabled="readonly || isAdminRole"
+              name="vehicle-scope"
+              data-test="vehicle-scope"
+              @update:value="chooseScope"
+            >
+              <div class="scopes">
+                <NRadio
+                  v-for="scope in vehicleScopes"
+                  :key="scope"
+                  :value="scope"
+                  :data-test="`scope-${scope}`"
+                >
+                  {{ t(`roles.scopes.${scope}`) }}
+                </NRadio>
+              </div>
+            </NRadioGroup>
+            <p v-if="isAdminRole || form.vehicleScope === 'assigned'" class="note caption">
+              {{ t(isAdminRole ? 'roles.editor.scopeKept' : 'roles.editor.scopeAssigned') }}
+            </p>
+          </div>
+        </NFormItem>
+        <NFormItem
           :label="t('roles.editor.permissions')"
           path="permissions"
           :validation-status="fieldErrors.permissions ? 'error' : undefined"
@@ -241,7 +295,8 @@ const subtitle = computed(() =>
           <PermissionTree
             v-model="form.permissions"
             :menus="data.menus"
-            :is-admin-role="held?.isProtected ?? false"
+            :is-admin-role="isAdminRole"
+            :vehicle-scope="form.vehicleScope"
             :readonly="readonly"
           />
         </NFormItem>
@@ -282,6 +337,17 @@ const subtitle = computed(() =>
 
 .name {
   max-width: 360px;
+}
+
+.scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.note {
+  margin: 4px 0 0;
+  color: var(--fc-text-secondary);
 }
 
 .actions {

@@ -2,7 +2,13 @@ import { useLoad } from '@/shared/composables/useLoad'
 
 import { getRole, getTemplate, listPermissions } from '../api/roles'
 import { copyablePermissions, organisationMenus } from '../permissions'
-import { newRoleId, type PermissionMenu, type Role, type RoleTemplate } from '../types'
+import {
+  newRoleId,
+  type PermissionMenu,
+  type Role,
+  type RoleTemplate,
+  type VehicleScope,
+} from '../types'
 
 /** What the editor opens: the menus, and the role or template, or for a new role what it starts from. */
 export interface EditorData {
@@ -12,6 +18,7 @@ export interface EditorData {
   /** The role a new one is copied from. */
   copiedFrom: string | null
   name: string
+  vehicleScope: VehicleScope
   permissions: string[]
 }
 
@@ -32,6 +39,7 @@ export function useRoleEditor(roleId: string, templates: boolean, copyOf?: strin
         template: null,
         copiedFrom: read?.name ?? null,
         name: '',
+        vehicleScope: (read?.vehicleScope ?? 'all') as VehicleScope, // The API sends one of the two.
         permissions: copyablePermissions(read?.permissions ?? [], menus),
       }
     }
@@ -41,6 +49,7 @@ export function useRoleEditor(roleId: string, templates: boolean, copyOf?: strin
       template: templates ? (read as RoleTemplate) : null,
       copiedFrom: null,
       name: read!.name, // roleId is set here, so it was read.
+      vehicleScope: read!.vehicleScope as VehicleScope, // As above, twice.
       permissions: [...read!.permissions], // As above.
     }
   })

@@ -23,7 +23,7 @@ public sealed record TodoResponse(
     DateTimeOffset? CompletedAt,
     uint RowVersion);
 
-public sealed record TodoVehicleResponse(Guid Id, string Plate);
+public sealed record TodoVehicleResponse(Guid Id, string Plate, bool AssignedToMe);
 
 public sealed record TodoPersonResponse(Guid Id, string DisplayName);
 
@@ -57,17 +57,17 @@ public sealed record ListTodosRequest
 /// <param name="RowVersion">The version read; a stale one gets 409.</param>
 public sealed record CloseTodoRequest(uint? RowVersion);
 
-/// <summary>The to-dos of the current organisation, read and closed through the tenant filter. Implemented in Infrastructure.</summary>
+/// <summary>The to-dos of the vehicles the caller may see (specs/roles-and-permissions.md, 3.6). Implemented in Infrastructure.</summary>
 public interface ITodos
 {
     /// <summary>One page of the to-dos the caller sees, and how many match in all.</summary>
-    /// <param name="wholeOrganisation">False: only those of the caller's assigned vehicles (<see cref="CallerScope"/>).</param>
-    Task<(IReadOnlyList<TodoResponse> Items, int Total)> ListAsync(ListTodosRequest request, bool wholeOrganisation, CancellationToken cancellationToken);
+    Task<(IReadOnlyList<TodoResponse> Items, int Total)> ListAsync(ListTodosRequest request, CancellationToken cancellationToken);
 
     /// <summary>A person closes an open to-do as done or dismissed, and gets it back.</summary>
     /// <exception cref="NotFoundException">No such to-do the caller sees.</exception>
+    /// <exception cref="ForbiddenException">It is of a vehicle not assigned to a caller who does not edit vehicles.</exception>
     /// <exception cref="ConflictException">It changed since the version read, or is no longer open.</exception>
-    Task<TodoResponse> CloseAsync(Guid id, TodoStatus status, uint rowVersion, bool wholeOrganisation, CancellationToken cancellationToken);
+    Task<TodoResponse> CloseAsync(Guid id, TodoStatus status, uint rowVersion, CancellationToken cancellationToken);
 }
 
 /// <summary>Use case for <c>GET /api/todos</c>.</summary>
@@ -75,7 +75,8 @@ public sealed class ListTodos(ITodos todos, ICurrentUser user)
 {
     public async Task<PagedResponse<TodoResponse>> ExecuteAsync(ListTodosRequest request, CancellationToken cancellationToken)
     {
-        var (items, total) = await todos.ListAsync(request, CallerScope.WholeOrganisation(user), cancellationToken);
+        user.EnsureOrganisationUser();
+        var (items, total) = await todos.ListAsync(request, cancellationToken);
         return new PagedResponse<TodoResponse>(items, total, request.Page, request.PageSize);
     }
 }
@@ -83,6 +84,9 @@ public sealed class ListTodos(ITodos todos, ICurrentUser user)
 /// <summary>Use case for <c>POST /api/todos/{id}/done</c> and <c>/dismiss</c>.</summary>
 public sealed class CloseTodo(ITodos todos, ICurrentUser user)
 {
-    public Task<TodoResponse> ExecuteAsync(Guid id, TodoStatus status, CloseTodoRequest request, CancellationToken cancellationToken) =>
-        todos.CloseAsync(id, status, request.RowVersion!.Value, CallerScope.WholeOrganisation(user), cancellationToken); // Required by the validator.
+    public Task<TodoResponse> ExecuteAsync(Guid id, TodoStatus status, CloseTodoRequest request, CancellationToken cancellationToken)
+    {
+        user.EnsureOrganisationUser();
+        return todos.CloseAsync(id, status, request.RowVersion!.Value, cancellationToken); // Required by the validator.
+    }
 }

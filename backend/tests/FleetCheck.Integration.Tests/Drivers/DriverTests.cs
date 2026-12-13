@@ -9,7 +9,6 @@ using FleetCheck.Domain.Vehicles;
 using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Users;
 using FleetCheck.Integration.Tests.Vehicles;
-using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Drivers;
 
@@ -400,25 +399,6 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
         WhileLockedAsync(table, id, table, requests);
 
     // `waiting` is the table the waiting statements name, when it is not the locked one.
-    private async Task<HttpStatusCode[]> WhileLockedAsync(string table, Guid id, string waiting, params Func<Task<HttpStatusCode>>[] requests)
-    {
-        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
-        await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await using (var command = new NpgsqlCommand($"SELECT 1 FROM {table} WHERE id = @id FOR UPDATE", connection, transaction))
-        {
-            command.Parameters.AddWithValue("id", id);
-            await command.ExecuteScalarAsync();
-        }
-
-        var running = new List<Task<HttpStatusCode>>();
-        foreach (var request in requests)
-        {
-            running.Add(Task.Run(request));
-            await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, waiting, running.Count);
-        }
-
-        await transaction.CommitAsync();
-        return await Task.WhenAll(running);
-    }
+    private Task<HttpStatusCode[]> WhileLockedAsync(string table, Guid id, string waiting, params Func<Task<HttpStatusCode>>[] requests) =>
+        DriverCalls.WhileLockedAsync(postgres.ConnectionString, table, id, waiting, requests);
 }
