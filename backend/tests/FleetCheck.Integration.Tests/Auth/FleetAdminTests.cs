@@ -141,17 +141,31 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task TwoCreatorsAtOnceWriteOneRowAndNeitherFails()
     {
         var database = await NewDatabaseAsync();
-        await using var factory = Start(database, []);
+        var logs = new CapturingLoggerProvider();
+        await using var factory = Start(database, [], logs);
         await using var first = factory.Services.CreateAsyncScope();
         await using var second = factory.Services.CreateAsyncScope();
         var creators = new[] { first, second }.Select(s => s.ServiceProvider.GetRequiredService<IFleetAdminCreator>()).ToList();
 
-        // Both pass the "no platform user has the email" check before either saves, as two replicas starting
-        // together can; the unique index on lower(email) lets one insert win.
-        await Task.WhenAll(creators.Select(c => c.CreateAsync(_email, _password, CancellationToken.None)));
+        // The test keeps the table readable but not writable, so both pass the "no platform user has the email" check
+        // and wait at their insert, as two replicas starting together can; the unique index then lets one win.
+        await using var holder = new NpgsqlConnection(database);
+        await holder.OpenAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await using (var lockTable = new NpgsqlCommand("LOCK TABLE platform_user IN SHARE MODE", holder, transaction))
+        {
+            await lockTable.ExecuteNonQueryAsync();
+        }
+
+        var running = creators.Select(c => Task.Run(() => c.CreateAsync(_email, _password, CancellationToken.None))).ToList();
+        await TestDatabases.WaitForLockWaitsAsync(database, "INSERT INTO platform_user", count: 2);
+        await transaction.CommitAsync();
+        await Task.WhenAll(running);
 
         Assert.Equal(1L, await CountAsync(database, "platform_user"));
         Assert.Equal(1L, await CountAsync(database, "platform_user_role"));
+        Assert.Single(logs.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("created by another instance", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Error && e.Category.StartsWith("FleetCheck", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -275,7 +289,7 @@ public sealed class FleetAdminTests(PostgresFixture postgres) : IClassFixture<Po
         {
             foreach (var secret in secrets)
             {
-                Assert.DoesNotContain(secret, entry.Message, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(secret, $"{entry.Message}\n{entry.Exception}", StringComparison.OrdinalIgnoreCase);
             }
         }
     }

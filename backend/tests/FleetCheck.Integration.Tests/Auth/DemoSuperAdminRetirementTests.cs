@@ -104,6 +104,76 @@ public sealed class DemoSuperAdminRetirementTests(PostgresFixture postgres) : IC
         Assert.Equal(0L, await AuditedUpdatesAsync(database, old.Id));
     }
 
+    [Theory]
+    [InlineData(false)] // Another active, non-demo platform user, but without the Super Admin role.
+    [InlineData(true)] // Only the old account itself, no longer flagged as a demo account.
+    public async Task AUserWithoutTheRoleAndTheOldAccountItselfDoNotCountAsAnother(bool onlyItself)
+    {
+        var (database, old) = await DatabaseWithTheOldSuperAdminAsync();
+        if (onlyItself)
+        {
+            await TestDatabases.ExecuteAsync(database, "UPDATE platform_user SET is_demo = false WHERE id = @id", new NpgsqlParameter("id", old.Id));
+        }
+        else
+        {
+            await using var setup = Start(database, []);
+            var other = await AddSuperAdminAsync(setup, $"other-{Guid.NewGuid():N}@fleetcheck-tests.example", isDemo: false);
+            await TestDatabases.ExecuteAsync(database, "DELETE FROM platform_user_role WHERE platform_user_id = @id", new NpgsqlParameter("id", other));
+        }
+
+        await using var _ = Start(database, []);
+
+        Assert.Equal("Active", await StatusAsync(database, old.Id));
+    }
+
+    [Fact]
+    public async Task ARefreshWaitingWhileTheAccountIsRetiredIsRefused()
+    {
+        var (database, old) = await DatabaseWithTheOldSuperAdminAsync();
+        var session = await SignInOldAsync(database);
+        await using var factory = Start(database, []); // No other Super Admin yet: the start keeps the old one.
+        await AddSuperAdminAsync(factory, _fleetAdminEmail, isDemo: false);
+        using var client = factory.CreateClient(RefreshCookie.NoCookieJar);
+
+        // The test holds the token's row: the retirement takes the account's row, then waits for the token, and the
+        // refresh, which has read the account as active, waits for the account's row.
+        await using var holder = new NpgsqlConnection(database);
+        await holder.OpenAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await using (var lockRow = new NpgsqlCommand("SELECT id FROM platform_refresh_token WHERE platform_user_id = @id FOR UPDATE", holder, transaction))
+        {
+            lockRow.Parameters.AddWithValue("id", old.Id);
+            await lockRow.ExecuteScalarAsync();
+        }
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var retirement = Task.Run(() => scope.ServiceProvider.GetRequiredService<IDemoSuperAdminRetirement>().RetireAsync(CancellationToken.None));
+        await TestDatabases.WaitForLockWaitsAsync(database, "FROM platform_refresh_token WHERE platform_user_id");
+        var refreshing = RefreshCookie.RefreshAsync(client, session.RefreshToken);
+        await TestDatabases.WaitForLockWaitsAsync(database, "FOR KEY SHARE");
+        await transaction.CommitAsync();
+        await retirement;
+        using var refresh = await refreshing;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        Assert.Equal("Disabled", await StatusAsync(database, old.Id));
+        Assert.Equal(0L, await UnrevokedTokensAsync(database, old.Id));
+    }
+
+    [Theory]
+    [InlineData("")] // Not set.
+    [InlineData("postgres://")] // Not a valid URL.
+    [InlineData("Nonsense=1")] // Not a keyword Npgsql knows.
+    [InlineData("Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=2")] // Nothing listening.
+    public async Task WithNoUsableDatabaseItIsLoggedAndTheApiStarts(string connectionString)
+    {
+        var logs = new CapturingLoggerProvider();
+
+        await using var factory = Start(connectionString, [], logs);
+
+        Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("Old Super Admin not retired: the database could not be reached", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task AnAlreadyDisabledOldSuperAdminHasALeftoverTokenRevoked()
     {
@@ -262,7 +332,7 @@ public sealed class DemoSuperAdminRetirementTests(PostgresFixture postgres) : IC
         {
             foreach (var value in values)
             {
-                Assert.DoesNotContain(value, entry.Message, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(value, $"{entry.Message}\n{entry.Exception}", StringComparison.OrdinalIgnoreCase);
             }
         }
     }

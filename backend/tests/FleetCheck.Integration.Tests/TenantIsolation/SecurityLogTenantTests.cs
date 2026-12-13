@@ -1,3 +1,4 @@
+using FleetCheck.Api.Auth;
 using FleetCheck.Application.Common;
 using FleetCheck.Domain.Logs;
 using FleetCheck.Infrastructure.Persistence;
@@ -66,6 +67,24 @@ public sealed class SecurityLogTenantTests(PostgresFixture postgres) : IClassFix
         }
 
         Assert.All(bodies, b => Assert.Equal(bodies[0], b));
+    }
+
+    [Fact]
+    public async Task WithAsTokenRefusalsByTheRequestChecksAndTheRateLimitAreInThePlatformLogWithNobody()
+    {
+        // No password: the validator refuses ten, and the eleventh is over the limit for the client and email.
+        var userAgent = SecurityLogRows.NewUserAgent();
+        var body = System.Text.Json.JsonSerializer.Serialize(new { email = _data.OrgAdminB.Email });
+        var statuses = new List<int>();
+        for (var i = 0; i <= LoginRateLimiter.PerIpAndEmail; i++)
+        {
+            statuses.Add((await SendAsync(_server, body, userAgent, accessToken: _tokenA)).Status);
+        }
+
+        Assert.Equal([.. Enumerable.Repeat(StatusCodes.Status400BadRequest, LoginRateLimiter.PerIpAndEmail), StatusCodes.Status429TooManyRequests], statuses);
+        var rows = await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent);
+        Assert.Equal([.. Enumerable.Repeat("InvalidRequest", LoginRateLimiter.PerIpAndEmail), "RateLimited"], rows.Select(r => r.Reason));
+        Assert.All(rows, r => Assert.Equal(("platform_security_log", (Guid?)null, (Guid?)null, (Guid?)null), (r.Table, r.TenantId, r.UserId, r.CreatedBy)));
     }
 
     [Fact]

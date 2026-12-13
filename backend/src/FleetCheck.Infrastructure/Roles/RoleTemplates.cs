@@ -22,7 +22,12 @@ internal sealed partial class RoleTemplates(FleetCheckDbContext db, ILogger<Role
     public async Task UpdateAsync(
         Guid id, string name, VehicleScope vehicleScope, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken)
     {
-        var template = await Templates.SingleOrDefaultAsync(r => r.Id == id, cancellationToken) ?? throw new NotFoundException("Role template", id);
+        // The row is locked before its version is read, so of two Super Admins saving at once the second sees the first's
+        // version and gets a conflict, instead of both adding the same permission.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var template = await db.Set<Role>()
+            .FromSql($"SELECT *, xmin FROM role WHERE id = {id} FOR NO KEY UPDATE")
+            .SingleOrDefaultAsync(r => r.Scope == RoleScope.Organisation, cancellationToken) ?? throw new NotFoundException("Role template", id);
         if (db.Entry(template).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion)
         {
             throw new ConflictException("Role template", id);
@@ -45,17 +50,10 @@ internal sealed partial class RoleTemplates(FleetCheckDbContext db, ILogger<Role
         db.RemoveRange(current.Where(g => !wanted.Contains(g.PermissionId)));
         db.AddRange(wanted.Where(p => current.All(g => g.PermissionId != p)).Select(p => new RolePermission(id, p)));
 
-        // Always written, so the version moves when only the permissions change, and a write that committed since the
-        // read above makes this one fail instead of mixing the two sets.
+        // Always written, so the version moves when only the permissions change.
         db.Entry(template).State = EntityState.Modified;
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw new ConflictException("Role template", id);
-        }
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         LogUpdated(logger, id);
     }

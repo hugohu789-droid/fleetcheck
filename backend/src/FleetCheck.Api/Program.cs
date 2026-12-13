@@ -37,10 +37,10 @@ builder.Services.AddAccessTokens();
 // The sign-in rate limit (FR-A1): one set of counters for the whole API, applied on the login action.
 // The counters are in memory: right for the one API replica the demo runs (infra/main.bicep); a restart
 // resets them.
-builder.Services.AddSingleton(_ => new LoginRateLimiter());
+builder.Services.AddSingleton(p => new LoginRateLimiter(p.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<LoginRateLimitFilter>();
 // The change-password rate limit (FR-A3), per account, in memory for the same reason.
-builder.Services.AddSingleton(_ => new ChangePasswordRateLimiter());
+builder.Services.AddSingleton(p => new ChangePasswordRateLimiter(p.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<ChangePasswordRateLimitFilter>();
 builder.Services.AddSingleton<FilesEnabledFilter>();
 

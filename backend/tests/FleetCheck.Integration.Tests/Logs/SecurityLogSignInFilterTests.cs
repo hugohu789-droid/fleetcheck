@@ -2,10 +2,13 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using FleetCheck.Api.Auth;
+using FleetCheck.Infrastructure.Persistence;
 using FleetCheck.Integration.Tests.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using static FleetCheck.Integration.Tests.Logs.SignInRequests;
 
 namespace FleetCheck.Integration.Tests.Logs;
@@ -194,26 +197,99 @@ public sealed class SecurityLogSignInFilterTests(PostgresFixture postgres) : ICl
     [Fact]
     public async Task EachWindowWithRefusalsGetsItsOwnRow()
     {
-        // A short window, refused in two of them. Where the windows begin is the limiter's own business, so the test
-        // does not assume it: it sends until refused, then waits until a request is allowed again (a new window),
-        // then sends until refused again.
-        await using var factory = WithWindow(TimeSpan.FromSeconds(2));
+        // A short window, refused in two of them. The limiter itself is filled, not the API, so one request is all that
+        // must arrive before the window ends, however busy the machine is.
+        using var limiter = new LoginRateLimiter(TimeSpan.FromSeconds(5));
+        await using var factory = WithLimiter(limiter);
         var userAgent = SecurityLogRows.NewUserAgent();
         var email = _data.OrgAdminA.Email;
+        _ = factory.Server; // Started before the window is.
 
-        await SendUntilRefusedAsync(factory.Server, email, userAgent);
+        await FillAsync(limiter, email);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await NoPasswordAsync(factory.Server, email, userAgent)).Status);
         Assert.Single(await RateLimitedAsync(userAgent));
 
-        await NoPasswordAsync(factory.Server, email, userAgent);
-        Assert.Single(await RateLimitedAsync(userAgent));
-
-        await WaitUntilAllowedAsync(factory.Server, email, userAgent);
-        await SendUntilRefusedAsync(factory.Server, email, userAgent);
+        await FillAsync(limiter, email);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await NoPasswordAsync(factory.Server, email, userAgent)).Status);
         Assert.Equal(2, (await RateLimitedAsync(userAgent)).Count);
     }
 
-    private ApiFactory WithWindow(TimeSpan window) =>
-        new(postgres.ConnectionString, services => services.AddSingleton(new LoginRateLimiter(window)));
+    [Fact]
+    public async Task WhenTheFirstRateLimitRowCannotBeSavedTheNextRefusalIsRecorded()
+    {
+        var failingInsert = new FailingLogInsert();
+        using var limiter = new LoginRateLimiter(_longWindow);
+        await using var factory = new ApiFactory(postgres.ConnectionString, services =>
+        {
+            services.AddSingleton(limiter);
+            services.ConfigureDbContext<FleetCheckDbContext>(options => options.AddInterceptors(failingInsert));
+        });
+        var userAgent = SecurityLogRows.NewUserAgent();
+        var email = _data.OrgAdminA.Email;
+        await FillAsync(limiter, email);
+
+        failingInsert.Armed = true;
+        Assert.Equal(StatusCodes.Status500InternalServerError, (await NoPasswordAsync(factory.Server, email, userAgent)).Status);
+        failingInsert.Armed = false;
+        Assert.Empty(await RateLimitedAsync(userAgent));
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await NoPasswordAsync(factory.Server, email, userAgent)).Status);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await NoPasswordAsync(factory.Server, email, userAgent)).Status);
+        Assert.Single(await RateLimitedAsync(userAgent));
+    }
+
+    [Fact]
+    public void AMarkStaysForItsWindowAndGoesAfterTwo()
+    {
+        // The limiter's own window is an hour of real time, so it keeps refusing while the test moves the marks' clock.
+        var clock = new FakeTimeProvider();
+        using var limiter = new LoginRateLimiter(_longWindow, clock);
+        var client = IPAddress.Parse(Client);
+        for (var i = 0; i < LoginRateLimiter.PerIpAndEmail; i++)
+        {
+            Assert.True(limiter.Acquire(client, "a@example.com").IsAllowed);
+        }
+
+        bool First() => limiter.Acquire(client, "a@example.com").IsFirstRefusalInWindow;
+
+        Assert.True(First());
+        clock.Advance(_longWindow * 2 - TimeSpan.FromSeconds(1));
+        Assert.False(First());
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(First());
+        Assert.False(First());
+    }
+
+    [Fact]
+    public async Task ARefusalIsRecordedThoughTheCallerDroppedTheConnection()
+    {
+        // With this content type the body is not read, so nothing before the refusal notices the dropped connection.
+        var userAgent = SecurityLogRows.NewUserAgent();
+
+        try
+        {
+            await _server.SendAsync(c =>
+            {
+                c.Connection.RemoteIpAddress = OurProxy;
+                c.Request.Method = HttpMethods.Post;
+                c.Request.Path = "/api/auth/login";
+                c.Request.ContentType = "text/plain";
+                c.Request.Headers.UserAgent = userAgent;
+                c.RequestAborted = new CancellationToken(canceled: true);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Nobody is left to answer.
+        }
+
+        Assert.Equal("InvalidRequest", Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent)).Reason);
+    }
+
+    private ApiFactory WithWindow(TimeSpan window) => WithLimiter(new LoginRateLimiter(window));
+
+    private ApiFactory WithLimiter(LoginRateLimiter limiter) =>
+        new(postgres.ConnectionString, services => services.AddSingleton(limiter));
 
     // A sign-in with a valid email and no password: refused by the validator, so it is fast (no password hash) and
     // still counted by the limiter on the IP and that email.
@@ -223,28 +299,21 @@ public sealed class SecurityLogSignInFilterTests(PostgresFixture postgres) : ICl
     private async Task<List<SecurityLogRow>> RateLimitedAsync(string userAgent) =>
         [.. (await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent)).Where(r => r.Reason == "RateLimited")];
 
-    private static async Task SendUntilRefusedAsync(TestServer server, string email, string userAgent)
+    // Waits until the limiter allows the client and email again (a new window), then uses the rest of its permits.
+    // While it refuses, the window has its first refusal recorded already, or it would not have been full.
+    private static async Task FillAsync(LoginRateLimiter limiter, string email)
     {
-        for (var i = 0; i <= LoginRateLimiter.PerIpAndEmail; i++)
-        {
-            if ((await NoPasswordAsync(server, email, userAgent)).Status == StatusCodes.Status429TooManyRequests)
-            {
-                return;
-            }
-        }
-
-        Assert.Fail("No refusal after more attempts than the limit allows.");
-    }
-
-    // A retry until the limiter allows a request again, not a fixed sleep. Spaced out, so the tries stay well under
-    // the IP's own limit of 30 a window and cannot be refused by that limit instead.
-    private static async Task WaitUntilAllowedAsync(TestServer server, string email, string userAgent)
-    {
+        var client = IPAddress.Parse(Client);
         var waited = Stopwatch.StartNew();
-        while ((await NoPasswordAsync(server, email, userAgent)).Status == StatusCodes.Status429TooManyRequests)
+        while (!limiter.Acquire(client, email).IsAllowed)
         {
             Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The limiter never allowed a request again.");
             await Task.Delay(TimeSpan.FromMilliseconds(300));
+        }
+
+        for (var i = 1; i < LoginRateLimiter.PerIpAndEmail; i++)
+        {
+            Assert.True(limiter.Acquire(client, email).IsAllowed);
         }
     }
 }

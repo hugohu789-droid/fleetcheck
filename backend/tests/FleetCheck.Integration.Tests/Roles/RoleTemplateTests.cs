@@ -6,6 +6,7 @@ using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Roles;
 using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Logs;
+using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Roles;
 
@@ -63,6 +64,31 @@ public sealed class RoleTemplateTests(PostgresFixture postgres) : IClassFixture<
 
         var rows = await AuditRows.OfEntityAsync(postgres.ConnectionString, template.Id);
         Assert.Contains(rows, r => r.Table == "platform_audit_log" && r.ActedBy == _data.SuperAdmin.Id && r.Fields.Any(f => f is { Field: "name", NewValue: "Yard Manager" }));
+    }
+
+    [Fact]
+    public async Task OfTwoChangesAtOnceTheSecondIsAConflict()
+    {
+        // Both add the same permission with the same version, and wait on the template's row, which the test holds.
+        var template = await FindAsync(SystemRoles.Driver);
+        string[] permissions = [.. template.Permissions, "driver:read"];
+        await using var holder = new NpgsqlConnection(postgres.ConnectionString);
+        await holder.OpenAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await using (var lockRow = new NpgsqlCommand("SELECT id FROM role WHERE id = @id FOR UPDATE", holder, transaction))
+        {
+            lockRow.Parameters.AddWithValue("id", template.Id);
+            await lockRow.ExecuteScalarAsync();
+        }
+
+        var changes = new[] { PutAsync(template, template.Name, permissions), PutAsync(template, template.Name, permissions) };
+        await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, "FROM role WHERE id", count: 2);
+        await transaction.CommitAsync();
+        var responses = await Task.WhenAll(changes);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());
+        Assert.Contains("driver:read", (await FindAsync(SystemRoles.Driver)).Permissions);
+        Array.ForEach(responses, r => r.Dispose());
     }
 
     [Fact]

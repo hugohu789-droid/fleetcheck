@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Threading.RateLimiting;
 
 namespace FleetCheck.Api.Auth;
@@ -12,9 +11,12 @@ public readonly record struct RateLimitDecision(bool IsAllowed, TimeSpan? RetryA
 {
     public static RateLimitDecision Allowed => new(true, null, false);
 
+    /// <summary>The refused key, to take its mark back (<see cref="RateLimitRefusals.NotRecorded"/>). Internal, so no log prints it: it may hold an email.</summary>
+    internal string? RefusedKey { get; private init; }
+
     /// <summary>The refusal a lease from the limiter says, and whether it is the first of its window.</summary>
-    public static RateLimitDecision Refused(RateLimitLease lease, bool first) =>
-        new(false, lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : null, first);
+    internal static RateLimitDecision Refused(RateLimitLease lease, RateLimitRefusals refusals, string key) =>
+        new(false, lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : null, refusals.Refused(key)) { RefusedKey = key };
 }
 
 /// <summary>
@@ -29,20 +31,26 @@ public readonly record struct RateLimitDecision(bool IsAllowed, TimeSpan? RetryA
 /// refusal of another request falls between the two at a window boundary. Holds email addresses as part of keys,
 /// in memory only; no row stores them.
 /// </remarks>
-internal sealed class RateLimitRefusals(TimeSpan window)
+internal sealed class RateLimitRefusals(TimeSpan window, TimeProvider time)
 {
     private readonly Dictionary<string, long> _marked = new(StringComparer.Ordinal);
-    private long _lastSweep = Stopwatch.GetTimestamp();
+    private long _lastSweep = time.GetTimestamp();
 
     public void Granted(string key) => _marked.Remove(key);
 
     /// <summary>Marks the key; true when it was not marked, so this refusal is the window's first.</summary>
     public bool Refused(string key)
     {
-        var now = Stopwatch.GetTimestamp();
+        var now = time.GetTimestamp();
         Sweep(now);
         return _marked.TryAdd(key, now);
     }
+
+    /// <summary>
+    /// Takes the mark back when the row of the window's first refusal could not be saved, so the next refusal is
+    /// recorded instead. (If a new window's first refusal came in between, it may get a second row: better than none.)
+    /// </summary>
+    public void NotRecorded(string key) => _marked.Remove(key);
 
     // A key whose refusals stop keeps its mark until its next grant. Marks older than two windows are dropped: a
     // refusal that late is in a later window, which began with grants that would have cleared the mark anyway. Two,
@@ -50,13 +58,13 @@ internal sealed class RateLimitRefusals(TimeSpan window)
     private void Sweep(long now)
     {
         var stale = window * 2;
-        if (Stopwatch.GetElapsedTime(_lastSweep, now) < stale)
+        if (time.GetElapsedTime(_lastSweep, now) < stale)
         {
             return;
         }
 
         _lastSweep = now;
-        foreach (var key in _marked.Where(m => Stopwatch.GetElapsedTime(m.Value, now) >= stale).Select(m => m.Key).ToList())
+        foreach (var key in _marked.Where(m => time.GetElapsedTime(m.Value, now) >= stale).Select(m => m.Key).ToList())
         {
             _marked.Remove(key);
         }
