@@ -20,7 +20,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 - **To-do:** `id`, `title`, `source` (`due_item`, `manual`), `priority` (`high`, `normal`, `low`), `status` (`open`, `done`, `dismissed`), `dueDate`, `vehicle` (`{ id, plate }` or null), `assignee` (`{ id, displayName }` or null), `completedBy` (`{ id, displayName }` or null), `completedAt` (null while open), `rowVersion`.
 - `vehicleId` and `assigneeId` are loaded through the tenant filter; another organisation's gets 404 (7.1 rule 3). The assignee must be an active user of the organisation, or 400 on `assigneeId`.
 - **Creating:** an Org Admin may link any vehicle of the organisation and assign any active user. An Org User may link only a vehicle assigned to them, or none (an unassigned vehicle of the organisation gets 403), and may assign only themselves, or no one (another user gets 400 on `assigneeId`), so every to-do an Org User creates is one they can see. Tests for both, next to the cross-tenant tests.
-- The Org Admin sees and closes every to-do of the organisation. An Org User sees and closes the to-dos of their assigned vehicles and those assigned to them (3.3, "My to-dos"); any other gets 404.
+- A user sees the to-dos of the vehicles their roles reach (3.6); any other gets 404. With `vehicle:write` they close any of those; without it, only those of vehicles assigned to their driver (403 otherwise). To-dos assigned to a person come with assignees, after Demo v1.
 - Closing a to-do with a stale `rowVersion`, or one that is no longer open, gets 409 `row-changed` (a to-do closed since it was read has a new `rowVersion`). A to-do from a due item closes itself when a record meets the obligation (FR-R3); closing it by hand is allowed too.
 - The Super Admin's platform to-dos (FR-R1, subscriptions ending) come with the subscription task.
 
@@ -42,7 +42,7 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/dashboard.md`. Where
 | `POST /api/todos/{id}/done` | `todo:write` | `rowVersion` | To-do |
 | `POST /api/todos/{id}/dismiss` | `todo:write` | `rowVersion` | To-do |
 
-- A stale `rowVersion`, or a to-do no longer open, gets 409 `row-changed`. The Org Admin sees every to-do of the organisation; an Org User sees those of their assigned vehicles, so none in Demo v1.
+- A stale `rowVersion`, or a to-do no longer open, gets 409 `row-changed`. Who sees and closes which to-dos: 7.2 above and 3.6.
 - **Screen:** the To-dos page (the existing menu entry): open, done and dismissed tabs, each to-do with its vehicle link, due date and priority, and Done and Dismiss buttons. Works at 360 px.
 
 **Acceptance criteria**
@@ -57,5 +57,5 @@ Proposed 2026-12-10, for Hugo's review. Task 4, with `specs/dashboard.md`. Where
 - **The item stops being due without being met** (now `missing_data`, the obligation no longer applies, or the vehicle is archived): its open to-do is dismissed by the system (`completedBy` null). An archived vehicle gets no to-dos; archiving recalculates at once.
 - **Priority** is `high` for an overdue registration, WoF or CoF (the vehicle is not road legal), otherwise `normal`.
 - **Due date of a distance-only item:** the day the to-do was opened, kept while it stays open.
-- **Who sees what:** every role with `todo:read` sees the whole organisation's to-dos, and closes them with `todo:write`, until roles have a vehicle scope (3.5; task 5). A platform user gets 403.
+- **Who sees what:** the to-dos of the vehicles the user's vehicle scope reaches (3.6). `vehicle` in a to-do also has `assignedToMe`, true when the vehicle is assigned to the driver linked to the signed-in user, so the page shows Done and Dismiss only where they work. A platform user gets 403.
 - **Audit:** to-dos are audited like other business data. The engine's writes carry the actor of the request that caused them: the person whose record, reading or vehicle change triggered the recalculation, or none for the daily job.

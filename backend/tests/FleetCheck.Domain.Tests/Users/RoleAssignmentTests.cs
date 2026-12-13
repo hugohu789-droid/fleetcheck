@@ -9,8 +9,9 @@ namespace FleetCheck.Domain.Tests.Users;
 /// </summary>
 public class RoleAssignmentTests
 {
-    private static readonly Role _superAdmin = new("super_admin", "Super Admin", RoleScope.Platform, isSystem: true);
-    private static readonly Role _orgAdmin = new("org_admin", "Organisation Admin", RoleScope.Organisation, isSystem: true);
+    private static readonly Role _superAdmin = new("super_admin", "Super Admin", RoleScope.Platform, VehicleScope.All, isSystem: true);
+    private static readonly Role _orgAdmin = new("org_admin", "Organisation Admin", RoleScope.Organisation, VehicleScope.All, isSystem: true);
+    private static readonly Role _driver = new("driver", "Driver", RoleScope.Organisation, VehicleScope.Assigned, isSystem: true);
 
     [Fact]
     public void AnOrganisationUserCanHaveAnOrganisationRole()
@@ -33,9 +34,22 @@ public class RoleAssignmentTests
     {
         var unique = Guid.CreateVersion7();
 
-        var role = OrganisationRole.Own(" org_admin ", unique);
+        var role = OrganisationRole.Own(" org_admin ", VehicleScope.Assigned, unique);
 
         Assert.Equal(($"custom_{unique:N}", "org_admin", null, false), (role.Code, role.Name, role.TemplateRoleId, role.IsProtected));
+        Assert.Equal(VehicleScope.Assigned, role.VehicleScope);
+    }
+
+    [Fact]
+    public void ACopyStartsWithItsTemplatesScopeAndOnlyTheOrganisationAdminRoleKeepsIt()
+    {
+        var driver = OrganisationRole.CopyOf(_driver);
+        Assert.Equal(VehicleScope.Assigned, driver.VehicleScope);
+        driver.ChangeVehicleScope(VehicleScope.All);
+        Assert.Equal(VehicleScope.All, driver.VehicleScope);
+
+        Assert.Throws<InvalidOperationException>(() => OrganisationRole.CopyOf(_orgAdmin).ChangeVehicleScope(VehicleScope.Assigned));
+        Assert.Throws<InvalidOperationException>(() => _orgAdmin.ChangeVehicleScope(VehicleScope.Assigned));
     }
 
     [Theory]
@@ -43,12 +57,12 @@ public class RoleAssignmentTests
     [InlineData("a\u0007b")]
     [InlineData("123456789012345678901234567890123456789012345678901")]
     public void ARoleNeedsAShortPlainName(string name) =>
-        Assert.Throws<ArgumentException>(() => OrganisationRole.Own(name, Guid.CreateVersion7()));
+        Assert.Throws<ArgumentException>(() => OrganisationRole.Own(name, VehicleScope.All, Guid.CreateVersion7()));
 
     [Fact]
     public void TheOrganisationAdminRoleCannotBeDisabledAndOthersCan()
     {
-        var own = OrganisationRole.Own("Yard", Guid.CreateVersion7());
+        var own = OrganisationRole.Own("Yard", VehicleScope.All, Guid.CreateVersion7());
         own.Disable();
 
         Assert.Equal(OrganisationRoleStatus.Disabled, own.Status);
@@ -60,7 +74,7 @@ public class RoleAssignmentTests
     {
         Assert.Throws<DemoAccountRestrictedException>(() => DemoAccountRules.EnsureMayChangeRole(OrganisationRole.CopyOf(_orgAdmin), organisationHasSharedAccounts: true));
         DemoAccountRules.EnsureMayChangeRole(OrganisationRole.CopyOf(_orgAdmin), organisationHasSharedAccounts: false);
-        DemoAccountRules.EnsureMayChangeRole(OrganisationRole.Own("Yard", Guid.CreateVersion7()), organisationHasSharedAccounts: true);
+        DemoAccountRules.EnsureMayChangeRole(OrganisationRole.Own("Yard", VehicleScope.All, Guid.CreateVersion7()), organisationHasSharedAccounts: true);
     }
 
     [Fact]

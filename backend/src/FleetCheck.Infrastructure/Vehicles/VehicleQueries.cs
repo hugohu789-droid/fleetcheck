@@ -4,7 +4,6 @@ using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Vehicles;
-using FleetCheck.Infrastructure.Drivers;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,20 +12,20 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// <summary>
 /// Every query here runs through the tenant filter (SPEC 7.1 rule 2): <c>vehicle</c>, <c>compliance_record</c>,
 /// <c>odometer_reading</c> and <c>due_item</c> are tenant-owned, so another organisation's vehicles are neither
-/// listed, counted nor found.
+/// listed, counted nor found. They start from <see cref="VisibleVehicles"/>, so neither is a vehicle the user may not see.
 /// </summary>
 /// <remarks>
 /// The compliance status, not road legal and the next due item are worked out from the stored due items
 /// (specs/compliance-engine.md, Demo v1), in the database, so the list can filter and sort on them.
 /// </remarks>
-internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser currentUser) : IVehicles
+internal sealed class VehicleQueries(FleetCheckDbContext db, VisibleVehicles visible) : IVehicles
 {
     // The latest readings shown on the vehicle page (specs/vehicles.md, Demo v1, part 1).
     private const int _readingsShown = 20;
 
     public async Task<(IReadOnlyList<VehicleSummaryResponse> Items, int Total)> ListAsync(ListVehiclesRequest request, CancellationToken cancellationToken)
     {
-        var vehicles = db.Set<Vehicle>().AsNoTracking();
+        var vehicles = visible.Vehicles.AsNoTracking();
 
         // Archived vehicles are left out unless asked for.
         var status = ApiCodes.Parse<OperationalStatus>(request.OperationalStatus);
@@ -43,7 +42,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser curren
                 || EF.Functions.ILike(v.Model, pattern, LikePattern.Escape));
         }
 
-        var mine = db.AssignedTo(currentUser.UserId);
+        var mine = visible.AssignedToMe;
         if (request.AssignedToMe == true)
         {
             vehicles = vehicles.Where(v => mine.Any(a => a.VehicleId == v.Id));
@@ -51,7 +50,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser curren
 
         // Rank is the vehicle's compliance status as a number, worst highest (ComplianceEngine.VehicleStatus): any
         // overdue item 3, else due soon 2, else missing data (unknown) 1, else ok 0, which a vehicle with no items is.
-        var items = db.Set<DueItem>().AsNoTracking();
+        var items = visible.DueItems.AsNoTracking();
         var query = vehicles.Select(v => new
         {
             Vehicle = v,
@@ -134,7 +133,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser curren
 
     public async Task<VehicleResponse?> FindAsync(Guid id, CancellationToken cancellationToken)
     {
-        var vehicle = await db.Set<Vehicle>()
+        var vehicle = await visible.Vehicles
             .AsNoTracking()
             .Where(v => v.Id == id)
             .Select(v => new { Vehicle = v, RowVersion = EF.Property<uint>(v, AuditColumns.RowVersion) })
@@ -145,13 +144,13 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser curren
         }
 
         // Newest issue date first; records issued the same day, newest entered first (UUID v7 keys are time-ordered).
-        var records = await db.Set<ComplianceRecord>()
+        var records = await visible.Records
             .AsNoTracking()
             .Where(r => r.VehicleId == id)
             .OrderByDescending(r => r.IssuedOn)
             .ThenByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
-        var readings = await db.Set<OdometerReading>()
+        var readings = await visible.Readings
             .AsNoTracking()
             .Where(r => r.VehicleId == id)
             .OrderByDescending(r => r.RecordedAt)
@@ -160,14 +159,14 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser curren
             .ToListAsync(cancellationToken);
 
         // Ordered as the engine lists them: registration first, then WoF or CoF, then RUC.
-        var dueItems = await db.Set<DueItem>()
+        var dueItems = await visible.DueItems
             .AsNoTracking()
             .Where(d => d.VehicleId == id)
             .ToListAsync(cancellationToken);
         dueItems = dueItems.OrderBy(d => DisplayOrder(d.ObligationCode)).ToList();
 
         var drivers = await DriversOfAsync([id], cancellationToken);
-        var assignedToMe = await db.AssignedTo(currentUser.UserId).AnyAsync(a => a.VehicleId == id, cancellationToken);
+        var assignedToMe = await visible.AssignedToMe.AnyAsync(a => a.VehicleId == id, cancellationToken);
 
         var v = vehicle.Vehicle;
         var readingResponses = readings.Select(ToResponse).ToList();
@@ -201,7 +200,7 @@ internal sealed class VehicleQueries(FleetCheckDbContext db, ICurrentUser curren
     // The drivers assigned to each vehicle now, by name.
     private async Task<ILookup<Guid, AssignedDriverResponse>> DriversOfAsync(List<Guid> vehicleIds, CancellationToken cancellationToken)
     {
-        var assigned = await db.Set<VehicleAssignment>().AsNoTracking()
+        var assigned = await visible.Assignments.AsNoTracking()
             .Where(a => a.EndDate == null && vehicleIds.Contains(a.VehicleId))
             .Join(db.Set<Driver>(), a => a.DriverId, d => d.Id, (a, d) => new { a.VehicleId, d.Id, d.Name })
             .OrderBy(d => d.Name).ThenBy(d => d.Id)

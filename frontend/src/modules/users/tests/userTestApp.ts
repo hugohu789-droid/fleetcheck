@@ -34,6 +34,7 @@ export const roles: Role[] = [
   code: code!,
   name: name!,
   templateCode: null,
+  vehicleScope: 'all',
   status: status!,
   isProtected: i === 0,
   isLocked: false,

@@ -4,7 +4,9 @@ using static FleetCheck.Application.Authorization.Permissions;
 namespace FleetCheck.Application.Authorization;
 
 /// <summary>A system role and the permissions it grants.</summary>
-public sealed record SystemRole(string Code, string Name, RoleScope Scope, IReadOnlyList<string> Permissions);
+/// <param name="VehicleScope">For a template, what its copies start with; a platform role reaches no organisation's vehicles.</param>
+public sealed record SystemRole(
+    string Code, string Name, RoleScope Scope, IReadOnlyList<string> Permissions, VehicleScope VehicleScope = VehicleScope.All);
 
 /// <summary>
 /// The platform role (Super Admin) and the role templates (specs/roles-and-permissions.md, 3.4) as they are first seeded
@@ -19,6 +21,7 @@ public static class SystemRoles
     public const string FleetManager = "fleet_manager";
     public const string ComplianceAuditor = "compliance_auditor";
     public const string OrgUser = "org_user";
+    public const string Driver = "driver";
 
     public static IReadOnlyList<SystemRole> All { get; } =
     [
@@ -52,5 +55,8 @@ public static class SystemRoles
             MaintenanceWrite, CostRead, CostWrite, UsageRead, UsageWrite, ClassRead, RuleRead, AnnouncementRead,
             ReportGenerate,
         ]),
+        new(Driver, "Driver", RoleScope.Organisation,
+            [DashboardRead, TodoRead, TodoWrite, VehicleRead, VehicleRecordWrite],
+            VehicleScope.Assigned),
     ];
 }

@@ -34,10 +34,15 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
     public void Configure(EntityTypeBuilder<Role> builder)
     {
-        builder.ToTable("role", t => t.HasCheckConstraint("ck_role_scope", EnumCheck.Sql<RoleScope>("scope")));
+        builder.ToTable("role", t =>
+        {
+            t.HasCheckConstraint("ck_role_scope", EnumCheck.Sql<RoleScope>("scope"));
+            t.HasCheckConstraint("ck_role_vehicle_scope", EnumCheck.Sql<VehicleScope>("vehicle_scope"));
+        });
         builder.Property(r => r.Code).IsRequired();
         builder.Property(r => r.Name).IsRequired();
         builder.Property(r => r.Scope).HasConversion<string>();
+        builder.Property(r => r.VehicleScope).HasConversion<string>().HasDefaultValue(VehicleScope.All);
         builder.HasIndex(r => r.Code).IsUnique();
         builder.HasData(SystemRoles.All.Select(r => new
         {
@@ -45,6 +50,7 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
             r.Code,
             r.Name,
             r.Scope,
+            r.VehicleScope,
             IsSystem = true,
             CreatedAt = RbacSeed.SeededAt,
             UpdatedAt = RbacSeed.SeededAt,
@@ -76,11 +82,19 @@ internal sealed class OrganisationRoleConfiguration : IEntityTypeConfiguration<O
 {
     public void Configure(EntityTypeBuilder<OrganisationRole> builder)
     {
-        builder.ToTable("organisation_role", t => t.HasCheckConstraint("ck_organisation_role_status", EnumCheck.Sql<OrganisationRoleStatus>("status")));
+        builder.ToTable("organisation_role", t =>
+        {
+            t.HasCheckConstraint("ck_organisation_role_status", EnumCheck.Sql<OrganisationRoleStatus>("status"));
+            t.HasCheckConstraint("ck_organisation_role_vehicle_scope", EnumCheck.Sql<VehicleScope>("vehicle_scope"));
+        });
         builder.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId);
         builder.Property(r => r.Code).IsRequired();
         builder.Property(r => r.Name).IsRequired();
         builder.Property(r => r.Status).HasConversion<string>();
+
+        // A default, so that the previous version, which does not know the column, can still add an organisation while
+        // this one deploys.
+        builder.Property(r => r.VehicleScope).HasConversion<string>().HasDefaultValue(VehicleScope.All);
 
         // Nullable: null for the organisation's own role, which was not copied from a template.
         builder.HasOne<Role>().WithMany().HasForeignKey(r => r.TemplateRoleId);

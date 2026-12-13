@@ -55,8 +55,8 @@ const server = setupServer(
   }),
   http.put('/api/roles/:id', async ({ request, params }) => {
     const answer = await record(request)
-    const { name, permissions } = body()
-    return answer ?? change(params.id as string, { name, permissions })
+    const { name, vehicleScope, permissions } = body()
+    return answer ?? change(params.id as string, { name, vehicleScope, permissions })
   }),
   http.post('/api/roles/:id/:action', async ({ request, params }) => {
     const answer = await record(request)
@@ -120,7 +120,8 @@ describe('the roles list', () => {
     expect(rows[2]).toContain('No active users')
 
     await box(wrapper, 'copy-org_admin').trigger('click')
-    await vi.waitFor(() => expect(box(wrapper, 'role-form').exists()).toBe(true))
+    // The first test to open the editor waits for its import, over a second on a busy machine.
+    await vi.waitFor(() => expect(box(wrapper, 'role-form').exists()).toBe(true), { timeout: 5000 })
 
     expect(router.currentRoute.value.fullPath).toBe(`/roles/new?from=${roleId(1)}`)
     expect(wrapper.text()).toContain('Copy of Organisation Admin')
@@ -183,7 +184,11 @@ describe('the role editor', () => {
     expect(sent).toEqual([
       {
         path: 'POST /api/roles',
-        body: { name: 'Mechanics', permissions: ['vehicle_record:write', 'vehicle:read'] },
+        body: {
+          name: 'Mechanics',
+          vehicleScope: 'all',
+          permissions: ['vehicle_record:write', 'vehicle:read'],
+        },
       },
     ])
   })
@@ -205,10 +210,60 @@ describe('the role editor', () => {
       path: `PUT /api/roles/${roleId(3)}`,
       body: {
         name: 'Yard staff',
+        vehicleScope: 'all',
         permissions: ['vehicle:read', 'vehicle:write', 'vehicle_record:write'],
         rowVersion: 5,
       },
     })
+  })
+
+  it('limits a role to assigned vehicles, unticking and locking what it may not hold', async () => {
+    const { wrapper } = await open(`/roles/${roleId(3)}`, '[data-test="role-form"]')
+    const choose = (scope: string) =>
+      wrapper.find(`[data-test="scope-${scope}"] input`).setValue(true)
+    expect(ticked(wrapper)).toEqual(['vehicle:read', 'vehicle:write'])
+
+    await choose('assigned')
+    expect(ticked(wrapper)).toEqual(['vehicle:read'])
+    expect(isDisabled(wrapper, 'permission-vehicle:write')).toBe(true)
+    expect(wrapper.text()).toContain('Only for a role that covers all vehicles.')
+    expect(wrapper.text()).toContain('the driver they are linked to')
+    // The menu's own box ticks only what such a role may hold.
+    await box(wrapper, 'menu-vehicles').trigger('click')
+    expect(ticked(wrapper)).toEqual(['vehicle:read', 'vehicle_record:write'])
+    await save(wrapper)
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.body).toEqual({
+      name: 'Yard staff',
+      vehicleScope: 'assigned',
+      permissions: ['vehicle:read', 'vehicle_record:write'],
+      rowVersion: 5,
+    })
+
+    await choose('all')
+    expect(isDisabled(wrapper, 'permission-vehicle:write')).toBe(false)
+  })
+
+  it('copies a limited role as a limited one, and marks it in the list', async () => {
+    roles[2] = { ...roles[2]!, vehicleScope: 'assigned', permissions: ['vehicle:read'] }
+    const { wrapper } = await open('/roles', '[data-test="role-row"]')
+    const rows = wrapper.findAll('[data-test="role-row"]').map((r) => r.text())
+    expect(rows.map((r) => r.includes('Assigned vehicles only'))).toEqual([false, false, true])
+
+    await box(wrapper, 'copy-custom_yard').trigger('click')
+    await vi.waitFor(() => expect(box(wrapper, 'role-form').exists()).toBe(true))
+    await wrapper.find('[data-test="role-name"] input').setValue('Couriers')
+    await save(wrapper)
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.body).toMatchObject({ name: 'Couriers', vehicleScope: 'assigned' })
+  })
+
+  it("shows the API's refusal under the vehicles", async () => {
+    reply = problem(400, { errors: { vehicleScope: ['Choose all or assigned.'] } })
+    const { wrapper } = await open(`/roles/${roleId(3)}`, '[data-test="role-form"]')
+    await save(wrapper)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Choose all or assigned.'))
+    expect(box(wrapper, 'form-error').exists()).toBe(false)
   })
 
   it('locks what the Organisation Admin role keeps, and offers no disable', async () => {
@@ -216,6 +271,8 @@ describe('the role editor', () => {
     expect(isDisabled(wrapper, 'permission-user:write')).toBe(true)
     expect(isDisabled(wrapper, 'permission-vehicle:read')).toBe(false)
     expect(wrapper.text()).toContain('The Organisation Admin role always keeps this.')
+    expect(wrapper.text()).toContain('The Organisation Admin role always covers all vehicles.')
+    expect(wrapper.findAll('[data-test="vehicle-scope"] input:disabled')).toHaveLength(2)
     expect(box(wrapper, 'toggle-status').exists()).toBe(false)
   })
 
@@ -290,7 +347,12 @@ describe('the Super Admin', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toEqual({
       path: `PUT /api/platform/role-templates/${roleId(9)}`,
-      body: { name: 'Yard Manager', permissions: ['vehicle:read'], rowVersion: 7 },
+      body: {
+        name: 'Yard Manager',
+        vehicleScope: 'all',
+        permissions: ['vehicle:read'],
+        rowVersion: 7,
+      },
     })
     await vi.waitFor(() => expect(box(wrapper, 'page-title').text()).toBe('Yard Manager'))
   })

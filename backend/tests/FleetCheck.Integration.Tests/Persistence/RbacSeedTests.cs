@@ -70,17 +70,18 @@ public class RbacSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFix
             "announcement:read", // Announcements: read
             "report:generate", // Reports
         ],
+        ["driver"] = ["dashboard:read", "todo:read", "todo:write", "vehicle:read", "vehicle_record:write"], // 3.6: their own vehicles
     };
 
     [Fact]
     public async Task ThePlatformRoleAndTheTemplatesAreSeededWithTheirScopes()
     {
-        var roles = await QueryAsync("SELECT code || ' ' || scope || ' ' || is_system FROM role ORDER BY code");
+        var roles = await QueryAsync("SELECT code || ' ' || scope || ' ' || vehicle_scope || ' ' || is_system FROM role ORDER BY code");
 
         Assert.Equal(
             [
-                "compliance_auditor Organisation true", "fleet_manager Organisation true", "org_admin Organisation true",
-                "org_user Organisation true", "super_admin Platform true",
+                "compliance_auditor Organisation All true", "driver Organisation Assigned true", "fleet_manager Organisation All true",
+                "org_admin Organisation All true", "org_user Organisation All true", "super_admin Platform All true",
             ],
             roles);
     }

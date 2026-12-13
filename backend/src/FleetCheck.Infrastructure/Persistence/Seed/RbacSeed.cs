@@ -64,6 +64,7 @@ internal static class RbacSeed
         ["org_user"] = new("01a23b86-f2ac-7def-b292-c8b84518faa1"),
         ["fleet_manager"] = new("01a26b79-e05d-74ae-9741-ed091be2dcf8"),
         ["compliance_auditor"] = new("01a26b79-e05d-72c8-844a-ba23e6ae8e82"),
+        ["driver"] = new("01a26dba-56f1-73a5-a47e-3580f7fb2aa4"),
     };
 
     private static readonly Dictionary<(string Role, string Permission), Guid> _grantIds = new()
@@ -158,6 +159,11 @@ internal static class RbacSeed
         [("compliance_auditor", "report:generate")] = new("01a26b79-e05d-7060-aebc-31333e466f95"),
         [("compliance_auditor", "user:read")] = new("01a26b79-e05d-7da4-a98f-d6c7f149b6a6"),
         [("compliance_auditor", "role:read")] = new("01a26b79-e05d-7d32-8c6b-aa5528580cba"),
+        [("driver", "dashboard:read")] = new("01a26dba-56f1-7e35-8f61-a2bcd0bb3f20"),
+        [("driver", "todo:read")] = new("01a26dba-56f1-708b-ad23-1772da48b2bd"),
+        [("driver", "todo:write")] = new("01a26dba-56f1-7ddf-b79f-17d723886822"),
+        [("driver", "vehicle:read")] = new("01a26dba-56f1-7012-9f7d-2ec4855c8608"),
+        [("driver", "vehicle_record:write")] = new("01a26dba-56f1-750d-9a1e-93f2dfec6ed4"),
     };
 
     public static Guid PermissionId(string code) =>

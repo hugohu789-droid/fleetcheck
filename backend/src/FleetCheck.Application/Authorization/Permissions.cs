@@ -30,7 +30,8 @@ public sealed record PermissionDefinition(string Code, string Description, strin
 /// vehicles assigned to them, and only their own entries. They add entries and edit the ones they
 /// created, never another user's.</item>
 /// <item><see cref="TodoRead"/>, <see cref="TodoWrite"/> and <see cref="DashboardRead"/> cover the whole organisation for
-/// every role until a role has a vehicle scope (specs/roles-and-permissions.md, 3.5; task 5).</item>
+/// a role whose vehicle scope is <c>all</c>, otherwise the user's assigned vehicles. Without <see cref="VehicleWrite"/> a
+/// user closes only the to-dos of those (specs/roles-and-permissions.md, 3.6).</item>
 /// </list>
 /// <para>
 /// The policy only checks that the user holds the code. Each feature that uses one of these codes must

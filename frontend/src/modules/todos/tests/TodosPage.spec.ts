@@ -22,7 +22,7 @@ function todo(overrides: Partial<Todo> = {}): Todo {
     priority: 'normal',
     status: 'open',
     dueDate: '2027-01-05',
-    vehicle: { id: vehicleId, plate: 'KFT101' },
+    vehicle: { id: vehicleId, plate: 'KFT101', assignedToMe: false },
     assignee: null,
     completedBy: null,
     completedAt: null,
@@ -90,6 +90,23 @@ describe('TodosPage (specs/todos.md, Demo v1)', () => {
     const cells = wrapper.findAll('tbody tr')[0]!.findAll('td')
     expect(cells[1]!.text()).toBe('KFT101')
     expect(wrapper.find('[data-test="todo-vehicle"]').exists()).toBe(false)
+  })
+
+  it('offers a user who does not edit vehicles the buttons only on their own vehicles', async () => {
+    answer = [
+      todo({ vehicle: { id: vehicleId, plate: 'KFT101', assignedToMe: true } }),
+      todo({ id: 'other', vehicle: { id: vehicleId, plate: 'KFT102', assignedToMe: false } }),
+    ]
+    const { wrapper } = await open('/todos', 'Organisation User', [
+      'todo:read',
+      'todo:write',
+      'vehicle:read',
+    ])
+
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows.map((r) => r.find('[data-test="todo-done"]').exists())).toEqual([true, false])
+    expect(rows.map((r) => r.find('[data-test="todo-dismiss"]').exists())).toEqual([true, false])
+    expect(rows[1]!.text()).toContain('Vehicle not assigned to you')
   })
 
   it('lists the open to-dos by due date, each with its vehicle link, due date and priority', async () => {

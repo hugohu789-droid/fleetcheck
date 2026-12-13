@@ -12,11 +12,12 @@ namespace FleetCheck.Integration.Tests.Persistence;
 /// specs/roles-and-permissions.md, 3.5, criterion 1: migration AddOrganisationRoles gives every organisation its copies of
 /// the templates and moves each user onto the copy of the role they held; running its copy statements again repairs what
 /// the previous version wrote while this one deployed, and changes nothing else. Runs on its own database: migrated to the
-/// previous migration, given rows as that version wrote them, then migrated to the end.
+/// previous migration, given rows as that version wrote them, then migrated to this one.
 /// </summary>
 public sealed class OrganisationRolesMigrationTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private const string _previousMigration = "20261212013835_AddUserProfileFields";
+    private const string _migration = "20261212182404_AddOrganisationRoles"; // Not to the end: a later one adds the Driver template.
 
     [Fact]
     public async Task ExistingUsersKeepTheirPermissionsThroughTheirOrganisationsOwnCopies()
@@ -29,7 +30,7 @@ public sealed class OrganisationRolesMigrationTests(PostgresFixture postgres) : 
         await AddOrganisationAsync("Two", "two-user:org_user");
         var before = await PermissionsAsync("role_permission rp ON rp.role_id = ur.role_id");
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(_migration);
 
         var after = await PermissionsAsync("organisation_role_permission rp ON rp.organisation_role_id = ur.organisation_role_id");
         foreach (var user in new[] { "one-admin", "one-both" })

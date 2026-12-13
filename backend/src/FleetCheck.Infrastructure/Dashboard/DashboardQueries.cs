@@ -5,29 +5,28 @@ using FleetCheck.Domain.Compliance;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
 namespace FleetCheck.Infrastructure.Dashboard;
 
 /// <summary>
 /// The dashboard's figures (specs/dashboard.md, Demo v1), from the stored due items, which every write and the daily
-/// job keep current. Every read goes through the tenant filter (SPEC 7.1 rule 2); archived vehicles are left out.
+/// job keep current. Only the vehicles the user may see (<see cref="VisibleVehicles"/>); archived vehicles are left out.
 /// </summary>
-internal sealed class DashboardQueries(FleetCheckDbContext db, ICurrentTenant currentTenant, IBusinessDate businessDate) : IDashboard
+internal sealed class DashboardQueries(
+    FleetCheckDbContext db, VisibleVehicles visible, ICurrentTenant currentTenant, IBusinessDate businessDate) : IDashboard
 {
     private const int _next30Days = 30;
 
     // The order the engine lists obligations in, as on the vehicle page.
     private static readonly ObligationCode[] _obligations = [ObligationCode.Rego, ObligationCode.Wof, ObligationCode.Cof, ObligationCode.Ruc];
 
-    public async Task<DashboardResponse> GetAsync(bool wholeOrganisation, CancellationToken cancellationToken)
+    public async Task<DashboardResponse> GetAsync(CancellationToken cancellationToken)
     {
-        // An Org User's dashboard covers the vehicles assigned to them (specs/dashboard.md, 7.2): none until
-        // assignments exist, so every count is zero and every list empty.
-        var vehicles = db.Set<Vehicle>().AsNoTracking()
-            .Where(v => v.OperationalStatus != OperationalStatus.Archived)
-            .Where(v => wholeOrganisation);
-        var items = db.Set<DueItem>().AsNoTracking()
+        var vehicles = visible.Vehicles.AsNoTracking()
+            .Where(v => v.OperationalStatus != OperationalStatus.Archived);
+        var items = visible.DueItems.AsNoTracking()
             .Where(d => vehicles.Any(v => v.Id == d.VehicleId));
 
         // A vehicle's status is its worst item (ComplianceEngine.VehicleStatus), worked out in the database as the

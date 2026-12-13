@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { copyablePermissions, lockReason, organisationMenus, setPermissions } from '../permissions'
+import {
+  copyablePermissions,
+  lockReason,
+  organisationMenus,
+  setPermissions,
+  withinScope,
+} from '../permissions'
 
 import { catalogue } from './roleFixtures'
 
@@ -33,10 +39,10 @@ describe('the permission tree', () => {
   })
 
   it('locks what the Organisation Admin role keeps, and what no other role may have', () => {
-    const locks = (admin: boolean) =>
+    const locks = (admin: boolean, scope: 'all' | 'assigned' = 'all') =>
       menus
         .flatMap((m) => m.functions)
-        .map((f) => [f.code, lockReason(f, admin, menus)])
+        .map((f) => [f.code, lockReason(f, admin, scope, menus)])
         .filter(([, reason]) => reason)
     expect(locks(true)).toEqual([
       ['user:read', 'kept'],
@@ -48,6 +54,13 @@ describe('the permission tree', () => {
       ['user:write', 'adminOnly'],
       ['role:write', 'adminOnly'],
     ])
+    expect(locks(false, 'assigned')[0]).toEqual(['vehicle:write', 'needsAllVehicles'])
+  })
+
+  it('drops what a role limited to assigned vehicles may not hold', () => {
+    const codes = ['vehicle:read', 'vehicle:write', 'vehicle_record:write']
+    expect(withinScope(codes, 'all', menus)).toEqual(codes)
+    expect(withinScope(codes, 'assigned', menus)).toEqual(['vehicle:read', 'vehicle_record:write'])
   })
 
   it('copies a role without what only the Organisation Admin role may have', () => {

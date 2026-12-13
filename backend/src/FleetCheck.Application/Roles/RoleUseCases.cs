@@ -1,5 +1,6 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Authorization;
 
 namespace FleetCheck.Application.Roles;
@@ -16,7 +17,8 @@ public static class GetPermissions
                 p.Description,
                 p.Scope == RoleScope.Organisation ? "organisation" : "platform",
                 p.Requires,
-                RolePermissionRules.IsAdminOnly(p.Code)))])),
+                RolePermissionRules.IsAdminOnly(p.Code),
+                RolePermissionRules.NeedsAllVehicles(p.Code)))])),
     ];
 
     public static IReadOnlyList<PermissionMenuResponse> Execute() => _menus;
@@ -42,11 +44,13 @@ public sealed class CreateRole(IRoleUpdates updates, GetRole getRole)
     public async Task<RoleResponse> ExecuteAsync(CreateRoleRequest request, CancellationToken cancellationToken)
     {
         // The validator has checked every field is present and valid.
-        var id = await updates.CreateAsync(request.Name!.Trim(), Codes(request), cancellationToken);
+        var id = await updates.CreateAsync(request.Name!.Trim(), Scope(request), Codes(request), cancellationToken);
         return await getRole.ExecuteAsync(id, cancellationToken);
     }
 
     internal static HashSet<string> Codes(IRoleFields request) => request.Permissions!.ToHashSet(StringComparer.Ordinal); // As above.
+
+    internal static VehicleScope Scope(IRoleFields request) => ApiCodes.Parse<VehicleScope>(request.VehicleScope)!.Value; // As above.
 }
 
 /// <summary>Use case for <c>PUT /api/roles/{id}</c>.</summary>
@@ -55,7 +59,8 @@ public sealed class UpdateRole(IRoleUpdates updates, GetRole getRole)
     public async Task<RoleResponse> ExecuteAsync(Guid id, UpdateRoleRequest request, CancellationToken cancellationToken)
     {
         // The validator has checked every field is present and valid.
-        await updates.UpdateAsync(id, request.Name!.Trim(), CreateRole.Codes(request), request.RowVersion!.Value, cancellationToken);
+        await updates.UpdateAsync(
+            id, request.Name!.Trim(), CreateRole.Scope(request), CreateRole.Codes(request), request.RowVersion!.Value, cancellationToken);
         return await getRole.ExecuteAsync(id, cancellationToken);
     }
 }
@@ -92,7 +97,8 @@ public sealed class ManageRoleTemplates(IRoleTemplates templates)
     public async Task<RoleTemplateResponse> UpdateAsync(Guid id, UpdateRoleRequest request, CancellationToken cancellationToken)
     {
         // The validator has checked every field is present and valid.
-        await templates.UpdateAsync(id, request.Name!.Trim(), CreateRole.Codes(request), request.RowVersion!.Value, cancellationToken);
+        await templates.UpdateAsync(
+            id, request.Name!.Trim(), CreateRole.Scope(request), CreateRole.Codes(request), request.RowVersion!.Value, cancellationToken);
         return await GetAsync(id, cancellationToken);
     }
 }

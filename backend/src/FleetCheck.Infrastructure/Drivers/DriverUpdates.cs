@@ -5,6 +5,7 @@ using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -24,6 +25,7 @@ namespace FleetCheck.Infrastructure.Drivers;
 /// </remarks>
 internal sealed partial class DriverUpdates(
     FleetCheckDbContext db,
+    VisibleVehicles visible,
     ICurrentTenant currentTenant,
     IBusinessDate businessDate,
     ILogger<DriverUpdates> logger) : IDriverUpdates
@@ -102,11 +104,11 @@ internal sealed partial class DriverUpdates(
     public async Task<Guid> AssignAsync(Guid vehicleId, Guid driverId, DateOnly? startDate, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockVehicleAsync(vehicleId, cancellationToken);
+        var vehicleStatus = await visible.LockAsync(vehicleId, cancellationToken);
         await LockDriverAsync(driverId, cancellationToken);
 
         // Read under both locks: neither can be archived, nor this pair assigned, before this commits.
-        if (await db.Set<Vehicle>().AnyAsync(v => v.Id == vehicleId && v.OperationalStatus == OperationalStatus.Archived, cancellationToken))
+        if (vehicleStatus == OperationalStatus.Archived)
         {
             throw new FieldInvalidException(nameof(AssignVehicleRequest.VehicleId), "An archived vehicle cannot be assigned.");
         }
@@ -137,7 +139,7 @@ internal sealed partial class DriverUpdates(
             .Where(a => a.Id == assignmentId)
             .Select(a => new { a.VehicleId, a.DriverId })
             .SingleOrDefaultAsync(cancellationToken) ?? throw new NotFoundException("Assignment", assignmentId);
-        await LockVehicleAsync(pair.VehicleId, cancellationToken);
+        await visible.LockAsync(pair.VehicleId, cancellationToken);
         await LockDriverAsync(pair.DriverId, cancellationToken);
 
         // Read under the locks: ended meanwhile, by someone else or by archiving, is 409.
@@ -154,19 +156,7 @@ internal sealed partial class DriverUpdates(
         LogAssignment(logger, "ended", assignmentId);
     }
 
-    // Found through the tenant filter first, then locked by its ID, now known to be this organisation's, so no lock is
-    // ever taken on another organisation's row (as TodoQueries).
-    private async Task LockVehicleAsync(Guid id, CancellationToken cancellationToken)
-    {
-        if (!await db.Set<Vehicle>().AnyAsync(v => v.Id == id, cancellationToken))
-        {
-            throw new NotFoundException("Vehicle", id);
-        }
-
-        _ = await db.Set<Vehicle>().FromSql($"SELECT *, xmin FROM vehicle WHERE id = {id} FOR UPDATE")
-            .AsNoTracking().Select(v => v.Id).SingleAsync(cancellationToken);
-    }
-
+    // Found through the tenant filter first, then locked by its ID, as VisibleVehicles.LockAsync does for a vehicle.
     private async Task LockDriverAsync(Guid id, CancellationToken cancellationToken)
     {
         if (!await db.Set<Driver>().AnyAsync(d => d.Id == id, cancellationToken))

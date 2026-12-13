@@ -1,4 +1,5 @@
 using FleetCheck.Application.Authorization;
+using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Authorization;
 using FleetCheck.Domain.Users;
 using FluentValidation;
@@ -11,6 +12,9 @@ public interface IRoleFields
     /// <summary>Trimmed; 1 to 50 characters; unique in the organisation without case.</summary>
     string? Name { get; }
 
+    /// <summary><c>all</c>, or <c>assigned</c> for only the vehicles assigned to the user's driver; required.</summary>
+    string? VehicleScope { get; }
+
     /// <summary>At least one organisation permission code; each with the view permission it needs.</summary>
     IReadOnlyList<string>? Permissions { get; }
 
@@ -20,12 +24,13 @@ public interface IRoleFields
 
 /// <summary>The body of <c>POST /api/roles</c>.</summary>
 /// <param name="Code">Must be left out: the system sets the code.</param>
-public sealed record CreateRoleRequest(string? Name, IReadOnlyList<string>? Permissions, string? Code = null) : IRoleFields;
+public sealed record CreateRoleRequest(string? Name, string? VehicleScope, IReadOnlyList<string>? Permissions, string? Code = null) : IRoleFields;
 
 /// <summary>The body of <c>PUT /api/roles/{id}</c> and of <c>PUT /api/platform/role-templates/{id}</c>.</summary>
 /// <param name="RowVersion">The version the caller read; required.</param>
 /// <param name="Code">Must be left out: a code never changes.</param>
-public sealed record UpdateRoleRequest(string? Name, IReadOnlyList<string>? Permissions, uint? RowVersion, string? Code = null) : IRoleFields;
+public sealed record UpdateRoleRequest(
+    string? Name, string? VehicleScope, IReadOnlyList<string>? Permissions, uint? RowVersion, string? Code = null) : IRoleFields;
 
 /// <summary>The body of disable and enable: the row version the caller read.</summary>
 public sealed record RoleVersionRequest(uint? RowVersion);
@@ -45,6 +50,9 @@ internal static class RoleFieldRules
         validator.RuleFor(r => r.Code)
             .Null()
             .WithMessage("The system sets a role's code.");
+        validator.RuleFor(r => r.VehicleScope)
+            .Must(scope => ApiCodes.Parse<VehicleScope>(scope) is not null)
+            .WithMessage($"Choose {ApiCodes.Of(VehicleScope.All)} or {ApiCodes.Of(VehicleScope.Assigned)}.");
         validator.RuleFor(r => r.Permissions)
             .Cascade(CascadeMode.Stop)
             .NotEmpty()

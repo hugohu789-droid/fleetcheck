@@ -47,7 +47,7 @@ const todo: ApiSchema<'TodoResponse'> = {
   priority: 'high',
   status: 'open',
   dueDate: '2026-12-01',
-  vehicle: { id: vehicleId, plate: 'KFT101' },
+  vehicle: { id: vehicleId, plate: 'KFT101', assignedToMe: false },
   assignee: null,
   completedBy: null,
   completedAt: null,

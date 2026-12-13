@@ -16,6 +16,7 @@ const fn = (
   requires,
   scope: 'organisation',
   adminOnly: false,
+  needsAllVehicles: false,
   ...rest,
 })
 
@@ -24,7 +25,7 @@ export const catalogue: PermissionMenu[] = [
     key: 'vehicles',
     functions: [
       fn('vehicle:read', 'See vehicles'),
-      fn('vehicle:write', 'Edit vehicles', 'vehicle:read'),
+      fn('vehicle:write', 'Edit vehicles', 'vehicle:read', { needsAllVehicles: true }),
       fn('vehicle_record:write', 'Add records', 'vehicle:read'),
     ],
   },
@@ -54,6 +55,7 @@ export const role = (overrides: Partial<Role> = {}): Role => ({
   code: 'custom_yard',
   name: 'Yard staff',
   templateCode: null,
+  vehicleScope: 'all',
   status: 'active',
   isProtected: false,
   isLocked: false,
@@ -88,6 +90,7 @@ export const template = (overrides: Partial<RoleTemplate> = {}): RoleTemplate =>
   id: roleId(9),
   code: 'fleet_manager',
   name: 'Fleet Manager',
+  vehicleScope: 'all',
   isProtected: false,
   permissions: ['vehicle:read'],
   rowVersion: 7,

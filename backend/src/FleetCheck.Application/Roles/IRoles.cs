@@ -1,4 +1,5 @@
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.Authorization;
 
 namespace FleetCheck.Application.Roles;
 
@@ -22,16 +23,16 @@ public interface IRoles
 /// </summary>
 /// <remarks>
 /// Another organisation's role, like a made-up ID, is <see cref="NotFoundException"/>; a stale version is
-/// <see cref="ConflictException"/>; a permission the role may not hold (<see cref="Authorization.RolePermissionRules"/>) or
+/// <see cref="ConflictException"/>; a scope or permission the role may not have (<see cref="Authorization.RolePermissionRules"/>) or
 /// a name already used is <see cref="FieldInvalidException"/>; a template's copy in a shared test organisation is
 /// <see cref="Domain.Users.DemoAccountRestrictedException"/>.
 /// </remarks>
 public interface IRoleUpdates
 {
     /// <summary>Creates a role of the organisation's own; returns its ID.</summary>
-    Task<Guid> CreateAsync(string name, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken);
+    Task<Guid> CreateAsync(string name, VehicleScope vehicleScope, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken);
 
-    Task UpdateAsync(Guid id, string name, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken);
+    Task UpdateAsync(Guid id, string name, VehicleScope vehicleScope, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken);
 
     /// <exception cref="ProtectedRoleException">The Organisation Admin role.</exception>
     /// <exception cref="RoleInUseException">An active user holds the role.</exception>
@@ -49,7 +50,7 @@ public interface IRoleTemplates
     Task<RoleTemplateResponse?> FindAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>Changes the template only: organisations keep the copies they have (3.4). Refusals as for <see cref="IRoleUpdates"/>.</summary>
-    Task UpdateAsync(Guid id, string name, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken);
+    Task UpdateAsync(Guid id, string name, VehicleScope vehicleScope, IReadOnlyCollection<string> permissions, uint rowVersion, CancellationToken cancellationToken);
 }
 
 /// <summary>Disabling a role an active user holds (specs/roles-and-permissions.md, 3.5): 409 problem details with its own type.</summary>

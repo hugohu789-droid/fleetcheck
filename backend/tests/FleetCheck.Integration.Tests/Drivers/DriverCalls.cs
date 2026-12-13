@@ -7,6 +7,7 @@ using FleetCheck.Infrastructure.Persistence;
 using FleetCheck.Integration.Tests.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Drivers;
 
@@ -74,5 +75,30 @@ internal sealed class DriverCalls(HttpClient client, string token)
         await using var scope = factory.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>()
             .Set<Domain.Drivers.VehicleAssignment>().CountAsync(a => a.EndDate == null);
+    }
+
+    /// <summary>Holds the row while the requests start in order, each waiting for a lock, then lets it go.</summary>
+    /// <param name="waiting">The table the waiting statements name.</param>
+    public static async Task<HttpStatusCode[]> WhileLockedAsync(
+        string connectionString, string table, Guid id, string waiting, params Func<Task<HttpStatusCode>>[] requests)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var command = new NpgsqlCommand($"SELECT 1 FROM {table} WHERE id = @id FOR UPDATE", connection, transaction))
+        {
+            command.Parameters.AddWithValue("id", id);
+            await command.ExecuteScalarAsync();
+        }
+
+        var running = new List<Task<HttpStatusCode>>();
+        foreach (var request in requests)
+        {
+            running.Add(Task.Run(request));
+            await TestDatabases.WaitForLockWaitsAsync(connectionString, waiting, running.Count);
+        }
+
+        await transaction.CommitAsync();
+        return await Task.WhenAll(running);
     }
 }

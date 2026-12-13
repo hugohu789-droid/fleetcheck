@@ -25,16 +25,18 @@ public sealed record DueByObligationResponse(string ObligationCode, string Oblig
 /// <param name="Status"><c>overdue</c> or <c>due_soon</c>.</param>
 public sealed record UpcomingDueItemResponse(DateOnly Date, Guid VehicleId, string Plate, string ObligationName, string Status);
 
-/// <summary>The dashboard's figures, read through the tenant filter. Implemented in Infrastructure.</summary>
+/// <summary>The dashboard's figures for the vehicles the caller may see (specs/roles-and-permissions.md, 3.6). Implemented in Infrastructure.</summary>
 public interface IDashboard
 {
-    /// <param name="wholeOrganisation">False: only the caller's assigned vehicles (<see cref="CallerScope"/>).</param>
-    Task<DashboardResponse> GetAsync(bool wholeOrganisation, CancellationToken cancellationToken);
+    Task<DashboardResponse> GetAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>Use case for <c>GET /api/dashboard</c>.</summary>
 public sealed class GetDashboard(IDashboard dashboard, ICurrentUser user)
 {
-    public Task<DashboardResponse> ExecuteAsync(CancellationToken cancellationToken) =>
-        dashboard.GetAsync(CallerScope.WholeOrganisation(user), cancellationToken);
+    public Task<DashboardResponse> ExecuteAsync(CancellationToken cancellationToken)
+    {
+        user.EnsureOrganisationUser();
+        return dashboard.GetAsync(cancellationToken);
+    }
 }

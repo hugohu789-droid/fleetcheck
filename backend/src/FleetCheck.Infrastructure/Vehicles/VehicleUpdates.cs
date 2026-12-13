@@ -1,4 +1,3 @@
-using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
@@ -15,7 +14,8 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// <summary>
 /// The vehicle writes of specs/vehicles.md, Demo v1, part 2. Every vehicle is loaded through the tenant filter
 /// (SPEC 7.1 rule 3), so another organisation's vehicle is never loaded and gets the same 404 as a made-up ID (rule 7),
-/// and nothing of it changes. New rows get the organisation from the tenant scope (TenantOwnershipInterceptor).
+/// and nothing of it changes; so does a vehicle the user may not see (<see cref="VisibleVehicles"/>). New rows get the
+/// organisation from the tenant scope (TenantOwnershipInterceptor).
 /// </summary>
 /// <remarks>
 /// Edits and status changes use optimistic concurrency, as <c>UserUpdates</c>: the UPDATE matches the row version
@@ -28,8 +28,8 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// </remarks>
 internal sealed partial class VehicleUpdates(
     FleetCheckDbContext db,
+    VisibleVehicles visible,
     ComplianceRecalculation recalculation,
-    ICurrentUser currentUser,
     ICurrentTenant currentTenant,
     IBusinessDate businessDate,
     TimeProvider time,
@@ -40,6 +40,8 @@ internal sealed partial class VehicleUpdates(
 
     public async Task<Guid> CreateAsync(CreateVehicleRequest request, CancellationToken cancellationToken)
     {
+        await visible.EnsureSeesAllAsync(cancellationToken);
+
         // The validator has checked every field is present and one of its codes.
         var vehicle = new Vehicle(
             request.Plate!,
@@ -123,11 +125,14 @@ internal sealed partial class VehicleUpdates(
     {
         // Loaded to answer 404 for a vehicle that is not this organisation's; the composite foreign key
         // (tenant_id, vehicle_id) would refuse such a record anyway (docs/database.md).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var vehicle = await LoadAsync(id, cancellationToken);
-        await EnsureMayAddAsync(id, cancellationToken);
+
+        // Asked under the lock, which ending an assignment takes too, as for a reading.
+        await visible.LockAsync(id, cancellationToken);
+        await visible.EnsureMayHandleAsync(id, cancellationToken);
 
         // As validated: a known code and an issue date.
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Add(new ComplianceRecord(
             vehicle.Id,
             Code<ObligationCode>(request.ObligationCode),
@@ -145,20 +150,12 @@ internal sealed partial class VehicleUpdates(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // Found through the tenant filter first, then locked by its ID, now known to be this organisation's, so no
-        // lock is ever taken on another organisation's row. A second reading of the same vehicle waits here until
-        // this one commits, then reads it as the latest (FR-V3a).
+        // A second reading of the same vehicle waits for the lock until this one commits, then reads it as the latest
+        // (FR-V3a).
         var vehicle = await LoadAsync(id, cancellationToken);
-        await EnsureMayAddAsync(id, cancellationToken);
-        await db.Set<Vehicle>().FromSql($"SELECT *, xmin FROM vehicle WHERE id = {vehicle.Id} FOR UPDATE").SingleAsync(cancellationToken);
-
-        // Lower readings are refused, so the latest is also the highest; the order is the one the vehicle page shows.
-        var latest = await db.Set<OdometerReading>()
-            .Where(r => r.VehicleId == vehicle.Id)
-            .OrderByDescending(r => r.RecordedAt)
-            .ThenByDescending(r => r.Id)
-            .Select(r => (int?)r.ReadingKm)
-            .FirstOrDefaultAsync(cancellationToken);
+        await visible.LockAsync(id, cancellationToken);
+        await visible.EnsureMayHandleAsync(id, cancellationToken);
+        var latest = await visible.LatestReadingKmAsync(id, cancellationToken);
 
         db.Add(vehicle.NewReading(request.ReadingKm!.Value, latest, time.GetUtcNow())); // Required by the validator.
         await db.SaveChangesAsync(cancellationToken);
@@ -166,22 +163,8 @@ internal sealed partial class VehicleUpdates(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>
-    /// Records and readings (specs/vehicles.md, "Drivers and assignments"): whoever edits vehicles adds them to any
-    /// vehicle; anyone else only to a vehicle assigned to them now. By permission, not role, so it holds for an
-    /// organisation's own roles too.
-    /// </summary>
-    private async Task EnsureMayAddAsync(Guid vehicleId, CancellationToken cancellationToken)
-    {
-        if (!currentUser.Holds(Permissions.VehicleWrite)
-            && !await db.AssignedTo(currentUser.UserId).AnyAsync(a => a.VehicleId == vehicleId, cancellationToken))
-        {
-            throw new ForbiddenException("This vehicle is not assigned to you.");
-        }
-    }
-
     private async Task<Vehicle> LoadAsync(Guid id, CancellationToken cancellationToken) =>
-        await db.Set<Vehicle>().SingleOrDefaultAsync(v => v.Id == id, cancellationToken)
+        await visible.Vehicles.SingleOrDefaultAsync(v => v.Id == id, cancellationToken)
         ?? throw new NotFoundException("Vehicle", id);
 
     /// <summary>
@@ -213,7 +196,7 @@ internal sealed partial class VehicleUpdates(
     /// <summary>A plate is unique in the organisation (stored upper case, so without case); another organisation may use it.</summary>
     private async Task EnsurePlateFreeAsync(string plate, Guid? exceptId, string field, CancellationToken cancellationToken)
     {
-        if (await db.Set<Vehicle>().AnyAsync(v => v.Plate == plate && v.Id != exceptId, cancellationToken))
+        if (await visible.IsPlateTakenAsync(plate, exceptId, cancellationToken))
         {
             throw new FieldInvalidException(field, _plateTaken);
         }

@@ -5300,11 +5300,18 @@
       "CreateRoleRequest": {
         "required": [
           "name",
+          "vehicleScope",
           "permissions"
         ],
         "type": "object",
         "properties": {
           "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vehicleScope": {
             "type": [
               "null",
               "string"
@@ -6371,7 +6378,8 @@
           "name",
           "scope",
           "requires",
-          "adminOnly"
+          "adminOnly",
+          "needsAllVehicles"
         ],
         "type": "object",
         "properties": {
@@ -6391,6 +6399,9 @@
             ]
           },
           "adminOnly": {
+            "type": "boolean"
+          },
+          "needsAllVehicles": {
             "type": "boolean"
           }
         }
@@ -6439,6 +6450,7 @@
           "code",
           "name",
           "templateCode",
+          "vehicleScope",
           "status",
           "isProtected",
           "isLocked",
@@ -6463,6 +6475,9 @@
               "null",
               "string"
             ]
+          },
+          "vehicleScope": {
+            "type": "string"
           },
           "status": {
             "type": "string"
@@ -6502,6 +6517,7 @@
           "id",
           "code",
           "name",
+          "vehicleScope",
           "isProtected",
           "permissions",
           "rowVersion"
@@ -6516,6 +6532,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "vehicleScope": {
             "type": "string"
           },
           "isProtected": {
@@ -6751,7 +6770,8 @@
       "TodoVehicleResponse": {
         "required": [
           "id",
-          "plate"
+          "plate",
+          "assignedToMe"
         ],
         "type": "object",
         "properties": {
@@ -6761,6 +6781,9 @@
           },
           "plate": {
             "type": "string"
+          },
+          "assignedToMe": {
+            "type": "boolean"
           }
         }
       },
@@ -6918,12 +6941,19 @@
       "UpdateRoleRequest": {
         "required": [
           "name",
+          "vehicleScope",
           "permissions",
           "rowVersion"
         ],
         "type": "object",
         "properties": {
           "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vehicleScope": {
             "type": [
               "null",
               "string"

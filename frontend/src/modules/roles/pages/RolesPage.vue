@@ -52,6 +52,9 @@ const add = (from?: string) =>
       <RoleRows v-if="data" :rows="data">
         <template #tags="{ id }">
           <NTag v-if="role(id).templateCode" size="small">{{ t('roles.builtIn') }}</NTag>
+          <NTag v-if="role(id).vehicleScope === 'assigned'" size="small">
+            {{ t('roles.assignedOnly') }}
+          </NTag>
           <StatusTag
             :label="t(`roles.statuses.${role(id).status}`)"
             :type="role(id).status === 'active' ? 'success' : 'default'"

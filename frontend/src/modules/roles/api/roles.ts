@@ -1,6 +1,12 @@
 import { http } from '@/shared/api/http'
 
-import type { PermissionMenu, Role, RoleTemplate, SaveRoleRequest } from '../types'
+import type {
+  CreateRoleRequest,
+  PermissionMenu,
+  Role,
+  RoleTemplate,
+  SaveRoleRequest,
+} from '../types'
 
 const roleAt = (id: string) => `/api/roles/${encodeURIComponent(id)}`
 const templateAt = (id: string) => `/api/platform/role-templates/${encodeURIComponent(id)}`
@@ -12,8 +18,8 @@ export const listPermissions = async () =>
 /** The signed-in user's organisation's roles (specs/roles-and-permissions.md, 3.5). */
 export const listRoles = async () => (await http.get<Role[]>('/api/roles')).data
 export const getRole = async (id: string) => (await http.get<Role>(roleAt(id))).data
-export const createRole = async (name: string, permissions: string[]) =>
-  (await http.post<Role>('/api/roles', { name, permissions })).data
+export const createRole = async (request: CreateRoleRequest) =>
+  (await http.post<Role>('/api/roles', request)).data
 export const updateRole = async (id: string, request: SaveRoleRequest) =>
   (await http.put<Role>(roleAt(id), request)).data
 export const setRoleStatus = async (role: Role, action: 'disable' | 'enable') =>
