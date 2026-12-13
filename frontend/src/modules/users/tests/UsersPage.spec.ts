@@ -142,6 +142,7 @@ describe('adding a user (FR-U1)', () => {
     await type('user-email', ' pat@kauri.example ')
     await type('user-name', ' Pat New ')
     await type('user-job-title', 'Mechanic')
+    await click('[data-test="role-org_user"]')
     await click('[data-test="submit"]')
 
     await vi.waitFor(() => expect(api.sent).toHaveLength(1))
@@ -160,17 +161,53 @@ describe('adding a user (FR-U1)', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('Pat New'))
   })
 
+  it('gives a driver only the role ticked, and says when another lifts the limit to their vehicles', async () => {
+    const { wrapper } = await openUsers()
+    await wrapper.find('[data-test="add-user"]').trigger('click')
+    await flushPromises()
+    await type('user-email', 'tom@kauri.example')
+    await type('user-name', 'Tom Driver')
+    await click('[data-test="role-driver"]')
+    expect(exists('[data-test="roles-lift-limit"]')).toBe(false)
+    await click('[data-test="role-org_user"]')
+    expect(inBody('[data-test="roles-lift-limit"]').textContent).toContain('sees all vehicles')
+    await click('[data-test="role-org_user"]')
+    expect(exists('[data-test="roles-lift-limit"]')).toBe(false)
+    await click('[data-test="submit"]')
+
+    await vi.waitFor(() => expect(api.sent).toHaveLength(1))
+    expect(api.sent[0]!.body).toMatchObject({ roles: [held(3).id] })
+  })
+
+  it('warns on editing a driver who also has a role for all vehicles, not a disabled one', async () => {
+    api.users[1] = { ...api.users[1]!, roles: [held(1), held(3)] }
+    api.users[0] = { ...api.users[0]!, roles: [held(2), held(3)] }
+    const { wrapper } = await openUsers()
+    await wrapper.find(`[data-test="edit-user-${id(2)}"]`).trigger('click')
+    await flushPromises()
+    expect(exists('[data-test="roles-lift-limit"]')).toBe(true)
+    await click('[data-test="cancel"]')
+
+    await wrapper.find(`[data-test="edit-user-${id(1)}"]`).trigger('click')
+    await flushPromises()
+    expect(exists('[data-test="roles-lift-limit"]')).toBe(false)
+  })
+
   it('sends nothing without a role or with a bad email', async () => {
     const { wrapper } = await openUsers()
     await wrapper.find('[data-test="add-user"]').trigger('click')
     await flushPromises()
     await type('user-email', 'not-an-email')
     await type('user-name', 'Pat')
-    await click('[data-test="role-org_user"]')
     await click('[data-test="submit"]')
 
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Enter a valid email.'))
-    expect(document.body.textContent).toContain('Choose at least one role.')
+    expect(document.body.textContent).toContain('Enter a valid email.')
+    expect(api.sent).toHaveLength(0)
+
+    // No role is ticked for the admin, so a good email alone is not enough.
+    await type('user-email', 'pat@kauri.example')
+    await click('[data-test="submit"]')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Choose at least one role.'))
     expect(api.sent).toHaveLength(0)
   })
 
@@ -181,6 +218,7 @@ describe('adding a user (FR-U1)', () => {
     await flushPromises()
     await type('user-email', 'oscar@kauri.example')
     await type('user-name', 'Oscar Again')
+    await click('[data-test="role-org_user"]')
     await click('[data-test="submit"]')
 
     await vi.waitFor(() =>
@@ -195,6 +233,7 @@ describe('adding a user (FR-U1)', () => {
     await flushPromises()
     await type('user-email', 'pat@kauri.example')
     await type('user-name', 'Pat New')
+    await click('[data-test="role-org_user"]')
     await click('[data-test="submit"]')
     await vi.waitFor(() => expect(exists('[data-test="temporary-password"]')).toBe(true))
 

@@ -24,17 +24,18 @@ export const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(1
 /** The signed-in Org Admin: an organisation's own account, not a shared one. */
 export const signedIn = { ...mockUser(mockDemoAccounts[0]!), id: id(1), isDemo: false }
 
-/** The organisation's roles: two it started with, and one it disabled. */
+/** The organisation's roles: three it started with, the last limited to assigned vehicles, and one it disabled. */
 export const roles: Role[] = [
   ['org_admin', 'Organisation Admin', 'active'],
   ['org_user', 'Organisation User', 'active'],
   ['custom_old', 'Old role', 'disabled'],
+  ['driver', 'Driver', 'active'],
 ].map(([code, name, status], i) => ({
   id: id(201 + i),
   code: code!,
   name: name!,
   templateCode: null,
-  vehicleScope: 'all',
+  vehicleScope: code === 'driver' ? 'assigned' : 'all',
   status: status!,
   isProtected: i === 0,
   isLocked: false,
