@@ -156,6 +156,77 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
     }
 
     [Fact]
+    public async Task ARemovedCostIsAddedAgainToTheSameRecordAndCountedOnce()
+    {
+        var record = (await RecordAsync(_driver, new { obligationCode = "wof", issuedOn = _today, expiryDate = _today.AddDays(365), placeName = "VTNZ", odometerKm = 2_000, amount = 70 })).Records.Single();
+        Assert.False(record.CanAddCost);
+        Assert.Equal(HttpStatusCode.Conflict, await AddCostAsync(_driver, record.Id, new { amount = 75 }));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(_driver, (await ListAsync(_driver)).Items.Single(), change: false));
+        var without = (await VehicleAsync(_driver)).Records.Single();
+        Assert.Equal((null, true), (without.Amount, without.CanAddCost));
+
+        var vehicle = await _driver.ReadAsync<VehicleResponse>(
+            $"/api/vehicles/{_vehicle}/records/{record.Id}/cost", HttpMethod.Post, new { amount = 75, gstAmount = 9.78, paymentMethod = "personal" });
+
+        Assert.Equal((75m, false), (vehicle.Records.Single().Amount, vehicle.Records.Single().CanAddCost));
+        Assert.Single(vehicle.OdometerReadings); // The record's; its cost adds none.
+        var list = await ListAsync(_admin);
+        var entry = Assert.Single(list.Items);
+        Assert.Equal(
+            (75m, "compliance", "wof", _today, "VTNZ", 2_000, 9.78m, "personal", _mia.Id),
+            (list.TotalAmount, entry.Type, entry.ObligationCode, entry.Date, entry.Supplier, entry.OdometerKm, entry.GstAmount, entry.PaymentMethod, entry.AddedBy!.Id));
+    }
+
+    [Fact]
+    public async Task ACostIsAddedToARecordOnlyByWhoMayAndWithinTheRules()
+    {
+        await RecordAsync(_admin, new { obligationCode = "rego", issuedOn = _today.AddDays(1), expiryDate = _today.AddDays(365) });
+        var records = (await RecordAsync(_admin, new { obligationCode = "wof", issuedOn = _today, expiryDate = _today.AddDays(365) })).Records;
+        var (future, record) = (records.Single(r => r.ObligationCode == "rego"), records.Single(r => r.ObligationCode == "wof"));
+        Assert.Equal((false, true), (future.CanAddCost, record.CanAddCost));
+        var cost = new { amount = 70 };
+
+        using var dated = await _admin.PostAsync(CostPath(future.Id), cost);
+        await DriverCalls.AssertFieldErrorAsync(dated, "amount");
+        foreach (var (body, field) in new (object, string)[] { (new { }, "amount"), (new { amount = 0 }, "amount"), (new { amount = 5, gstAmount = 6 }, "gstAmount"), (new { amount = 5, paymentMethod = "cash" }, "paymentMethod") })
+        {
+            using var wrong = await _admin.PostAsync(CostPath(record.Id), body);
+            await DriverCalls.AssertFieldErrorAsync(wrong, field);
+        }
+
+        // The vehicle is not assigned to the Organisation User; the mechanic writes no costs.
+        foreach (var role in new[] { SystemRoles.OrgUser, "maintenance_only" })
+        {
+            var other = await SignInAsync(role);
+            Assert.All((await VehicleAsync(other)).Records, r => Assert.False(r.CanAddCost));
+            Assert.Equal(HttpStatusCode.Forbidden, await AddCostAsync(other, record.Id, cost));
+        }
+
+        // A record of another vehicle is not found under this one.
+        var second = await VehicleTestData.AddVehicleAsync(_factory, _data.TenantA, "LOG2");
+        Assert.Equal(HttpStatusCode.NotFound, await _admin.StatusAsync(HttpMethod.Post, $"/api/vehicles/{second}/records/{record.Id}/cost", cost));
+        Assert.Equal(0, (await ListAsync(_admin)).Total);
+
+        // A driver does not see what a colleague paid, but neither are they offered to pay it again.
+        Assert.Equal(HttpStatusCode.Created, await AddCostAsync(_admin, record.Id, cost));
+        var seen = (await VehicleAsync(_driver)).Records.Single(r => r.Id == record.Id);
+        Assert.Equal((null, false), (seen.Amount, seen.CanAddCost));
+        Assert.Equal(HttpStatusCode.Conflict, await AddCostAsync(_driver, record.Id, cost));
+    }
+
+    [Fact]
+    public async Task OfTwoCostsAddedAtOnceOneIsKept()
+    {
+        var record = (await RecordAsync(_admin, new { obligationCode = "wof", issuedOn = _today, expiryDate = _today.AddDays(365) })).Records.Single();
+
+        var answers = await DriverCalls.WhileLockedAsync(
+            postgres.ConnectionString, "vehicle", _vehicle, "vehicle", () => AddCostAsync(_admin, record.Id, new { amount = 70 }), () => AddCostAsync(_driver, record.Id, new { amount = 80 }));
+
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], answers);
+        Assert.Equal(70m, (await ListAsync(_admin)).TotalAmount);
+    }
+
+    [Fact]
     public async Task ARecordWithNoAmountMakesNoEntryAndGstAloneIsRefused()
     {
         await RecordAsync(_driver, new { obligationCode = "wof", issuedOn = _today, expiryDate = _today.AddDays(365) });
@@ -413,6 +484,10 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
             : calls.StatusAsync(HttpMethod.Post, $"{_entries}/{entry.Id}/remove", new { entry.RowVersion });
 
     private Task<VehicleResponse> VehicleAsync(DriverCalls calls) => calls.ReadAsync<VehicleResponse>($"/api/vehicles/{_vehicle}");
+
+    private string CostPath(Guid recordId) => $"/api/vehicles/{_vehicle}/records/{recordId}/cost";
+
+    private Task<HttpStatusCode> AddCostAsync(DriverCalls calls, Guid recordId, object cost) => calls.StatusAsync(HttpMethod.Post, CostPath(recordId), cost);
 
     private Task<VehicleResponse> RecordAsync(DriverCalls calls, object record) =>
         calls.ReadAsync<VehicleResponse>($"/api/vehicles/{_vehicle}/records", HttpMethod.Post, record);

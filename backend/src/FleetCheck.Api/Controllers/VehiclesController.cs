@@ -21,6 +21,7 @@ public sealed class VehiclesController(
     UpdateVehicle updateVehicle,
     ChangeVehicleStatus changeVehicleStatus,
     AddComplianceRecord addComplianceRecord,
+    AddRecordCost addRecordCost,
     AddOdometerReading addOdometerReading,
     ListVehicleAssignments listAssignments) : ControllerBase
 {
@@ -102,6 +103,25 @@ public sealed class VehiclesController(
     public async Task<ActionResult<VehicleResponse>> AddRecord(Guid id, AddComplianceRecordRequest request, CancellationToken cancellationToken)
     {
         var vehicle = await addComplianceRecord.ExecuteAsync(id, request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id }, vehicle);
+    }
+
+    /// <summary>Add what a compliance record cost, when it has no cost or its was removed; 409 when it has one.</summary>
+    /// <remarks>
+    /// It becomes a log entry, so it also needs <c>cost:write</c>, which the use case checks as for every entry
+    /// (<see cref="LogEntriesController"/>). On which vehicles, as for records.
+    /// </remarks>
+    [Authorize(Policy = Permissions.VehicleRead)]
+    [HttpPost("{id:guid}/records/{recordId:guid}/cost")]
+    [ProducesResponseType<VehicleResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<VehicleResponse>> AddCost(Guid id, Guid recordId, AddRecordCostRequest request, CancellationToken cancellationToken)
+    {
+        var vehicle = await addRecordCost.ExecuteAsync(id, recordId, request, cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, vehicle);
     }
 

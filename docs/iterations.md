@@ -120,7 +120,6 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; again on 2026-12-13, in the full run only. The test uses a 2-second window: on a busy machine the window ends before its 11 requests are sent, so none is refused. Give the test a clock it sets itself (with #61's `TimeProvider` item).
 
 ### Vehicle log
-- #130 round 1: a removed `compliance` entry cannot be added again, since its type is made only with the record. Hugo decides: no removal for this type, a way to add the amount again, or leave it.
 - #130 round 1, not run: an empty `?sort=` on a list endpoint may answer 500 instead of 400 (log entries, vehicles, to-dos and organisations share the pattern).
 - #129 round 1: when a vehicle's use or weight changes so that it needs a CoF instead of a WoF, its open "WoF failed" to-do stays until a person closes it.
 

@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateVehicle>();
         services.AddScoped<ChangeVehicleStatus>();
         services.AddScoped<AddComplianceRecord>();
+        services.AddScoped<AddRecordCost>();
         services.AddScoped<AddOdometerReading>();
         services.AddScoped<ListDrivers>();
         services.AddScoped<GetDriver>();

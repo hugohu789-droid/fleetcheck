@@ -98,6 +98,7 @@ public sealed record DueItemRuleResponse(string Code, int Version, string Source
 /// <param name="AddedBy">Null when the system added it (demo data, an import).</param>
 /// <param name="Amount">What it cost, from its log entry; null when there is none or the caller may not see that entry.</param>
 /// <param name="Currency">With an amount.</param>
+/// <param name="CanAddCost">It has no cost, not even one the caller may not see, and the caller may add it.</param>
 public sealed record ComplianceRecordResponse(
     Guid Id,
     string ObligationCode,
@@ -113,7 +114,8 @@ public sealed record ComplianceRecordResponse(
     int? OdometerKm,
     PersonResponse? AddedBy,
     decimal? Amount,
-    string? Currency);
+    string? Currency,
+    bool CanAddCost);
 
 /// <summary>An odometer reading.</summary>
 /// <param name="Source"><c>manual</c> or <c>import</c>.</param>

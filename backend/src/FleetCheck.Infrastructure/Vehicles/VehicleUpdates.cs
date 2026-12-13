@@ -171,19 +171,51 @@ internal sealed partial class VehicleUpdates(
         db.Add(record); // Gives it its key, which its cost refers to.
         if (request.Amount is not null)
         {
-            var details = new LogEntryDetails(
-                issuedOn,
-                request.Amount,
-                request.GstAmount,
-                request.PlaceName,
-                request.OdometerKm,
-                request.PaymentMethod is null ? PaymentMethod.Company : Code<PaymentMethod>(request.PaymentMethod));
-            db.Add(new LogEntry(vehicle.Id, LogEntryType.Compliance, details, await db.CurrencyAsync(currentTenant, cancellationToken), record.Id));
+            await AddCostOfAsync(record, request.Amount, request.GstAmount, request.PaymentMethod, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task AddRecordCostAsync(Guid id, Guid recordId, AddRecordCostRequest request, CancellationToken cancellationToken)
+    {
+        currentUser.EnsureMayWrite(LogEntryType.Compliance);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await visible.LockAsync(id, cancellationToken); // 404 for a vehicle that is not this organisation's, or not seen.
+        await visible.EnsureMayHandleAsync(id, cancellationToken);
+        var record = await visible.Records.SingleOrDefaultAsync(r => r.Id == recordId && r.VehicleId == id, cancellationToken)
+            ?? throw new NotFoundException("Compliance record", recordId);
+
+        // Asked under the lock, so of two at once the second one sees the first one's; the unique index backs it up.
+        if ((await visible.RecordsWithCostAsync(id, cancellationToken)).Contains(recordId))
+        {
+            throw new ConflictException("Compliance record", recordId);
+        }
+
+        if (record.IssuedOn > await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken))
+        {
+            throw new FieldInvalidException(nameof(AddRecordCostRequest.Amount), "A record with an amount is dated today or earlier.");
+        }
+
+        await AddCostOfAsync(record, request.Amount, request.GstAmount, request.PaymentMethod, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    // The record's date, place and reading; it adds no odometer reading, which is the record's to do.
+    private async Task AddCostOfAsync(ComplianceRecord record, decimal? amount, decimal? gstAmount, string? paymentMethod, CancellationToken cancellationToken)
+    {
+        var details = new LogEntryDetails(
+            record.IssuedOn,
+            amount,
+            gstAmount,
+            record.PlaceName,
+            record.OdometerKm,
+            paymentMethod is null ? PaymentMethod.Company : Code<PaymentMethod>(paymentMethod));
+        db.Add(new LogEntry(record.VehicleId, LogEntryType.Compliance, details, await db.CurrencyAsync(currentTenant, cancellationToken), record.Id));
     }
 
     public async Task AddReadingAsync(Guid id, AddOdometerReadingRequest request, CancellationToken cancellationToken)

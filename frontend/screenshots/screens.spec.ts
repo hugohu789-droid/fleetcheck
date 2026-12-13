@@ -334,6 +334,7 @@ const screenVehicle = {
       addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
       amount: 189.5,
       currency: 'NZD',
+      canAddCost: false,
     },
     {
       id: '01937000-0000-7000-8000-000000000701',
@@ -351,6 +352,7 @@ const screenVehicle = {
       addedBy: null,
       amount: null,
       currency: null,
+      canAddCost: true,
     },
   ],
   odometerReadings: [
@@ -772,6 +774,15 @@ for (const colorScheme of schemes) {
         await expect(page.locator('[data-test="entry"]')).toHaveCount(3)
         await page.locator('[data-test="vehicle-log"]').scrollIntoViewIfNeeded()
         await capture(page, `vehicle-log-${suffix}`)
+
+        // A record with no cost offers to add it.
+        await page.locator('[data-test="add-cost"]').scrollIntoViewIfNeeded()
+        await capture(page, `record-add-cost-${suffix}`)
+        await page.locator('[data-test="add-cost"]').click()
+        await expect(page.locator('[data-test="record-amount-input"]')).toBeVisible()
+        await capture(page, `add-cost-${suffix}`)
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
 
         await page.locator('[data-test="add-entry"]').click()
         for (const type of ['Fuel', 'Service']) {

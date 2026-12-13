@@ -1,5 +1,6 @@
 using System.Net;
 using FleetCheck.Application.LogEntries;
+using FleetCheck.Application.Vehicles;
 using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Drivers;
 using FleetCheck.Integration.Tests.Vehicles;
@@ -58,6 +59,25 @@ public sealed class LogEntryTenantTests(PostgresFixture postgres) : IClassFixtur
             var vehicle = await VehicleTestData.LoadAsync(_factory, otherTenant, other.Vehicle);
             Assert.Equal((0, 0), (vehicle.Records, vehicle.Readings));
         }
+    }
+
+    [Fact]
+    public async Task NeitherOrganisationAddsACostToTheOthersRecord()
+    {
+        var a = await AddAsync(_data.TenantA, _data.OrgAdminA, "ALOG3", 10);
+        var b = await AddAsync(_data.TenantB, _data.OrgAdminB, "BLOG3", 20);
+        var record = (await b.Admin.ReadAsync<VehicleResponse>(
+            $"/api/vehicles/{b.Vehicle}/records", HttpMethod.Post, new { obligationCode = "wof", issuedOn = b.Entry.Date, expiryDate = "2099-01-01" })).Records.Single();
+
+        // Under B's vehicle, and under A's own.
+        foreach (var vehicle in new[] { b.Vehicle, a.Vehicle })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await a.Admin.StatusAsync(
+                HttpMethod.Post, $"/api/vehicles/{vehicle}/records/{record.Id}/cost", new { amount = 5, tenantId = _data.TenantB }));
+        }
+
+        Assert.Equal(b.Entry, Assert.Single((await b.Admin.ReadAsync<LogEntryListResponse>(_entries)).Items));
+        Assert.Equal(a.Entry, Assert.Single((await a.Admin.ReadAsync<LogEntryListResponse>(_entries)).Items));
     }
 
     [Fact]

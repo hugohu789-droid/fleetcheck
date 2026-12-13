@@ -11,6 +11,7 @@ export type CreateVehicleRequest = ApiSchema<'CreateVehicleRequest'>
 export type UpdateVehicleRequest = ApiSchema<'UpdateVehicleRequest'>
 export type ChangeVehicleStatusRequest = ApiSchema<'ChangeVehicleStatusRequest'>
 export type AddComplianceRecordRequest = ApiSchema<'AddComplianceRecordRequest'>
+export type AddRecordCostRequest = ApiSchema<'AddRecordCostRequest'>
 export type AddOdometerReadingRequest = ApiSchema<'AddOdometerReadingRequest'>
 
 /** The codes the API sends (specs/vehicles.md, Demo v1). */

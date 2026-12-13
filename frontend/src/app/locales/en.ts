@@ -743,6 +743,8 @@ export default {
       edit: 'Edit',
       addRecord: 'Add record',
       addReading: 'Add reading',
+      addCost: 'Add cost',
+      costTitle: 'Add the cost of the {record} record of {date}',
       recordTitle: 'Add compliance record',
       readingTitle: 'Add odometer reading',
       make: 'Make',

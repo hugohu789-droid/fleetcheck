@@ -70,6 +70,7 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 - **Money:** `amount` is what was paid, GST included, in the organisation's currency. `gstAmount` is optional, typed from the receipt and never calculated; it cannot be above the amount.
 - **Reading:** an entry dated today with `odometerKm` also adds an odometer reading, under the rule of FR-V3a. With an earlier date it stays on the entry only.
 - **One cost, one entry.** The compliance record form has an optional amount, GST and payment method. Filled in, they make a `compliance` entry linked to the record in the same transaction, with the record's issue date as its date and its place as the supplier. That type cannot be added by hand, and the record shows its amount from the entry. Sending an amount without `cost:write` is 403.
+- **A record's cost added later** (Hugo, 2026-12-14). A record with no cost, because none was given or it was removed, offers **Add cost** on the vehicle page: amount, GST and payment method; date, place and reading are the record's. It makes the `compliance` entry of the record and adds no odometer reading. Who may: as adding an entry, with `cost:write`. The API says with each record whether the caller may (`canAddCost`). A record that has a cost is 409, also when the caller may not see that cost; one issued in the future is 400 on `amount`.
 - **Next service reminder.** The vehicle's latest `service` entry (by date) that is not removed, and has a next date, a next reading or both, gives one to-do, source `service`: "Service due 5 March 2027 for ABC123", or "Service due at 120,000 km for ABC123".
   - It opens 30 days before the date, or 1,000 km before the reading, whichever comes first: the same limits as `specs/compliance-engine.md`. Each limit is checked on its own; a date is never compared with a distance. Priority is `normal`, and `high` once a limit is passed.
   - It is worked out with the due items, on every entry or reading and in the daily job, by a pure function. It is not an obligation: it never changes the compliance status or "not road legal".
@@ -90,6 +91,7 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 | `POST /api/log-entries` | by type | `vehicleId`, `type` and its fields | 201: Entry |
 | `PUT /api/log-entries/{id}` | by type | the fields, `rowVersion` | Entry |
 | `POST /api/log-entries/{id}/remove` | by type | `rowVersion` | 204 |
+| `POST /api/vehicles/{id}/records/{recordId}/cost` | `cost:write` | `amount`, `gstAmount`, `paymentMethod` | 201: Vehicle |
 
 - **Screens:** a Log card on the vehicle page; the Costs and Maintenance pages (the existing menu entries) list the entries of every visible vehicle, with filters and the total. Costs also lists Maintenance entries that have an amount, for a user who may read both. At 360 px the form is one column with number keyboards, since drivers fill it in at the pump.
 
@@ -111,6 +113,7 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 6. A next service 30 days away, or 1,000 km away, opens one to-do; 31 days and 1,001 km away open none; recalculating makes no second one. A newer service closes it. The compliance status stays as it was throughout.
 7. A removed entry leaves the lists and the total, and stays in the database and the audit log.
 8. Another organisation's entry or vehicle is 404 on every endpoint and unchanged (cross-tenant tests).
+9. A record's removed cost is added again to the same record and counted once. A second cost is 409, also of two added at once; without `cost:write`, or on a vehicle not assigned to someone without `vehicle:write`, it is 403; another organisation's record is 404.
 
 ### Task 3: receipts and photos, local deployment only
 

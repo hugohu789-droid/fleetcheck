@@ -136,6 +136,22 @@ public sealed class AddComplianceRecordRequestValidator : AbstractValidator<AddC
     private static bool Failed(AddComplianceRecordRequest request) => request.Result == ApiCodes.Of(InspectionResult.Failed);
 }
 
+public sealed class AddRecordCostRequestValidator : AbstractValidator<AddRecordCostRequest>
+{
+    public AddRecordCostRequestValidator()
+    {
+        RuleFor(r => r.PaymentMethod).Must(p => p is null || ApiCodes.Parse<PaymentMethod>(p) is not null)
+            .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<PaymentMethod>())}.");
+        RuleFor(r => r).Custom((r, context) =>
+        {
+            foreach (var (field, message) in new LogEntryDetails(default, r.Amount, r.GstAmount).Check(LogEntryType.Compliance))
+            {
+                context.AddFailure(field, message);
+            }
+        });
+    }
+}
+
 public sealed class AddOdometerReadingRequestValidator : AbstractValidator<AddOdometerReadingRequest>
 {
     public AddOdometerReadingRequestValidator()

@@ -3,6 +3,7 @@ import { http } from '@/shared/api/http'
 import type {
   AddComplianceRecordRequest,
   AddOdometerReadingRequest,
+  AddRecordCostRequest,
   ChangeVehicleStatusRequest,
   CreateVehicleRequest,
   UpdateVehicleRequest,
@@ -53,6 +54,19 @@ export async function addComplianceRecord(
   body: AddComplianceRecordRequest,
 ): Promise<Vehicle> {
   const { data } = await http.post<Vehicle>(`${path(vehicleId)}/records`, body)
+  return data
+}
+
+/** What a record with no cost, or whose cost was removed, cost. */
+export async function addRecordCost(
+  vehicleId: string,
+  recordId: string,
+  body: AddRecordCostRequest,
+): Promise<Vehicle> {
+  const { data } = await http.post<Vehicle>(
+    `${path(vehicleId)}/records/${encodeURIComponent(recordId)}/cost`,
+    body,
+  )
   return data
 }
 
