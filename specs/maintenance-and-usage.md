@@ -117,8 +117,8 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 | `POST /api/files/{id}/remove` | as for adding one | | 204 |
 
 - **`attachment`** (tenant-owned): its log entry or its compliance record (exactly one), the file name, type, size, who added it, and the status `active` or `removed`. An entry and a record list their files: `id`, `fileName`, `contentType`, `size`.
-- **Allowed:** JPEG, PNG and PDF, checked by the file's first bytes and not only its name; at most the organisation's size limit each (below), and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
-- **Photos are made smaller before they are sent:** the page scales a photo to at most 2,000 pixels on its long side and saves it as JPEG, with the browser's own canvas (no library). If it is still over the limit, the page saves it again at a lower quality, and says so if it cannot get it under. The place and time stored inside the photo are dropped. A PDF is sent as it is, so one over the limit is refused before it is sent, with the limit named.
+- **Allowed:** pictures only, JPEG and PNG (Hugo, 2026-12-13); a PDF is refused. Checked by the file's first bytes and not only its name; at most the organisation's size limit each (below), and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
+- **Photos are made smaller before they are sent:** the page scales a photo to at most 2,000 pixels on its long side and saves it as JPEG, with the browser's own canvas (no library). If it is still over the limit, the page saves it again at a lower quality, and says so if it cannot get it under. The place and time stored inside the photo are dropped.
 - **Size limit for each organisation** (Hugo, 2026-12-13): `maxFileSizeMb`, a whole number from 1 to 10, 1 for every organisation until it is changed.
   - Only the Super Admin sets it, on the organisation's page under Settings (`tenant:manage`), through the existing edit of an organisation and its row version. An Org Admin can neither see nor change the setting; the upload form names the limit to whoever uploads.
   - The API checks the size of what arrives against the organisation's own limit, read from the database on each upload, so a change counts at once. Files already stored stay when the limit goes down.
@@ -133,10 +133,10 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 - The demo reseed deletes the files of the two shared test organisations with their entries.
 
 **Acceptance criteria**
-1. Locally, a photo and a PDF are added to an entry and to a record, opened again after a restart, and removed.
+1. Locally, a JPEG and a PNG are added to an entry and to a record, opened again after a restart, and removed.
 2. With no `Files__Path`, the upload button is not shown and the endpoints answer 404 `files-disabled`; adding entries and records works as before.
-3. A program renamed to `.jpg`, a file over the organisation's limit and a sixth file are 400 with a clear message, and nothing is left on disk.
+3. A PDF, a program renamed to `.jpg`, a file over the organisation's limit and a sixth file are 400 with a clear message, and nothing is left on disk.
 4. A large photo from a phone arrives at 2,000 pixels or less, without its location. A driver cannot open the file of a colleague's entry (404).
 5. Another organisation's file cannot be opened, removed or added to (cross-tenant tests); a name such as `../../x` changes nothing about where the file is stored.
-6. The Super Admin raises one organisation's limit from 1 to 3 MB: a 2 MB PDF is then accepted there, and still refused in another organisation. 0, 11 and 1.5 are 400 on `maxFileSizeMb`. An Org Admin gets 403 on the endpoint.
+6. The Super Admin raises one organisation's limit from 1 to 3 MB: a 2 MB picture sent to the API is then accepted there, and still refused in another organisation. 0, 11 and 1.5 are 400 on `maxFileSizeMb`. An Org Admin gets 403 on the endpoint.
 7. After the deploy, the live site shows no upload button and no size setting.
