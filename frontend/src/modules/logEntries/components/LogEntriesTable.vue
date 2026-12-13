@@ -62,17 +62,6 @@ const columns = computed<DataColumn<LogEntry>[]>(() => [
     render: (e) =>
       h('span', { class: 'num' }, e.amount === null ? '–' : formatMoney(e.amount, e.currency)),
   },
-  { key: 'supplier', title: t('logEntries.columns.supplier'), render: (e) => e.supplier ?? '–' },
-  {
-    key: 'paidBy',
-    title: t('logEntries.columns.paidBy'),
-    render: (e) => t(`logEntries.paymentMethods.${e.paymentMethod}`),
-  },
-  {
-    key: 'addedBy',
-    title: t('logEntries.columns.addedBy'),
-    render: (e) => e.addedBy?.displayName ?? t('app.system'),
-  },
   {
     key: 'actions',
     title: t('logEntries.columns.actions'),

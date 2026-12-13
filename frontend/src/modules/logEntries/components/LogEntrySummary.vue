@@ -7,7 +7,7 @@ import { formatDate } from '@/shared/utils/dates'
 import { formatNumber } from '../format'
 import type { LogEntry } from '../types'
 
-// What an entry is: its type, and what its own fields say.
+// What an entry is: its type, what its own fields say, and who was paid, paid it and wrote it down.
 const props = defineProps<{ entry: LogEntry }>()
 const { t } = useI18n()
 
@@ -32,6 +32,14 @@ const facts = computed(() => {
       }),
   ].filter(Boolean)
 })
+const people = computed(() => {
+  const e = props.entry
+  return [
+    e.supplier,
+    e.paymentMethod === 'personal' && t('logEntries.paidPersonally'),
+    t('logEntries.addedBy', { name: e.addedBy?.displayName ?? t('app.system') }),
+  ].filter(Boolean)
+})
 </script>
 
 <template>
@@ -40,6 +48,7 @@ const facts = computed(() => {
     <span v-if="entry.description" class="text">{{ entry.description }}</span>
     <span v-if="facts.length" class="secondary">{{ facts.join(' · ') }}</span>
     <span v-if="entry.notes" class="text secondary">{{ entry.notes }}</span>
+    <span class="secondary">{{ people.join(' · ') }}</span>
   </span>
 </template>
 

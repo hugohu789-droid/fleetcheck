@@ -332,6 +332,8 @@ const screenVehicle = {
       placeAddress: '12 Paul Matthews Road, Rosedale',
       odometerKm: 409500,
       addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
+      amount: 189.5,
+      currency: 'NZD',
     },
     {
       id: '01937000-0000-7000-8000-000000000701',
@@ -347,6 +349,8 @@ const screenVehicle = {
       placeAddress: '12 Paul Matthews Road, Rosedale',
       odometerKm: null,
       addedBy: null,
+      amount: null,
+      currency: null,
     },
   ],
   odometerReadings: [
@@ -359,10 +363,83 @@ const screenVehicle = {
     },
   ],
   myAssignmentId: screenAssignments[0]!.id,
+  nextServiceDate: '2027-06-11',
+  nextServiceKm: 429500,
   rowVersion: 1,
 }
 
+// The vehicle log (specs/maintenance-and-usage.md, "Vehicle log", task 2).
+const screenEntry = (
+  n: number,
+  type: string,
+  date: string,
+  amount: number | null,
+  own: object,
+) => ({
+  id: `01937000-0000-7000-8000-0000000008${String(n).padStart(2, '0')}`,
+  vehicle: { id: vehicleId, plate: 'KFT1019' },
+  type,
+  date,
+  amount,
+  gstAmount: null,
+  currency: 'NZD',
+  paymentMethod: 'company',
+  supplier: null,
+  odometerKm: null,
+  notes: null,
+  litres: null,
+  isFullTank: null,
+  kwh: null,
+  chargingPlace: null,
+  description: null,
+  nextServiceDate: null,
+  nextServiceKm: null,
+  title: null,
+  obligationCode: null,
+  addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
+  canChange: true,
+  rowVersion: 1,
+  ...own,
+})
+const screenEntries = [
+  screenEntry(1, 'fuel', '2026-12-12', 312.4, {
+    litres: 168.25,
+    isFullTank: true,
+    odometerKm: 409500,
+    supplier: 'BP Connect Albany',
+    paymentMethod: 'personal',
+  }),
+  screenEntry(2, 'compliance', '2026-12-11', 189.5, {
+    obligationCode: 'cof',
+    supplier: 'VTNZ Albany',
+  }),
+  screenEntry(3, 'service', '2026-12-11', 1284.75, {
+    description: 'Engine oil, oil and fuel filters, greased the chassis and checked the brakes',
+    supplier: 'North Harbour Truck and Trailer Servicing Limited',
+    odometerKm: 409500,
+    nextServiceDate: '2027-06-11',
+    nextServiceKm: 429500,
+    notes: 'Rear left brake pad at 4 mm; look again at the next service.',
+    addedBy: { id: '01937000-0000-7000-8000-000000000602', displayName: 'Olivia Admin' },
+    canChange: false,
+  }),
+]
+
 async function answerDriversAndVehicles(page: Page) {
+  await page.context().route('**/api/log-entries?*', (route) => {
+    const menu = new URL(route.request().url()).searchParams.get('menu')
+    const items = screenEntries.filter((e) => menu !== 'maintenance' || e.type === 'service')
+    return route.fulfill({
+      json: {
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: 20,
+        totalAmount: items.reduce((sum, e) => sum + (e.amount ?? 0), 0),
+        currency: 'NZD',
+      },
+    })
+  })
   const list = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 20 })
   await page.context().route(
     (url) => /^\/api\/(drivers|vehicles)(\/|$)/.test(url.pathname),
@@ -508,8 +585,8 @@ for (const colorScheme of schemes) {
         }
 
         // Through the menu, not page.goto: a reload ends the mock session, which lives in the page's memory.
-        // Costs is still planned (Release 2, I7).
-        await page.getByRole('menuitem', { name: 'Costs' }).click()
+        // Usage is still planned (Release 2, I7).
+        await page.getByRole('menuitem', { name: 'Usage' }).click()
         await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
         // On a phone the menu drawer closes after the click; shoot once it has gone.
         await expect(page.locator('.n-drawer')).toHaveCount(0)
@@ -667,6 +744,42 @@ for (const colorScheme of schemes) {
         await page.locator('.n-base-select-option', { hasText: 'Failed' }).click()
         await expect(page.locator('[data-test="failure-reason-input"]')).toBeVisible()
         await capture(page, `failed-inspection-${suffix}`)
+      })
+
+      test('vehicle log', async ({ page }) => {
+        await answerDashboardAndTodos(page)
+        await answerDriversAndVehicles(page)
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        const openPage = async (name: string) => {
+          if (viewport.width < 1024) await page.locator('[data-test="open-menu"]').click()
+          await page.getByRole('menuitem', { name, exact: true }).click()
+        }
+        await openPage('Costs')
+        await page.waitForURL('/costs')
+        await expect(page.locator('[data-test="entry-name"]')).toHaveCount(3)
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `costs-${suffix}`)
+
+        await openPage('Maintenance')
+        await page.waitForURL('/maintenance')
+        await expect(page.locator('[data-test="entry-name"]')).toHaveCount(1)
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `maintenance-${suffix}`)
+
+        await page.getByRole('link', { name: 'KFT1019' }).first().click()
+        await expect(page.locator('[data-test="entry"]')).toHaveCount(3)
+        await page.locator('[data-test="vehicle-log"]').scrollIntoViewIfNeeded()
+        await capture(page, `vehicle-log-${suffix}`)
+
+        await page.locator('[data-test="add-entry"]').click()
+        for (const type of ['Fuel', 'Service']) {
+          await page.locator('[data-test="entry-type"]').click()
+          await page.locator('.n-base-select-option', { hasText: type }).click()
+          await expect(page.locator('.n-base-select-menu')).toBeHidden()
+          await capture(page, `add-entry-${type.toLowerCase()}-${suffix}`)
+        }
       })
 
       test('roles', async ({ page }) => {

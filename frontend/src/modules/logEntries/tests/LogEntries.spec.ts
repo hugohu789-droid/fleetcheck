@@ -170,7 +170,7 @@ describe('the log of a vehicle', () => {
     const [fuel, record, service] = all('entry').map((e) => e.textContent)
     for (const text of ['Fuel', '$90.50', '40.123 L · Full tank', '409,350 km', '10 Dec 2026'])
       expect(fuel).toContain(text)
-    expect(fuel).toContain('BP Albany · Personal · Added by Oscar User')
+    expect(fuel).toContain('BP Albany · Paid personally · Added by Oscar User')
     expect(record).toContain('WoF record')
     expect(service).toContain('Oil and filters')
     expect(service).toContain('Next service 120,000 km')

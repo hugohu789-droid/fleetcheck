@@ -62,14 +62,6 @@ async function changed() {
   // The last entry of the last page was removed.
   if (data.value?.items.length === 0 && page.value > 1) page.value--
 }
-const details = (e: LogEntry) =>
-  [
-    e.supplier,
-    e.paymentMethod === 'personal' && t('logEntries.paymentMethods.personal'),
-    t('logEntries.addedBy', { name: e.addedBy?.displayName ?? t('app.system') }),
-  ]
-    .filter(Boolean)
-    .join(' · ')
 </script>
 
 <template>
@@ -96,9 +88,7 @@ const details = (e: LogEntry) =>
               }}</strong>
             </div>
             <div class="line">
-              <span class="secondary"
-                ><span class="num">{{ formatDate(entry.date) }}</span> · {{ details(entry) }}</span
-              >
+              <span class="num secondary">{{ formatDate(entry.date) }}</span>
               <LogEntryActions :entry="entry" @edit="open" @remove="(e) => (removing = e)" />
             </div>
           </li>

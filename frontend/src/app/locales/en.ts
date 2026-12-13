@@ -574,6 +574,7 @@ export default {
     none: 'No entries yet.',
     total: 'Total {amount}',
     addedBy: 'Added by {name}',
+    paidPersonally: 'Paid personally',
     subtitles: {
       costs: "What your organisation's vehicles cost. Add an entry on the vehicle's page.",
       maintenance:
@@ -605,9 +606,6 @@ export default {
       date: 'Date',
       vehicle: 'Vehicle',
       amount: 'Amount',
-      supplier: 'Supplier',
-      paidBy: 'Paid by',
-      addedBy: 'Added by',
       actions: 'Actions',
     },
     filters: {

@@ -8,6 +8,7 @@ import {
   NRadio,
   NRadioGroup,
 } from 'naive-ui'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { EntryForm, Field } from '../forms'
@@ -23,10 +24,15 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+// Under a field: what is wrong with it, or else what it is for.
+const hints = computed<Partial<Record<Field, string>>>(() => ({
+  odometerKm: props.isNew ? t('logEntries.form.odometerHint') : undefined,
+  nextServiceKm: t('logEntries.form.nextServiceHint'),
+}))
 const item = (field: Field) => ({
   label: t(`logEntries.form.${field}`),
   validationStatus: props.errors[field] ? ('error' as const) : undefined,
-  feedback: props.errors[field],
+  feedback: props.errors[field] ?? hints.value[field],
   'data-test': `${field}-item`,
 })
 </script>
@@ -127,7 +133,6 @@ const item = (field: Field) => ({
       data-test="entry-odometerKm"
     />
   </NFormItem>
-  <p v-if="isNew" class="hint">{{ t('logEntries.form.odometerHint') }}</p>
   <NFormItem v-if="shown.has('nextServiceDate')" v-bind="item('nextServiceDate')">
     <NDatePicker
       v-model:formatted-value="form.nextServiceDate"
@@ -148,7 +153,6 @@ const item = (field: Field) => ({
       data-test="entry-nextServiceKm"
     />
   </NFormItem>
-  <p v-if="shown.has('nextServiceKm')" class="hint">{{ t('logEntries.form.nextServiceHint') }}</p>
   <NFormItem v-if="shown.has('notes')" v-bind="item('notes')">
     <NInput
       v-model:value="form.notes"
@@ -164,11 +168,5 @@ const item = (field: Field) => ({
 <style scoped>
 .full {
   width: 100%;
-}
-
-.hint {
-  margin: -16px 0 20px;
-  font-size: 13px;
-  color: var(--fc-text-secondary);
 }
 </style>

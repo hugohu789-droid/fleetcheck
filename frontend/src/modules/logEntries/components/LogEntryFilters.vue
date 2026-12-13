@@ -123,4 +123,16 @@ const afterTo = (day: number) => Boolean(props.filters.to && pickedDay(day) > pr
   flex: 0 1 170px;
   min-width: 140px;
 }
+
+/* On a phone two beside each other, so the list starts higher. */
+@media (width < 768px) {
+  .vehicle {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .select {
+    flex: 1 1 140px;
+  }
+}
 </style>
