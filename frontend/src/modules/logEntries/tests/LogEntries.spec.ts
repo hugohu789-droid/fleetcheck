@@ -325,6 +325,34 @@ describe('the Costs and Maintenance pages', () => {
     await vi.waitFor(() => expect(find('empty-title')?.textContent).toBe('No entries match.'))
   })
 
+  it('go back a page when the last entry of the last one is removed', async () => {
+    entries = [logEntry()]
+    let removed = false
+    server.use(
+      http.get('/api/log-entries', ({ request }) => {
+        const page = new URL(request.url).searchParams.get('page')
+        return HttpResponse.json(
+          entryList(page === '2' && removed ? [] : entries, removed ? 20 : 21),
+        )
+      }),
+      http.post('/api/log-entries/:id/remove', () => {
+        removed = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router } = await openAppAs(
+      'Organisation Admin',
+      '/costs?page=2',
+      '[data-test="data-table"]',
+    )
+
+    await click('remove-entry')
+    await click('remove-confirm')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.query.page).toBeUndefined())
+    await vi.waitFor(() => expect(find('data-table')?.textContent).toContain('KFT101'))
+  })
+
   it('name the vehicle a shared address filters by', async () => {
     entries = [logEntry()]
     await openAppAs(

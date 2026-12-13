@@ -2535,6 +2535,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("due_odometer_km");
 
+                    b.Property<DateOnly?>("NextServiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_service_date");
+
                     b.Property<string>("ObligationCode")
                         .HasColumnType("text")
                         .HasColumnName("obligation_code");

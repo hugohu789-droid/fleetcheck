@@ -49,7 +49,7 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 - From task 5: the demo reseed also deletes and rewrites the two shared test organisations' drivers and assignments. `docs/database.md` names only vehicles, records, readings and due items in the exception to "no physical delete": add the two.
 - From task 5: vehicles, records, readings, due items and to-dos are read for a screen only through `VisibleVehicles` (specs/roles-and-permissions.md, 3.6; enforced by `VehicleScopeTests` in `Architecture.Tests`). Add it to `docs/core-rules.md` and `docs/backend.md`.
 
-- From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
+- From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it, and its costs and maintenance permissions; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
 
 ## Later (frozen)
 
@@ -120,6 +120,8 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Fix for #115's main run: `SecurityLogSignInFilterTests.EachWindowWithRefusalsGetsItsOwnRow` failed once in a full local `dotnet test` run on 2026-12-12 and passed three times alone; again on 2026-12-13, in the full run only. The test uses a 2-second window: on a busy machine the window ends before its 11 requests are sent, so none is refused. Give the test a clock it sets itself (with #61's `TimeProvider` item).
 
 ### Vehicle log
+- #130 round 1: a removed `compliance` entry cannot be added again, since its type is made only with the record. Hugo decides: no removal for this type, a way to add the amount again, or leave it.
+- #130 round 1, not run: an empty `?sort=` on a list endpoint may answer 500 instead of 400 (log entries, vehicles, to-dos and organisations share the pattern).
 - #129 round 1: when a vehicle's use or weight changes so that it needs a CoF instead of a WoF, its open "WoF failed" to-do stays until a person closes it.
 
 ### Audit log

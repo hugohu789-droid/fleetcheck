@@ -112,6 +112,22 @@ public class ServiceTodosTests
         Assert.Single(Reconcile(new NextService(_today, 120_400), 120_000, [todo]));
     }
 
+    [Fact]
+    public void WithTheDateTakenOffItStartsAgainForTheReadingOnly()
+    {
+        var both = new NextService(_today.AddDays(10), 120_000);
+        var byKm = new NextService(null, 120_000);
+
+        var open = Reconcile(both, 119_500, []).Single();
+        var again = Reconcile(byKm, 119_500, [open]).Single();
+        Assert.Equal((TodoStatus.Done, TodoStatus.Open, _today), (open.Status, again.Status, again.DueDate)); // Not the date taken off.
+
+        var closed = Reconcile(both, 119_500, []).Single();
+        closed.MarkDone(Guid.NewGuid(), _now);
+        Assert.Empty(Reconcile(both, 119_500, [closed]));
+        Assert.Single(Reconcile(byKm, 119_500, [closed]));
+    }
+
     private static IReadOnlyList<Todo> Reconcile(NextService? next, int? readingKm, IReadOnlyList<Todo> todos, DateOnly? today = null) =>
         ServiceTodos.Reconcile(_vehicle, "ABC123", false, next, readingKm, todos, today ?? _today, _now);
 }

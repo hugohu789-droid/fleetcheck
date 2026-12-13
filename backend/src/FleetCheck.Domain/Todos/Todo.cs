@@ -64,7 +64,7 @@ public sealed class Todo : Entity, ITenantOwned
     }
 
     /// <summary>The to-do of a vehicle's next service, which is no obligation.</summary>
-    internal static Todo ForService(Guid vehicleId, string title, TodoPriority priority, DateOnly dueDate, int? dueOdometerKm) =>
+    internal static Todo ForService(Guid vehicleId, string title, TodoPriority priority, NextService next, DateOnly today) =>
         new()
         {
             VehicleId = vehicleId,
@@ -72,8 +72,9 @@ public sealed class Todo : Entity, ITenantOwned
             Status = TodoStatus.Open,
             Title = title,
             Priority = priority,
-            DueDate = dueDate,
-            DueOdometerKm = dueOdometerKm,
+            DueDate = next.Date ?? today,
+            DueOdometerKm = next.Km,
+            NextServiceDate = next.Date,
         };
 
     // For EF Core, which sets the stored values.
@@ -103,6 +104,12 @@ public sealed class Todo : Entity, ITenantOwned
     /// <summary>The RUC end reading or the next service's; null when there is only a date limit.</summary>
     public int? DueOdometerKm { get; private set; }
 
+    /// <summary>
+    /// The date the service entry gave for the next one; null when it gave a reading only, and for every other source.
+    /// <see cref="DueDate"/> cannot tell: without a date it is the day the to-do was opened.
+    /// </summary>
+    public DateOnly? NextServiceDate { get; private set; }
+
     /// <summary>Who closed it; null while open, and when the system closed it (FR-R3).</summary>
     public Guid? CompletedBy { get; private set; }
 
@@ -124,11 +131,8 @@ public sealed class Todo : Entity, ITenantOwned
     internal bool IsFor(DueItemResult item) =>
         item.DueOdometerKm is { } km ? DueOdometerKm == km : DueOdometerKm is null && DueDate == item.DueDate;
 
-    /// <summary>
-    /// Whether the service to-do is for these limits. With no date of its own it keeps the day it was opened, so then only
-    /// the reading is compared.
-    /// </summary>
-    internal bool IsFor(NextService next) => DueOdometerKm == next.Km && (next.Date is null || DueDate == next.Date);
+    /// <summary>Whether the service to-do is for these limits: the same date, or none, and the same reading, or none.</summary>
+    internal bool IsFor(NextService next) => DueOdometerKm == next.Km && NextServiceDate == next.Date;
 
     /// <summary>An open to-do takes the item's new state: status, limit, plate.</summary>
     internal void Follow(string title, TodoPriority priority, DateOnly dueDate, int? dueOdometerKm)

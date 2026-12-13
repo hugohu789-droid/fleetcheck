@@ -30,7 +30,6 @@ internal sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
             .HasForeignKey(t => new { t.TenantId, t.CompletedBy })
             .HasPrincipalKey(u => new { u.TenantId, u.Id });
 
-
         // Nullable: a service is no obligation.
         builder.Property(t => t.ObligationCode).HasConversion<string>();
         builder.Property(t => t.Source).HasConversion<string>();
@@ -40,6 +39,9 @@ internal sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
 
         // Nullable: a to-do for a date limit has no end reading.
         builder.Property(t => t.DueOdometerKm);
+
+        // Nullable: only a service to-do has one, and only when its entry gave a date.
+        builder.Property(t => t.NextServiceDate);
 
         // Nullable: null while open.
         builder.Property(t => t.CompletedAt);

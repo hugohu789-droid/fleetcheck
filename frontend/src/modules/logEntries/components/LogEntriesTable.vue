@@ -33,6 +33,13 @@ function edit(entry: LogEntry) {
   formOpen.value = true
 }
 
+async function removed() {
+  await table.reload()
+  // The last entry of the last page was removed.
+  const { page } = table.query.value
+  if (table.rows.value.length === 0 && page > 1) await table.setPage(page - 1)
+}
+
 const columns = computed<DataColumn<LogEntry>[]>(() => [
   {
     key: 'entry',
@@ -114,7 +121,7 @@ const columns = computed<DataColumn<LogEntry>[]>(() => [
       @saved="table.reload"
       @stale="table.reload"
     />
-    <RemoveEntryDialog v-model:entry="removing" @saved="table.reload" @stale="table.reload" />
+    <RemoveEntryDialog v-model:entry="removing" @saved="removed" @stale="table.reload" />
   </section>
 </template>
 

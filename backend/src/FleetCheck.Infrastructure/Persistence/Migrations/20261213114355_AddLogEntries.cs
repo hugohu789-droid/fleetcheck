@@ -53,6 +53,12 @@ public partial class AddLogEntries : Migration
             oldClrType: typeof(string),
             oldType: "text");
 
+        migrationBuilder.AddColumn<DateOnly>(
+            name: "next_service_date",
+            table: "todo",
+            type: "date",
+            nullable: true);
+
         migrationBuilder.AddUniqueConstraint(
             name: "ak_compliance_record_tenant_id_id",
             table: "compliance_record",
@@ -211,6 +217,10 @@ public partial class AddLogEntries : Migration
             table: "role_permission",
             keyColumn: "id",
             keyValue: new Guid("01a26f36-e9b0-7dd7-a5bd-eb0d387d9ebe"));
+
+        migrationBuilder.DropColumn(
+            name: "next_service_date",
+            table: "todo");
 
         migrationBuilder.AlterColumn<string>(
             name: "obligation_code",

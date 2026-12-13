@@ -296,6 +296,26 @@ public sealed class LogEntryTests(PostgresFixture postgres) : IClassFixture<Post
     }
 
     [Fact]
+    public async Task SomeoneWhoStillSeesTheVehicleAfterTheirAssignmentEndsChangesTheirEntryNoMore()
+    {
+        // The Organisation User sees every vehicle, so only the assignment stands in the way.
+        var oscar = await AuthTestData.AddNamedAppUserAsync(_factory, _data.TenantA, "Oscar", SystemRoles.OrgUser);
+        var user = new DriverCalls(_client, await AuthTestData.SignInAsync(_client, oscar));
+        var assignment = await _admin.AssignAsync(_vehicle, (await _admin.LinkAsync(await _admin.AddAsync("Oscar"), oscar.Id)).Id);
+        var entry = await AddAsync(user, "tolls", new() { ["amount"] = 5 });
+        Assert.True(entry.CanChange);
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(user, entry, change: true));
+
+        await _admin.EndAsync(assignment.Id);
+
+        var after = Assert.Single((await ListAsync(user)).Items);
+        Assert.False(after.CanChange);
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(user, after, change: true));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(user, after, change: false));
+        Assert.Equal(after, Assert.Single((await ListAsync(user)).Items));
+    }
+
+    [Fact]
     public async Task AChangeNeedsTheVersionReadAndTheFieldsOfTheType()
     {
         var entry = await AddAsync(_admin, "tolls", new() { ["amount"] = 5, ["odometerKm"] = 100 });

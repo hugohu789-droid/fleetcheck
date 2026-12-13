@@ -68,6 +68,6 @@ public static class ServiceTodos
         open?.CloseBySystem(TodoStatus.Done, now);
         return todos.Any(t => t.ClosedByPerson && t.IsFor(next))
             ? []
-            : [Todo.ForService(vehicleId, title, priority, next.Date ?? today, next.Km)];
+            : [Todo.ForService(vehicleId, title, priority, next, today)];
     }
 }
