@@ -11,6 +11,7 @@ namespace FleetCheck.Application.Vehicles;
 public interface IVehicleUpdates
 {
     /// <summary>Adds a vehicle to the current organisation; returns its ID.</summary>
+    /// <exception cref="ForbiddenException">The caller sees only vehicles assigned to them, so not the one they would add.</exception>
     /// <exception cref="FieldInvalidException">The plate is already used in the organisation.</exception>
     Task<Guid> CreateAsync(CreateVehicleRequest request, CancellationToken cancellationToken);
 

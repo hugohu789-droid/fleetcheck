@@ -35,8 +35,8 @@ public partial class AddRoleVehicleScope : Migration
 
     /// <summary>
     /// Not run by the migration. An organisation created by the previous version while this one deploys gets a Driver role
-    /// that reaches every vehicle, since that version does not know the scope; this repairs it. So does a later
-    /// run of <c>AddOrganisationRoles.CopyTemplates</c>, which does not know the scope either: run this after it. Safe to run
+    /// that reaches every vehicle, since that version does not know the scope; this repairs it. A later run of
+    /// <c>AddOrganisationRoles.CopyTemplates</c> can create such a role too, for the same reason: run this after it. Safe to run
     /// again; it leaves a role an Org Admin has changed since (its <c>updated_at</c> moved), and does nothing once the
     /// template itself covers all vehicles.
     /// </summary>
