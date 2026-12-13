@@ -25,7 +25,7 @@ Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the F
 
 - [ ] 1. Who added each record and reading, and who assigned and ended each assignment; returning a vehicle (`vehicle:return`, with a migration Hugo merges); inspection result, place and reading on compliance records, and the to-do for a failed one.
 - [ ] 2. Log entries and costs: the Add entry form, the Log card, the Costs and Maintenance pages, the next service reminder; the Driver role's new permissions (migration, Hugo merges).
-- [ ] 3. Receipts and photos on a local disk folder, off on the live site (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
+- [ ] 3. Receipts and photos on a local disk folder, off on the live site, with a size limit the Super Admin sets for each organisation (1 MB at first) (`compose.yaml`, Dockerfile and Nginx: Hugo merges).
 
 ## Demo v1 (done)
 

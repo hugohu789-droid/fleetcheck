@@ -117,20 +117,26 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 | `POST /api/files/{id}/remove` | as for adding one | | 204 |
 
 - **`attachment`** (tenant-owned): its log entry or its compliance record (exactly one), the file name, type, size, who added it, and the status `active` or `removed`. An entry and a record list their files: `id`, `fileName`, `contentType`, `size`.
-- **Allowed:** JPEG, PNG and PDF, checked by the file's first bytes and not only its name; at most 5 MB each and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
-- **Photos are made smaller before they are sent:** the page scales a photo to at most 2,000 pixels on its long side and saves it as JPEG, with the browser's own canvas (no library). A receipt stays readable at well under 1 MB in most cases, and the place and time stored inside the photo are dropped. A PDF is sent as it is. The 5 MB limit is checked by the API, on what arrives.
+- **Allowed:** JPEG, PNG and PDF, checked by the file's first bytes and not only its name; at most the organisation's size limit each (below), and 5 for each entry or record. Anything else is 400 on `file`, with the reason. The phone's camera can be used directly.
+- **Photos are made smaller before they are sent:** the page scales a photo to at most 2,000 pixels on its long side and saves it as JPEG, with the browser's own canvas (no library). If it is still over the limit, the page saves it again at a lower quality, and says so if it cannot get it under. The place and time stored inside the photo are dropped. A PDF is sent as it is, so one over the limit is refused before it is sent, with the limit named.
+- **Size limit for each organisation** (Hugo, 2026-12-13): `maxFileSizeMb`, a whole number from 1 to 10, 1 for every organisation until it is changed.
+  - Only the Super Admin sets it, on the organisation's page under Settings (`tenant:manage`), through the existing edit of an organisation and its row version. An Org Admin can neither see nor change the setting; the upload form names the limit to whoever uploads.
+  - The API checks the size of what arrives against the organisation's own limit, read from the database on each upload, so a change counts at once. Files already stored stay when the limit goes down.
+  - `GET /api/auth/me` gives `maxFileSizeMb` beside `filesEnabled`, so the page can check before it sends. Where files are off, the setting is not shown.
+  - 10 MB is the most the server itself accepts, whatever is set. The change is in the platform audit log, like any other edit of an organisation.
 - **Safety:** the path on disk is the organisation's ID and the file's own ID, never the name from the request. A file is sent only through the API after the same checks as its entry or record, with `nosniff`; there are no public links, which replaces the short-lived links of section 7.1 here.
 - **Who may open it:** on a compliance record, everyone who sees the vehicle, so the form says not to add a photo that shows a price they should not see. On an entry, whoever sees the entry.
 - **Order of writing:** the file first, then the row. If the row fails the file is deleted again. A file whose row is there but which is missing on disk is 404, and logged.
 - **Optional:** with files on, the lists mark an entry that has an amount and no file "No receipt". With files off, they do not.
-- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 6 MB for the upload paths only; the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
+- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 11 MB for the upload paths only (the 10 MB above, and the form around the file); the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
 - **Keeping them:** the files live in the Docker volume `files`. `docker compose down` keeps it; `docker compose down -v` deletes it together with the database. The README says so.
 - The demo reseed deletes the files of the two shared test organisations with their entries.
 
 **Acceptance criteria**
 1. Locally, a photo and a PDF are added to an entry and to a record, opened again after a restart, and removed.
 2. With no `Files__Path`, the upload button is not shown and the endpoints answer 404 `files-disabled`; adding entries and records works as before.
-3. A program renamed to `.jpg`, a file over 5 MB and a sixth file are 400 with a clear message, and nothing is left on disk.
+3. A program renamed to `.jpg`, a file over the organisation's limit and a sixth file are 400 with a clear message, and nothing is left on disk.
 4. A large photo from a phone arrives at 2,000 pixels or less, without its location. A driver cannot open the file of a colleague's entry (404).
 5. Another organisation's file cannot be opened, removed or added to (cross-tenant tests); a name such as `../../x` changes nothing about where the file is stored.
-6. After the deploy, the live site shows no upload button.
+6. The Super Admin raises one organisation's limit from 1 to 3 MB: a 2 MB PDF is then accepted there, and still refused in another organisation. 0, 11 and 1.5 are 400 on `maxFileSizeMb`. An Org Admin gets 403 on the endpoint.
+7. After the deploy, the live site shows no upload button and no size setting.
