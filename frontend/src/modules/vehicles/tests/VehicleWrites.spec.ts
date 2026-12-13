@@ -67,7 +67,10 @@ const server = setupServer(
     if (params.write === 'records')
       current = {
         ...current,
-        records: [{ ...(body as (typeof current.records)[number]), id: 'c9' }, ...current.records],
+        records: [
+          { ...(body as (typeof current.records)[number]), id: 'c9', addedBy: null },
+          ...current.records,
+        ],
       }
     if (params.write === 'odometer-readings') {
       const reading = {
@@ -75,6 +78,7 @@ const server = setupServer(
         readingKm: Number(body.readingKm),
         source: 'manual',
         recordedAt: '2026-12-11T01:00:00Z',
+        addedBy: null,
       }
       current = {
         ...current,
@@ -400,6 +404,11 @@ describe('adding records and readings', () => {
           endOdometerKm: null,
           certificateNumber: 'W-1',
           notes: null,
+          result: 'passed',
+          failureReason: null,
+          placeName: null,
+          placeAddress: null,
+          odometerKm: null,
         },
       },
     ])
@@ -407,6 +416,65 @@ describe('adding records and readings', () => {
     const records = wrapper.findAll('[data-test="record"]')
     expect(records[0]!.text()).toContain('WoF')
     expect(records[0]!.text()).toContain('W-1')
+  })
+
+  it('adds a failed CoF with its reason, place and reading, and asks for no expiry date', async () => {
+    const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
+    await click('[data-test="add-record"]', wrapper)
+    expect(inBody('[data-test="result"]')).toBeNull()
+    await select(wrapper, 'obligation', 'cof')
+    await select(wrapper, 'result', 'failed')
+    expect(inBody('[data-test="expiry"]')).toBeNull()
+    await date(wrapper, 'issued-on', '2026-12-10')
+    await click('[data-test="submit"]')
+    expect(sent).toEqual([])
+    expect(feedback('failureReason')).toBe('Required.')
+
+    await type('failure-reason-input', ' Worn tyres ')
+    await type('place-name', 'VTNZ Albany')
+    await type('place-address', '1 Main Road')
+    await number(wrapper, 'paper-odometer', 409_500)
+    await click('[data-test="submit"]')
+    await settle(1)
+
+    expect(sent[0]!.body).toMatchObject({
+      obligationCode: 'cof',
+      result: 'failed',
+      expiryDate: null,
+      failureReason: 'Worn tyres',
+      placeName: 'VTNZ Albany',
+      placeAddress: '1 Main Road',
+      odometerKm: 409_500,
+    })
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="record"]')).toHaveLength(3))
+    const added = wrapper.findAll('[data-test="record"]')[0]!
+    expect(added.find('[data-test="record-failed"]').text()).toBe('Failed')
+    expect(added.find('[data-test="failure-reason"]').text()).toBe('Why it failed: Worn tyres')
+    expect(added.find('[data-test="record-place"]').text()).toBe('VTNZ Albany, 1 Main Road')
+    expect(added.text()).toContain('Odometer 409,500 km')
+  })
+
+  it('sends nothing of an inspection once the record is another kind', async () => {
+    const { wrapper } = await openAsOrgAdmin(`/vehicles/${vehicleId}`, detailLoaded)
+    await click('[data-test="add-record"]', wrapper)
+    await select(wrapper, 'obligation', 'wof')
+    await select(wrapper, 'result', 'failed')
+    await type('failure-reason-input', 'Brakes')
+    await type('place-name', 'VTNZ')
+    await select(wrapper, 'obligation', 'rego')
+    expect(inBody('[data-test="result"]')).toBeNull()
+    await date(wrapper, 'issued-on', '2026-12-10')
+    await date(wrapper, 'expiry', '2027-12-10')
+    await click('[data-test="submit"]')
+    await settle(1)
+
+    expect(sent[0]!.body).toMatchObject({
+      obligationCode: 'rego',
+      result: 'passed',
+      expiryDate: '2027-12-10',
+      failureReason: null,
+      placeName: null,
+    })
   })
 
   it('asks a RUC licence for its end reading instead of an expiry date', async () => {

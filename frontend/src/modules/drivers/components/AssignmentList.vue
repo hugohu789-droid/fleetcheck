@@ -9,7 +9,7 @@ import { formatDate } from '@/shared/utils/dates'
 import type { VehicleAssignment } from '../types'
 
 // The assignments of a driver (naming the vehicles) or of a vehicle (naming the drivers), in the API's order: current
-// ones first, each with End.
+// ones first, each with End, and who assigned and ended it (nobody when the system did).
 defineProps<{ assignments: VehicleAssignment[]; names: 'vehicle' | 'driver' }>()
 defineEmits<{ end: [assignment: VehicleAssignment] }>()
 
@@ -43,6 +43,14 @@ const auth = useAuthStore()
                 to: formatDate(a.endDate),
               })
             : t('drivers.assignments.current', { from: formatDate(a.startDate) })
+        }}</span>
+        <span class="people" data-test="assigned-by">{{
+          t('drivers.assignments.assignedBy', {
+            name: a.assignedBy?.displayName ?? t('app.system'),
+          })
+        }}</span>
+        <span v-if="a.endDate" class="people" data-test="ended-by">{{
+          t('drivers.assignments.endedBy', { name: a.endedBy?.displayName ?? t('app.system') })
         }}</span>
       </div>
       <NButton
@@ -96,7 +104,8 @@ const auth = useAuthStore()
   font-family: var(--fc-font-mono);
 }
 
-.dates {
+.dates,
+.people {
   color: var(--fc-text-secondary);
 }
 </style>

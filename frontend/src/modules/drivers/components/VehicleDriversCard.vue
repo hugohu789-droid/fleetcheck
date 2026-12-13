@@ -14,12 +14,14 @@ import type { VehicleAssignment } from '../types'
 import AssignDrawer from './AssignDrawer.vue'
 import AssignmentList from './AssignmentList.vue'
 import EndAssignmentDialog from './EndAssignmentDialog.vue'
+import ReturnVehicleDialog from './ReturnVehicleDialog.vue'
 
 // A vehicle's drivers (FR-V4). Everyone who sees the vehicle sees who has it now; the history, and choosing a driver to
-// assign, need driver:read.
+// assign, need driver:read. Whoever has the vehicle can return it.
 const props = defineProps<{ vehicle: ApiSchema<'VehicleResponse'> }>()
 // `changed`: the vehicle's current drivers may not be as the page has them; it reads the vehicle again.
-const emit = defineEmits<{ changed: [] }>()
+// `returned`: the user no longer has it, and may no longer see it.
+const emit = defineEmits<{ changed: []; returned: [] }>()
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -29,6 +31,9 @@ const canAssign = computed(
     canReadDrivers.value &&
     auth.hasPermission('vehicle:assign') &&
     props.vehicle.operationalStatus !== 'archived',
+)
+const canReturn = computed(
+  () => props.vehicle.myAssignmentId !== null && auth.hasPermission('vehicle:return'),
 )
 const { data, loading, failed, reload } = useLoad(() => listVehicleAssignments(props.vehicle.id))
 
@@ -42,19 +47,33 @@ watch(
 )
 
 const assigning = ref(false)
+const returning = ref(false)
 const ending = ref<VehicleAssignment | null>(null)
 function changed() {
-  void reload()
+  if (canReadDrivers.value) void reload()
   emit('changed')
 }
 </script>
 
 <template>
   <NCard :title="t('drivers.vehicleCard.title')" size="small" data-test="vehicle-drivers">
-    <template v-if="canAssign" #header-extra>
-      <NButton size="small" data-test="assign-driver" @click="assigning = true">{{
-        t('drivers.assignments.assignDriver')
-      }}</NButton>
+    <template v-if="canAssign || canReturn" #header-extra>
+      <span class="buttons">
+        <NButton
+          v-if="canReturn"
+          size="small"
+          data-test="return-vehicle"
+          @click="returning = true"
+          >{{ t('drivers.assignments.return') }}</NButton
+        >
+        <NButton
+          v-if="canAssign"
+          size="small"
+          data-test="assign-driver"
+          @click="assigning = true"
+          >{{ t('drivers.assignments.assignDriver') }}</NButton
+        >
+      </span>
     </template>
     <PageState
       v-if="canReadDrivers"
@@ -86,11 +105,24 @@ function changed() {
       @saved="changed"
       @stale="changed"
     />
+    <ReturnVehicleDialog
+      v-model:show="returning"
+      :vehicle="vehicle"
+      @returned="emit('returned')"
+      @stale="changed"
+    />
     <EndAssignmentDialog v-model:assignment="ending" @saved="changed" @stale="changed" />
   </NCard>
 </template>
 
 <style scoped>
+.buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .none,
 .names {
   margin: 0;

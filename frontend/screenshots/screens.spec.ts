@@ -147,6 +147,7 @@ const screenPermissions = [
         'vehicle:read',
       ),
       fn('vehicle:assign', 'Assign vehicles to drivers and end assignments', 'vehicle:read'),
+      fn('vehicle:return', 'Return a vehicle assigned to oneself', 'vehicle:read'),
     ],
   },
   {
@@ -279,6 +280,10 @@ const screenAssignment = (
   driver: { id: screenDrivers[driver]!.id, name: screenDrivers[driver]!.name },
   startDate,
   endDate,
+  assignedBy: { id: '01937000-0000-7000-8000-000000000602', displayName: 'Olivia Admin' },
+  endedBy: endDate
+    ? { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' }
+    : null,
 })
 const screenAssignments = [
   screenAssignment(1, 1, '2026-11-03', null),
@@ -304,10 +309,56 @@ const screenVehicle = {
   fuelType: 'diesel',
   firstRegisteredNz: '2019-03-14',
   firstRegisteredAnywhere: null,
-  odometer: null,
+  odometer: {
+    id: '01937000-0000-7000-8000-000000000711',
+    readingKm: 409500,
+    source: 'manual',
+    recordedAt: '2026-12-11T01:00:00Z',
+    addedBy: null,
+  },
   dueItems: [],
-  records: [],
-  odometerReadings: [],
+  records: [
+    {
+      id: '01937000-0000-7000-8000-000000000702',
+      obligationCode: 'cof',
+      issuedOn: '2026-12-11',
+      expiryDate: null,
+      endOdometerKm: null,
+      certificateNumber: 'COF-20977',
+      notes: null,
+      result: 'failed',
+      failureReason: 'Worn front tyres; left brake light out',
+      placeName: 'VTNZ Albany',
+      placeAddress: '12 Paul Matthews Road, Rosedale',
+      odometerKm: 409500,
+      addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
+    },
+    {
+      id: '01937000-0000-7000-8000-000000000701',
+      obligationCode: 'cof',
+      issuedOn: '2026-06-02',
+      expiryDate: '2027-01-05',
+      endOdometerKm: null,
+      certificateNumber: 'COF-20431',
+      notes: null,
+      result: 'passed',
+      failureReason: null,
+      placeName: 'VTNZ Albany',
+      placeAddress: '12 Paul Matthews Road, Rosedale',
+      odometerKm: null,
+      addedBy: null,
+    },
+  ],
+  odometerReadings: [
+    {
+      id: '01937000-0000-7000-8000-000000000711',
+      readingKm: 409500,
+      source: 'manual',
+      recordedAt: '2026-12-11T01:00:00Z',
+      addedBy: { id: '01937000-0000-7000-8000-000000000601', displayName: 'Oscar User' },
+    },
+  ],
+  myAssignmentId: screenAssignments[0]!.id,
   rowVersion: 1,
 }
 
@@ -600,6 +651,22 @@ for (const colorScheme of schemes) {
         await page.locator('[data-test="end-assignment"]').click()
         await expect(page.locator('[data-test="end-text"]')).toBeVisible()
         await capture(page, `end-assignment-${suffix}`)
+        await page.locator('[data-test="end-cancel"]').click()
+        await expect(page.locator('[data-test="end-text"]')).toHaveCount(0)
+
+        await page.locator('[data-test="return-vehicle"]').click()
+        await expect(page.locator('[data-test="return-text"]')).toBeVisible()
+        await capture(page, `return-vehicle-${suffix}`)
+        await page.locator('[data-test="return-cancel"]').click()
+        await expect(page.locator('[data-test="return-text"]')).toHaveCount(0)
+
+        await page.locator('[data-test="add-record"]').click()
+        await page.locator('[data-test="obligation"]').click()
+        await page.locator('.n-base-select-option', { hasText: 'CoF' }).click()
+        await page.locator('[data-test="result"]').click()
+        await page.locator('.n-base-select-option', { hasText: 'Failed' }).click()
+        await expect(page.locator('[data-test="failure-reason-input"]')).toBeVisible()
+        await capture(page, `failed-inspection-${suffix}`)
       })
 
       test('roles', async ({ page }) => {

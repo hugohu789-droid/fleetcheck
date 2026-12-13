@@ -66,6 +66,14 @@ export function summary(
   }
 }
 
+const latest = {
+  id: 'r2',
+  readingKm: 409350,
+  source: 'manual',
+  recordedAt: '2026-12-01T22:30:00Z',
+  addedBy: { id: 'u2', displayName: 'Olivia Admin' },
+}
+
 export function vehicle(
   overrides: Partial<ApiSchema<'VehicleResponse'>> = {},
 ): ApiSchema<'VehicleResponse'> {
@@ -77,7 +85,7 @@ export function vehicle(
     fuelType: 'diesel',
     firstRegisteredNz: '2019-03-14',
     firstRegisteredAnywhere: null,
-    odometer: { id: 'r2', readingKm: 409350, source: 'manual', recordedAt: '2026-12-01T22:30:00Z' },
+    odometer: latest,
     dueItems: [],
     records: [
       {
@@ -88,6 +96,12 @@ export function vehicle(
         endOdometerKm: null,
         certificateNumber: 'COF-20431',
         notes: 'Brake adjusters replaced',
+        result: 'passed',
+        failureReason: null,
+        placeName: null,
+        placeAddress: null,
+        odometerKm: null,
+        addedBy: { id: 'u1', displayName: 'Oscar User' },
       },
       {
         id: 'c2',
@@ -97,12 +111,25 @@ export function vehicle(
         endOdometerKm: 412000,
         certificateNumber: null,
         notes: null,
+        result: 'passed',
+        failureReason: null,
+        placeName: null,
+        placeAddress: null,
+        odometerKm: null,
+        addedBy: null,
       },
     ],
     odometerReadings: [
-      { id: 'r2', readingKm: 409350, source: 'manual', recordedAt: '2026-12-01T22:30:00Z' },
-      { id: 'r1', readingKm: 405900, source: 'import', recordedAt: '2026-11-01T01:00:00Z' },
+      latest,
+      {
+        id: 'r1',
+        readingKm: 405900,
+        source: 'import',
+        recordedAt: '2026-11-01T01:00:00Z',
+        addedBy: null,
+      },
     ],
+    myAssignmentId: null,
     rowVersion: 7,
     ...overrides,
   }

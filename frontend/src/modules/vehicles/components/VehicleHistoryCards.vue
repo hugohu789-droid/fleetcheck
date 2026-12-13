@@ -7,10 +7,16 @@ import { formatDate, formatDateTime } from '@/shared/utils/dates'
 
 import { formatDue, formatKm } from '../format'
 import { complianceStatusType } from '../status'
-import type { Vehicle } from '../types'
+import type { ComplianceRecord, Vehicle } from '../types'
 
 defineProps<{ vehicle: Vehicle }>()
 const { t } = useI18n()
+
+/** The name, or "System" for what nobody signed in added: the demo data, an import. */
+const addedBy = (entry: Pick<ComplianceRecord, 'addedBy'>) =>
+  t('vehicles.detail.addedBy', { name: entry.addedBy?.displayName ?? t('app.system') })
+const place = (record: ComplianceRecord) =>
+  [record.placeName, record.placeAddress].filter(Boolean).join(', ')
 </script>
 
 <template>
@@ -50,6 +56,12 @@ const { t } = useI18n()
       <li v-for="record in vehicle.records" :key="record.id" class="item" data-test="record">
         <div class="line">
           <strong>{{ t(`vehicles.obligations.${record.obligationCode}`) }}</strong>
+          <StatusTag
+            v-if="record.result === 'failed'"
+            :label="t('vehicles.inspectionResults.failed')"
+            type="error"
+            data-test="record-failed"
+          />
           <span v-if="record.certificateNumber" class="mono">{{ record.certificateNumber }}</span>
         </div>
         <div class="line secondary">
@@ -63,8 +75,18 @@ const { t } = useI18n()
           <span v-else-if="record.endOdometerKm !== null" class="num">
             {{ t('vehicles.detail.record.endsAt', { km: formatKm(t, record.endOdometerKm) }) }}
           </span>
+          <span v-if="record.odometerKm !== null" class="num">
+            {{ t('vehicles.detail.record.odometer', { km: formatKm(t, record.odometerKm) }) }}
+          </span>
         </div>
+        <p v-if="record.failureReason" class="notes" data-test="failure-reason">
+          {{ t('vehicles.detail.record.failed', { reason: record.failureReason }) }}
+        </p>
+        <p v-if="place(record)" class="notes secondary" data-test="record-place">
+          {{ place(record) }}
+        </p>
         <p v-if="record.notes" class="notes">{{ record.notes }}</p>
+        <p class="secondary by" data-test="added-by">{{ addedBy(record) }}</p>
       </li>
     </ul>
   </NCard>
@@ -83,6 +105,7 @@ const { t } = useI18n()
         <strong class="num">{{ formatKm(t, reading.readingKm) }}</strong>
         <span class="num secondary">{{ formatDateTime(reading.recordedAt) }}</span>
         <span class="secondary">{{ t(`vehicles.readingSources.${reading.source}`) }}</span>
+        <span class="secondary by" data-test="added-by">{{ addedBy(reading) }}</span>
       </li>
     </ul>
   </NCard>
@@ -122,6 +145,10 @@ const { t } = useI18n()
 
 .notes {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.by {
   overflow-wrap: anywhere;
 }
 

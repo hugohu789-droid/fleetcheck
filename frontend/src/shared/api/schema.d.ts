@@ -3514,6 +3514,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-assignments/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReturnVehicleRequest"];
+                    "text/json": components["schemas"]["ReturnVehicleRequest"];
+                    "application/*+json": components["schemas"]["ReturnVehicleRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles": {
         parameters: {
             query?: never;
@@ -4133,6 +4226,12 @@ export interface components {
             endOdometerKm: null | number | string;
             certificateNumber: null | string;
             notes: null | string;
+            result?: null | string;
+            failureReason?: null | string;
+            placeName?: null | string;
+            placeAddress?: null | string;
+            /** Format: int32 */
+            odometerKm?: null | number | string;
         };
         AddOdometerReadingRequest: {
             /** Format: int32 */
@@ -4219,6 +4318,13 @@ export interface components {
             endOdometerKm: null | number | string;
             certificateNumber: null | string;
             notes: null | string;
+            result: string;
+            failureReason: null | string;
+            placeName: null | string;
+            placeAddress: null | string;
+            /** Format: int32 */
+            odometerKm: null | number | string;
+            addedBy: null | components["schemas"]["PersonResponse"];
         };
         ContactRequest: {
             name?: null | string;
@@ -4405,6 +4511,7 @@ export interface components {
             source: string;
             /** Format: date-time */
             recordedAt: string;
+            addedBy: null | components["schemas"]["PersonResponse"];
         };
         OrganisationResponse: {
             /** Format: uuid */
@@ -4497,6 +4604,11 @@ export interface components {
             adminOnly: boolean;
             needsAllVehicles: boolean;
         };
+        PersonResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -4504,6 +4616,10 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        ReturnVehicleRequest: {
+            /** Format: int32 */
+            readingKm?: null | number | string;
         };
         RoleResponse: {
             /** Format: uuid */
@@ -4703,6 +4819,8 @@ export interface components {
             startDate: string;
             /** Format: date */
             endDate: null | string;
+            assignedBy: null | components["schemas"]["PersonResponse"];
+            endedBy: null | components["schemas"]["PersonResponse"];
         };
         VehicleResponse: {
             /** Format: uuid */
@@ -4732,6 +4850,8 @@ export interface components {
             dueItems: components["schemas"]["DueItemResponse"][];
             records: components["schemas"]["ComplianceRecordResponse"][];
             odometerReadings: components["schemas"]["OdometerReadingResponse"][];
+            /** Format: uuid */
+            myAssignmentId: null | string;
             /** Format: uint32 */
             rowVersion: number | string;
         };

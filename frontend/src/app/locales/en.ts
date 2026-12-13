@@ -3,6 +3,8 @@
 export default {
   app: {
     name: 'FleetCheck',
+    // Named where nobody signed in did it: the demo data, an import.
+    system: 'System',
   },
   // SPEC 3.3 menu rows, labelled and grouped as docs/design-system.md section 5.
   menu: {
@@ -537,6 +539,13 @@ export default {
       endDate: 'Last day',
       current: 'Since {from}',
       ended: '{from} to {to}',
+      assignedBy: 'Assigned by {name}',
+      endedBy: 'Ended by {name}',
+      return: 'Return vehicle',
+      returnTitle: 'Return vehicle',
+      returnText:
+        'You return {plate} today, at once. You cannot take it back yourself: someone who assigns vehicles has to give it to you again.',
+      returnReading: 'Last odometer reading (km), optional',
       end: 'End',
       endFor: 'End {driver} on {plate}',
       endTitle: 'End assignment',
@@ -609,6 +618,10 @@ export default {
       hybrid: 'Hybrid',
       other: 'Other',
     },
+    inspectionResults: {
+      passed: 'Passed',
+      failed: 'Failed',
+    },
     readingSources: {
       manual: 'Entered',
       import: 'Imported',
@@ -636,6 +649,11 @@ export default {
       endOdometerKm: 'Valid to (km)',
       certificateNumber: 'Certificate number',
       notes: 'Notes',
+      result: 'Result',
+      failureReason: 'Why it failed',
+      placeName: 'Inspected by (garage or testing station)',
+      placeAddress: 'Address',
+      odometerKm: 'Odometer on the paper (km)',
       readingKm: 'Reading (km)',
       latestReading: 'Latest reading: {km}.',
       add: 'Add',
@@ -683,6 +701,7 @@ export default {
         firstRegisteredAnywhere: 'First registered anywhere',
         odometer: 'Odometer',
       },
+      addedBy: 'Added by {name}',
       noDueItems: 'No due items yet.',
       noRecords: 'No compliance records yet.',
       noReadings: 'No odometer readings yet.',
@@ -690,6 +709,8 @@ export default {
         issuedOn: 'Issued {date}',
         expires: 'Expires {date}',
         endsAt: 'Ends at {km}',
+        odometer: 'Odometer {km}',
+        failed: 'Why it failed: {reason}',
       },
       due: {
         source: 'Source, checked {date}',

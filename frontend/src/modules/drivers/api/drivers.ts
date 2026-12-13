@@ -59,6 +59,12 @@ export async function endAssignment(
   return (await http.post<VehicleAssignment>(path, { endDate })).data
 }
 
+/** The signed-in user returns a vehicle assigned to them, today, with its last reading if given. */
+export async function returnVehicle(assignmentId: string, readingKm: number | null) {
+  const path = `/api/vehicle-assignments/${encodeURIComponent(assignmentId)}/return`
+  await http.post(path, { readingKm })
+}
+
 // The choices of the forms: the first matches of a search. Read here rather than through the vehicles module, since the
 // vehicle page uses this module and two modules may not import each other.
 const firstPage = { page: 1, pageSize: 20 }

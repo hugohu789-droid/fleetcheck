@@ -29,6 +29,10 @@ export const fuelTypes = ['petrol', 'diesel', 'electric', 'hybrid', 'other'] as 
 export const obligationCodes = ['wof', 'cof', 'rego', 'ruc'] as const
 export type ObligationCode = (typeof obligationCodes)[number]
 
+/** Only an inspection has a result; registration and RUC are bought ("Vehicle log", task 1). */
+export const inspections: readonly string[] = ['wof', 'cof'] satisfies readonly ObligationCode[]
+export const inspectionResults = ['passed', 'failed'] as const
+
 /**
  * The limits of the API's validators (specs/vehicles.md, Demo v1, Data), mirrored by the forms
  * (docs/frontend.md, Forms).
@@ -41,6 +45,9 @@ export const limits = {
   maxGvmKg: 100_000,
   certificateNumber: 50,
   notes: 1000,
+  failureReason: 1000,
+  placeName: 100,
+  placeAddress: 200,
   maxReadingKm: 2_000_000,
 } as const
 

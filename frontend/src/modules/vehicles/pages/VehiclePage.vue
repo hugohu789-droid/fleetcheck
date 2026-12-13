@@ -3,7 +3,7 @@ import { ArrowLeft, Truck } from 'lucide-vue-next'
 import { NButton, NIcon } from 'naive-ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
 import { VehicleDriversCard } from '@/modules/drivers'
@@ -24,6 +24,7 @@ import type { Vehicle } from '../types'
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const vehicleId = computed(() => String(route.params.vehicleId))
 const { vehicle, loading, failed, notFound, reload } = useVehicle(vehicleId)
 
@@ -44,6 +45,11 @@ const addingRecord = ref(false)
 const addingReading = ref(false)
 function saved(changed: Vehicle) {
   vehicle.value = changed
+}
+
+// After returning it a driver no longer sees the vehicle, so everyone goes back to the list.
+function returned() {
+  void router.push({ name: 'vehicles' })
 }
 
 const subtitle = computed(() =>
@@ -109,7 +115,7 @@ const subtitle = computed(() =>
     >
       <div v-if="vehicle" class="sections" data-test="vehicle-detail">
         <VehicleDetailsCard :vehicle="vehicle" />
-        <VehicleDriversCard :vehicle="vehicle" @changed="reload" />
+        <VehicleDriversCard :vehicle="vehicle" @changed="reload" @returned="returned" />
         <VehicleHistoryCards :vehicle="vehicle" />
       </div>
     </PageState>
