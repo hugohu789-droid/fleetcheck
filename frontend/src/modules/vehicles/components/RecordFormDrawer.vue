@@ -14,8 +14,11 @@ import {
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAuthStore } from '@/modules/auth'
+import { amountError, gstError, type Message } from '@/modules/logEntries'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { useForm } from '@/shared/composables/useForm'
+import { today } from '@/shared/utils/dates'
 
 import { addComplianceRecord } from '../api/vehicles'
 import { useVehicleWrite } from '../composables/useVehicleWrite'
@@ -31,6 +34,8 @@ import {
 } from '../forms'
 import { inspectionResults, inspections, limits, obligationCodes, type Vehicle } from '../types'
 
+import RecordCostFields from './RecordCostFields.vue'
+
 // Adds a WoF, CoF, registration or RUC record to a vehicle (FR-V2; specs/vehicles.md, Demo v1, part 2).
 // An inspection can be recorded as failed, and says where and at what reading it was done
 // (specs/maintenance-and-usage.md, "Vehicle log", task 1).
@@ -40,6 +45,7 @@ const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ saved: [vehicle: Vehicle] }>()
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const { saving, run } = useVehicleWrite(addComplianceRecord)
 
 const formRef = ref<FormInst | null>(null)
@@ -55,6 +61,9 @@ const blank = () => ({
   odometerKm: null as number | null,
   certificateNumber: '',
   notes: '',
+  amount: null as number | null,
+  gstAmount: null as number | null,
+  paymentMethod: 'company',
 })
 const form = reactive(blank())
 const fields = [
@@ -69,6 +78,9 @@ const fields = [
   'odometerKm',
   'certificateNumber',
   'notes',
+  'amount',
+  'gstAmount',
+  'paymentMethod',
 ] as const
 const { fieldErrors, formError, clearErrors, showServerErrors } = useForm(fields)
 
@@ -89,7 +101,15 @@ watch(show, (open) => {
 // YYYY-MM-DD strings, which compare correctly as text (docs/frontend.md, Dates).
 const rules = computed<FormRules>(() => ({
   obligationCode: [chosen(t)],
-  issuedOn: [chosen(t)],
+  issuedOn: [
+    chosen(t),
+    // A future pass may be recorded ahead; a failure or a cost has happened.
+    rule<string | null>((value) =>
+      value && value > today() && (inspectionFailed.value || form.amount !== null)
+        ? t('vehicles.write.notInFuture')
+        : null,
+    ),
+  ],
   expiryDate:
     ruc.value || inspectionFailed.value
       ? []
@@ -108,7 +128,10 @@ const rules = computed<FormRules>(() => ({
   odometerKm: inspection.value ? [optionalWholeNumber(t, 0, () => limits.maxReadingKm)] : [],
   certificateNumber: [optionalText(t, limits.certificateNumber)],
   notes: [optionalText(t, limits.notes)],
+  amount: [rule<number | null>((value) => text(amountError(value ?? null, false)))],
+  gstAmount: [rule<number | null>((value) => text(gstError(value ?? null, form.amount)))],
 }))
+const text = (message: Message | null) => message && t(message.key, message.values ?? {})
 
 const obligationOptions = obligationCodes.map((value) => ({
   value,
@@ -141,6 +164,9 @@ async function submit() {
       placeName: inspection.value ? optional(form.placeName) : null,
       placeAddress: inspection.value ? optional(form.placeAddress) : null,
       odometerKm: inspection.value ? form.odometerKm : null,
+      amount: form.amount,
+      gstAmount: form.amount === null ? null : form.gstAmount,
+      paymentMethod: form.amount === null ? null : form.paymentMethod,
     })
     show.value = false
     emit('saved', saved)
@@ -260,6 +286,13 @@ const item = (path: (typeof fields)[number]) => ({
           data-test="certificate"
         />
       </NFormItem>
+      <RecordCostFields
+        v-if="auth.hasPermission('cost:write')"
+        v-model:amount="form.amount"
+        v-model:gst-amount="form.gstAmount"
+        v-model:payment-method="form.paymentMethod"
+        :item="item"
+      />
       <NFormItem :label="t('vehicles.write.notes')" v-bind="item('notes')">
         <NInput
           v-model:value="form.notes"

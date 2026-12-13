@@ -6,10 +6,10 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/modules/auth'
 import { problemCode } from '@/shared/api/errors'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
+import { useChoices } from '@/shared/composables/useChoices'
 import { useForm } from '@/shared/composables/useForm'
 
 import { createDriver, findUsers, getDriver, linkDriver, renameDriver } from '../api/drivers'
-import { useChoices } from '../composables/useChoices'
 import { driverWriteError } from '../errors'
 import { nameMaxLength, type DriverDetail } from '../types'
 

@@ -124,7 +124,8 @@ export const menu: MenuEntry[] = [
     permissions: ['maintenance:read'],
     group: 'fleet',
     icon: Wrench,
-    planned: release2('I7'),
+    // The vehicle log (specs/maintenance-and-usage.md, task 2), as Costs below.
+    component: () => import('@/modules/logEntries/pages/MaintenancePage.vue'),
   },
   {
     key: 'costs',
@@ -133,7 +134,7 @@ export const menu: MenuEntry[] = [
     permissions: ['cost:read'],
     group: 'fleet',
     icon: Receipt,
-    planned: release2('I7'),
+    component: () => import('@/modules/logEntries/pages/CostsPage.vue'),
   },
   {
     key: 'usage',

@@ -55,13 +55,15 @@ export function today(timeZone = 'Pacific/Auckland', now: Date = new Date()): st
   }).format(now)
 }
 
-/**
- * Whether a date picker's day is after `today()`, for a date that cannot be in the future. The picker gives a day as
- * its midnight in the browser's time zone; compared with the clock instead, today would be refused for part of the day
- * in a browser west of the organisation.
- */
-export function isAfterToday(day: number): boolean {
+/** A date picker's day as `YYYY-MM-DD`: the picker gives it as its midnight in the browser's time zone. */
+export function pickedDay(day: number): string {
   const date = new Date(day)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` > today()
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
+
+/**
+ * Whether a date picker's day is after `today()`, for a date that cannot be in the future. Compared with the clock
+ * instead, today would be refused for part of the day in a browser west of the organisation.
+ */
+export const isAfterToday = (day: number): boolean => pickedDay(day) > today()

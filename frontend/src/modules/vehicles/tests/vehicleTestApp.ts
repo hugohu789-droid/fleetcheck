@@ -102,6 +102,8 @@ export function vehicle(
         placeAddress: null,
         odometerKm: null,
         addedBy: { id: 'u1', displayName: 'Oscar User' },
+        amount: null,
+        currency: null,
       },
       {
         id: 'c2',
@@ -117,6 +119,8 @@ export function vehicle(
         placeAddress: null,
         odometerKm: null,
         addedBy: null,
+        amount: null,
+        currency: null,
       },
     ],
     odometerReadings: [
@@ -130,6 +134,8 @@ export function vehicle(
       },
     ],
     myAssignmentId: null,
+    nextServiceDate: null,
+    nextServiceKm: null,
     rowVersion: 7,
     ...overrides,
   }
