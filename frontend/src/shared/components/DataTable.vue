@@ -101,7 +101,8 @@ const pagination = computed(() => ({
   onUpdatePageSize: (pageSize: number) => emit('update:pageSize', pageSize),
 }))
 
-const [titleColumn, ...detailColumns] = props.columns
+const titleColumn = computed(() => props.columns[0])
+const detailColumns = computed(() => props.columns.slice(1))
 </script>
 
 <template>

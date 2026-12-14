@@ -154,7 +154,8 @@ internal sealed partial class ComplianceRecalculation(
         var failedTodos = await db.Set<Todo>()
             .Where(t => t.VehicleId == vehicle.Id && t.Source == TodoSource.FailedInspection)
             .ToListAsync(cancellationToken);
-        db.AddRange(FailedInspectionTodos.Reconcile(vehicle.Id, vehicle.Plate, archived, inspections, failedTodos, time.GetUtcNow()));
+        var applying = results.Select(r => r.Rule.Obligation).ToList();
+        db.AddRange(FailedInspectionTodos.Reconcile(vehicle.Id, vehicle.Plate, archived, applying, inspections, failedTodos, time.GetUtcNow()));
 
         var nextService = await db.Set<LogEntry>().LatestServiceAsync(vehicle.Id, cancellationToken);
         var serviceTodos = await db.Set<Todo>()

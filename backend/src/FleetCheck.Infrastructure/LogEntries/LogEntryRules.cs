@@ -48,7 +48,7 @@ internal static class LogEntryRules
 
         try
         {
-            db.Add(vehicle.NewReading(km, await visible.LatestReadingKmAsync(vehicle.Id, cancellationToken), now));
+            await visible.AddReadingAsync(vehicle, km, now, cancellationToken);
         }
         catch (OdometerReadingTooLowException tooLow)
         {

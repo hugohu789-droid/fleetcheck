@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -93,6 +93,22 @@ describe("an organisation's users (Super Admin)", () => {
       },
     ])
     await vi.waitFor(() => expect(card().text()).toContain('Nia New'))
+  })
+
+  it("does not take a search typed just before to another organisation's list", async () => {
+    const { wrapper, router } = await openHarbour()
+    // The next organisation answers late, so this list is still on screen when the typing pause ends.
+    server.use(
+      http.get('/api/platform/organisations/:id', async () => {
+        await delay(600)
+        return undefined
+      }),
+    )
+    await wrapper.find('[data-test="user-search"] input').setValue('dana')
+    await router.push(`/tenants/${id(1)}`)
+    await delay(450)
+
+    expect(router.currentRoute.value.fullPath).toBe(`/tenants/${id(1)}`)
   })
 
   it('shows an email already used under its field', async () => {

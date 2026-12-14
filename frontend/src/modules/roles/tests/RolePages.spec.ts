@@ -326,6 +326,57 @@ describe('the role editor', () => {
     )
   })
 
+  it('asks before leaving with unsaved changes, and not once they are saved or undone', async () => {
+    const { wrapper, router } = await open(`/roles/${roleId(3)}`, '[data-test="role-form"]')
+    const inBody = (name: string) =>
+      document.body.querySelector<HTMLElement>(`[data-test="${name}"]`)
+    const name = wrapper.find('[data-test="role-name"] input')
+    // Opens the list by its link, waits for the question, and answers it.
+    const leave = async (answer: string) => {
+      await box(wrapper, 'back-to-list').trigger('click')
+      await vi.waitFor(() => expect(inBody('unsaved-dialog')).not.toBeNull())
+      inBody(answer)!.click()
+      await flushPromises()
+    }
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(unload()).toBe(false)
+
+    await name.setValue('Typed')
+    expect(unload()).toBe(true)
+    await leave('unsaved-stay')
+    expect(router.currentRoute.value.path).toBe(`/roles/${roleId(3)}`)
+    expect((name.element as HTMLInputElement).value).toBe('Typed')
+
+    // A change of status saves nothing of what is typed.
+    await box(wrapper, 'toggle-status').trigger('click')
+    await vi.waitFor(() => expect(box(wrapper, 'toggle-status').text()).toBe('Enable'))
+    expect(unload()).toBe(true)
+
+    await save(wrapper)
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    await vi.waitFor(() => expect(unload()).toBe(false))
+    await name.setValue('Typed again')
+    expect(unload()).toBe(true)
+    await name.setValue('Typed')
+    expect(unload()).toBe(false)
+
+    await name.setValue('Lost')
+    await leave('unsaved-leave')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/roles'))
+  })
+
+  it('goes to the sign-in page without asking when the session has ended', async () => {
+    const { wrapper, router } = await open(`/roles/${roleId(3)}`, '[data-test="role-form"]')
+    await wrapper.find('[data-test="role-name"] input').setValue('Typed')
+    useAuthStore(wrapper.vm.$pinia).clear()
+    await router.push('/login')
+    expect(router.currentRoute.value.path).toBe('/login')
+  })
+
   it('says so when there is no such role', async () => {
     const { wrapper } = await open(`/roles/${roleId(77)}`, '[data-test="empty-state"]')
     expect(wrapper.text()).toContain('Role not found')

@@ -11,7 +11,7 @@ import { resetMedia } from '@/shared/testing/matchMedia'
 
 import UserPasswordDialog from '../components/UserPasswordDialog.vue'
 
-import { api, held, id, openUsers, resetApi, userHandlers } from './userTestApp'
+import { api, held, id, openUsers, resetApi, roles, userHandlers } from './userTestApp'
 
 // The Org Admin's users page (specs/users.md, FR-U1 to FR-U3) against answers shaped as the real API's.
 
@@ -176,6 +176,27 @@ describe('adding a user (FR-U1)', () => {
 
     await vi.waitFor(() => expect(api.sent).toHaveLength(1))
     expect(api.sent[0]!.body).toMatchObject({ roles: [held(3).id] })
+  })
+
+  it("tells the built-in role from the organisation's own of the same name", async () => {
+    server.use(
+      http.get('/api/roles', () =>
+        HttpResponse.json([
+          { ...roles[3]!, templateCode: 'driver' },
+          { ...roles[3]!, id: id(209), code: 'custom_driver', name: 'driver' },
+          roles[1]!,
+        ]),
+      ),
+    )
+    const { wrapper } = await openUsers()
+    await wrapper.find('[data-test="add-user"]').trigger('click')
+    await flushPromises()
+    const label = (code: string) => inBody(`[data-test="role-${code}"]`).textContent?.trim()
+    expect([label('driver'), label('custom_driver'), label('org_user')]).toEqual([
+      'Driver (built-in)',
+      'driver',
+      'Organisation User',
+    ])
   })
 
   it('warns on editing a driver who also has a role for all vehicles, not a disabled one', async () => {

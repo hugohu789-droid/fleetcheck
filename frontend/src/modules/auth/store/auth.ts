@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { errorStatus } from '@/shared/api/errors'
 import { refreshOnce, runningRefresh } from '@/shared/api/http'
+import { setOrganisationTimeZone } from '@/shared/utils/dates'
 
 import * as api from '../api/auth'
 import type { LoginRequest, SignedInUser } from '../api/auth'
@@ -15,6 +16,11 @@ import type { LoginRequest, SignedInUser } from '../api/auth'
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
   const user = ref<SignedInUser | null>(null)
+  // "Today" and event times are the organisation's. At once, so the page the sign-in opens already has it.
+  watch(user, (current) => setOrganisationTimeZone(current?.timeZone), {
+    immediate: true,
+    flush: 'sync',
+  })
   // The session restore started at page load, while it runs (see login).
   let restoring: Promise<boolean> | null = null
 

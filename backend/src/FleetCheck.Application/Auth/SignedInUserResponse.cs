@@ -10,6 +10,7 @@ namespace FleetCheck.Application.Auth;
 /// <param name="Driver">The driver linked to the user, whose vehicles they work with; null for none, or an archived one.</param>
 /// <param name="FilesEnabled">Whether receipts and photos can be added here: only where the API has a place to keep them.</param>
 /// <param name="MaxFileSizeMb">The largest photo, in the user's organisation; null for a Super Admin.</param>
+/// <param name="TimeZone">The organisation's IANA time zone, for "today" and event times on the pages; null for a Super Admin.</param>
 public sealed record SignedInUserResponse(
     Guid Id,
     string Email,
@@ -22,7 +23,8 @@ public sealed record SignedInUserResponse(
     bool MustChangePassword,
     SignedInDriver? Driver,
     bool FilesEnabled,
-    int? MaxFileSizeMb);
+    int? MaxFileSizeMb,
+    string? TimeZone);
 
 /// <summary>The active driver linked to the signed-in user (specs/vehicles.md, FR-V4).</summary>
 public sealed record SignedInDriver(Guid Id, string Name);

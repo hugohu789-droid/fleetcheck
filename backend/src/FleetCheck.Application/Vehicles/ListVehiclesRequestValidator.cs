@@ -29,7 +29,7 @@ public sealed class ListVehiclesRequestValidator : AbstractValidator<ListVehicle
         RuleFor(r => r.NotRoadLegal).Equal(true).When(r => r.NotRoadLegal is not null).WithMessage("Send true, or leave it out.");
         RuleFor(r => r.AssignedToMe).Equal(true).When(r => r.AssignedToMe is not null).WithMessage("Send true, or leave it out.");
         RuleFor(r => r.Sort)
-            .Must(s => ListVehiclesRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s))
+            .Must(s => s is not null && ListVehiclesRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s)) // Null for an empty ?sort=.
             .WithMessage($"Sort by one of: {string.Join(", ", ListVehiclesRequest.SortFields)}, with - for descending.");
     }
 }

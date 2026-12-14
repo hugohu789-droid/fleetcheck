@@ -239,6 +239,42 @@ public sealed class OrganisationTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task AnEditOfOnlyTheContactOrAnAddressIsInTheAuditLog()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);
+        var body = Fields("Addressed Freight");
+        body["postalAddress"] = null;
+        await SaveAsync();
+
+        body["physicalAddress"]!["line1"] = "2 New Road";
+        Assert.Equal(["physical_line1 / 2 New Road"], await SaveAsync());
+
+        body["primaryContact"]!["name"] = "New Contact";
+        Assert.Equal(["primary_contact_name / New Contact"], await SaveAsync());
+
+        // From none to one and back, each field of it.
+        body["postalAddress"] = new JsonObject { ["line1"] = "PO Box 1", ["city"] = "Auckland", ["postcode"] = "1140", ["country"] = "NZ" };
+        Assert.Equal(["postal_city / Auckland", "postal_country / NZ", "postal_line1 / PO Box 1", "postal_postcode / 1140"], await SaveAsync());
+        body["postalAddress"] = null;
+        Assert.Equal(["postal_city / ", "postal_country / ", "postal_line1 / ", "postal_postcode / "], await SaveAsync());
+
+        // Saved again with nothing changed: no row.
+        var rows = (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.TenantA)).Count;
+        await SaveAsync();
+        Assert.Equal(rows, (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.TenantA)).Count);
+
+        // What the latest audit row says: each field and its new value.
+        async Task<string[]> SaveAsync()
+        {
+            body["rowVersion"] = (await GetAsync(token, _data.TenantA)).RowVersion;
+            using var response = await SendAsync(HttpMethod.Put, $"{_path}/{_data.TenantA}", token, body);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var row = (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.TenantA))[^1];
+            return [.. row.Fields.Select(f => $"{f.Field} / {f.NewValue}").Order(StringComparer.Ordinal)];
+        }
+    }
+
+    [Fact]
     public async Task AnUnknownOrganisationIsNotFound()
     {
         var token = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);

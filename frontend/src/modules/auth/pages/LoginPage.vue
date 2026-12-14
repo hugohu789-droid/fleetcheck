@@ -95,7 +95,9 @@ async function signIn(request: LoginRequest) {
       // The sign-in rate limit (FR-A1): the window is one minute.
       formError.value = t('auth.login.tooManyAttempts')
     } else if (!showServerErrors(e)) {
-      formError.value = t('auth.login.unreachable')
+      formError.value = t(
+        errorStatus(e) === undefined ? 'auth.login.unreachable' : 'auth.login.failed',
+      )
     }
   } finally {
     signingIn.value = false

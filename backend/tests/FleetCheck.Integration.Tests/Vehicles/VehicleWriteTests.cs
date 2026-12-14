@@ -6,6 +6,7 @@ using FleetCheck.Domain.Vehicles;
 using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Users;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace FleetCheck.Integration.Tests.Vehicles;
 
@@ -16,6 +17,7 @@ namespace FleetCheck.Integration.Tests.Vehicles;
 /// </summary>
 public sealed class VehicleWriteTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime, IDisposable
 {
+    private readonly CapturingLoggerProvider _logs = new();
     private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
     private HttpClient _client = null!; // As above.
     private AuthTestData _data = null!; // As above.
@@ -23,7 +25,7 @@ public sealed class VehicleWriteTests(PostgresFixture postgres) : IClassFixture<
 
     public async Task InitializeAsync()
     {
-        _factory = new ApiFactory(postgres.ConnectionString);
+        _factory = new ApiFactory(postgres.ConnectionString, services => services.AddSingleton<ILoggerProvider>(_logs));
         _client = _factory.CreateClient();
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
         _token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
@@ -436,6 +438,7 @@ public sealed class VehicleWriteTests(PostgresFixture postgres) : IClassFixture<
         using var lower = await PostAsync($"/api/vehicles/{id}/odometer-readings", new JsonObject { ["readingKm"] = 149_999 });
 
         await AssertFieldErrorAsync(lower, "readingKm");
+        Assert.Single(_logs.Messages, $"Odometer reading of vehicle {id} refused: 149999 km is lower than the latest, 150000 km");
         Assert.Equal(2, (await VehicleTestData.LoadAsync(_factory, _data.TenantA, id)).Readings);
 
         using var between = await PostAsync($"/api/vehicles/{id}/odometer-readings", new JsonObject { ["readingKm"] = 155_000 });

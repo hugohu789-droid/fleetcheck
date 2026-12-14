@@ -4,6 +4,7 @@ import { Users } from 'lucide-vue-next'
 import { NButton, NInput, NSelect, NTag } from 'naive-ui'
 import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
 import { useRoleOptions } from '@/modules/roles'
@@ -100,7 +101,12 @@ async function refreshHeld() {
 // The search box updates the URL once typing pauses, so each key press does not send a request.
 const search = ref(table.query.value.filters.search ?? '')
 const debouncedSearch = refDebounced(search, 300)
-watch(debouncedSearch, (value) => void table.setFilter('search', value.trim() || undefined))
+// Only on the page it was typed on: going to another organisation's page changes the URL before this list is gone.
+const route = useRoute()
+const openedPath = route.path
+watch(debouncedSearch, (value) => {
+  if (route.path === openedPath) void table.setFilter('search', value.trim() || undefined)
+})
 watch(
   () => table.query.value.filters.search,
   (value) => {

@@ -12,6 +12,7 @@ using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.LogEntries;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FleetCheck.Infrastructure.Vehicles;
 
@@ -28,7 +29,7 @@ namespace FleetCheck.Infrastructure.Vehicles;
 /// <para>No query here uses <c>AsNoTracking</c>: inside a filter it would turn tracking off for the whole query, also for
 /// a write that loads its vehicle or to-do from here. A caller that only reads adds it.</para>
 /// </remarks>
-internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser currentUser)
+internal sealed partial class VisibleVehicles(FleetCheckDbContext db, ICurrentUser currentUser, ILogger<VisibleVehicles> logger)
 {
     private readonly Guid? _userId = currentUser.UserId;
 
@@ -177,11 +178,30 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
         db.Set<Vehicle>().AnyAsync(v => v.Plate == plate && v.Id != exceptId, cancellationToken);
 
     /// <summary>
+    /// Adds a reading, not yet saved; one lower than the latest is refused and logged (FR-V3a). Call with the vehicle's
+    /// row locked.
+    /// </summary>
+    /// <exception cref="OdometerReadingTooLowException">It is lower than the latest.</exception>
+    public async Task AddReadingAsync(Vehicle vehicle, int readingKm, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var latest = await LatestReadingKmAsync(vehicle.Id, cancellationToken);
+        try
+        {
+            db.Add(vehicle.NewReading(readingKm, latest, now));
+        }
+        catch (OdometerReadingTooLowException tooLow)
+        {
+            LogReadingTooLow(logger, vehicle.Id, readingKm, tooLow.LatestReadingKm);
+            throw;
+        }
+    }
+
+    /// <summary>
     /// The vehicle's latest reading, which a new one may not go below (FR-V3a); null when it has none. Not filtered by
     /// what the user sees: were their assignment to end meanwhile, the check would find no reading and let any through.
     /// Lower readings are refused, so the latest is also the highest; the order is the one the vehicle page shows.
     /// </summary>
-    public Task<int?> LatestReadingKmAsync(Guid vehicleId, CancellationToken cancellationToken) =>
+    private Task<int?> LatestReadingKmAsync(Guid vehicleId, CancellationToken cancellationToken) =>
         db.Set<OdometerReading>()
             .Where(r => r.VehicleId == vehicleId)
             .OrderByDescending(r => r.RecordedAt)
@@ -242,6 +262,9 @@ internal sealed class VisibleVehicles(FleetCheckDbContext db, ICurrentUser curre
             throw new ForbiddenException("Your roles cover only vehicles assigned to you, so you cannot add one.");
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Odometer reading of vehicle {VehicleId} refused: {ReadingKm} km is lower than the latest, {LatestReadingKm} km")]
+    private static partial void LogReadingTooLow(ILogger logger, Guid vehicleId, int readingKm, int latestReadingKm);
 
     // A disabled role grants nothing, its scope included (as the permissions, UserAccounts.GetGrantsAsync).
     private IQueryable<OrganisationRole> AllVehiclesRoles =>

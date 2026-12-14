@@ -228,9 +228,7 @@ internal sealed partial class VehicleUpdates(
         var vehicle = await LoadAsync(id, cancellationToken);
         await visible.LockAsync(id, cancellationToken);
         await visible.EnsureMayHandleAsync(id, cancellationToken);
-        var latest = await visible.LatestReadingKmAsync(id, cancellationToken);
-
-        db.Add(vehicle.NewReading(request.ReadingKm!.Value, latest, time.GetUtcNow())); // Required by the validator.
+        await visible.AddReadingAsync(vehicle, request.ReadingKm!.Value, time.GetUtcNow(), cancellationToken); // Required by the validator.
         await db.SaveChangesAsync(cancellationToken);
         await recalculation.RecalculateAsync(vehicle.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);

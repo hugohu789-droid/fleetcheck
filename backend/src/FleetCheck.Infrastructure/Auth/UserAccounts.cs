@@ -39,7 +39,7 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
             return await db.Set<PlatformUser>()
                 .AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, null, false, null))
+                .Select(u => new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, null, false, null, null))
                 .SingleOrDefaultAsync(cancellationToken);
         }
 
@@ -50,7 +50,7 @@ internal sealed partial class UserAccounts(FleetCheckDbContext db, SignInLookup 
             .AsNoTracking()
             .Where(u => u.Id == userId)
             .Join(db.Tenants, u => u.TenantId, t => t.Id, (u, t) =>
-                new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, t.Name, u.MustChangePassword, t.MaxFileSizeMb))
+                new UserAccount(u.Id, u.Email, u.DisplayName, u.Status == UserStatus.Active, u.IsDemo, t.Name, u.MustChangePassword, t.MaxFileSizeMb, t.TimeZone))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

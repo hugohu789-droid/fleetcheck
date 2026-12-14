@@ -182,6 +182,24 @@ public sealed class VehicleLogTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task AFailedWofsTodoGoesWhenTheVehicleNowNeedsACof()
+    {
+        var body = VehicleTestData.VehicleBody("FAIL3");
+        body["firstRegisteredNz"] = "2020-01-15";
+        var vehicle = await _admin.ReadAsync<VehicleResponse>("/api/vehicles", HttpMethod.Post, body);
+        var failed = await AddRecordAsync(_admin, vehicle.Id, new { obligationCode = "wof", issuedOn = _today, result = "failed", failureReason = "Brakes" });
+        Assert.Single(await FailedTodosAsync("open"));
+
+        body["use"] = "rental";
+        body["rowVersion"] = failed.RowVersion;
+        var changed = await _admin.ReadAsync<VehicleResponse>($"/api/vehicles/{vehicle.Id}", HttpMethod.Put, body);
+
+        Assert.Contains("cof", changed.DueItems.Select(d => d.ObligationCode));
+        Assert.Empty(await FailedTodosAsync("open"));
+        Assert.Single(await FailedTodosAsync("dismissed"));
+    }
+
+    [Fact]
     public async Task TheFailedInspectionsTodoStandsBesideTheDueItemsOwn()
     {
         var id = await AddVehicleAsync("FAIL2");

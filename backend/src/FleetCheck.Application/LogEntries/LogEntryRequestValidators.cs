@@ -83,7 +83,7 @@ public sealed class ListLogEntriesRequestValidator : AbstractValidator<ListLogEn
         RuleFor(r => r.To).GreaterThanOrEqualTo(r => r.From).When(r => r.From is not null && r.To is not null)
             .WithMessage("The last date is on or after the first.");
         RuleFor(r => r.Sort)
-            .Must(s => ListLogEntriesRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s))
+            .Must(s => s is not null && ListLogEntriesRequest.SortFields.Contains(s.StartsWith('-') ? s[1..] : s)) // Null for an empty ?sort=.
             .WithMessage($"Sort by one of: {string.Join(", ", ListLogEntriesRequest.SortFields)}, with - for descending.");
     }
 }

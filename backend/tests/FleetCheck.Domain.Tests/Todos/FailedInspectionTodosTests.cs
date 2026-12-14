@@ -103,9 +103,33 @@ public class FailedInspectionTodosTests
         Assert.Single(Reconcile([Failed(_day)], [todo])); // Back from the archive, it is still failed.
     }
 
+    [Theory]
+    [InlineData(ObligationCode.Wof, ObligationCode.Cof)]
+    [InlineData(ObligationCode.Cof, ObligationCode.Wof)]
+    public void WhenTheVehicleNowNeedsTheOtherInspectionItIsDismissed(ObligationCode failed, ObligationCode now)
+    {
+        var todo = Assert.Single(Reconcile([Failed(_day, failed)], []));
+
+        Assert.Empty(Reconcile([Failed(_day, failed)], [todo], applying: [now, ObligationCode.Rego]));
+
+        Assert.Equal((TodoStatus.Dismissed, (Guid?)null), (todo.Status, todo.CompletedBy));
+        Assert.Single(Reconcile([Failed(_day, failed)], [todo], applying: [failed])); // Changed back, it is still failed.
+    }
+
+    [Fact]
+    public void WithNeitherInspectionApplyingItStaysOpen()
+    {
+        var todo = Assert.Single(Reconcile([Failed(_day)], []));
+
+        Assert.Empty(Reconcile([Failed(_day)], [todo], applying: [ObligationCode.Rego]));
+
+        Assert.Equal(TodoStatus.Open, todo.Status);
+    }
+
     private static InspectionFacts Failed(DateOnly day, ObligationCode code = ObligationCode.Wof, DateTimeOffset? entered = null) =>
         new(code, day, true, entered ?? _now);
 
-    private static IReadOnlyList<Todo> Reconcile(IReadOnlyList<InspectionFacts> inspections, IReadOnlyList<Todo> todos, bool archived = false) =>
-        FailedInspectionTodos.Reconcile(_vehicle, "ABC123", archived, inspections, todos, _now);
+    private static IReadOnlyList<Todo> Reconcile(
+        IReadOnlyList<InspectionFacts> inspections, IReadOnlyList<Todo> todos, bool archived = false, ObligationCode[]? applying = null) =>
+        FailedInspectionTodos.Reconcile(_vehicle, "ABC123", archived, applying ?? [ObligationCode.Wof, ObligationCode.Cof], inspections, todos, _now);
 }

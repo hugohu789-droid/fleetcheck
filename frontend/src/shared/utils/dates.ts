@@ -17,14 +17,22 @@ export function formatDate(date: string, locale = 'en-NZ'): string {
   }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
+/** Both shared test organisations' time zone; also used where no organisation is signed in (the Super Admin). */
+const defaultTimeZone = 'Pacific/Auckland'
+let organisationTimeZone = defaultTimeZone
+
+/** Set by the auth store from the signed-in user's organisation; null for none. */
+export function setOrganisationTimeZone(timeZone: string | null | undefined) {
+  organisationTimeZone = timeZone ?? defaultTimeZone
+}
+
 /**
  * Display text for an event time sent as an ISO 8601 UTC string (docs/frontend.md, Dates), in the
- * organisation's time zone. Until the organisation's time zone reaches the front end (Demo v1, task 3),
- * this is Pacific/Auckland, which both shared test organisations use.
+ * organisation's time zone.
  */
 export function formatDateTime(
   instant: string,
-  timeZone = 'Pacific/Auckland',
+  timeZone = organisationTimeZone,
   locale = 'en-NZ',
 ): string {
   const date = new Date(instant)
@@ -41,11 +49,8 @@ export function formatDateTime(
   }).format(date)
 }
 
-/**
- * Today's calendar date as `YYYY-MM-DD` in the organisation's time zone (Pacific/Auckland until it
- * reaches the front end, as for `formatDateTime`). `now` is for tests.
- */
-export function today(timeZone = 'Pacific/Auckland', now: Date = new Date()): string {
+/** Today's calendar date as `YYYY-MM-DD` in the organisation's time zone. `now` is for tests. */
+export function today(timeZone = organisationTimeZone, now: Date = new Date()): string {
   // en-CA writes dates as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,

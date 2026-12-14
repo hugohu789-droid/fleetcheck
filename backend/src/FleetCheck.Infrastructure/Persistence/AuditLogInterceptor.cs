@@ -192,8 +192,11 @@ internal sealed class AuditLogInterceptor(TimeProvider time, ICurrentUser curren
     private static IEnumerable<(string Field, string? OldValue, string? NewValue, bool Hidden)> Fields(
         EntityEntry entry, AuditAction action, StoreObjectIdentifier store)
     {
-        foreach (var property in entry.Metadata.GetProperties())
+        // A complex property (an organisation's contact and addresses) is columns of the entity's own table, so each of its
+        // fields is recorded as any other.
+        foreach (var values in entry.Properties.Concat(entry.ComplexProperties.SelectMany(c => c.Properties)))
         {
+            var property = values.Metadata;
             if (property.IsPrimaryKey()
                 || _leftOut.Contains(property.Name)
                 || (entry.Entity is ITenantOwned && property.Name == nameof(ITenantOwned.TenantId)))
@@ -201,7 +204,6 @@ internal sealed class AuditLogInterceptor(TimeProvider time, ICurrentUser curren
                 continue;
             }
 
-            var values = entry.Property(property.Name);
             if (action == AuditAction.Updated && property.GetValueComparer().Equals(values.OriginalValue, values.CurrentValue))
             {
                 continue;

@@ -101,10 +101,6 @@ async function confirm() {
 </template>
 
 <style scoped>
-.dialog {
-  width: min(480px, calc(100vw - 32px));
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;

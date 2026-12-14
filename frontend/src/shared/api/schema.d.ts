@@ -5523,6 +5523,7 @@ export interface components {
             filesEnabled: boolean;
             /** Format: int32 */
             maxFileSizeMb: null | number | string;
+            timeZone: null | string;
         };
         /** Format: binary */
         Stream: string;

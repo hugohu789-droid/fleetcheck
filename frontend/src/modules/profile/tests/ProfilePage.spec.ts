@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { NDrawer } from 'naive-ui'
+import { NDrawer, NForm } from 'naive-ui'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { handlers } from '@/mocks/handlers'
 import { useAuthStore } from '@/modules/auth'
 import { installAuth, uninstallAuth } from '@/shared/api/http'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
+import ChangePasswordDrawer from '../components/ChangePasswordDrawer.vue'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
 // The mock handlers, as in mock mode; a test that needs another answer replaces change-password.
@@ -229,6 +230,14 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
       'Use 8 to 256 characters.',
     ],
     [
+      'a new password of 129 emoji, 258 characters as the API counts',
+      'old-password',
+      '🚚'.repeat(129),
+      '🚚'.repeat(129),
+      'new-password-item',
+      'Use 8 to 256 characters.',
+    ],
+    [
       'the same password as the current one',
       'old-password',
       'old-password',
@@ -263,7 +272,8 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     const bodies = answerChangePassword(() => new HttpResponse(null, { status: 204 }))
     const { wrapper } = await openProfile()
 
-    for (const next of ['12345678', 'y'.repeat(256)]) {
+    // Four emoji are eight characters as the API counts them.
+    for (const next of ['12345678', 'y'.repeat(256), '🚚'.repeat(4)]) {
       await openDrawer(wrapper)
       await fill('old-password', next)
       await submit()
@@ -274,6 +284,7 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     expect(bodies).toEqual([
       { currentPassword: 'old-password', newPassword: '12345678' },
       { currentPassword: 'old-password', newPassword: 'y'.repeat(256) },
+      { currentPassword: 'old-password', newPassword: '🚚'.repeat(4) },
     ])
   })
 
@@ -302,12 +313,19 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
   })
 
   it.each([
-    [403, 'This is a shared demo account, so its password cannot be changed.'],
+    [403, 'The password of this account cannot be changed.'],
     [429, 'Too many attempts. Please wait a minute and try again.'],
-    [500, 'FleetCheck could not be reached. Please try again in a moment.'],
+    [500, 'The password could not be changed. Please try again in a moment.'],
+    [0, 'FleetCheck could not be reached. Please try again in a moment.'],
   ])('shows a %i at the top of the form', async (status, message) => {
+    // 0: no answer came at all.
     answerChangePassword(() =>
-      HttpResponse.json({ status, title: 'Refused' }, { status, headers: { 'Retry-After': '60' } }),
+      status === 0
+        ? HttpResponse.error()
+        : HttpResponse.json(
+            { status, title: 'Refused' },
+            { status, headers: { 'Retry-After': '60' } },
+          ),
     )
     const { wrapper } = await openProfile()
     await openDrawer(wrapper)
@@ -328,7 +346,7 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
 
     await vi.waitFor(() =>
       expect(text('[data-test="change-password-error"]')).toBe(
-        'This is a shared demo account, so its password cannot be changed.',
+        'The password of this account cannot be changed.',
       ),
     )
   })
@@ -357,13 +375,17 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     await vi.waitFor(() => expect(formDrawer(wrapper).props('show')).toBe(false))
   })
 
-  it('starts empty each time it opens, so no password stays in the page', async () => {
+  it('is emptied when it closes, so no password stays in the page', async () => {
     const { wrapper } = await openProfile()
     await openDrawer(wrapper)
     await fill('old-password', 'a new password')
+    const model = wrapper.findComponent(ChangePasswordDrawer).findComponent(NForm).props('model')
+    expect(model).toMatchObject({ currentPassword: 'old-password' })
 
     inBody('[data-test="change-password-cancel"]')!.click()
     await flushPromises()
+    // Looked at before it opens again, which empties it too.
+    expect(model).toEqual({ currentPassword: '', newPassword: '', confirmPassword: '' })
     await openDrawer(wrapper)
 
     for (const name of ['current-password', 'new-password', 'confirm-password']) {
