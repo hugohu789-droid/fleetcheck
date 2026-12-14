@@ -748,10 +748,14 @@ for (const colorScheme of schemes) {
       })
 
       test('a long name in the header', async ({ page }) => {
-        // "Mock Super Admin" is longer than the demo accounts' names: at 360 px it must shrink, not
-        // reach past the window (capture checks that).
+        // A name that fits at no width: it must end in an ellipsis, not reach past the window (capture checks that).
         await signInAsSuperAdmin(page)
         await expect(page.locator('[data-test="user-name"]')).toHaveText('Mock Super Admin')
+        const cut = await page.locator('[data-test="user-name"]').evaluate((name) => {
+          name.textContent = 'Wilhelmina Aroha Featherstonehaugh-Cholmondeley '.repeat(4)
+          return name.scrollWidth > name.clientWidth
+        })
+        expect(cut).toBe(true)
         await capture(page, `long-name-${suffix}`)
       })
 

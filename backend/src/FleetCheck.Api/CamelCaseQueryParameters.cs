@@ -9,7 +9,7 @@ namespace FleetCheck.Api;
 /// (<c>page</c>, <c>pageSize</c>) and as the JSON bodies are. ApiExplorer names a query parameter bound from a
 /// request record's property after the C# property (<c>Page</c>), and the front end's types are generated
 /// from this document. Only the document changes: MVC binds query parameters case-insensitively, so
-/// <c>page</c> was always accepted, and the validation error keys stay as they are.
+/// <c>page</c> was always accepted. The validation error keys have the same names (<see cref="PublishedErrorKeys"/>).
 /// </summary>
 internal sealed class CamelCaseQueryParameters : IOpenApiOperationTransformer
 {

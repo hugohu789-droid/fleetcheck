@@ -46,8 +46,9 @@ export const liveStartTimeoutMs = 5000
  * register (a browser policy, a browser without service workers, or a failed start), or does not finish
  * starting in time (MSW waits without a limit for the worker to activate and answer, so a worker whose
  * install fails would leave the start pending for ever), the app still mounts: the listed calls then
- * reach the server, and the page shows its error state for an endpoint not built yet, instead of the
- * visitor getting a blank page (#90 and #94 round 1).
+ * reach the server (until a worker that was only slow activates and answers them after all), and the page
+ * shows its error state for an endpoint not built yet, instead of the visitor getting a blank page (#90 and
+ * #94 round 1).
  */
 export async function startLiveMocksOrContinue(
   start: () => Promise<void> = startLiveMocks,

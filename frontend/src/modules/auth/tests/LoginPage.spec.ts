@@ -201,7 +201,7 @@ describe('LoginPage', () => {
     server.use(
       http.post('/api/auth/login', () =>
         HttpResponse.json(
-          { status: 400, errors: { Email: ['Email is not valid.'] } },
+          { status: 400, errors: { email: ['Email is not valid.'] } },
           { status: 400 },
         ),
       ),

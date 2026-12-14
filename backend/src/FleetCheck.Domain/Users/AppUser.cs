@@ -102,17 +102,6 @@ public sealed class AppUser : Entity, ITenantOwned, IUserAccount
         MustChangePassword = true;
     }
 
-    /// <summary>
-    /// Changes the name shown for the user (FR-U1), through the organisation (the Org Admin). A shared account is
-    /// refused whatever the name, the same name included: only the Super Admin may rename it (FR-A4).
-    /// </summary>
-    /// <exception cref="DemoAccountRestrictedException">This is a shared account.</exception>
-    public void Rename(string displayName)
-    {
-        DemoAccountRules.EnsureOrganisationMayChange(this);
-        DisplayName = UserFields.DisplayName(displayName);
-    }
-
     /// <summary>Replaces the password hash (FR-A3).</summary>
     /// <exception cref="DemoAccountRestrictedException">This is a demo account (FR-A4).</exception>
     public void ChangePassword(string passwordHash)

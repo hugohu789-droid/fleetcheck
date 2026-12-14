@@ -80,16 +80,18 @@ public class UserTests
     }
 
     [Fact]
-    public void RenameRefusesControlCharactersAndUnpairedSurrogates()
+    public void AChangedNameIsTrimmedAndKeepsTheSameLimits()
     {
         var user = new AppUser("pat@example.com", "Pat", _hash);
 
-        foreach (var name in _badNames)
+        foreach (var name in _badNames.Concat([null!, "", "   ", new string('x', UserFields.DisplayNameMaxLength + 1)]))
         {
-            Assert.Throws<ArgumentException>(() => user.Rename(name));
+            Assert.ThrowsAny<ArgumentException>(() => user.UpdateProfile(name, phone: null, jobTitle: null));
         }
 
         Assert.Equal("Pat", user.DisplayName);
+        user.UpdateProfile("  Pat Lee  ", phone: null, jobTitle: null);
+        Assert.Equal("Pat Lee", user.DisplayName);
     }
 
     // NUL in the middle and at the end, tab, DEL, a C1 control, a lone high and a lone low surrogate (in the

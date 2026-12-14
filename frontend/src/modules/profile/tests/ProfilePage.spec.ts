@@ -337,7 +337,7 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     expect(formDrawer(wrapper).props('show')).toBe(true)
   })
 
-  it('shows a refused request in mock mode: every mock account is shared, so the mock answers 403', async () => {
+  it('shows a refused request in mock mode, where no password changes: the mock answers 403', async () => {
     const { wrapper } = await openProfile()
     await openDrawer(wrapper)
 

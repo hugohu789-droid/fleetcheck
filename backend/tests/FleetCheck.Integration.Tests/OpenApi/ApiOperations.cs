@@ -45,7 +45,7 @@ internal static class ApiOperations
                 {
                     query.AddRange(parameters.EnumerateArray()
                         .Where(p => p.GetProperty("in").GetString() == "query")
-                        .Select(p => p.GetProperty("name").GetString()!));
+                        .Select(p => p.GetProperty("name").GetString()!)); // OpenAPI requires a parameter's name.
                 }
 
                 var fields = new List<string>();
@@ -90,10 +90,19 @@ internal static class ApiOperations
         return root.ToJsonString();
     }
 
-    private static JsonElement Schema(JsonElement schema, JsonElement schemas) =>
-        schema.TryGetProperty("$ref", out var reference)
-            ? schemas.GetProperty(reference.GetString()!["#/components/schemas/".Length..])
+    // The schema itself: behind its $ref, or for an object that may be null, the one of "null or this" that is not null.
+    private static JsonElement Schema(JsonElement schema, JsonElement schemas)
+    {
+        if (schema.TryGetProperty("oneOf", out var either))
+        {
+            var given = either.EnumerateArray().Where(s => !(s.TryGetProperty("type", out var type) && type.ValueEquals("null"))).ToList();
+            return given.Count == 1 ? Schema(given[0], schemas) : schema;
+        }
+
+        return schema.TryGetProperty("$ref", out var reference)
+            ? schemas.GetProperty(reference.GetString()!["#/components/schemas/".Length..]) // A $ref is always a string.
             : schema;
+    }
 
     // Collects the paths of the scalar fields: properties of objects, at any depth, and array items (as [0]).
     private static void Walk(JsonElement schema, JsonElement schemas, string prefix, List<string> fields, int depth)
