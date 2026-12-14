@@ -45,7 +45,7 @@ internal static class PublishedErrorKeys
 /// (<see cref="PublishedErrorKeys"/>). Every 400 with field errors is built here: <c>[ApiController]</c>'s automatic
 /// 400 (a body or query that does not bind), <see cref="ValidationFilter"/>, and
 /// <see cref="ProblemExceptionHandler"/> for <see cref="Application.Common.FieldInvalidException"/>.
-/// Registered in <c>Program.cs</c>; <c>ErrorKeyTests</c> fails if any endpoint answers another key.
+/// Registered in <c>Program.cs</c>; <c>ErrorKeyTests</c> fails if an endpoint answers a key that is not one of its published fields.
 /// </summary>
 internal sealed class PublishedErrorKeysProblemDetailsFactory(ProblemDetailsFactory inner) : ProblemDetailsFactory
 {
@@ -85,6 +85,7 @@ internal static class PublishedErrorKeysSetup
         var mvc = services.Single(d => d.ServiceType == typeof(ProblemDetailsFactory));
         services.Remove(mvc);
         services.AddSingleton<ProblemDetailsFactory>(provider => new PublishedErrorKeysProblemDetailsFactory(
+            // AddControllers registers it by its type, not as an instance or a factory, so there is one.
             (ProblemDetailsFactory)ActivatorUtilities.CreateInstance(provider, mvc.ImplementationType!)));
         return services;
     }

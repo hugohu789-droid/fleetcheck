@@ -12,7 +12,8 @@ namespace FleetCheck.Integration.Tests.OpenApi;
 /// <summary>
 /// SPEC 7 and docs/backend.md, validation error keys: every key of a 400's <c>errors</c> is the field's path as the
 /// API description publishes it, in camelCase (<c>displayName</c>, <c>address.city</c>, <c>items[0].name</c>), the
-/// same whether the validator or the JSON reader refused it, and never starts with <c>$</c>. An error about the
+/// same whether the validator or the JSON reader refused it, and never starts with <c>$</c>. It is one of the fields the
+/// description publishes for that operation, or an object that holds one (<c>address</c>). An error about the
 /// body as a whole, with no field, has the empty key. The test sends bad requests to every operation in the API
 /// description, so an endpoint added later is covered without changing it.
 /// </summary>
@@ -47,6 +48,8 @@ public sealed partial class ErrorKeyTests(PostgresFixture postgres) : IClassFixt
 
         foreach (var operation in operations)
         {
+            var published = Published(operation);
+            var refusedAField = false;
             foreach (var (query, body) in BadRequests(operation))
             {
                 var (status, response) = await caller.SendAsync(operation, query, body);
@@ -71,17 +74,46 @@ public sealed partial class ErrorKeyTests(PostgresFixture postgres) : IClassFixt
                 foreach (var key in errors.EnumerateObject().Select(e => e.Name))
                 {
                     keys.Add(key);
-                    if (!PublishedPath().IsMatch(key))
+                    refusedAField |= key.Length > 0;
+                    if (!PublishedPath().IsMatch(key) || (key.Length > 0 && !published.Contains(Index().Replace(key, "[0]"))))
                     {
                         problems.Add($"{request}: key \"{key}\"");
                     }
                 }
+            }
+
+            // Otherwise its keys were never looked at: refused earlier (403, 404), or its fields take anything.
+            if (published.Count > 0 && !refusedAField)
+            {
+                problems.Add($"{operation}: no bad request was answered with 400 and a field");
             }
         }
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
         Assert.Empty(_mustSee.Except(keys));
     }
+
+    // The operation's fields, and the objects and lists that hold them: "address.city" gives "address" too.
+    private static HashSet<string> Published(ApiOperation operation)
+    {
+        var published = new HashSet<string>(operation.QueryParameters, StringComparer.Ordinal);
+        foreach (var field in operation.BodyFields)
+        {
+            for (var path = field; path.Length > 0; path = path[..Math.Max(path.LastIndexOf('.'), 0)])
+            {
+                published.Add(path);
+                if (path.EndsWith("[0]", StringComparison.Ordinal))
+                {
+                    published.Add(path[..^3]);
+                }
+            }
+        }
+
+        return published;
+    }
+
+    [GeneratedRegex(@"\[\d+\]")]
+    private static partial Regex Index();
 
     // Bad bodies and bad values, enough for each field to be refused by the JSON reader and by its validator.
     private static IEnumerable<(string Query, string? Body)> BadRequests(ApiOperation operation)
@@ -122,25 +154,26 @@ public sealed partial class ErrorKeyTests(PostgresFixture postgres) : IClassFixt
             tokens.Add(await AuthTestData.SignInAsync(client, account));
         }
 
-        return new Caller(_server, tokens, _data.OrgUserA.Id);
+        return new Caller(_server, tokens, superAdmin: tokens[3], _data.OrgUserA.Id);
     }
 
     /// <summary>
-    /// Sends a request to an operation as an account allowed to call it: the Org Admin by default, the accounts in
-    /// turn for change password, and a new client address for each sign-in (the sign-in limit is per address).
+    /// Sends a request to an operation as an account allowed to call it: the Org Admin by default, the Super Admin for
+    /// the platform's, the accounts in turn for change password, and a new client address for each sign-in (the sign-in limit is per address).
     /// </summary>
-    private sealed class Caller(TestServer server, IReadOnlyList<string> tokens, Guid userId)
+    private sealed partial class Caller(TestServer server, IReadOnlyList<string> tokens, string superAdmin, Guid userId)
     {
         private int _turn;
         private int _address;
 
         public async Task<(int Status, string Body)> SendAsync(ApiOperation operation, string query, string? body)
         {
-            var path = operation.Path.Replace("{id}", userId.ToString(), StringComparison.Ordinal) + query;
+            var path = RouteParameter().Replace(operation.Path, userId.ToString()) + query;
             var token = operation.Path switch
             {
                 "/api/auth/login" => null,
                 "/api/auth/change-password" => tokens[_turn++ % tokens.Count],
+                _ when operation.Path.StartsWith("/api/platform/", StringComparison.Ordinal) => superAdmin,
                 _ => tokens[0],
             };
             var peer = IPAddress.Parse($"198.51.{100 + (_address / 250)}.{1 + (_address++ % 250)}");
@@ -166,5 +199,8 @@ public sealed partial class ErrorKeyTests(PostgresFixture postgres) : IClassFixt
             using var reader = new StreamReader(context.Response.Body);
             return (context.Response.StatusCode, await reader.ReadToEndAsync());
         }
+
+        [GeneratedRegex(@"\{[^}]+\}")]
+        private static partial Regex RouteParameter();
     }
 }

@@ -26,7 +26,7 @@ describe('useForm', () => {
     const form = useForm(['email', 'password'] as const)
 
     const shown = form.showServerErrors(
-      await failure(400, { errors: { Email: ['Email is not valid.', 'Second'] } }),
+      await failure(400, { errors: { email: ['Email is not valid.', 'Second'] } }),
     )
 
     expect(shown).toBe(true)
@@ -38,7 +38,7 @@ describe('useForm', () => {
   it('puts an error that matches no input at the top of the form', async () => {
     const form = useForm(['email'] as const)
 
-    form.showServerErrors(await failure(400, { errors: { Organisation: ['Not allowed.'] } }))
+    form.showServerErrors(await failure(400, { errors: { organisation: ['Not allowed.'] } }))
 
     expect(form.formError.value).toBe('Not allowed.')
   })
@@ -53,7 +53,7 @@ describe('useForm', () => {
 
   it('clears every error', async () => {
     const form = useForm(['email'] as const)
-    form.showServerErrors(await failure(400, { errors: { Email: ['x'], Other: ['y'] } }))
+    form.showServerErrors(await failure(400, { errors: { email: ['x'], other: ['y'] } }))
 
     form.clearErrors()
 

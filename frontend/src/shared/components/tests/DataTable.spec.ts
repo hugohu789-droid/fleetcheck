@@ -18,6 +18,32 @@ const column = (key: string, title: string): DataColumn<Row> => ({
 describe('DataTable', () => {
   afterEach(resetMedia)
 
+  it('sorts once per click of the sort button, which the keyboard reaches', async () => {
+    setViewport(1280)
+    const wrapper = mount(DataTable<Row>, {
+      attachTo: document.body,
+      props: {
+        columns: [{ ...column('plate', 'Plate'), sortField: 'plate' }, column('make', 'Make')],
+        rows: [{ id: '1', plate: 'ABC123' }],
+        rowKey: (row: Row) => row.id,
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        sort: 'plate',
+      },
+    })
+    const button = wrapper.find<HTMLButtonElement>('thead [data-test="sort-plate"]')
+
+    // A real button that takes the focus: the browser clicks it on Enter and Space.
+    expect(button.element.tagName).toBe('BUTTON')
+    button.element.focus()
+    expect(document.activeElement).toBe(button.element)
+    await button.trigger('click')
+
+    expect(wrapper.emitted('update:sort')).toEqual([['-plate']])
+    wrapper.unmount()
+  })
+
   it('shows changed columns on the cards of a phone too', async () => {
     setViewport(360)
     const wrapper = mount(DataTable<Row>, {

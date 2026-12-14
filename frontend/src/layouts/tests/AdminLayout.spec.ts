@@ -21,7 +21,7 @@ async function mountApp({
   const pinia = createPinia()
   pinia.use(piniaPluginPersistedstate)
   // The layout is only shown to a signed-in user (the route guard). Organisation A's accounts belong
-  // to Kauri Freight; the Super Admin, FleetAdmin (FR-A4), to none.
+  // to Kauri Freight; the mock-only Super Admin (SPEC 6.3), to none.
   const account = mockDemoAccounts.find((a) => a.role === role)
   useAuthStore(pinia).user = { ...(account ? mockUser(account) : mockSuperAdmin), isDemo }
   const router = createAppRouter()

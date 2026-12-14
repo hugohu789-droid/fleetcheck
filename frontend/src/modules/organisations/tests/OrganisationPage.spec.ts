@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
+import { NDescriptions } from 'naive-ui'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { handlers } from '@/mocks/handlers'
@@ -93,5 +94,16 @@ describe('organisation page (FR-T1)', () => {
     expect(text(wrapper, 'legal-name')).toBe('Harbour Rentals Limited')
     expect(wrapper.find('[data-test="edit-organisation"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="change-status"]').exists()).toBe(true)
+  })
+
+  it.each([
+    { width: 360, columns: 1 },
+    { width: 768, columns: 2 },
+  ])('has $columns column(s) of fields at $width px', async ({ width, columns }) => {
+    setViewport(width)
+    const { wrapper } = await openAsSuperAdmin(`/tenants/${id(2)}`)
+    const cards = wrapper.findAllComponents(NDescriptions)
+    expect(cards.length).toBeGreaterThan(0)
+    expect(cards.every((card) => card.props('column') === columns)).toBe(true)
   })
 })
