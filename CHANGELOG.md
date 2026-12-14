@@ -24,6 +24,7 @@ The first version with a version number. Everything before it was released as it
 ### Changed
 - An item past its date says "expired on", from the day after the expiry.
 - The total on the costs page waits for the entries, and no longer shows $0.00 while it loads.
+- The app waits longer for a sleeping demo to wake up, and says that it takes about 30 seconds.
 - The public demo takes no uploads, whatever its settings say.
 
 ### Known limits

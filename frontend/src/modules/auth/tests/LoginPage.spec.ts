@@ -138,12 +138,12 @@ describe('LoginPage', () => {
     expect(selected[0]!.text()).toContain(mockDemoAccounts[0]!.displayName)
   })
 
-  it('says the demo may take up to 20 seconds to wake up', async () => {
+  it('says the demo may take about 30 seconds to wake up', async () => {
     const { wrapper } = await openLoginPage()
     // After the list has loaded: the note is for demo mode, not only for while the list loads.
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="demo-account"]')).toHaveLength(4))
 
-    expect(wrapper.find('[data-test="wake-up-note"]').text()).toContain('20 seconds')
+    expect(wrapper.find('[data-test="wake-up-note"]').text()).toContain('30 seconds')
   })
 
   it('keeps an email the visitor typed before a slow demo list arrives', async () => {

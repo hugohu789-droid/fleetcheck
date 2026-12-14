@@ -7,8 +7,8 @@ export type DemoAccount = ApiSchema<'DemoAccountResponse'>
 export type LoginRequest = ApiSchema<'LoginRequest'>
 
 // The calls a visitor makes first (the demo list, signing in, restoring a session) may wake the API and
-// the database from zero, which can take up to 20 seconds on the live demo; the default 15 is too short.
-const wakeUpTimeout = 30_000
+// the database from zero: 26.6 seconds on the live demo (2026-12-15). Below the 60 after which Nginx gives up.
+const wakeUpTimeout = 55_000
 
 /** POST /api/auth/login: an access token; the refresh token comes back as an HttpOnly cookie. */
 export async function login(request: LoginRequest): Promise<AccessToken> {

@@ -130,7 +130,7 @@ describe('navigation', () => {
     )
     const { wrapper, router } = await openApp('/vehicles')
 
-    expect(wrapper.find('[data-test="starting"]').text()).toContain('20 seconds')
+    expect(wrapper.find('[data-test="starting"]').text()).toContain('30 seconds')
 
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     await flushPromises()

@@ -230,7 +230,7 @@ test.describe('on a phone, 360 px wide', () => {
     await at(page, 'add-entry').click()
     const drawer = page.locator('.n-drawer')
     await choose(page, at(drawer, 'entry-type'), 'Repair')
-    await at(drawer, 'entry-title').locator('input').fill('Puncture repair')
+    await at(drawer, 'entry-description').locator('textarea').fill('Puncture repair')
     await at(drawer, 'entry-amount').locator('input').fill('47.15')
     await expectNoOverflow(page, 'cost form')
     // With a keyboard over half of the screen, the button can still be reached.

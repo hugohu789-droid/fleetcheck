@@ -27,7 +27,7 @@ export function installRouteGuard(router: Router, access: RouteAccess) {
     }
     // After a reload the session comes back from the cookie; until then nobody is signed in yet.
     // Someone opening the site's own address, rather than moving within the app (as when a session has just ended).
-    // A visitor gets the public page there, and must not wait up to 20 seconds for it while the API wakes: a session
+    // A visitor gets the public page there, and must not wait 30 seconds for it while the API wakes: a session
     // that takes longer than this to come back gets that page too, with a button into the app.
     const arriving = to.path === '/' && from.matched.length === 0
     await (arriving ? Promise.race([access.restored(), wait(arrivalWaitMs)]) : access.restored())

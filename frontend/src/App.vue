@@ -30,7 +30,7 @@ watchEffect(() => {
   root.style.colorScheme = theme.isDark ? 'dark' : 'light'
 })
 
-// The first page behind sign-in waits for the session restore (app/guard.ts), which can take 20 seconds
+// The first page behind sign-in waits for the session restore (app/guard.ts), which can take 30 seconds
 // while the demo wakes. Until the first navigation ends, say so instead of showing a blank page.
 const { t } = useI18n()
 const started = ref(false)

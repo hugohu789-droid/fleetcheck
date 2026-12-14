@@ -93,7 +93,7 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - #138 round 1: `docs/backend.md`, "Exception: signed-in only", lists three endpoints as today's, but the allow-list in `EndpointTests` has more (the roles' permission list, and `GET` and `PUT /api/auth/me/licence`). Say only that the list in `EndpointTests` holds them, in the weekly rules PR.
 
 ### Demo
-- #140 round 1: until the API first answers, the public page and the sign-in page take the demo to be on, so a deployment without demo mode would show the banner and "Try the demo" for up to 20 seconds, and for as long as the API fails. No deployment is without demo mode today. Fix it before the first one: show them only once the list of accounts has come, with neutral words while waiting.
+- #140 round 1: until the API first answers, the public page and the sign-in page take the demo to be on, so a deployment without demo mode would show the banner and "Try the demo" for about 30 seconds, and for as long as the API fails. No deployment is without demo mode today. Fix it before the first one: show them only once the list of accounts has come, with neutral words while waiting.
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.

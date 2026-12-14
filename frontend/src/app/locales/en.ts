@@ -92,7 +92,7 @@ export default {
     tryDemo: 'Try the demo',
     viewSource: 'View the source',
     demoNote:
-      'No account needed. The demo sleeps when nobody is using it, so the first page can take up to 20 seconds.',
+      'No account needed. The demo sleeps when nobody is using it, so signing in can take about 30 seconds the first time.',
     problem: {
       title: 'One missed date takes a vehicle off the road',
       text: 'With five or thirty vehicles, the dates sit in a spreadsheet, a glovebox and somebody’s memory. Rentals need a CoF where other cars need a WoF, and road user charges run out by distance, not by date. It is easy to miss one.',
@@ -187,7 +187,7 @@ export default {
       passwordRequired: 'Enter your password.',
       tooLong: 'At most {max} characters.',
       wakeUp:
-        'This demo sleeps when nobody is using it. The first request may take up to 20 seconds while it wakes up.',
+        'This demo sleeps when nobody is using it. The first request may take about 30 seconds while it wakes up.',
       wrongCredentials: 'The email or password is not correct.',
       tooManyAttempts: 'Too many sign-in attempts. Please wait a minute and try again.',
       organisationSuspended: `Your organisation's access has been suspended. Contact ${brand.name} support.`,
