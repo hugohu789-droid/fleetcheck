@@ -17,12 +17,12 @@ public class AttachmentTests
     [InlineData("  ", PictureType.Png, "photo.png")]
     [InlineData(null, PictureType.Png, "photo.png")]
     public void TheNameIsTheLastPartAndEndsAsTheType(string? given, PictureType type, string kept) =>
-        Assert.Equal(kept, new Attachment(Guid.NewGuid(), null, given, type, 10).FileName);
+        Assert.Equal(kept, new Attachment(Guid.NewGuid(), null, null, given, type, 10).FileName);
 
     [Fact]
     public void ALongNameIsCutAndKeepsItsEnding()
     {
-        var name = new Attachment(null, Guid.NewGuid(), new string('a', 300) + ".jpeg", PictureType.Jpeg, 10).FileName;
+        var name = new Attachment(null, Guid.NewGuid(), null, new string('a', 300) + ".jpeg", PictureType.Jpeg, 10).FileName;
 
         Assert.Equal(new string('a', Attachment.FileNameMaxLength - 5) + ".jpeg", name);
     }
@@ -32,7 +32,7 @@ public class AttachmentTests
     {
         var kept = new string('a', Attachment.FileNameMaxLength - 5); // With ".jpg", one short of the limit.
 
-        Assert.Equal(kept + ".jpg", new Attachment(null, Guid.NewGuid(), kept + "\U0001F69A.jpg", PictureType.Jpeg, 10).FileName);
+        Assert.Equal(kept + ".jpg", new Attachment(null, Guid.NewGuid(), null, kept + "\U0001F69A.jpg", PictureType.Jpeg, 10).FileName);
     }
 
     [Theory]
@@ -46,10 +46,12 @@ public class AttachmentTests
         Assert.Equal(type, Attachment.TypeOf(Convert.FromHexString(bytes)));
 
     [Fact]
-    public void ItBelongsToOneEntryOrOneRecord()
+    public void ItBelongsToExactlyOneEntryRecordOrVehicle()
     {
-        Assert.Throws<ArgumentException>(() => new Attachment(null, null, "a.jpg", PictureType.Jpeg, 10));
-        Assert.Throws<ArgumentException>(() => new Attachment(Guid.NewGuid(), Guid.NewGuid(), "a.jpg", PictureType.Jpeg, 10));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Attachment(Guid.NewGuid(), null, "a.jpg", PictureType.Jpeg, 0));
+        Assert.Throws<ArgumentException>(() => new Attachment(null, null, null, "a.jpg", PictureType.Jpeg, 10));
+        Assert.Throws<ArgumentException>(() => new Attachment(Guid.NewGuid(), Guid.NewGuid(), null, "a.jpg", PictureType.Jpeg, 10));
+        Assert.Throws<ArgumentException>(() => new Attachment(null, Guid.NewGuid(), Guid.NewGuid(), "a.jpg", PictureType.Jpeg, 10));
+        Assert.NotNull(new Attachment(null, null, Guid.NewGuid(), "a.jpg", PictureType.Jpeg, 10).VehicleId);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Attachment(Guid.NewGuid(), null, null, "a.jpg", PictureType.Jpeg, 0));
     }
 }

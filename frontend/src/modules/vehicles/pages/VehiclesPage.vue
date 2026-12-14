@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
 import { Plus, Truck } from 'lucide-vue-next'
-import { NButton, NCheckbox, NIcon, NInput, NSelect } from 'naive-ui'
+import { NButton, NCheckbox, NIcon, NInput, NSelect, useMessage } from 'naive-ui'
 import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
+import { PhotoThumb, PhotoViewer, type StoredFile } from '@/modules/files'
 import DataTable, { type DataColumn } from '@/shared/components/DataTable.vue'
 import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 
+import { getVehicle } from '../api/vehicles'
 import VehicleFormDrawer from '../components/VehicleFormDrawer.vue'
 import { useVehicles } from '../composables/useVehicles'
 import { formatDue } from '../format'
@@ -30,8 +32,30 @@ const table = useVehicles()
 
 // "Add vehicle" (specs/vehicles.md, Demo v1, part 2): once added, the vehicle's own page opens.
 const adding = ref(false)
-function added(vehicle: Vehicle) {
+const message = useMessage()
+function added(vehicle: Vehicle, photosNotAdded: string[]) {
+  if (photosNotAdded.length > 0)
+    message.warning(t('files.notAdded', { names: photosNotAdded.join(', ') }), {
+      duration: 0, // Until it is read: the vehicle's page does not say it again.
+      closable: true,
+    })
   void router.push({ name: 'vehicle', params: { vehicleId: vehicle.id } })
+}
+
+// The list has each vehicle's main photo only; opened large, the others are read with the vehicle.
+const viewing = ref<{ name: string; photos: StoredFile[] }>({ name: '', photos: [] })
+const viewingIndex = ref<number | null>(null)
+let latestOpened = 0
+async function openPhotos(v: VehicleSummary) {
+  const request = ++latestOpened
+  try {
+    const { photos } = await getVehicle(v.id)
+    if (request !== latestOpened) return
+    viewing.value = { name: v.plate, photos }
+    viewingIndex.value = photos.length > 0 ? 0 : null
+  } catch {
+    if (request === latestOpened) message.error(t('files.cannotOpen'))
+  }
 }
 
 // The search box updates the URL once typing pauses, so each key press does not send a request.
@@ -69,22 +93,37 @@ function complianceCell(v: VehicleSummary) {
   return h('span', { class: 'tags' }, tags)
 }
 
+// The plate opens the vehicle: a link, so the keyboard and a new tab both work. To its left the vehicle's small photo,
+// where photos can be kept (specs/vehicles.md, "Vehicle photos").
+function plateCell(v: VehicleSummary) {
+  const link = h(
+    RouterLink,
+    {
+      to: { name: 'vehicle', params: { vehicleId: v.id } },
+      class: 'mono plate-link',
+      'data-test': 'vehicle-link',
+    },
+    () => v.plate,
+  )
+  if (!auth.filesEnabled) return link
+  return h('span', { class: 'plate-cell' }, [
+    h('span', { class: 'plate-photo' }, [
+      h(PhotoThumb, {
+        fileId: v.mainPhotoId,
+        label: t('files.title', { name: v.plate }),
+        onOpen: () => void openPhotos(v),
+      }),
+    ]),
+    link,
+  ])
+}
+
 const columns = computed<DataColumn<VehicleSummary>[]>(() => [
   {
     key: 'plate',
     title: t('vehicles.columns.plate'),
     sortField: 'plate',
-    // The plate opens the vehicle: a link, so the keyboard and a new tab both work.
-    render: (v) =>
-      h(
-        RouterLink,
-        {
-          to: { name: 'vehicle', params: { vehicleId: v.id } },
-          class: 'mono plate-link',
-          'data-test': 'vehicle-link',
-        },
-        () => v.plate,
-      ),
+    render: plateCell,
   },
   {
     key: 'vehicle',
@@ -148,6 +187,7 @@ const columns = computed<DataColumn<VehicleSummary>[]>(() => [
       </template>
     </PageHeader>
     <VehicleFormDrawer v-model:show="adding" @saved="added" />
+    <PhotoViewer v-model:index="viewingIndex" :photos="viewing.photos" :name="viewing.name" />
 
     <div class="filters">
       <NInput
@@ -244,6 +284,18 @@ const columns = computed<DataColumn<VehicleSummary>[]>(() => [
 /* The theme's colour, not the browser's default link blue, which is hard to read in dark mode. */
 :deep(.plate-link) {
   color: var(--fc-primary);
+}
+
+:deep(.plate-cell) {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  vertical-align: middle;
+}
+
+:deep(.plate-photo) {
+  flex-shrink: 0;
+  width: 64px;
 }
 
 :deep(.mono) {

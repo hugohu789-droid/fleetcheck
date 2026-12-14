@@ -11,6 +11,7 @@ namespace FleetCheck.Application.Vehicles;
 /// <param name="NextDue">The due item that falls due first, or null.</param>
 /// <param name="AssignedDrivers">The drivers assigned now, by name (FR-V4).</param>
 /// <param name="AssignedToMe">One of them is the driver linked to the signed-in user.</param>
+/// <param name="MainPhotoId">The file of its oldest photo; null with none, and where files are off.</param>
 public sealed record VehicleSummaryResponse(
     Guid Id,
     string Plate,
@@ -23,7 +24,8 @@ public sealed record VehicleSummaryResponse(
     bool NotRoadLegal,
     NextDueResponse? NextDue,
     IReadOnlyList<AssignedDriverResponse> AssignedDrivers,
-    bool AssignedToMe);
+    bool AssignedToMe,
+    Guid? MainPhotoId);
 
 /// <summary>The due item that falls due first (specs/vehicles.md, 7.2).</summary>
 /// <param name="Status"><c>overdue</c>, <c>due_soon</c>, <c>ok</c> or <c>missing_data</c>.</param>
@@ -38,6 +40,7 @@ public sealed record NextDueResponse(string ObligationName, string Status, DateO
 /// <param name="MyAssignmentId">The signed-in user's own assignment of it, which they can return; null when they have none.</param>
 /// <param name="NextServiceDate">From the latest service entry, for everyone who sees the vehicle; null when it gave none.</param>
 /// <param name="NextServiceKm">As <paramref name="NextServiceDate"/>: a service can give either, or both.</param>
+/// <param name="Photos">Of the vehicle itself, oldest first, the first being the main one; empty where files are off.</param>
 /// <param name="RowVersion">The row's version; an edit sends back the one it read, and a stale one gets 409.</param>
 public sealed record VehicleResponse(
     Guid Id,
@@ -65,6 +68,7 @@ public sealed record VehicleResponse(
     Guid? MyAssignmentId,
     DateOnly? NextServiceDate,
     int? NextServiceKm,
+    IReadOnlyList<FileResponse> Photos,
     uint RowVersion);
 
 /// <summary>

@@ -13,6 +13,8 @@ import {
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAuthStore } from '@/modules/auth'
+import { addFile, PhotoPicker, type ChosenPhoto } from '@/modules/files'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 import { problemCode } from '@/shared/api/errors'
 import { useForm } from '@/shared/composables/useForm'
@@ -27,16 +29,41 @@ import { fuelTypes, jurisdictions, startStatuses, vehicleUses, type Vehicle } fr
 // The operational status is chosen only when adding; afterwards it is changed on its own.
 const props = defineProps<{ vehicle?: Vehicle | null }>()
 const show = defineModel<boolean>('show', { required: true })
+// `saved` names the photos of a new vehicle that could not be added.
 // `stale`: the vehicle changed since it was read (409 row-changed); the page reads it again.
-const emit = defineEmits<{ saved: [vehicle: Vehicle]; stale: [] }>()
+const emit = defineEmits<{ saved: [vehicle: Vehicle, photosNotAdded: string[]]; stale: [] }>()
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const editing = computed(() => !!props.vehicle)
-const { saving, run } = useVehicleWrite((id: string | null) =>
-  id === null
-    ? createVehicle({ ...facts(), operationalStatus: form.operationalStatus })
-    : updateVehicle(id, { ...facts(), rowVersion: props.vehicle?.rowVersion ?? null }),
-)
+const photos = ref<ChosenPhoto[]>([])
+const preparingPhotos = ref(false)
+const { saving, run } = useVehicleWrite(async (id: string | null) => {
+  if (id !== null) {
+    const body = { ...facts(), rowVersion: props.vehicle?.rowVersion ?? null }
+    return { vehicle: await updateVehicle(id, body), photosNotAdded: [] }
+  }
+  const chosen = photos.value
+  const vehicle = await createVehicle({ ...facts(), operationalStatus: form.operationalStatus })
+  return { vehicle, photosNotAdded: await sendPhotos(vehicle.id, chosen) }
+})
+
+/**
+ * Sends the photos of the vehicle just added, one by one (specs/vehicles.md, "Vehicle photos"), and answers the names of
+ * those that could not be added. The vehicle is there whatever happens to them.
+ */
+async function sendPhotos(vehicleId: string, chosen: ChosenPhoto[]): Promise<string[]> {
+  const notAdded: string[] = []
+  for (const [i, { photo, thumbnail, name }] of chosen.entries()) {
+    try {
+      await addFile({ kind: 'vehicle', id: vehicleId }, photo, name, thumbnail)
+    } catch {
+      // With its number: some phones give every photo the same name.
+      notAdded.push(t('files.numbered', { n: i + 1, name }))
+    }
+  }
+  return notAdded
+}
 
 const formRef = ref<FormInst | null>(null)
 const { form, fill, facts, rules } = useVehicleForm(t)
@@ -46,6 +73,8 @@ const { fieldErrors, formError, clearErrors, showServerErrors } = useForm(vehicl
 watch(show, (open) => {
   if (!open) return
   fill(props.vehicle)
+  photos.value = []
+  preparingPhotos.value = false
   clearErrors()
   formRef.value?.restoreValidation()
 })
@@ -67,7 +96,7 @@ async function submit() {
   try {
     const saved = await run(props.vehicle?.id ?? null)
     show.value = false
-    emit('saved', saved)
+    emit('saved', saved.vehicle, saved.photosNotAdded)
   } catch (e) {
     formError.value = writeErrorMessage(e, showServerErrors, t)
     if (problemCode(e) === 'row-changed') emit('stale')
@@ -87,6 +116,7 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
   <FormDrawer
     v-model:show="show"
     :title="t(editing ? 'vehicles.write.editTitle' : 'vehicles.write.addTitle')"
+    :busy="saving"
   >
     <NForm ref="formRef" :model="form" :rules="rules" @submit.prevent="submit">
       <NAlert v-if="formError" type="error" class="error" data-test="form-error">{{
@@ -215,6 +245,13 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
           data-test="start-status"
         />
       </NFormItem>
+      <NFormItem v-if="!editing && auth.filesEnabled" :label="t('vehicles.write.photos')">
+        <PhotoPicker
+          v-model:photos="photos"
+          v-model:preparing="preparingPhotos"
+          :disabled="saving"
+        />
+      </NFormItem>
       <div class="actions">
         <NButton :disabled="saving" data-test="cancel" @click="show = false">{{
           t('vehicles.write.cancel')
@@ -223,7 +260,7 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
           type="primary"
           attr-type="submit"
           :loading="saving"
-          :disabled="saving"
+          :disabled="saving || preparingPhotos"
           data-test="submit"
         >
           {{ t(editing ? 'vehicles.write.save' : 'vehicles.write.add') }}

@@ -551,7 +551,16 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             RETURNING tenant_id, id, created_by IS NOT NULL
             """);
         Assert.Equal(2, rows.Count);
-        foreach (var row in rows)
+
+        // And one of a vehicle of Kauri Freight, which has a small picture beside it.
+        var ofVehicle = (await QueryAsync(
+            database,
+            """
+            INSERT INTO attachment (id, tenant_id, vehicle_id, file_name, type, size, status, created_at, updated_at)
+            SELECT gen_random_uuid(), tenant_id, id, 'van.jpg', 'Jpeg', 10, 'Active', now(), now() FROM vehicle WHERE plate = 'KFT215'
+            RETURNING tenant_id, id, true
+            """)).Single();
+        foreach (var row in (List<object[]>)[.. rows, ofVehicle, [ofVehicle[0], $"{ofVehicle[1]}-small"]])
         {
             Directory.CreateDirectory(Path.Combine(files.Root, row[0].ToString()!));
             await File.WriteAllBytesAsync(Path.Combine(files.Root, row[0].ToString()!, row[1].ToString()!), FileTestData.Jpeg);

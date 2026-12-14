@@ -306,6 +306,8 @@ const screenVehicle = {
   nextDue: null,
   assignedDrivers: [screenAssignments[0]!.driver],
   assignedToMe: true,
+  mainPhotoId: null,
+  photos: [],
   vin: 'JALFVR34L70000012',
   use: 'commercial',
   gvmKg: 15000,
@@ -467,6 +469,56 @@ async function turnFilesOn(page: Page) {
       filesEnabled: true,
     })
   })
+}
+
+// Vehicle photos (specs/vehicles.md, "Vehicle photos"): drawn trucks, each of its own colour and shape.
+const screenPhotos = [1, 2, 3, 4].map((n) => ({
+  id: `01937000-0000-7000-8000-00000000090${n}`,
+  fileName: `truck-${n}.jpg`,
+  contentType: 'image/jpeg',
+  size: 640_000,
+}))
+async function answerVehiclePhotos(page: Page) {
+  await page.context().route('**/api/files/*', (route) => {
+    const n = Number(new URL(route.request().url()).pathname.slice(-1))
+    const colour = ['#0F766E', '#B45309', '#1D4ED8', '#7C3AED'][n - 1]
+    const [width, height] = n === 3 ? [900, 1200] : [1600, 1000]
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+        <rect width="100%" height="60%" fill="#BAE6FD"/><rect y="60%" width="100%" height="40%" fill="#94A3B8"/>
+        <g transform="translate(${width / 2 - 350} ${height * 0.6 - 260})">
+          <rect width="480" height="300" rx="12" fill="white"/><rect y="200" width="480" height="40" fill="${colour}"/>
+          <path d="M500 90h120l80 110v100H500z" fill="${colour}"/><path d="M520 110h90l50 80H520z" fill="#E0F2FE"/>
+          <circle cx="110" cy="310" r="50" fill="#1E293B"/><circle cx="590" cy="310" r="50" fill="#1E293B"/>
+        </g></svg>`,
+    })
+  })
+  const withPhotos = { ...screenVehicle, mainPhotoId: screenPhotos[0]!.id, photos: screenPhotos }
+  await page.context().route(/\/api\/vehicles(\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          withPhotos,
+          { ...screenVehicle, id: `${vehicleId.slice(0, -1)}2`, plate: 'KFT102', model: 'NPR 300' },
+          {
+            ...screenVehicle,
+            id: `${vehicleId.slice(0, -1)}3`,
+            plate: 'KFT103',
+            make: 'Toyota',
+            model: 'Hiace',
+            mainPhotoId: screenPhotos[1]!.id,
+          },
+        ],
+        total: 3,
+        page: 1,
+        pageSize: 20,
+      },
+    }),
+  )
+  await page
+    .context()
+    .route(`**/api/vehicles/${vehicleId}`, (route) => route.fulfill({ json: withPhotos }))
 }
 
 async function answerDriversAndVehicles(page: Page) {
@@ -865,6 +917,64 @@ for (const colorScheme of schemes) {
           await page.keyboard.press('Escape')
           await expect(page.locator('.n-drawer')).toHaveCount(0)
         }
+      })
+
+      test('vehicle photos', async ({ page }) => {
+        await answerDashboardAndTodos(page)
+        await answerDriversAndVehicles(page)
+        await page.goto('/login')
+        await page.locator('[data-test="demo-sign-in"]').first().click()
+        await page.waitForURL('/')
+        await turnFilesOn(page)
+        await answerVehiclePhotos(page)
+        if (viewport.width < 1024) await page.locator('[data-test="open-menu"]').click()
+        await page.getByRole('menuitem', { name: 'Vehicles', exact: true }).click()
+        await page.waitForURL('/vehicles')
+        await expect(page.locator('[data-test="photo-thumb"] img')).toHaveCount(2)
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await capture(page, `vehicles-photos-${suffix}`)
+
+        await page.locator('[data-test="photo-thumb"]').first().click()
+        await expect(page.locator('[data-test="photo-large"]')).toBeVisible()
+        // With the keyboard alone (criterion 8), the focus kept inside.
+        await page.keyboard.press('ArrowRight')
+        await expect(page.locator('[data-test="photo-number"]')).toHaveText('2 of 4')
+        await expect(page.locator('[data-test="photo-large"]')).toBeVisible()
+        await expect(page.locator('[data-test="photo-viewer"]')).not.toHaveClass(/transition/)
+        await capture(page, `photo-viewer-${suffix}`)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[data-test="photo-viewer"]')).toHaveCount(0)
+
+        // Real pictures through the browser's own drawing: made smaller, with the sizes shown.
+        await page.locator('[data-test="add-vehicle"]').click()
+        const png = await page.evaluate(() => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 2400
+          canvas.height = 1600
+          const context = canvas.getContext('2d')!
+          const noise = context.createImageData(2400, 1600)
+          for (let i = 0; i < noise.data.length; i++)
+            noise.data[i] = i % 4 === 3 ? 255 : 150 + Math.random() * 24
+          context.putImageData(noise, 0, 0)
+          context.fillStyle = '#0F766E'
+          context.fillRect(200, 300, 2000, 1000)
+          return canvas.toDataURL('image/png').split(',')[1]!
+        })
+        await page.locator('[data-test="picker-input"]').setInputFiles({
+          name: 'truck-front.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(png, 'base64'),
+        })
+        await expect(page.locator('[data-test="chosen-photo"]')).toContainText('sent as')
+        await page.locator('[data-test="photo-picker"]').scrollIntoViewIfNeeded()
+        await expect(page.locator('.n-drawer')).not.toHaveClass(/transition-enter/)
+        await capture(page, `add-vehicle-photos-${suffix}`)
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
+
+        await page.locator('[data-test="vehicle-link"]').first().click()
+        await expect(page.locator('[data-test="photo-gallery"] img')).toHaveCount(4)
+        await capture(page, `vehicle-photos-${suffix}`)
       })
 
       test('roles', async ({ page }) => {

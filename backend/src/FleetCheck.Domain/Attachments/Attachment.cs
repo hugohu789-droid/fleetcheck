@@ -18,30 +18,35 @@ public enum AttachmentStatus
 }
 
 /// <summary>
-/// A receipt or photo of one log entry or one compliance record (specs/maintenance-and-usage.md, "Vehicle log", task 3).
+/// A receipt or photo of one log entry or one compliance record (specs/maintenance-and-usage.md, "Vehicle log", task 3),
+/// or a photo of a vehicle (specs/vehicles.md, "Vehicle photos"), which also has a small picture for the lists.
 /// The picture itself is in the file store, under this row's ID.
 /// </summary>
 public sealed class Attachment : Entity, ITenantOwned
 {
-    /// <summary>The most one entry or record has at a time.</summary>
+    /// <summary>The most one entry, record or vehicle has at a time.</summary>
     public const int MaxPerOwner = 5;
 
     public const int FileNameMaxLength = 100;
+
+    /// <summary>The most bytes the small picture of a vehicle's photo has, so a page of the list stays light.</summary>
+    public const int ThumbnailMaxSize = 200 * 1024;
 
     private static readonly byte[] _jpegStart = [0xFF, 0xD8, 0xFF];
     private static readonly byte[] _pngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <param name="fileName">The name it had on the user's device; kept only to show, and cleaned.</param>
-    /// <exception cref="ArgumentException">It belongs to neither or to both, or the size is not positive.</exception>
-    public Attachment(Guid? logEntryId, Guid? complianceRecordId, string? fileName, PictureType type, int size)
+    /// <exception cref="ArgumentException">It does not belong to exactly one of the three, or the size is not positive.</exception>
+    public Attachment(Guid? logEntryId, Guid? complianceRecordId, Guid? vehicleId, string? fileName, PictureType type, int size)
     {
-        if (logEntryId is null == complianceRecordId is null)
+        if (new[] { logEntryId, complianceRecordId, vehicleId }.Count(id => id is not null) != 1)
         {
-            throw new ArgumentException("A file belongs to a log entry or to a compliance record.", nameof(logEntryId));
+            throw new ArgumentException("A file belongs to a log entry, a compliance record or a vehicle.", nameof(logEntryId));
         }
 
         LogEntryId = logEntryId;
         ComplianceRecordId = complianceRecordId;
+        VehicleId = vehicleId;
         FileName = CleanName(fileName, type);
         Type = type;
         Size = size > 0 ? size : throw new ArgumentOutOfRangeException(nameof(size));
@@ -58,6 +63,9 @@ public sealed class Attachment : Entity, ITenantOwned
     public Guid? LogEntryId { get; private set; }
 
     public Guid? ComplianceRecordId { get; private set; }
+
+    /// <summary>Set for a photo of the vehicle itself, not for one of its entries or records.</summary>
+    public Guid? VehicleId { get; private set; }
 
     public string FileName { get; private set; }
 

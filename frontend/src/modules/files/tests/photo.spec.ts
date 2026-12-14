@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { jpegName, shrinkPhoto } from '../photo'
+import { fakePicture } from '@/shared/testing/fakeCanvas'
 
-import { fakePicture } from './fakeCanvas'
+import { formatSize, jpegName, makeThumbnail, shrinkPhoto } from '../photo'
 
 // specs/maintenance-and-usage.md, "Vehicle log", task 3: photos are made smaller before they are sent.
 afterEach(() => {
@@ -48,6 +48,25 @@ describe('shrinkPhoto', () => {
     vi.stubGlobal('createImageBitmap', () => Promise.reject(new DOMException('no picture')))
     await expect(shrinkPhoto(file(), mb)).rejects.toMatchObject({ reason: 'notPicture' })
   })
+})
+
+// specs/vehicles.md, "Vehicle photos": the small picture has at most 480 pixels on its long side and 200 KB.
+it('draws the small picture of a photo', async () => {
+  const { drawn, qualities } = fakePicture(2000, 1500, (quality) => quality * 300 * 1024)
+  const small = await makeThumbnail(file())
+
+  expect(drawn).toEqual([{ width: 480, height: 360 }])
+  expect(qualities).toEqual([0.85, 0.7, 0.5])
+  expect(small.size).toBeLessThanOrEqual(200 * 1024)
+})
+
+it.each([
+  [1, '1 KB'],
+  [640 * 1024, '640 KB'],
+  [mb - 1, '1.0 MB'],
+  [5.2 * mb, '5.2 MB'],
+])('writes %i bytes as %s', (bytes, text) => {
+  expect(formatSize(bytes)).toBe(text)
 })
 
 it('names the photo as the JPEG it now is', () => {

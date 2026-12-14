@@ -33,6 +33,7 @@ function resetVehicle() {
     nextDue: null,
     assignedDrivers: [mia],
     assignedToMe: false,
+    mainPhotoId: null,
     vin: null,
     use: 'commercial',
     gvmKg: 15000,
@@ -46,6 +47,7 @@ function resetVehicle() {
     myAssignmentId: null,
     nextServiceDate: null,
     nextServiceKm: null,
+    photos: [],
     rowVersion: 7,
   } as ApiSchema<'VehicleResponse'>
   api.vehicleAssignments = [

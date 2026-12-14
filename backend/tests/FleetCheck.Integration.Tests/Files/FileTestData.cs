@@ -26,6 +26,18 @@ internal sealed class FileTestData : IDisposable
         return new MultipartFormDataContent { { file, "file", fileName } };
     }
 
+    /// <summary>A vehicle's photo with its small picture; none of it in the form when <paramref name="small"/> is null.</summary>
+    public static MultipartFormDataContent PhotoForm(byte[] content, byte[]? small, string fileName = "truck.jpg")
+    {
+        var form = Form(content, fileName);
+        if (small is not null)
+        {
+            form.Add(new ByteArrayContent(small), "thumbnail", "small.jpg");
+        }
+
+        return form;
+    }
+
     /// <summary>A JPEG of so many bytes.</summary>
     public static byte[] JpegOf(int size)
     {

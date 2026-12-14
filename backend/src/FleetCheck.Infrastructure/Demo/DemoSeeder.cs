@@ -259,7 +259,7 @@ internal sealed partial class DemoSeeder(
         db.RemoveRange(await db.Set<DueItem>().ToListAsync(cancellationToken));
         db.RemoveRange(await db.Set<OdometerReading>().ToListAsync(cancellationToken));
         var files = await db.Set<Attachment>().ToListAsync(cancellationToken);
-        db.RemoveRange(files); // Before the entries and records they belong to.
+        db.RemoveRange(files); // Before the entries, records and vehicles they belong to.
         db.RemoveRange(await db.Set<LogEntry>().ToListAsync(cancellationToken)); // Before the records they refer to.
         db.RemoveRange(await db.Set<ComplianceRecord>().ToListAsync(cancellationToken));
         await db.SaveChangesAsync(cancellationToken);

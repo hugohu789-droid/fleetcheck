@@ -100,16 +100,17 @@ internal sealed partial class VisibleVehicles(FleetCheckDbContext db, ICurrentUs
         }
     }
 
-    /// <summary>The files, not removed, of the log entries and compliance records the user may see.</summary>
+    /// <summary>The files, not removed, of the log entries, compliance records and vehicles the user may see.</summary>
     public IQueryable<Attachment> Attachments
     {
         get
         {
             var entries = LogEntries;
             var records = Records;
+            var vehicles = Vehicles;
             return db.Set<Attachment>().Where(a =>
                 a.Status == AttachmentStatus.Active
-                && (entries.Any(e => e.Id == a.LogEntryId) || records.Any(r => r.Id == a.ComplianceRecordId)));
+                && (entries.Any(e => e.Id == a.LogEntryId) || records.Any(r => r.Id == a.ComplianceRecordId) || vehicles.Any(v => v.Id == a.VehicleId)));
         }
     }
 
