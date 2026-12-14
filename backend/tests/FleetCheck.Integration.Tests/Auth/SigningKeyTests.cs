@@ -43,8 +43,8 @@ public class SigningKeyTests(PostgresFixture postgres) : IClassFixture<PostgresF
     }
 
     /// <summary>Starts the built API (FleetCheck.Api.dll, copied next to the tests) in Production with this key,
-    /// and waits for it to exit. A process still running after a minute has started, which these tests count
-    /// as a failure: it is stopped and reported.</summary>
+    /// and waits for it to exit. A process that did not exit within a minute did not refuse the key, which these
+    /// tests count as a failure: it is stopped and reported.</summary>
     private static async Task<(int ExitCode, string Output)> RunApiAsync(string? key)
     {
         var start = new ProcessStartInfo("dotnet")

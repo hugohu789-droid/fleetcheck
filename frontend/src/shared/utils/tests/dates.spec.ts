@@ -9,8 +9,18 @@ describe('formatDate (docs/frontend.md, Dates)', () => {
 
   it('shows the same day whatever the browser time zone, at the start and end of a year', () => {
     // Built in UTC, so a zone behind UTC does not show the day before.
-    expect(formatDate('2027-01-01')).toBe('1 Jan 2027')
-    expect(formatDate('2026-12-31')).toBe('31 Dec 2026')
+    const own = process.env.TZ
+    try {
+      for (const zone of ['America/Los_Angeles', 'UTC', 'Pacific/Auckland']) {
+        process.env.TZ = zone
+        expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone)
+        expect(formatDate('2027-01-01')).toBe('1 Jan 2027')
+        expect(formatDate('2026-12-31')).toBe('31 Dec 2026')
+      }
+    } finally {
+      if (own === undefined) delete process.env.TZ
+      else process.env.TZ = own
+    }
   })
 
   it('shows anything that is not YYYY-MM-DD as it came', () => {

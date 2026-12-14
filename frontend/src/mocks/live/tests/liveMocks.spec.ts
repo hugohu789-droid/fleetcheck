@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   isLiveMocked,
@@ -16,7 +16,12 @@ import {
 import { liveCandidateHandlers } from '@/mocks/live/handlers'
 import type { LiveMockList } from '@/mocks/live/list'
 import { listedEndpoints, liveMockList } from '@/mocks/live/list'
-import { handlerEndpoint, liveHandlers, startLiveMocksOrContinue } from '@/mocks/live/start'
+import {
+  handlerEndpoint,
+  liveHandlers,
+  liveStartTimeoutMs,
+  startLiveMocksOrContinue,
+} from '@/mocks/live/start'
 
 // The committed API description (Vitest runs from frontend/), kept current by the back end's OpenApiSnapshotTests (SPEC 6.3).
 const openApi = JSON.parse(
@@ -80,7 +85,7 @@ describe('the live mock list (src/mocks/live/list.ts)', () => {
 
 // The checks above on lists that break each rule, so a passing run on the real list means something.
 describe('the list checks', () => {
-  const whole = (endpoints: string[], notFinished = ['POST /api/users']): LiveMockList => ({
+  const whole = (endpoints: string[], notFinished = ['a filter']): LiveMockList => ({
     endpoints: [],
     wholeResources: [{ path: '/api/users', notFinished, endpoints }],
   })
@@ -95,6 +100,23 @@ describe('the list checks', () => {
     expect(listProblems({ endpoints: ['/api/a'], wholeResources: [] })).toHaveLength(1)
     expect(listProblems(whole(['GET /api/users'], []))).toHaveLength(1)
     expect(listProblems(whole(['GET /api/vehicles']))).toHaveLength(1)
+  })
+
+  it('finds an endpoint still to build that its whole resource does not list', () => {
+    expect(listProblems(whole(['GET /api/users'], ['POST /api/users', 'a filter']))).toEqual([
+      'still to build under /api/users but not listed: POST /api/users',
+    ])
+    expect(listProblems(whole(['POST /api/users'], ['POST /api/users']))).toEqual([])
+  })
+
+  it('finds a built endpoint that a listed parameter would answer too', () => {
+    const list: LiveMockList = { endpoints: ['GET /api/things/{id}'], wholeResources: [] }
+    const things = ['GET /api/things/me', 'PUT /api/things/me', 'GET /api/things'].map(
+      parseEndpoint,
+    )
+    expect(openApiProblems(list, things)).toEqual([
+      'built, but a listed endpoint would answer it: GET /api/things/me',
+    ])
   })
 
   it('finds a built endpoint left on the list', () => {
@@ -162,31 +184,34 @@ describe('live candidate handlers', () => {
 })
 
 describe('startLiveMocksOrContinue (#90 round 1)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
   it('resolves when the worker cannot start, so the app still mounts', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(
       startLiveMocksOrContinue(() => Promise.reject(new Error('Service workers are blocked'))),
     ).resolves.toBeUndefined()
     expect(error).toHaveBeenCalledOnce()
-    error.mockRestore()
   })
 
   it('resolves when the worker never finishes starting, once the time limit passes (#94 round 1)', async () => {
     vi.useFakeTimers()
+    // The limit main.ts uses: it gives none.
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     let settled = false
-    const started = startLiveMocksOrContinue(() => new Promise<void>(() => {}), 5000).then(() => {
+    const started = startLiveMocksOrContinue(() => new Promise<void>(() => {})).then(() => {
       settled = true
     })
 
-    await vi.advanceTimersByTimeAsync(4999)
+    await vi.advanceTimersByTimeAsync(liveStartTimeoutMs - 1)
     expect(settled).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
     await started
     expect(settled).toBe(true)
     expect(error).toHaveBeenCalledOnce()
-    error.mockRestore()
-    vi.useRealTimers()
   })
 
   it('starts the live mocks when the worker can start', async () => {

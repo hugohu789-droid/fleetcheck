@@ -198,14 +198,50 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal("Pat " + char.ConvertFromUtf32(0x1F600), (await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id)).DisplayName);
     }
 
-    [Fact]
-    public async Task ANameOfExactlyTwoHundredCharactersIsAccepted()
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("\"abc\"")]
+    [InlineData("4294967296")] // One more than a row version can be.
+    [InlineData("1.5")]
+    public async Task AVersionThatIsNotARowVersionIsRefusedWithTheFieldNamed(string rowVersion)
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var before = await StoredAsync(_data.OrgUserA.Id);
+
+        using var response = await UserCalls.PutJsonAsync(_client, token, _data.OrgUserA.Id, $$"""{"displayName":"Renamed","rowVersion":{{rowVersion}}}""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await UserCalls.ReadJsonAsync(response)).GetProperty("errors");
+        Assert.Equal(["rowVersion"], errors.EnumerateObject().Select(e => e.Name));
+        Assert.Equal(before, await StoredAsync(_data.OrgUserA.Id));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")] // Trimmed away.
+    public async Task TheSameNameWithTheCurrentVersionWritesNothing(string around)
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
+        var audited = (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id)).Count;
+
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = around + read.DisplayName + around, rowVersion = read.RowVersion });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(read.RowVersion, (await UserCalls.ReadUserAsync(response)).RowVersion);
+        Assert.Equal(audited, (await AuditRows.OfEntityAsync(postgres.ConnectionString, _data.OrgUserA.Id)).Count);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")] // The limit counts the name without the spaces around it.
+    public async Task ANameOfExactlyTwoHundredCharactersIsAccepted(string around)
     {
         var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
         var read = await UserCalls.GetOneAsync(_client, token, _data.OrgUserA.Id);
         var name = new string('y', 200);
 
-        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = name, rowVersion = read.RowVersion });
+        using var response = await UserCalls.PutAsync(_client, token, _data.OrgUserA.Id, new { displayName = around + name + around, rowVersion = read.RowVersion });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(name, (await StoredAsync(_data.OrgUserA.Id)).DisplayName);
@@ -246,8 +282,8 @@ public sealed class UserUpdateTests(PostgresFixture postgres) : IClassFixture<Po
     /// <summary>
     /// FR-A4 (since #68): only the Super Admin may rename a shared account (today <c>is_demo</c>). An Org Admin, shared
     /// (the public account) or not, gets 403, whatever version or name it sends: the refusal comes before the row
-    /// version check, and the same name is refused too. Nothing is written, and the email sent is ignored, as
-    /// nobody may change a shared account's email.
+    /// version check, and the same name is refused too. Nothing is written. (That an email sent along is ignored is shown by
+    /// <see cref="ASharedOrgAdminMayStillRenameANonSharedUser"/>, where the rename succeeds.)
     /// </summary>
     [Theory]
     [InlineData(false, "current")]
