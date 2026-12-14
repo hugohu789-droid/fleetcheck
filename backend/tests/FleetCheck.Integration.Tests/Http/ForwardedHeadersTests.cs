@@ -9,9 +9,9 @@ namespace FleetCheck.Integration.Tests.Http;
 /// <summary>
 /// Forwarded headers (I1 task; needed by the login rate limit, SPEC FR-A1, and the security log, FR-L2):
 /// the API takes the client IP and scheme from X-Forwarded-For and X-Forwarded-Proto only when the request
-/// comes from our own proxy. In Azure only Nginx reaches the API (internal ingress), through the
-/// environment's private network; Nginx sends one X-Forwarded-For value, the client it trusted
-/// (frontend/nginx/default.conf.template). The internal ingress may append Nginx's own address.
+/// comes from our own proxy. In Azure only Nginx reaches the API, from the same Container App over the loopback
+/// address; Nginx sends one X-Forwarded-For value, the client it trusted
+/// (frontend/nginx/default.conf.template). One more private proxy between them may append Nginx's own address.
 /// </summary>
 public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
@@ -27,12 +27,9 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
     }
 
     [Fact]
-    public async Task NginxsOwnAddressAppendedByTheInternalIngressIsSkipped()
+    public async Task NginxsOwnAddressAppendedByAnotherPrivateProxyIsSkipped()
     {
-        // How Azure's internal ingress treats these headers is not documented: this models it appending to
-        // X-Forwarded-For and passing X-Forwarded-Proto on. If it overwrites the scheme instead, the API sees
-        // http in Azure (ForwardedHeadersSetup remarks); this test then only shows what the API does with
-        // headers it is given.
+        // No such proxy today: Nginx calls the API directly. An internal ingress between them would be one.
         var seen = await SendAsync(_ourProxy, forwardedFor: "203.0.113.7, 10.1.2.4", forwardedProto: "https");
 
         Assert.Equal(IPAddress.Parse("203.0.113.7"), seen.RemoteIp);
@@ -43,7 +40,7 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
     [InlineData("10.1.2.3")]
     [InlineData("172.16.5.6")]
     [InlineData("192.168.7.8")]
-    [InlineData("100.100.1.2")] // Shared address space: may be what Azure's internal ingress connects from.
+    [InlineData("100.100.1.2")] // Shared address space, used inside cloud platforms.
     [InlineData("127.0.0.1")]
     [InlineData("fd12:3456::1")]
     [InlineData("::1")]
@@ -79,7 +76,7 @@ public sealed class ForwardedHeadersTests(PostgresFixture postgres) : IClassFixt
     [Fact]
     public async Task AtMostTwoEntriesAreReadWhenTheClientItselfIsPrivate()
     {
-        // Nginx sends one value; with the entry the internal ingress may append, that is two. If more ever
+        // Nginx sends one value; with the entry another private proxy may append, that is two. If more ever
         // arrive and the client's own address is private (as Docker's gateway is under Compose), reading
         // would not stop at it, so the limit keeps anything further left out.
         var seen = await SendAsync(_ourProxy, forwardedFor: "203.0.113.99, 172.18.0.1, 10.1.2.4", forwardedProto: "http");

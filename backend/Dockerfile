@@ -10,13 +10,16 @@ COPY src/FleetCheck.Domain/FleetCheck.Domain.csproj src/FleetCheck.Domain/
 COPY src/FleetCheck.Application/FleetCheck.Application.csproj src/FleetCheck.Application/
 COPY src/FleetCheck.Infrastructure/FleetCheck.Infrastructure.csproj src/FleetCheck.Infrastructure/
 COPY src/FleetCheck.Api/FleetCheck.Api.csproj src/FleetCheck.Api/
-RUN dotnet restore src/FleetCheck.Api/FleetCheck.Api.csproj
+# Compiled to machine code ahead of time (ReadyToRun), for this image's own processor: the demo starts from zero, and
+# compiling at start-up took about a third of the start.
+RUN dotnet restore src/FleetCheck.Api/FleetCheck.Api.csproj --use-current-runtime -p:PublishReadyToRun=true
 
 COPY src/ src/
 # The image has no .git, so the commit is passed in; it ends up in the version that
 # GET /api/health reports ("1.0.0+<sha>").
 ARG SOURCE_REVISION=local
 RUN dotnet publish src/FleetCheck.Api/FleetCheck.Api.csproj -c Release -o /app --no-restore \
+    --use-current-runtime --self-contained false -p:PublishReadyToRun=true \
     -p:SourceRevisionId=${SOURCE_REVISION}
 # For receipts and photos; made here because the runtime image has no shell to make it with.
 RUN mkdir /files

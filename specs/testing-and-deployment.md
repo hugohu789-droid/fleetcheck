@@ -21,8 +21,8 @@ Coverage target: 80% for the Domain project; key paths covered elsewhere.
 | Part | Service |
 |---|---|
 | Database | Neon PostgreSQL, free plan. Separate branches for `main` and pull-request previews |
-| Back end | Azure Container Apps (consumption plan, monthly free grant, scale to zero) |
-| Front end | Azure Container Apps, Nginx container that serves the built Vue app and forwards `/api/*` to the back end (see 11.1) |
+| Back end | Azure Container Apps (consumption plan, monthly free grant, scale to zero), in the same app as the front end, so that one request wakes both |
+| Front end | The same Container App: an Nginx container that serves the built Vue app and forwards `/api/*` to the back end (see 11.1) |
 | Images | GitHub Container Registry (`ghcr.io`), public images built from the public repository |
 | Secrets | GitHub Actions secrets and Azure Container Apps secrets; never in the repository |
 | Azure login from CI | OpenID Connect (federated credentials), so no Azure password is stored in GitHub |
@@ -34,7 +34,7 @@ The Vue app is a static site. It is served by an **Nginx container** that also a
 ```
 Browser --https--> Nginx container (public ingress)
                      /          -> static files (index.html, js, css), SPA fallback to index.html
-                     /api/*     -> back-end container (internal ingress only, not reachable from the internet)
+                     /api/*     -> back-end container in the same app (no ingress of its own, not reachable from the internet)
                      /api/hubs/* -> back-end SignalR hub (WebSocket upgrade passed through)
 ```
 
@@ -42,7 +42,7 @@ Nginx must pass WebSocket upgrades for `/api/hubs/` (`proxy_http_version 1.1`, `
 
 Why this design:
 - **Same origin.** The browser sees one domain for the app and the API, so the `HttpOnly` refresh-token cookie with `SameSite=Strict` works, and no CORS setup is needed.
-- **The API is not exposed.** The back end uses internal ingress in the Container Apps environment; only Nginx can reach it.
+- **The API is not exposed.** The back end has no ingress; only Nginx, in the same Container App, can reach it.
 - **One place for web settings**: gzip, long cache headers for hashed assets, no cache for `index.html`, security headers (Content-Security-Policy, X-Frame-Options, Referrer-Policy).
 
 Why not Azure Static Web Apps: on the free plan the static site and the API would be on different domains. A refresh-token cookie would then be a third-party cookie, which browsers increasingly block, and the API would have to be public with CORS. Linking a back end to Static Web Apps needs the paid plan.
@@ -54,7 +54,7 @@ In local development, Vite's dev server proxies `/api` to the local back end in 
 2. **Merge to main**: all of the above, push images to `ghcr.io` tagged with the commit SHA, run EF Core migrations against Neon (migration bundle), deploy to Azure Container Apps, then run Playwright smoke tests against the live URL.
 3. **Nightly**: full Playwright suite against the live demo.
 
-Notes: map tiles come from a free tile provider with attribution shown (OpenStreetMap-based tiles; the public OpenStreetMap tile servers are only for light use, so a free-tier tile provider key may be needed). Reverse geocoding results are cached. With scale to zero, the first request after idle is slow (both Container Apps and Neon wake up). The demo login page should say so. Check the current free limits of Neon and Azure before going live.
+Notes: map tiles come from a free tile provider with attribution shown (OpenStreetMap-based tiles; the public OpenStreetMap tile servers are only for light use, so a free-tier tile provider key may be needed). Reverse geocoding results are cached. With scale to zero, the first request after idle is slow (the Container App and Neon wake up). The demo login page should say so. Check the current free limits of Neon and Azure before going live.
 
 ## 12. How the agents are kept on track
 

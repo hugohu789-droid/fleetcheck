@@ -188,7 +188,7 @@ jobs:
 
       # Passes only when the public /api/health answers 200 through Nginx, the database is "up"
       # (health answers 200 even when it is down), and the version is this commit (not the old
-      # revision still answering). Retries for 5 minutes: after scale to zero both Container Apps
+      # revision still answering). Retries for 5 minutes: after scale to zero the Container App
       # and Neon need time to start.
       - name: Smoke test
         env:
