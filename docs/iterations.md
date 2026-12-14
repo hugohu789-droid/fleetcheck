@@ -33,7 +33,7 @@ Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their remi
 
 - [x] 1. Known issues, one PR per group: what a user can meet (#133), then logs and races, then missing tests and wording.
 - [x] 2. Vehicle photos, in the local deployment only: on the Add vehicle form, the list and the vehicle page (Nginx and a migration: Hugo merges).
-- [ ] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
+- [x] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
 
 ## Demo v1 (done)
 
@@ -82,6 +82,7 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.
 - Task 2: the last-Org-Admin and self-change rules live in Application and Infrastructure (`UserUpdates`, `DisableUser`, `ResetUserPassword`), not in Domain: the last-admin count needs a query. Move them behind a Domain service if another write needs them.
+- #138 round 1: `docs/backend.md`, "Exception: signed-in only", lists three endpoints as today's, but the allow-list in `EndpointTests` has more (the roles' permission list, and `GET` and `PUT /api/auth/me/licence`). Say only that the list in `EndpointTests` holds them, in the weekly rules PR.
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.

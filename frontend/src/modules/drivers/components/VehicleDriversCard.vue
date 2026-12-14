@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NCard } from 'naive-ui'
+import { NAlert, NButton, NCard } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -46,6 +46,9 @@ watch(
   { immediate: true },
 )
 
+// Said by the API only to who may see the licence; the driver keeps the vehicle until they return it.
+const expired = computed(() => props.vehicle.assignedDrivers.filter((d) => d.licenceExpired))
+
 const assigning = ref(false)
 const returning = ref(false)
 const ending = ref<VehicleAssignment | null>(null)
@@ -75,6 +78,14 @@ function changed() {
         >
       </span>
     </template>
+    <NAlert
+      v-for="d in expired"
+      :key="d.id"
+      type="error"
+      class="expired"
+      data-test="licence-expired"
+      >{{ t('drivers.licence.mustNotDrive', { name: d.name }) }}</NAlert
+    >
     <PageState
       v-if="canReadDrivers"
       :loading="loading"
@@ -116,6 +127,10 @@ function changed() {
 </template>
 
 <style scoped>
+.expired {
+  margin-bottom: 12px;
+}
+
 .buttons {
   display: inline-flex;
   flex-wrap: wrap;

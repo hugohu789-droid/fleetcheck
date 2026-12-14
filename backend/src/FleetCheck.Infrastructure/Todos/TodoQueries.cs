@@ -4,6 +4,7 @@ using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Users;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Drivers;
 using FleetCheck.Infrastructure.Persistence;
 using FleetCheck.Infrastructure.Vehicles;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ namespace FleetCheck.Infrastructure.Todos;
 /// <remarks>
 /// Done and dismiss use optimistic concurrency, as the vehicle writes: the version read must be the stored one, and
 /// the UPDATE matches it (xmin), so a close that committed in between gets 409, as does a to-do no longer open.
-/// A close also takes the vehicle's row lock (<c>FOR UPDATE</c>) that <see cref="Compliance.ComplianceRecalculation"/>
+/// A close also takes the vehicle's row lock (for a licence, the driver's) (<c>FOR UPDATE</c>) that <see cref="Compliance.ComplianceRecalculation"/>
 /// holds while it reconciles the vehicle's to-dos (docs/process.md: every write path to the same rows). The two take
 /// turns, so a close never commits between a recalculation reading the to-dos and saving them, which would give the
 /// recalculation a concurrency failure; the close reads the to-do after the lock, as the recalculation left it.
@@ -69,15 +70,30 @@ internal sealed partial class TodoQueries(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        var vehicleId = await visible.Todos.Where(t => t.Id == id).Select(t => (Guid?)t.VehicleId)
+        var about = await visible.Todos.Where(t => t.Id == id).Select(t => new { t.VehicleId, t.DriverId })
             .SingleOrDefaultAsync(cancellationToken) ?? throw new NotFoundException("To-do", id);
-        await visible.LockAsync(vehicleId, cancellationToken);
+        if (about.VehicleId is { } ofVehicle)
+        {
+            await visible.LockAsync(ofVehicle, cancellationToken);
+        }
+        else
+        {
+            await db.LockDriverAsync(about.DriverId!.Value, cancellationToken); // A to-do has one or the other.
+        }
 
-        // Asked again under the lock, which ending an assignment and archiving the vehicle take too: an assignment they
-        // ended meanwhile no longer counts. Archiving or unlinking the driver does not take it, so a close at the same
-        // moment may still go through; the next request sees the change.
+        // Asked again under the lock, so what changed while this waited counts. The vehicle's lock is taken by ending an
+        // assignment and archiving the vehicle too, but not by archiving or unlinking a driver: a vehicle's to-do closed
+        // at that moment may still go through, and the next request sees the change. A licence's to-do has the driver's
+        // row locked, which archiving and unlinking wait for.
         var todo = await visible.Todos.SingleOrDefaultAsync(t => t.Id == id, cancellationToken) ?? throw new NotFoundException("To-do", id);
-        await visible.EnsureMayHandleAsync(vehicleId, cancellationToken);
+        if (about.VehicleId is { } vehicleId)
+        {
+            await visible.EnsureMayHandleAsync(vehicleId, cancellationToken);
+        }
+        else
+        {
+            await visible.EnsureMayHandleLicenceAsync(about.DriverId!.Value, cancellationToken); // As above.
+        }
 
         // A stale copy, or one no longer open (closed since it was read, which gave it a new version), gets 409.
         if (db.Entry(todo).Property<uint>(AuditColumns.RowVersion).CurrentValue != rowVersion || todo.Status != TodoStatus.Open)
@@ -116,11 +132,17 @@ internal sealed partial class TodoQueries(
         IReadOnlyList<(Todo Todo, uint RowVersion)> todos, CancellationToken cancellationToken)
     {
         // Through the same filters as the to-dos themselves.
-        var vehicleIds = todos.Select(t => t.Todo.VehicleId).Distinct().ToList();
+        var vehicleIds = todos.Select(t => t.Todo.VehicleId).OfType<Guid>().Distinct().ToList();
         var assignedToMe = await visible.AssignedToMe.Where(a => vehicleIds.Contains(a.VehicleId)).Select(a => a.VehicleId).ToListAsync(cancellationToken);
         var plates = await visible.Vehicles.AsNoTracking()
             .Where(v => vehicleIds.Contains(v.Id))
             .ToDictionaryAsync(v => v.Id, v => v.Plate, cancellationToken);
+        var driverIds = todos.Select(t => t.Todo.DriverId).OfType<Guid>().Distinct().ToList();
+        var mine = visible.MyDriver;
+        var drivers = await visible.DriversWithVisibleLicence.AsNoTracking()
+            .Where(d => driverIds.Contains(d.Id))
+            .Select(d => new TodoDriverResponse(d.Id, d.Name, mine.Any(m => m.Id == d.Id)))
+            .ToDictionaryAsync(d => d.Id, cancellationToken);
         var userIds = todos.Where(t => t.Todo.CompletedBy is not null).Select(t => t.Todo.CompletedBy!.Value).Distinct().ToList();
         var names = await db.Set<AppUser>().AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
@@ -133,7 +155,8 @@ internal sealed partial class TodoQueries(
             ApiCodes.Of(t.Todo.Priority),
             ApiCodes.Of(t.Todo.Status),
             t.Todo.DueDate,
-            plates.TryGetValue(t.Todo.VehicleId, out var plate) ? new TodoVehicleResponse(t.Todo.VehicleId, plate, assignedToMe.Contains(t.Todo.VehicleId)) : null,
+            t.Todo.VehicleId is { } vehicle && plates.TryGetValue(vehicle, out var plate) ? new TodoVehicleResponse(vehicle, plate, assignedToMe.Contains(vehicle)) : null,
+            t.Todo.DriverId is { } driver ? drivers.GetValueOrDefault(driver) : null,
             null,
             t.Todo.CompletedBy is { } by && names.TryGetValue(by, out var name) ? new TodoPersonResponse(by, name) : null,
             t.Todo.CompletedAt,

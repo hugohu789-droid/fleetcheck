@@ -64,6 +64,8 @@ public static class DependencyInjection
         services.AddScoped<ArchiveDriver>();
         services.AddScoped<RestoreDriver>();
         services.AddScoped<LinkDriver>();
+        services.AddScoped<SetDriverLicence>();
+        services.AddScoped<MyLicence>();
         services.AddScoped<ListVehicleAssignments>();
         services.AddScoped<AssignVehicle>();
         services.AddScoped<EndAssignment>();

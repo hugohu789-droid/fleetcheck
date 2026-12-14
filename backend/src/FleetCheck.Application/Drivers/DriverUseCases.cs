@@ -1,4 +1,5 @@
 using FleetCheck.Application.Common;
+using FleetCheck.Domain.Logs;
 
 namespace FleetCheck.Application.Drivers;
 
@@ -70,6 +71,49 @@ public sealed class LinkDriver(IDriverUpdates updates, GetDriver getDriver)
         await updates.LinkAsync(id, request.UserId, request.RowVersion!.Value, cancellationToken); // Required by the validator.
         return await getDriver.ExecuteAsync(id, cancellationToken);
     }
+}
+
+/// <summary>Use case for <c>PUT /api/drivers/{id}/licence</c>.</summary>
+public sealed class SetDriverLicence(IDriverUpdates updates, GetDriver getDriver)
+{
+    public async Task<DriverDetailResponse> ExecuteAsync(Guid id, SetLicenceRequest request, CancellationToken cancellationToken)
+    {
+        await updates.SetLicenceAsync(id, request.ExpiresOn, request.RowVersion!.Value, cancellationToken); // Required by the validator.
+        return await getDriver.ExecuteAsync(id, cancellationToken);
+    }
+}
+
+/// <summary>
+/// Use case for <c>GET</c> and <c>PUT /api/auth/me/licence</c>: whoever is linked to an active driver sees and changes their
+/// own licence date, with no permission; which driver that is comes from the token's user alone.
+/// </summary>
+public sealed class MyLicence(IDrivers drivers, IDriverUpdates updates, ICurrentUser user)
+{
+    /// <exception cref="NotFoundException">The user is linked to no active driver; a platform user never is.</exception>
+    public async Task<MyLicenceResponse> GetAsync(CancellationToken cancellationToken)
+    {
+        EnsureOrganisationUser();
+        return await drivers.MyLicenceAsync(cancellationToken) ?? throw NoDriver();
+    }
+
+    /// <exception cref="NotFoundException">As <see cref="GetAsync"/>.</exception>
+    /// <exception cref="ConflictException">The driver changed since the version read.</exception>
+    public async Task<MyLicenceResponse> SetAsync(SetLicenceRequest request, CancellationToken cancellationToken)
+    {
+        EnsureOrganisationUser();
+        await updates.SetMyLicenceAsync(request.ExpiresOn, request.RowVersion!.Value, cancellationToken); // Required by the validator.
+        return await GetAsync(cancellationToken);
+    }
+
+    private void EnsureOrganisationUser()
+    {
+        if (user.Kind != ActorKind.AppUser)
+        {
+            throw NoDriver();
+        }
+    }
+
+    private NotFoundException NoDriver() => new("Driver of user", user.UserId!.Value); // The endpoints need a token.
 }
 
 /// <summary>Use case for <c>GET /api/vehicles/{id}/assignments</c>.</summary>

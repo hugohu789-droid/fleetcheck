@@ -1,8 +1,8 @@
 import { useDebounceFn } from '@vueuse/core'
 import { ref, shallowRef } from 'vue'
 
-/** One choice of a select that searches the API. */
-export type Choice = { value: string; label: string }
+/** One choice of a select that searches the API; a disabled one is shown but cannot be chosen. */
+export type Choice = { value: string; label: string; disabled?: boolean }
 
 /**
  * The options of a select that searches the API as the user types. `start` loads the first ones as the form opens; the

@@ -223,7 +223,7 @@ Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A drive
 - **60 days:** NZTA sends its own reminder about 8 weeks before, and the new card takes 2 to 3 weeks (the same page). Both are settings of the product, not legal rules.
 
 **The to-do:** one open for each driver, source `driver_licence`: "Driver licence of Tom Driver expires on 5 February 2027", or "expired on". Its priority follows the status. A later date on the driver closes it, or updates it when the new date is still within 6 months. Closed by hand, it stays closed until the date or the status changes, so a reminder dismissed at 6 months comes back at 60 days. Archiving the driver dismisses it.
-- **Who sees it:** the driver themself, and holders of `driver:read` whose roles cover all vehicles. It is closed by the driver or with `driver:write`.
+- **Who sees it:** whoever sees the licence (the table above): the driver themself, holders of `driver:write`, and holders of `driver:read` whose roles cover all vehicles. It is closed by the driver or with `driver:write`.
 
 **An expired licence stops new assignments** (Hugo)
 - Assigning a vehicle to a driver whose licence is `overdue` today is 400 on `driverId`: "This driver's licence expired on 5 February 2027. Update the date once it is renewed." The form shows such a driver greyed out, with the reason. Nobody can pass over it: whoever may assign may also enter the new date.

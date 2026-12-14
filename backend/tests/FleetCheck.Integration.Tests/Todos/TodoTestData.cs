@@ -8,14 +8,17 @@ using FleetCheck.Integration.Tests.Vehicles;
 
 namespace FleetCheck.Integration.Tests.Todos;
 
-/// <summary>A settable "today", the same in every time zone (as in ComplianceTests).</summary>
+/// <summary>A settable "today", the same in every time zone unless a test gives Sydney its own.</summary>
 internal sealed class FixedBusinessDate(DateOnly date) : IBusinessDate
 {
     public DateOnly Date { get; set; } = date;
 
     public DateOnly Today => Date;
 
-    public DateOnly TodayIn(string timeZone) => Date;
+    /// <summary>Sydney's date, for the hours when Auckland is already on the next day.</summary>
+    public DateOnly? InSydney { get; set; }
+
+    public DateOnly TodayIn(string timeZone) => timeZone == "Australia/Sydney" ? InSydney ?? Date : Date;
 }
 
 /// <summary>Calls of the to-do endpoints (specs/todos.md, Demo v1).</summary>

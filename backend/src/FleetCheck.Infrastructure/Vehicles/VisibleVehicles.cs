@@ -70,13 +70,52 @@ internal sealed partial class VisibleVehicles(FleetCheckDbContext db, ICurrentUs
         }
     }
 
-    /// <summary>Every to-do so far comes from a due item, a failed inspection or a service, and has a vehicle.</summary>
+    /// <summary>The to-dos of the vehicles, and of the licences, the user may see; each has one or the other.</summary>
     public IQueryable<Todo> Todos
     {
         get
         {
             var vehicles = Vehicles;
-            return db.Set<Todo>().Where(t => vehicles.Any(v => v.Id == t.VehicleId));
+            var licences = DriversWithVisibleLicence;
+            return db.Set<Todo>().Where(t => vehicles.Any(v => v.Id == t.VehicleId) || licences.Any(d => d.Id == t.DriverId));
+        }
+    }
+
+    /// <summary>
+    /// The drivers whose licence date the user may see (specs/vehicles.md, "Driver licences and their reminder"): all for
+    /// whoever edits drivers, or reads them with a role that covers all vehicles; for anyone else only their own. Seeing a
+    /// driver's name on a vehicle is not enough.
+    /// </summary>
+    public IQueryable<Driver> DriversWithVisibleLicence
+    {
+        get
+        {
+            var writes = currentUser.Holds(Permissions.DriverWrite);
+            var reads = currentUser.Holds(Permissions.DriverRead);
+            var all = AllVehiclesRoles;
+            return db.Set<Driver>().Where(d =>
+                writes
+                || (reads && all.Any())
+                || (_userId != null && d.UserId == _userId && d.Status == DriverStatus.Active));
+        }
+    }
+
+    /// <summary>Whether that is every driver of the organisation, as the dashboard's count of licences needs.</summary>
+    public async Task<bool> SeesAllLicencesAsync(CancellationToken cancellationToken) =>
+        currentUser.Holds(Permissions.DriverWrite)
+        || (currentUser.Holds(Permissions.DriverRead) && await AllVehiclesRoles.AnyAsync(cancellationToken));
+
+    /// <summary>The active driver linked to the user, if any.</summary>
+    public IQueryable<Driver> MyDriver =>
+        db.Set<Driver>().Where(d => _userId != null && d.UserId == _userId && d.Status == DriverStatus.Active);
+
+    /// <summary>Closing a licence's to-do: the driver themself, or whoever edits drivers.</summary>
+    /// <exception cref="ForbiddenException">The user may only see it.</exception>
+    public async Task EnsureMayHandleLicenceAsync(Guid driverId, CancellationToken cancellationToken)
+    {
+        if (!currentUser.Holds(Permissions.DriverWrite) && !await MyDriver.AnyAsync(d => d.Id == driverId, cancellationToken))
+        {
+            throw new ForbiddenException("This is another driver's licence.");
         }
     }
 

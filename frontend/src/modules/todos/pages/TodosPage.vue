@@ -26,8 +26,38 @@ const table = useTodos()
 // (specs/roles-and-permissions.md, 3.6); the server checks both too (CLAUDE.md, Permissions).
 const auth = useAuthStore()
 const canClose = computed(() => auth.hasPermission('todo:write'))
+// A licence's to-do is the driver's own, or anyone's who edits drivers.
 const isTheirs = (todo: Todo) =>
-  auth.hasPermission('vehicle:write') || todo.vehicle?.assignedToMe === true
+  todo.driver
+    ? todo.driver.isMe || auth.hasPermission('driver:write')
+    : auth.hasPermission('vehicle:write') || todo.vehicle?.assignedToMe === true
+
+/** The vehicle or driver a to-do is about, as a link for who may open its page. */
+function about(todo: Todo) {
+  if (todo.vehicle)
+    return auth.hasPermission('vehicle:read')
+      ? h(
+          RouterLink,
+          {
+            to: { name: 'vehicle', params: { vehicleId: todo.vehicle.id } },
+            'data-test': 'todo-vehicle',
+          },
+          () => todo.vehicle!.plate,
+        )
+      : todo.vehicle.plate
+  if (todo.driver)
+    return auth.hasPermission('driver:read')
+      ? h(
+          RouterLink,
+          {
+            to: { name: 'driver', params: { driverId: todo.driver.id } },
+            'data-test': 'todo-driver',
+          },
+          () => todo.driver!.name,
+        )
+      : todo.driver.name
+  return ''
+}
 
 // The to-do being closed, so its buttons show the wait and a second click does nothing.
 const closing = ref<string | null>(null)
@@ -53,17 +83,7 @@ const columns = computed<DataColumn<Todo>[]>(() => {
     {
       key: 'vehicle',
       title: t('todos.columns.vehicle'),
-      render: (todo) =>
-        todo.vehicle && auth.hasPermission('vehicle:read')
-          ? h(
-              RouterLink,
-              {
-                to: { name: 'vehicle', params: { vehicleId: todo.vehicle.id } },
-                'data-test': 'todo-vehicle',
-              },
-              () => todo.vehicle!.plate,
-            )
-          : (todo.vehicle?.plate ?? ''),
+      render: about,
     },
     {
       key: 'dueDate',
@@ -88,7 +108,11 @@ const columns = computed<DataColumn<Todo>[]>(() => {
       title: t('todos.columns.actions'),
       render: (todo) => {
         if (!isTheirs(todo))
-          return h('span', { class: 'caption', 'data-test': 'todo-not-yours' }, t('todos.notYours'))
+          return h(
+            'span',
+            { class: 'caption', 'data-test': 'todo-not-yours' },
+            t(todo.driver ? 'todos.notYourLicence' : 'todos.notYours'),
+          )
         return h('span', { class: 'actions' }, [
           h(
             NButton,

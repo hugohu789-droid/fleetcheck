@@ -4,9 +4,11 @@ import type { Choice } from '@/shared/composables/useChoices'
 
 import type {
   AssignVehicleRequest,
+  Driver,
   DriverDetail,
   DriverList,
   DriverListQuery,
+  MyLicence,
   VehicleAssignment,
 } from '../types'
 
@@ -32,6 +34,26 @@ export async function renameDriver(driverId: string, name: string, rowVersion: R
 /** Links the driver to a user, or with null unlinks them. */
 export async function linkDriver(driverId: string, userId: string | null, rowVersion: RowVersion) {
   return (await http.put<DriverDetail>(`${one(driverId)}/user`, { userId, rowVersion })).data
+}
+
+/** The day the driver's licence expires; null clears it. */
+export async function setDriverLicence(
+  driverId: string,
+  expiresOn: string | null,
+  rowVersion: RowVersion,
+) {
+  return (await http.put<DriverDetail>(`${one(driverId)}/licence`, { expiresOn, rowVersion })).data
+}
+
+// The signed-in user's own, as the driver linked to them; 404 when there is none.
+const myLicence = '/api/auth/me/licence'
+
+export async function getMyLicence(): Promise<MyLicence> {
+  return (await http.get<MyLicence>(myLicence)).data
+}
+
+export async function setMyLicence(expiresOn: string | null, rowVersion: MyLicence['rowVersion']) {
+  return (await http.put<MyLicence>(myLicence, { expiresOn, rowVersion })).data
 }
 
 export async function archiveDriver(driverId: string, rowVersion: RowVersion) {
@@ -69,9 +91,8 @@ export async function returnVehicle(assignmentId: string, readingKm: number | nu
 // vehicle page uses this module and two modules may not import each other.
 const firstPage = { page: 1, pageSize: 20 }
 
-export async function findDrivers(search: string): Promise<Choice[]> {
-  const { items } = await listDrivers({ ...firstPage, search: search || undefined })
-  return items.map((d) => ({ value: d.id, label: d.name }))
+export async function findDrivers(search: string): Promise<Driver[]> {
+  return (await listDrivers({ ...firstPage, search: search || undefined })).items
 }
 
 export async function findVehicles(search: string): Promise<Choice[]> {

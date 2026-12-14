@@ -405,6 +405,7 @@ export interface paths {
                     pageSize?: number | string;
                     search?: string;
                     status?: string;
+                    licenceStatus?: string;
                     sort?: string;
                 };
                 header?: never;
@@ -869,6 +870,99 @@ export interface paths {
                     "application/json": components["schemas"]["LinkDriverRequest"];
                     "text/json": components["schemas"]["LinkDriverRequest"];
                     "application/*+json": components["schemas"]["LinkDriverRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DriverDetailResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drivers/{id}/licence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetLicenceRequest"];
+                    "text/json": components["schemas"]["SetLicenceRequest"];
+                    "application/*+json": components["schemas"]["SetLicenceRequest"];
                 };
             };
             responses: {
@@ -1712,6 +1806,146 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/licence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyLicenceResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetLicenceRequest"];
+                    "text/json": components["schemas"]["SetLicenceRequest"];
+                    "application/*+json": components["schemas"]["SetLicenceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyLicenceResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5112,6 +5346,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            licenceExpired: boolean;
         };
         AssignedVehicleResponse: {
             /** Format: uuid */
@@ -5279,6 +5514,7 @@ export interface components {
             notRoadLegalCount: number | string;
             dueByObligation: components["schemas"]["DueByObligationResponse"][];
             next30Days: components["schemas"]["UpcomingDueItemResponse"][];
+            driverLicences: null | components["schemas"]["DriverLicenceCountsResponse"];
         };
         DemoAccountResponse: {
             email: string;
@@ -5295,9 +5531,21 @@ export interface components {
             user: null | components["schemas"]["DriverUserResponse"];
             /** Format: int32 */
             currentVehicleCount: number | string;
+            licence: null | components["schemas"]["DriverLicenceResponse"];
             /** Format: uint32 */
             rowVersion: number | string;
             assignments: components["schemas"]["VehicleAssignmentResponse"][];
+        };
+        DriverLicenceCountsResponse: {
+            /** Format: int32 */
+            overdue: number | string;
+            /** Format: int32 */
+            dueSoon: number | string;
+        };
+        DriverLicenceResponse: {
+            /** Format: date */
+            expiresOn: null | string;
+            status: string;
         };
         DriverResponse: {
             /** Format: uuid */
@@ -5307,6 +5555,7 @@ export interface components {
             user: null | components["schemas"]["DriverUserResponse"];
             /** Format: int32 */
             currentVehicleCount: number | string;
+            licence: null | components["schemas"]["DriverLicenceResponse"];
             /** Format: uint32 */
             rowVersion: number | string;
         };
@@ -5438,6 +5687,13 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+        };
+        MyLicenceResponse: {
+            /** Format: date */
+            expiresOn: null | string;
+            status: string;
+            /** Format: uint32 */
+            rowVersion: number | string;
         };
         NextDueResponse: {
             obligationName: string;
@@ -5602,6 +5858,12 @@ export interface components {
             /** Format: uint32 */
             rowVersion: null | number | string;
         };
+        SetLicenceRequest: {
+            /** Format: date */
+            expiresOn: null | string;
+            /** Format: uint32 */
+            rowVersion: null | number | string;
+        };
         SignedInDriver: {
             /** Format: uuid */
             id: string;
@@ -5630,6 +5892,12 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        TodoDriverResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isMe: boolean;
+        };
         TodoPersonResponse: {
             /** Format: uuid */
             id: string;
@@ -5645,6 +5913,7 @@ export interface components {
             /** Format: date */
             dueDate: string;
             vehicle: null | components["schemas"]["TodoVehicleResponse"];
+            driver: null | components["schemas"]["TodoDriverResponse"];
             assignee: null | components["schemas"]["TodoPersonResponse"];
             completedBy: null | components["schemas"]["TodoPersonResponse"];
             /** Format: date-time */

@@ -16,6 +16,9 @@ internal sealed class DriverConfiguration : IEntityTypeConfiguration<Driver>
         builder.Property(d => d.Name).IsRequired();
         builder.Property(d => d.Status).HasConversion<string>();
 
+        // Nullable: not every driver has given it.
+        builder.Property(d => d.LicenceExpiresOn);
+
         // Nullable: many drivers never sign in. Composite: the user must be of the same organisation (SPEC 7.1 rule 3).
         builder.HasOne<AppUser>().WithMany()
             .HasForeignKey(d => new { d.TenantId, d.UserId })

@@ -8,11 +8,16 @@ namespace FleetCheck.Application.Dashboard;
 /// </summary>
 /// <param name="DueByObligation">One row per obligation, in display order (registration, WoF, CoF, RUC).</param>
 /// <param name="Next30Days">Overdue items first, then items due from today to today plus 30, each by date.</param>
+/// <param name="DriverLicences">Null when the caller may not see every driver's licence (specs/vehicles.md).</param>
 public sealed record DashboardResponse(
     ComplianceCountsResponse ComplianceCounts,
     int NotRoadLegalCount,
     IReadOnlyList<DueByObligationResponse> DueByObligation,
-    IReadOnlyList<UpcomingDueItemResponse> Next30Days);
+    IReadOnlyList<UpcomingDueItemResponse> Next30Days,
+    DriverLicenceCountsResponse? DriverLicences);
+
+/// <summary>Active drivers whose licence has expired, and whose expires within 60 days.</summary>
+public sealed record DriverLicenceCountsResponse(int Overdue, int DueSoon);
 
 /// <summary>Vehicles by compliance status (the worst of their due items).</summary>
 public sealed record ComplianceCountsResponse(int Ok, int DueSoon, int Overdue, int Unknown);

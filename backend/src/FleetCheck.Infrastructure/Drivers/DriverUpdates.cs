@@ -1,3 +1,4 @@
+using System.Globalization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
 using FleetCheck.Domain.Drivers;
@@ -21,7 +22,8 @@ namespace FleetCheck.Infrastructure.Drivers;
 /// archiving a vehicle the vehicle's (<c>VehicleUpdates</c>), so each waits for the other: no assignment is left open on
 /// an archived vehicle or driver. Every write that takes both takes the vehicle first, so two cannot wait for each other.
 /// Archiving a vehicle and its driver at the same moment share only the assignment's row: the second finds it changed
-/// and gets 409.
+/// and gets 409. Renaming, restoring and the licence date lock the driver's row too, since each changes the to-do of the
+/// licence with it; so a date changed while a vehicle is being assigned counts, or waits.
 /// </remarks>
 internal sealed partial class DriverUpdates(
     FleetCheckDbContext db,
@@ -47,30 +49,50 @@ internal sealed partial class DriverUpdates(
 
     public async Task RenameAsync(Guid id, string name, uint rowVersion, CancellationToken cancellationToken)
     {
-        var driver = await LoadAsync(id, rowVersion, cancellationToken);
-        driver.Rename(name);
-        await SaveAsync(id, cancellationToken);
+        await ChangeAsync(id, rowVersion, driver => driver.Rename(name), cancellationToken);
         LogWrite(logger, "renamed", id);
     }
 
     public async Task ArchiveAsync(Guid id, uint rowVersion, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockDriverAsync(id, cancellationToken);
+        await db.LockDriverAsync(id, cancellationToken);
         var driver = await LoadAsync(id, rowVersion, cancellationToken);
         driver.Archive();
         await db.EndOpenAssignmentsAsync(a => a.DriverId == id, await TodayAsync(cancellationToken), cancellationToken);
         await SaveAsync(id, cancellationToken);
+        await recalculation.RecalculateDriverAsync(id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogWrite(logger, "archived", id);
     }
 
     public async Task RestoreAsync(Guid id, uint rowVersion, CancellationToken cancellationToken)
     {
-        var driver = await LoadAsync(id, rowVersion, cancellationToken);
-        driver.Restore();
-        await SaveAsync(id, cancellationToken);
+        await ChangeAsync(id, rowVersion, driver => driver.Restore(), cancellationToken);
         LogWrite(logger, "restored", id);
+    }
+
+    public async Task SetLicenceAsync(Guid id, DateOnly? expiresOn, uint rowVersion, CancellationToken cancellationToken)
+    {
+        await ChangeAsync(id, rowVersion, driver => driver.SetLicence(expiresOn), cancellationToken);
+        LogWrite(logger, "given a licence date", id); // Not the date: it is the driver's own.
+    }
+
+    public async Task SetMyLicenceAsync(DateOnly? expiresOn, uint rowVersion, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId ?? throw new InvalidOperationException("One's own licence needs a signed-in user.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var mine = await visible.MyDriver.AsNoTracking().Select(d => (Guid?)d.Id).SingleOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Driver of user", userId);
+        var locked = await db.LockDriverAsync(mine, cancellationToken);
+        if (locked.UserId != userId || locked.Status != DriverStatus.Active)
+        {
+            throw new NotFoundException("Driver of user", userId); // Unlinked or archived since the read above.
+        }
+
+        await SetUnderLockAsync(mine, rowVersion, driver => driver.SetLicence(expiresOn), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        LogWrite(logger, "given a licence date by themself", mine);
     }
 
     public async Task LinkAsync(Guid id, Guid? userId, uint rowVersion, CancellationToken cancellationToken)
@@ -108,7 +130,7 @@ internal sealed partial class DriverUpdates(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var vehicleStatus = await visible.LockAsync(vehicleId, cancellationToken);
-        await LockDriverAsync(driverId, cancellationToken);
+        var driver = await db.LockDriverAsync(driverId, cancellationToken);
 
         // Read under both locks: neither can be archived, nor this pair assigned, before this commits.
         if (vehicleStatus == OperationalStatus.Archived)
@@ -116,9 +138,20 @@ internal sealed partial class DriverUpdates(
             throw new FieldInvalidException(nameof(AssignVehicleRequest.VehicleId), "An archived vehicle cannot be assigned.");
         }
 
-        if (await db.Set<Driver>().AnyAsync(d => d.Id == driverId && d.Status == DriverStatus.Archived, cancellationToken))
+        if (driver.Status == DriverStatus.Archived)
         {
             throw new FieldInvalidException(nameof(AssignVehicleRequest.DriverId), "An archived driver cannot be assigned.");
+        }
+
+        var today = await TodayAsync(cancellationToken);
+        if (DriverLicence.StatusOf(driver.LicenceExpiresOn, today) == LicenceStatus.Overdue)
+        {
+            // The date is told only to who may see it.
+            throw new FieldInvalidException(
+                nameof(AssignVehicleRequest.DriverId),
+                await visible.DriversWithVisibleLicence.AnyAsync(d => d.Id == driverId, cancellationToken)
+                    ? $"This driver's licence expired on {driver.LicenceExpiresOn!.Value.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}. Update the date once it is renewed." // Not null: it has a status.
+                    : "This driver's licence has expired.");
         }
 
         if (await db.Set<VehicleAssignment>().AnyAsync(a => a.VehicleId == vehicleId && a.DriverId == driverId && a.EndDate == null, cancellationToken))
@@ -126,7 +159,6 @@ internal sealed partial class DriverUpdates(
             throw new AlreadyAssignedException();
         }
 
-        var today = await TodayAsync(cancellationToken);
         var assignment = new VehicleAssignment(vehicleId, driverId, startDate ?? today, today);
         db.Add(assignment);
         await db.SaveChangesAsync(cancellationToken);
@@ -143,7 +175,7 @@ internal sealed partial class DriverUpdates(
             .Select(a => new { a.VehicleId, a.DriverId })
             .SingleOrDefaultAsync(cancellationToken) ?? throw new NotFoundException("Assignment", assignmentId);
         await visible.LockAsync(pair.VehicleId, cancellationToken);
-        await LockDriverAsync(pair.DriverId, cancellationToken);
+        await db.LockDriverAsync(pair.DriverId, cancellationToken);
 
         // Read under the locks: ended meanwhile, by someone else or by archiving, is 409.
         var assignment = await db.Set<VehicleAssignment>().SingleAsync(a => a.Id == assignmentId, cancellationToken);
@@ -179,7 +211,7 @@ internal sealed partial class DriverUpdates(
             throw new ConflictException("Assignment", assignmentId);
         }
 
-        await LockDriverAsync(found.DriverId, cancellationToken);
+        await db.LockDriverAsync(found.DriverId, cancellationToken);
 
         // Read under the locks, as in EndAsync; a driver unlinked from the user meanwhile is no longer theirs.
         var assignment = await Mine(assignmentId).SingleOrDefaultAsync(cancellationToken)
@@ -215,16 +247,21 @@ internal sealed partial class DriverUpdates(
             a.Id == assignmentId && userId != null && db.Set<Driver>().Any(d => d.Id == a.DriverId && d.UserId == userId));
     }
 
-    // Found through the tenant filter first, then locked by its ID, as VisibleVehicles.LockAsync does for a vehicle.
-    private async Task LockDriverAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>One change to a driver, and the to-do of their licence with it.</summary>
+    private async Task ChangeAsync(Guid id, uint rowVersion, Action<Driver> change, CancellationToken cancellationToken)
     {
-        if (!await db.Set<Driver>().AnyAsync(d => d.Id == id, cancellationToken))
-        {
-            throw new NotFoundException("Driver", id);
-        }
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockDriverAsync(id, cancellationToken);
+        await SetUnderLockAsync(id, rowVersion, change, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
 
-        _ = await db.Set<Driver>().FromSql($"SELECT *, xmin FROM driver WHERE id = {id} FOR UPDATE")
-            .AsNoTracking().Select(d => d.Id).SingleAsync(cancellationToken);
+    private async Task SetUnderLockAsync(Guid id, uint rowVersion, Action<Driver> change, CancellationToken cancellationToken)
+    {
+        var driver = await LoadAsync(id, rowVersion, cancellationToken);
+        change(driver);
+        await SaveAsync(id, cancellationToken);
+        await recalculation.RecalculateDriverAsync(id, cancellationToken);
     }
 
     // The version is compared even when nothing changes, so a stale copy gets 409 (as VehicleUpdates).

@@ -17,7 +17,8 @@ public sealed class DriversController(
     UpdateDriver updateDriver,
     ArchiveDriver archiveDriver,
     RestoreDriver restoreDriver,
-    LinkDriver linkDriver) : ControllerBase
+    LinkDriver linkDriver,
+    SetDriverLicence setLicence) : ControllerBase
 {
     /// <summary>One page of the organisation's drivers: active ones, unless archived ones are asked for.</summary>
     [Authorize(Policy = Permissions.DriverRead)]
@@ -101,4 +102,16 @@ public sealed class DriversController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<DriverDetailResponse>> LinkUser(Guid id, LinkDriverRequest request, CancellationToken cancellationToken) =>
         Ok(await linkDriver.ExecuteAsync(id, request, cancellationToken));
+
+    /// <summary>Set the expiry date of a driver's licence, or clear it with null; 409 when the driver changed since the version read.</summary>
+    [Authorize(Policy = Permissions.DriverWrite)]
+    [HttpPut("{id:guid}/licence")]
+    [ProducesResponseType<DriverDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<DriverDetailResponse>> SetLicence(Guid id, SetLicenceRequest request, CancellationToken cancellationToken) =>
+        Ok(await setLicence.ExecuteAsync(id, request, cancellationToken));
 }

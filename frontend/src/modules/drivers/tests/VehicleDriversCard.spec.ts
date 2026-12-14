@@ -15,8 +15,8 @@ import { api, assignment, driverHandlers, id, problem, resetApi } from './driver
 
 // A vehicle's drivers on the vehicle page (specs/vehicles.md, "Drivers and assignments", criteria 1 and 6).
 
-const mia = { id: id(1), name: 'Mia Tane' }
-const jack = { id: id(2), name: 'Jack Wilson' }
+const mia = { id: id(1), name: 'Mia Tane', licenceExpired: false }
+const jack = { id: id(2), name: 'Jack Wilson', licenceExpired: false }
 let vehicle: ApiSchema<'VehicleResponse'>
 function resetVehicle() {
   vehicle = {
@@ -135,7 +135,9 @@ describe("a vehicle's drivers", () => {
     const select = () =>
       wrapper.findAllComponents(NSelect).find((s) => s.attributes('data-test') === 'choice')!
     await vi.waitFor(() =>
-      expect(select().props('options')).toContainEqual({ value: jack.id, label: 'Jack Wilson' }),
+      expect(select().props('options')).toContainEqual(
+        expect.objectContaining({ value: jack.id, label: 'Jack Wilson' }),
+      ),
     )
     select().vm.$emit('update:value', jack.id)
     vehicle = { ...vehicle, assignedDrivers: [jack, mia], plate: 'KFT303X' }
@@ -146,6 +148,16 @@ describe("a vehicle's drivers", () => {
     )
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="assignment"]')).toHaveLength(3))
     await vi.waitFor(() => expect(wrapper.text()).toContain('KFT303X'))
+  })
+
+  it('says that a driver whose licence has expired must not drive, and keeps the vehicle theirs', async () => {
+    const opened = open()
+    vehicle = { ...vehicle, assignedDrivers: [{ ...mia, licenceExpired: true }, jack] }
+    const { wrapper } = await opened
+    expect(wrapper.findAll('[data-test="licence-expired"]').map((a) => a.text())).toEqual([
+      'Mia Tane: Licence expired: must not drive.',
+    ])
+    expect(wrapper.findAll('[data-test="assignment"]')).toHaveLength(2)
   })
 
   it('offers no assigning on an archived vehicle', async () => {

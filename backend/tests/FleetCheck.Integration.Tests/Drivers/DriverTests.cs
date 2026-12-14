@@ -67,7 +67,7 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal([assignment], now.Assignments);
         Assert.Equal(1, now.CurrentVehicleCount);
         Assert.Equal([assignment], await HistoryAsync(vehicle));
-        Assert.Equal([new AssignedDriverResponse(driver.Id, "Mia Tane")], (await VehicleAsync(_admin, vehicle)).AssignedDrivers);
+        Assert.Equal([new AssignedDriverResponse(driver.Id, "Mia Tane", false)], (await VehicleAsync(_admin, vehicle)).AssignedDrivers);
 
         var ended = await _admin.EndAsync(assignment.Id);
         Assert.Equal(_today, ended.EndDate);
@@ -346,7 +346,7 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
         var assignment = await _admin.AssignAsync(vehicle, driver.Id);
         var user = await AsAsync(_data.OrgUserA);
 
-        Assert.Equal([new AssignedDriverResponse(driver.Id, "Seen")], (await VehicleAsync(user, vehicle)).AssignedDrivers);
+        Assert.Equal([new AssignedDriverResponse(driver.Id, "Seen", false)], (await VehicleAsync(user, vehicle)).AssignedDrivers);
         foreach (var path in new[] { "/api/drivers", $"/api/drivers/{driver.Id}", $"/api/vehicles/{vehicle}/assignments" })
         {
             Assert.Equal(HttpStatusCode.Forbidden, await user.StatusAsync(HttpMethod.Get, path));

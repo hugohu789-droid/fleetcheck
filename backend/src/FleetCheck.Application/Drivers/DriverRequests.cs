@@ -23,7 +23,13 @@ public sealed record ListDriversRequest
     /// <summary><c>active</c> (default) or <c>archived</c>.</summary>
     public string Status { get; init; } = "active";
 
-    /// <summary><c>name</c>, or <c>-name</c> for descending.</summary>
+    /// <summary>
+    /// <c>none</c>, <c>ok</c>, <c>renewable</c>, <c>due_soon</c> or <c>overdue</c>; all when left out. Finds only drivers whose
+    /// licence the caller may see.
+    /// </summary>
+    public string? LicenceStatus { get; init; }
+
+    /// <summary><c>name</c> or <c>licenceExpiresOn</c> (no date last), each with a leading <c>-</c> for descending.</summary>
     public string Sort { get; init; } = "name";
 }
 
@@ -40,6 +46,11 @@ public sealed record DriverVersionRequest(uint? RowVersion);
 /// <summary>The body of <c>PUT /api/drivers/{id}/user</c>.</summary>
 /// <param name="UserId">A user of the organisation, or null to unlink.</param>
 public sealed record LinkDriverRequest(Guid? UserId, uint? RowVersion);
+
+/// <summary>The body of <c>PUT /api/drivers/{id}/licence</c> and <c>PUT /api/auth/me/licence</c>.</summary>
+/// <param name="ExpiresOn">The day the licence expires, also one in the past; null clears it.</param>
+/// <param name="RowVersion">The driver's version the caller read; required.</param>
+public sealed record SetLicenceRequest(DateOnly? ExpiresOn, uint? RowVersion);
 
 /// <summary>The body of <c>POST /api/vehicle-assignments</c>.</summary>
 /// <param name="StartDate">Today or earlier; today when left out.</param>
@@ -67,7 +78,13 @@ public sealed class ListDriversRequestValidator : AbstractValidator<ListDriversR
             .WithMessage("The page is too far into the list.");
         RuleFor(r => r.Search).MaximumLength(Driver.NameMaxLength);
         RuleFor(r => r.Status).Must(s => ApiCodes.Parse<DriverStatus>(s) is not null).WithMessage("Use active or archived.");
-        RuleFor(r => r.Sort).Must(s => s is "name" or "-name").WithMessage("Sort by name, with - for descending.");
+        RuleFor(r => r.LicenceStatus)
+            .Must(s => ApiCodes.Parse<LicenceStatus>(s) is not null)
+            .When(r => r.LicenceStatus is not null)
+            .WithMessage($"Use one of: {string.Join(", ", ApiCodes.All<LicenceStatus>())}.");
+        RuleFor(r => r.Sort)
+            .Must(s => s is "name" or "-name" or "licenceExpiresOn" or "-licenceExpiresOn")
+            .WithMessage("Sort by name or licenceExpiresOn, with - for descending.");
     }
 }
 
@@ -105,6 +122,11 @@ public sealed class DriverVersionRequestValidator : AbstractValidator<DriverVers
 public sealed class LinkDriverRequestValidator : AbstractValidator<LinkDriverRequest>
 {
     public LinkDriverRequestValidator() => RuleFor(r => r.RowVersion).NotNull();
+}
+
+public sealed class SetLicenceRequestValidator : AbstractValidator<SetLicenceRequest>
+{
+    public SetLicenceRequestValidator() => RuleFor(r => r.RowVersion).NotNull();
 }
 
 public sealed class AssignVehicleRequestValidator : AbstractValidator<AssignVehicleRequest>

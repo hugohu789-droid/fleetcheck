@@ -6,9 +6,29 @@ namespace FleetCheck.Application.Drivers;
 /// <param name="Status"><c>active</c> or <c>archived</c>.</param>
 /// <param name="User">The linked user, or null.</param>
 /// <param name="CurrentVehicleCount">How many vehicles are assigned to them now.</param>
-public sealed record DriverResponse(Guid Id, string Name, string Status, DriverUserResponse? User, int CurrentVehicleCount, uint RowVersion);
+/// <param name="Licence">Null when the caller may not see it (specs/vehicles.md, "Driver licences and their reminder").</param>
+public sealed record DriverResponse(
+    Guid Id,
+    string Name,
+    string Status,
+    DriverUserResponse? User,
+    int CurrentVehicleCount,
+    DriverLicenceResponse? Licence,
+    uint RowVersion);
+
+/// <summary>The expiry date of a driver's licence, and what it means today.</summary>
+/// <param name="ExpiresOn">Null when not given.</param>
+/// <param name="Status"><c>none</c> (no date), <c>ok</c>, <c>renewable</c>, <c>due_soon</c> or <c>overdue</c>.</param>
+public sealed record DriverLicenceResponse(DateOnly? ExpiresOn, string Status);
+
+/// <summary>The signed-in user's own licence, as their linked driver.</summary>
+/// <param name="ExpiresOn">As in <see cref="DriverLicenceResponse"/>.</param>
+/// <param name="Status">As in <see cref="DriverLicenceResponse"/>.</param>
+/// <param name="RowVersion">The driver's version; a change sends back the one read, and a stale one gets 409.</param>
+public sealed record MyLicenceResponse(DateOnly? ExpiresOn, string Status, uint RowVersion);
 
 /// <summary>One driver with their assignments.</summary>
+/// <param name="Licence">As in <see cref="DriverResponse"/>.</param>
 /// <param name="Assignments">Current ones first, then the latest start first.</param>
 public sealed record DriverDetailResponse(
     Guid Id,
@@ -16,6 +36,7 @@ public sealed record DriverDetailResponse(
     string Status,
     DriverUserResponse? User,
     int CurrentVehicleCount,
+    DriverLicenceResponse? Licence,
     uint RowVersion,
     IReadOnlyList<VehicleAssignmentResponse> Assignments);
 
@@ -42,4 +63,7 @@ public sealed record VehicleAssignmentResponse(
 public sealed record AssignedVehicleResponse(Guid Id, string Plate);
 
 /// <summary>A driver's name, all that someone who can see the vehicle learns about them (FR-V4).</summary>
-public sealed record AssignedDriverResponse(Guid Id, string Name);
+/// <param name="LicenceExpired">
+/// Their licence has expired, so they must not drive; said only to who may see the licence, and false for anyone else.
+/// </param>
+public sealed record AssignedDriverResponse(Guid Id, string Name, bool LicenceExpired);

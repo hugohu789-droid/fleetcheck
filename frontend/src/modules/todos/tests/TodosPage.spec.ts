@@ -23,6 +23,7 @@ function todo(overrides: Partial<Todo> = {}): Todo {
     status: 'open',
     dueDate: '2027-01-05',
     vehicle: { id: vehicleId, plate: 'KFT101', assignedToMe: false },
+    driver: null,
     assignee: null,
     completedBy: null,
     completedAt: null,

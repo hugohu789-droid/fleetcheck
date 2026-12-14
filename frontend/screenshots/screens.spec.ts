@@ -257,18 +257,26 @@ async function answerUsers(page: Page) {
 
 // Drivers and a vehicle with its drivers (specs/vehicles.md, "Drivers and assignments"). A long name, so the 360 px
 // check meets the widest content.
-const screenDriver = (n: number, name: string, user: string | null, vehicles: number) => ({
+const screenDriver = (
+  n: number,
+  name: string,
+  user: string | null,
+  vehicles: number,
+  expiresOn: string | null,
+  status: string,
+) => ({
   id: `01937000-0000-7000-8000-0000000004${String(n).padStart(2, '0')}`,
   name,
   status: 'active',
   user: user ? { id: screenUsers[1]!.id, displayName: user } : null,
   currentVehicleCount: vehicles,
+  licence: { expiresOn, status },
   rowVersion: 1,
 })
 const screenDrivers = [
-  screenDriver(1, 'Jack Wilson', null, 1),
-  screenDriver(2, 'Oscar User', 'Oscar User', 1),
-  screenDriver(3, 'Wiremu Te Rangi-Hēnare of the Weekend Yard', null, 0),
+  screenDriver(1, 'Jack Wilson', null, 1, '2027-02-05', 'due_soon'),
+  screenDriver(2, 'Oscar User', 'Oscar User', 1, '2026-12-02', 'overdue'),
+  screenDriver(3, 'Wiremu Te Rangi-Hēnare of the Weekend Yard', null, 0, null, 'none'),
 ]
 const screenAssignment = (
   n: number,
@@ -278,7 +286,11 @@ const screenAssignment = (
 ) => ({
   id: `01937000-0000-7000-8000-0000000005${String(n).padStart(2, '0')}`,
   vehicle: { id: vehicleId, plate: 'KFT1019' },
-  driver: { id: screenDrivers[driver]!.id, name: screenDrivers[driver]!.name },
+  driver: {
+    id: screenDrivers[driver]!.id,
+    name: screenDrivers[driver]!.name,
+    licenceExpired: screenDrivers[driver]!.licence.status === 'overdue',
+  },
   startDate,
   endDate,
   assignedBy: { id: '01937000-0000-7000-8000-000000000602', displayName: 'Olivia Admin' },
@@ -562,6 +574,7 @@ async function answerDashboardAndTodos(page: Page) {
       json: {
         complianceCounts: { ok: 12, dueSoon: 3, overdue: 2, unknown: 1 },
         notRoadLegalCount: 1,
+        driverLicences: { overdue: 1, dueSoon: 2 },
         dueByObligation: [
           { obligationCode: 'rego', obligationName: 'Registration', dueSoon: 1, overdue: 1 },
           { obligationCode: 'wof', obligationName: 'Warrant of Fitness', dueSoon: 2, overdue: 0 },
@@ -604,13 +617,32 @@ async function answerDashboardAndTodos(page: Page) {
             status: 'open',
             dueDate: '2027-01-05',
             vehicle: { id: vehicleId, plate: 'KFT1019', assignedToMe: false },
+            driver: null,
+            assignee: null,
+            completedBy: null,
+            completedAt: null,
+            rowVersion: 7,
+          },
+          {
+            id: '01937000-0000-7000-8000-0000000000a2',
+            title: 'Driver licence of Wiremu Te Rangi-Hēnare expires on 5 February 2027',
+            source: 'driver_licence',
+            priority: 'normal',
+            status: 'open',
+            dueDate: '2027-02-05',
+            vehicle: null,
+            driver: {
+              id: '01937000-0000-7000-8000-000000000403',
+              name: 'Wiremu Te Rangi-Hēnare',
+              isMe: false,
+            },
             assignee: null,
             completedBy: null,
             completedAt: null,
             rowVersion: 7,
           },
         ],
-        total: 1,
+        total: 2,
         page: 1,
         pageSize: 20,
       },
@@ -697,7 +729,7 @@ for (const colorScheme of schemes) {
         // Through the dashboard's link: a reload would end the mock session.
         await page.locator('[data-test="dashboard-all-todos"]').click()
         await page.waitForURL('/todos')
-        await expect(page.locator('[data-test="todo-done"]')).toBeVisible()
+        await expect(page.locator('[data-test="todo-done"]')).toHaveCount(2)
         await capture(page, `todos-${suffix}`)
       })
 
@@ -816,6 +848,12 @@ for (const colorScheme of schemes) {
         await page.locator('[data-test="driver-link"]', { hasText: 'Oscar User' }).click()
         await expect(page.locator('[data-test="assignment"]')).toHaveCount(1)
         await capture(page, `driver-${suffix}`)
+
+        await page.locator('[data-test="edit-licence"]').click()
+        await expect(page.locator('[data-test="licence-date"]')).toBeVisible()
+        await capture(page, `driver-licence-${suffix}`)
+        await page.locator('[data-test="cancel"]').click()
+        await expect(page.locator('.n-drawer')).toHaveCount(0)
 
         await page.locator('[data-test="edit-driver"]').click()
         await expect(page.locator('[data-test="driver-user"]')).toBeVisible()
