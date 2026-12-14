@@ -2,6 +2,7 @@ using FleetCheck.Application.Common;
 using FleetCheck.Application.Dashboard;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.Vehicles;
 using FleetCheck.Infrastructure.Compliance;
 using FleetCheck.Infrastructure.Persistence;
@@ -78,7 +79,22 @@ internal sealed class DashboardQueries(
                 .ThenBy(d => Array.IndexOf(_obligations, d.ObligationCode))
                 .Select(d => new UpcomingDueItemResponse(
                     d.DueDate!.Value, d.VehicleId, d.Plate, Rule(d.RuleCode).ObligationName, ApiCodes.Of(d.Status)))
-                .ToList());
+                .ToList(),
+            await DriverLicencesAsync(today, cancellationToken));
+    }
+
+    private async Task<DriverLicenceCountsResponse?> DriverLicencesAsync(DateOnly today, CancellationToken cancellationToken)
+    {
+        if (!await visible.SeesAllLicencesAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        var dueSoon = DriverLicence.DueSoonUntil(today);
+        var drivers = visible.DriversWithVisibleLicence.Where(d => d.Status == DriverStatus.Active);
+        return new DriverLicenceCountsResponse(
+            await drivers.CountAsync(d => d.LicenceExpiresOn < today, cancellationToken),
+            await drivers.CountAsync(d => d.LicenceExpiresOn >= today && d.LicenceExpiresOn <= dueSoon, cancellationToken));
     }
 
     // Every jurisdiction's rule for an obligation has the same name ("Registration" for NZ and NSW).

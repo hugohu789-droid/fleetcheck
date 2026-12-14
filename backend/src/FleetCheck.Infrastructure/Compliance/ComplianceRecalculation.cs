@@ -2,9 +2,11 @@ using System.Data.Common;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Compliance;
 using FleetCheck.Domain.Compliance;
+using FleetCheck.Domain.Drivers;
 using FleetCheck.Domain.LogEntries;
 using FleetCheck.Domain.Todos;
 using FleetCheck.Domain.Vehicles;
+using FleetCheck.Infrastructure.Drivers;
 using FleetCheck.Infrastructure.LogEntries;
 using FleetCheck.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +18,8 @@ namespace FleetCheck.Infrastructure.Compliance;
 /// Runs the compliance engine for vehicles of the current organisation, stores the result in <c>due_item</c> (FR-C5),
 /// and brings the vehicle's to-dos in line with it, its failed inspections and its next service (<see cref="TodoRules"/>,
 /// <see cref="FailedInspectionTodos"/>, <see cref="ServiceTodos"/>; FR-R1, FR-R3). Records are only read, so a
-/// printed expiry is never changed (FR-C4a).
+/// printed expiry is never changed (FR-C4a). The to-do of each driver's licence is kept here too (<see cref="LicenceTodos"/>),
+/// as it changes with the day like the others.
 /// </summary>
 /// <remarks>
 /// Each vehicle is recalculated with its row locked (<c>FOR UPDATE</c>), inside the caller's transaction or one of its
@@ -89,7 +92,34 @@ internal sealed partial class ComplianceRecalculation(
             db.ChangeTracker.Clear();
         }
 
+        var driverIds = await db.Set<Driver>().AsNoTracking().OrderBy(d => d.Id).Select(d => d.Id).ToListAsync(cancellationToken);
+        foreach (var id in driverIds)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await RecalculateDriverAsync(id, today, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+        }
+
         return vehicleIds.Count;
+    }
+
+    /// <summary>
+    /// Brings the to-do of a driver's licence in line with its date and saves it. Call inside a transaction, after the
+    /// change that caused it is saved; the driver's row is locked, as a vehicle's is.
+    /// </summary>
+    /// <exception cref="NotFoundException">No such driver in the current organisation.</exception>
+    public async Task RecalculateDriverAsync(Guid driverId, CancellationToken cancellationToken) =>
+        await RecalculateDriverAsync(driverId, await TodayAsync(cancellationToken), cancellationToken);
+
+    private async Task RecalculateDriverAsync(Guid driverId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var driver = await db.LockDriverAsync(driverId, cancellationToken);
+        var todos = await db.Set<Todo>()
+            .Where(t => t.DriverId == driverId && t.Source == TodoSource.DriverLicence)
+            .ToListAsync(cancellationToken);
+        db.AddRange(LicenceTodos.Reconcile(driver, todos, today, time.GetUtcNow()));
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

@@ -38,6 +38,7 @@ const figures: Dashboard = {
       status: 'due_soon',
     },
   ],
+  driverLicences: { overdue: 1, dueSoon: 2 },
 }
 
 const todo: ApiSchema<'TodoResponse'> = {
@@ -48,6 +49,7 @@ const todo: ApiSchema<'TodoResponse'> = {
   status: 'open',
   dueDate: '2026-12-01',
   vehicle: { id: vehicleId, plate: 'KFT101', assignedToMe: false },
+  driver: null,
   assignee: null,
   completedBy: null,
   completedAt: null,
@@ -57,11 +59,12 @@ const todo: ApiSchema<'TodoResponse'> = {
 // The dashboard is built against the real API (Demo v1): these tests answer its calls and keep the to-do queries.
 let todoQueries: URLSearchParams[] = []
 let dashboardStatus = 200
+let answer = figures
 const server = setupServer(
   ...handlers,
   http.get('/api/dashboard', () =>
     dashboardStatus === 200
-      ? HttpResponse.json(figures)
+      ? HttpResponse.json(answer)
       : HttpResponse.json({}, { status: dashboardStatus }),
   ),
   http.get('/api/todos', ({ request }) => {
@@ -75,6 +78,7 @@ afterEach(() => {
   server.resetHandlers()
   todoQueries = []
   dashboardStatus = 200
+  answer = figures
   uninstallAuth()
   resetMedia()
   document.body.innerHTML = ''
@@ -118,6 +122,19 @@ describe('DashboardPage (specs/dashboard.md, Demo v1)', () => {
     const { wrapper } = await open()
 
     expect(wrapper.find(`[data-test="dashboard-card-${key}"]`).attributes('href')).toBe(href)
+  })
+
+  it('links the driver licences to the Drivers list with its filter, for who may see them', async () => {
+    const { wrapper } = await open()
+    const cards = wrapper.findAll('[data-test="dashboard-licences"] a')
+    expect(cards.map((c) => [c.text(), c.attributes('href')])).toEqual([
+      ['1Expired', '/drivers?licenceStatus=overdue'],
+      ['2Due soon', '/drivers?licenceStatus=due_soon'],
+    ])
+
+    answer = { ...figures, driverLicences: null }
+    const other = await open('Organisation User')
+    expect(other.wrapper.find('[data-test="dashboard-licences"]').exists()).toBe(false)
   })
 
   it('lists due items by obligation and the next 30 days, each plate a link to the vehicle', async () => {

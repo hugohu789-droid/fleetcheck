@@ -2,6 +2,8 @@ import type { ApiSchema } from '@/shared/api/types'
 
 /** The driver types come from the API contract (specs/vehicles.md, "Drivers and assignments"). */
 export type Driver = ApiSchema<'DriverResponse'>
+export type DriverLicence = ApiSchema<'DriverLicenceResponse'>
+export type MyLicence = ApiSchema<'MyLicenceResponse'>
 export type DriverDetail = ApiSchema<'DriverDetailResponse'>
 export type VehicleAssignment = ApiSchema<'VehicleAssignmentResponse'>
 export type DriverList = ApiSchema<'PagedResponseOfDriverResponse'>
@@ -18,5 +20,6 @@ export interface DriverListQuery {
   pageSize: number
   search?: string
   status?: string
+  licenceStatus?: string
   sort?: string
 }

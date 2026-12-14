@@ -153,7 +153,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
 
         // The live site's database was seeded before vehicles existed: its organisations get them at the next start.
-        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM driver; DELETE FROM todo; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
+        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM todo; DELETE FROM driver; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
         await using (await StartAsync(database, demoEnabled: true))
         {
         }
@@ -694,13 +694,34 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         }
 
         await AssertDriversAsync(database);
-        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM driver;");
+        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM todo WHERE driver_id IS NOT NULL; DELETE FROM driver;");
 
         await using (await StartAsync(database, demoEnabled: true))
         {
         }
 
         await AssertDriversAsync(database);
+    }
+
+    [Fact]
+    public async Task EachDemoOrganisationHasALicenceDueSoonAndAnExpiredOneAlsoWhenSeededBeforeLicencesExisted()
+    {
+        // specs/vehicles.md, "Driver licences and their reminder", Database.
+        const string Licences = "SELECT t.name, o.priority FROM todo o JOIN tenant t ON t.id = o.tenant_id WHERE o.source = 'DriverLicence' AND o.status = 'Open' ORDER BY t.name DESC, o.priority";
+        var database = await NewDatabaseAsync();
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        await ExecuteAsync(database, "DELETE FROM todo WHERE source = 'DriverLicence'; UPDATE driver SET licence_expires_on = NULL;");
+
+        await using (await StartAsync(database, demoEnabled: true))
+        {
+        }
+
+        Assert.Equal(
+            [(DemoAccounts.OrganisationA, "High"), (DemoAccounts.OrganisationA, "Normal"), (DemoAccounts.OrganisationB, "High"), (DemoAccounts.OrganisationB, "Normal")],
+            (await QueryAsync(database, Licences)).Select(r => ((string)r[0], (string)r[1])));
     }
 
     private static async Task AssertDriversAsync(string database)

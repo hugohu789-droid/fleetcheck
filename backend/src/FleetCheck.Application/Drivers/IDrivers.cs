@@ -14,6 +14,9 @@ public interface IDrivers
 
     Task<DriverDetailResponse?> FindAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The licence of the active driver linked to the signed-in user; null when there is none.</summary>
+    Task<MyLicenceResponse?> MyLicenceAsync(CancellationToken cancellationToken);
+
     /// <summary>The vehicle's assignments, current first; null when the organisation has no such vehicle.</summary>
     Task<IReadOnlyList<VehicleAssignmentResponse>?> ForVehicleAsync(Guid vehicleId, CancellationToken cancellationToken);
 
@@ -38,9 +41,16 @@ public interface IDriverUpdates
     /// <exception cref="FieldInvalidException">Not a user of the organisation, or linked to another driver.</exception>
     Task LinkAsync(Guid id, Guid? userId, uint rowVersion, CancellationToken cancellationToken);
 
+    /// <param name="expiresOn">Null clears the date.</param>
+    Task SetLicenceAsync(Guid id, DateOnly? expiresOn, uint rowVersion, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="SetLicenceAsync"/>, for the active driver linked to the signed-in user.</summary>
+    /// <exception cref="NotFoundException">The user has no such driver, or no longer.</exception>
+    Task SetMyLicenceAsync(DateOnly? expiresOn, uint rowVersion, CancellationToken cancellationToken);
+
     /// <summary>Returns the assignment's ID.</summary>
     /// <param name="startDate">Null for today.</param>
-    /// <exception cref="FieldInvalidException">The vehicle or the driver is archived.</exception>
+    /// <exception cref="FieldInvalidException">The vehicle or the driver is archived, or the driver's licence has expired.</exception>
     /// <exception cref="AlreadyAssignedException">The driver is assigned to the vehicle now.</exception>
     /// <exception cref="AssignmentDateException">The date is outside FR-V4's rules.</exception>
     Task<Guid> AssignAsync(Guid vehicleId, Guid driverId, DateOnly? startDate, CancellationToken cancellationToken);

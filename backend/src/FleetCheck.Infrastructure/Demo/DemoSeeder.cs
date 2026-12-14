@@ -232,7 +232,7 @@ internal sealed partial class DemoSeeder(
     // vehicle's created_at is when the organisation was last seeded. Fewer seeded vehicles than the current set means
     // an older version of the demo data (task 1 wrote three each), which is replaced at once. The count, not the
     // plates, is compared: a visitor may edit a seeded vehicle's plate, but cannot add a seeded vehicle or delete one.
-    // The same goes for the drivers, which a database seeded before they existed has none of.
+    // The same goes for the drivers, and their licences, which a database seeded before they existed has none of.
     private async Task<bool> IsCurrentSeedAsync(string organisation, CancellationToken cancellationToken)
     {
         var seeded = await db.Set<Vehicle>()
@@ -240,8 +240,11 @@ internal sealed partial class DemoSeeder(
             .Select(v => EF.Property<DateTimeOffset>(v, AuditColumns.CreatedAt))
             .ToListAsync(cancellationToken);
         var drivers = await db.Set<Driver>().CountAsync(d => EF.Property<Guid?>(d, AuditColumns.CreatedBy) == null, cancellationToken);
+        var licences = await db.Set<Driver>().CountAsync(
+            d => EF.Property<Guid?>(d, AuditColumns.CreatedBy) == null && d.LicenceExpiresOn != null, cancellationToken);
         return seeded.Count >= DemoVehicles.For(organisation, businessDate.Today).Count
             && drivers >= DemoDrivers.For(organisation).Count
+            && licences >= DemoDrivers.For(organisation).Count(d => d.LicenceExpiresInDays is not null)
             && time.GetUtcNow() - seeded.Max() <= VehicleSeedLifetime;
     }
 
@@ -318,6 +321,11 @@ internal sealed partial class DemoSeeder(
             {
                 // Null, so not linked, when the Super Admin has changed the shared account's email.
                 driver.LinkTo(await db.Set<AppUser>().Where(u => u.Email == seed.UserEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken));
+            }
+
+            if (seed.LicenceExpiresInDays is { } days)
+            {
+                driver.SetLicence(today.AddDays(days));
             }
 
             db.Add(driver);

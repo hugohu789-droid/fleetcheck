@@ -366,6 +366,13 @@
             }
           },
           {
+            "name": "licenceStatus",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -897,6 +904,111 @@
             "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/LinkDriverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/drivers/{id}/licence": {
+      "put": {
+        "tags": [
+          "Drivers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLicenceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLicenceRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLicenceRequest"
               }
             }
           },
@@ -1792,6 +1904,150 @@
             "description": "No Content",
             "content": {
               "application/json": {}
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me/licence": {
+      "get": {
+        "tags": [
+          "MyLicence"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLicenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "MyLicence"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLicenceRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLicenceRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLicenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLicenceResponse"
+                }
+              }
             }
           },
           "400": {
@@ -6053,7 +6309,8 @@
       "AssignedDriverResponse": {
         "required": [
           "id",
-          "name"
+          "name",
+          "licenceExpired"
         ],
         "type": "object",
         "properties": {
@@ -6063,6 +6320,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "licenceExpired": {
+            "type": "boolean"
           }
         }
       },
@@ -6862,7 +7122,8 @@
           "complianceCounts",
           "notRoadLegalCount",
           "dueByObligation",
-          "next30Days"
+          "next30Days",
+          "driverLicences"
         ],
         "type": "object",
         "properties": {
@@ -6888,6 +7149,16 @@
             "items": {
               "$ref": "#/components/schemas/UpcomingDueItemResponse"
             }
+          },
+          "driverLicences": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DriverLicenceCountsResponse"
+              }
+            ]
           }
         }
       },
@@ -6925,6 +7196,7 @@
           "status",
           "user",
           "currentVehicleCount",
+          "licence",
           "rowVersion",
           "assignments"
         ],
@@ -6958,6 +7230,16 @@
             ],
             "format": "int32"
           },
+          "licence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DriverLicenceResponse"
+              }
+            ]
+          },
           "rowVersion": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -6974,6 +7256,50 @@
           }
         }
       },
+      "DriverLicenceCountsResponse": {
+        "required": [
+          "overdue",
+          "dueSoon"
+        ],
+        "type": "object",
+        "properties": {
+          "overdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dueSoon": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DriverLicenceResponse": {
+        "required": [
+          "expiresOn",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
       "DriverResponse": {
         "required": [
           "id",
@@ -6981,6 +7307,7 @@
           "status",
           "user",
           "currentVehicleCount",
+          "licence",
           "rowVersion"
         ],
         "type": "object",
@@ -7012,6 +7339,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "licence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DriverLicenceResponse"
+              }
+            ]
           },
           "rowVersion": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -7557,6 +7894,34 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "MyLicenceResponse": {
+        "required": [
+          "expiresOn",
+          "status",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "uint32"
           }
         }
       },
@@ -8291,6 +8656,31 @@
           }
         }
       },
+      "SetLicenceRequest": {
+        "required": [
+          "expiresOn",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "uint32"
+          }
+        }
+      },
       "SignedInDriver": {
         "required": [
           "id",
@@ -8411,6 +8801,26 @@
         "type": "string",
         "format": "binary"
       },
+      "TodoDriverResponse": {
+        "required": [
+          "id",
+          "name",
+          "isMe"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMe": {
+            "type": "boolean"
+          }
+        }
+      },
       "TodoPersonResponse": {
         "required": [
           "id",
@@ -8436,6 +8846,7 @@
           "status",
           "dueDate",
           "vehicle",
+          "driver",
           "assignee",
           "completedBy",
           "completedAt",
@@ -8470,6 +8881,16 @@
               },
               {
                 "$ref": "#/components/schemas/TodoVehicleResponse"
+              }
+            ]
+          },
+          "driver": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TodoDriverResponse"
               }
             ]
           },
@@ -9544,6 +9965,9 @@
     },
     {
       "name": "LogEntries"
+    },
+    {
+      "name": "MyLicence"
     },
     {
       "name": "PlatformOrganisations"

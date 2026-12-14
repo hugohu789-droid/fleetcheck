@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
+import { MyLicenceCard } from '@/modules/drivers'
 import PageHeader from '@/shared/components/PageHeader.vue'
 
 import ChangePasswordDrawer from '../components/ChangePasswordDrawer.vue'
@@ -58,6 +59,8 @@ function changed() {
         </div>
       </dl>
     </NCard>
+    <!-- On a temporary password nothing else opens yet (FR-A1). -->
+    <MyLicenceCard v-if="user.driver && !temporary" />
     <NCard :title="t('profile.password.cardTitle')" data-test="profile-password">
       <NAlert v-if="user.isDemo" type="info" data-test="profile-shared">
         {{ t('profile.password.shared') }}

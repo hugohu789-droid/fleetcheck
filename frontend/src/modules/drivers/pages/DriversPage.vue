@@ -11,7 +11,9 @@ import PageHeader from '@/shared/components/PageHeader.vue'
 import PageState from '@/shared/components/PageState.vue'
 
 import DriverFormDrawer from '../components/DriverFormDrawer.vue'
+import LicenceDate from '../components/LicenceDate.vue'
 import { useDrivers } from '../composables/useDrivers'
+import { licenceStatuses } from '../licence'
 import { driverStatuses, type Driver } from '../types'
 
 // The organisation's drivers (FR-V4). A name opens the driver's page, where they are edited and assigned.
@@ -32,6 +34,20 @@ watch(
 
 const statusOptions = computed(() =>
   driverStatuses.map((value) => ({ value, label: t(`drivers.statuses.${value}`) })),
+)
+
+// The API gives the licences only to who may see them; once one came, the column and the filter stay for the visit, also
+// while a search finds nobody.
+const seesLicences = ref(table.query.value.filters.licenceStatus !== undefined)
+watch(
+  table.rows,
+  (rows) => {
+    if (rows.some((d) => d.licence)) seesLicences.value = true
+  },
+  { immediate: true },
+)
+const licenceOptions = computed(() =>
+  licenceStatuses.map((value) => ({ value, label: t(`drivers.licence.filters.${value}`) })),
 )
 
 const columns = computed<DataColumn<Driver>[]>(() => [
@@ -60,6 +76,16 @@ const columns = computed<DataColumn<Driver>[]>(() => [
     title: t('drivers.columns.user'),
     render: (d) => d.user?.displayName ?? t('drivers.noUser'),
   },
+  ...(seesLicences.value
+    ? [
+        {
+          key: 'licence',
+          title: t('drivers.columns.licence'),
+          sortField: 'licenceExpiresOn',
+          render: (d: Driver) => (d.licence ? h(LicenceDate, { licence: d.licence }) : ''),
+        },
+      ]
+    : []),
 ])
 </script>
 
@@ -98,6 +124,17 @@ const columns = computed<DataColumn<Driver>[]>(() => [
         class="select"
         data-test="driver-status"
         @update:value="(v: string) => table.setFilter('status', v === 'active' ? undefined : v)"
+      />
+      <NSelect
+        v-if="seesLicences"
+        :value="table.query.value.filters.licenceStatus ?? null"
+        :options="licenceOptions"
+        clearable
+        :placeholder="t('drivers.licence.filter')"
+        :input-props="{ 'aria-label': t('drivers.licence.filter') }"
+        class="select"
+        data-test="driver-licence-filter"
+        @update:value="(v: string | null) => table.setFilter('licenceStatus', v ?? undefined)"
       />
     </div>
 

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import { useAuthStore } from '@/modules/auth'
+import { MyLicenceNotice } from '@/modules/drivers'
 import { listTodos, type Todo } from '@/modules/todos'
 import { complianceStatusType } from '@/modules/vehicles'
 import PageState from '@/shared/components/PageState.vue'
@@ -103,6 +104,16 @@ const cards = computed<Card[]>(() => {
     },
   ]
 })
+
+// Null without the right to see every driver's licence; each opens the Drivers list with its filter.
+const licences = computed(() => {
+  const counts = dashboard.value?.driverLicences
+  if (!counts) return null
+  return [
+    { key: 'overdue', count: counts.overdue, type: 'error' as const, status: 'overdue' },
+    { key: 'dueSoon', count: counts.dueSoon, type: 'warning' as const, status: 'due_soon' },
+  ]
+})
 </script>
 
 <template>
@@ -114,6 +125,7 @@ const cards = computed<Card[]>(() => {
     @retry="load"
   >
     <div v-if="dashboard" class="dashboard">
+      <MyLicenceNotice v-if="auth.user?.driver" />
       <component
         :is="canReadVehicles ? 'nav' : 'div'"
         :role="canReadVehicles ? undefined : 'group'"
@@ -194,6 +206,26 @@ const cards = computed<Card[]>(() => {
             </li>
           </ul>
         </NCard>
+
+        <NCard
+          v-if="licences"
+          :title="t('dashboard.driverLicences.title')"
+          size="small"
+          data-test="dashboard-licences"
+        >
+          <div class="licences">
+            <RouterLink
+              v-for="l in licences"
+              :key="l.key"
+              :to="{ name: 'drivers', query: { licenceStatus: l.status } }"
+              class="card"
+              :data-test="`dashboard-licences-${l.key}`"
+            >
+              <span class="count">{{ l.count }}</span>
+              <StatusTag :label="t(`dashboard.driverLicences.${l.key}`)" :type="l.type" />
+            </RouterLink>
+          </div>
+        </NCard>
       </div>
       <NSpin v-if="loading" size="small" />
     </div>
@@ -240,6 +272,12 @@ a.card:hover {
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.1;
+}
+
+.licences {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .panels {

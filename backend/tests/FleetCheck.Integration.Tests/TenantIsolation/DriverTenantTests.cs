@@ -1,12 +1,18 @@
 using System.Net;
 using System.Text.Json;
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Compliance;
+using FleetCheck.Application.Dashboard;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.Todos;
 using FleetCheck.Application.Vehicles;
+using FleetCheck.Infrastructure.Persistence;
 using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Drivers;
 using FleetCheck.Integration.Tests.Users;
 using FleetCheck.Integration.Tests.Vehicles;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace FleetCheck.Integration.Tests.TenantIsolation;
 
@@ -36,6 +42,8 @@ public sealed class DriverTenantTests(PostgresFixture postgres) : IClassFixture<
         var driver = await _b.LinkAsync(await _b.AddAsync("Bee driver"), _data.OrgAdminB.Id);
         await _b.AssignAsync(_vehicleB, driver.Id);
         _driverB = await _b.DriverAsync(driver.Id);
+        _driverB = await _b.ReadAsync<DriverDetailResponse>(
+            $"/api/drivers/{driver.Id}/licence", HttpMethod.Put, new { expiresOn = DriverCalls.Today(_factory).AddDays(-1), rowVersion = _driverB.RowVersion });
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -50,6 +58,7 @@ public sealed class DriverTenantTests(PostgresFixture postgres) : IClassFixture<
     [InlineData("GET", "/api/drivers/{driver}")]
     [InlineData("PUT", "/api/drivers/{driver}")]
     [InlineData("PUT", "/api/drivers/{driver}/user")]
+    [InlineData("PUT", "/api/drivers/{driver}/licence")]
     [InlineData("POST", "/api/drivers/{driver}/archive")]
     [InlineData("POST", "/api/drivers/{driver}/restore")]
     [InlineData("GET", "/api/vehicles/{vehicle}/assignments")]
@@ -58,7 +67,7 @@ public sealed class DriverTenantTests(PostgresFixture postgres) : IClassFixture<
     public async Task AnotherOrganisationsRecordIs404LikeAMadeUpOneAndStaysUnchanged(string method, string path)
     {
         // One body for every write: each request takes its own fields. The organisation in it and in the query is ignored.
-        var body = method == "GET" ? null : new { name = "Stolen", userId = (Guid?)null, rowVersion = _driverB.RowVersion, tenantId = _data.TenantB };
+        var body = method == "GET" ? null : new { name = "Stolen", userId = (Guid?)null, expiresOn = "2040-01-01", rowVersion = _driverB.RowVersion, tenantId = _data.TenantB };
         var realPath = path
             .Replace("{driver}", _driverB.Id.ToString(), StringComparison.Ordinal)
             .Replace("{vehicle}", _vehicleB.ToString(), StringComparison.Ordinal)
@@ -116,6 +125,39 @@ public sealed class DriverTenantTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal((1, mine.Id), (drivers.Total, drivers.Items.Single().Id));
         Assert.Empty(vehicles.Items.Single().AssignedDrivers);
         Assert.Equal(_driverB.Id, (await _b.ReadAsync<PagedResponse<DriverResponse>>("/api/drivers")).Items.Single().Id);
+    }
+
+    [Fact]
+    public async Task AnotherOrganisationsLicenceToDoIsNotSeenClosedOrRecalculated()
+    {
+        // specs/vehicles.md, "Driver licences and their reminder", criterion 8.
+        var todo = (await _b.ReadAsync<PagedResponse<TodoResponse>>("/api/todos")).Items.Single(t => t.Source == "driver_licence");
+        await _a.LinkAsync(await _a.AddAsync("Aye driver"), _data.OrgAdminA.Id);
+
+        Assert.Empty((await _a.ReadAsync<PagedResponse<TodoResponse>>($"/api/todos?tenantId={_data.TenantB}")).Items);
+        foreach (var action in new[] { "done", "dismiss" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await _a.StatusAsync(HttpMethod.Post, $"/api/todos/{todo.Id}/{action}", new { rowVersion = todo.RowVersion }));
+        }
+
+        Assert.Equal(new DriverLicenceCountsResponse(0, 0), (await _a.ReadAsync<DashboardResponse>("/api/dashboard")).DriverLicences);
+        Assert.Equal(0, (await _a.ReadAsync<PagedResponse<DriverResponse>>("/api/drivers?licenceStatus=overdue")).Total);
+        Assert.Null((await _a.ReadAsync<MyLicenceResponse>($"/api/auth/me/licence?tenantId={_data.TenantB}")).ExpiresOn);
+
+        // B's to-do is taken away behind the job's back: A's run does not bring it back, B's own does.
+        await TestDatabases.ExecuteAsync(postgres.ConnectionString, "DELETE FROM todo WHERE id = @id", new NpgsqlParameter("id", todo.Id));
+        await RecalculateAsync(_data.TenantA);
+        Assert.DoesNotContain((await _b.ReadAsync<PagedResponse<TodoResponse>>("/api/todos")).Items, t => t.Source == "driver_licence");
+        await RecalculateAsync(_data.TenantB);
+        Assert.Contains((await _b.ReadAsync<PagedResponse<TodoResponse>>("/api/todos")).Items, t => t.Source == "driver_licence");
+        await AssertBUnchangedAsync();
+    }
+
+    private async Task RecalculateAsync(Guid tenantId)
+    {
+        using var _ = TenantScope.For(tenantId);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IComplianceRecalculation>().RecalculateOrganisationAsync(CancellationToken.None);
     }
 
     private async Task AssertBUnchangedAsync() =>

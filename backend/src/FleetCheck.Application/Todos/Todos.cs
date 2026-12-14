@@ -4,7 +4,9 @@ using FleetCheck.Domain.Todos;
 namespace FleetCheck.Application.Todos;
 
 /// <summary>A to-do (specs/todos.md, 7.2; Demo v1).</summary>
-/// <param name="Source"><c>due_item</c>, <c>failed_inspection</c>, <c>service</c> or <c>manual</c>.</param>
+/// <param name="Source"><c>due_item</c>, <c>failed_inspection</c>, <c>service</c>, <c>driver_licence</c> or <c>manual</c>.</param>
+/// <param name="Vehicle">Null for a driver's licence.</param>
+/// <param name="Driver">For a driver's licence only.</param>
 /// <param name="Priority"><c>high</c>, <c>normal</c> or <c>low</c>.</param>
 /// <param name="Status"><c>open</c>, <c>done</c> or <c>dismissed</c>.</param>
 /// <param name="Assignee">Always null in Demo v1: assignees come later.</param>
@@ -18,12 +20,16 @@ public sealed record TodoResponse(
     string Status,
     DateOnly DueDate,
     TodoVehicleResponse? Vehicle,
+    TodoDriverResponse? Driver,
     TodoPersonResponse? Assignee,
     TodoPersonResponse? CompletedBy,
     DateTimeOffset? CompletedAt,
     uint RowVersion);
 
 public sealed record TodoVehicleResponse(Guid Id, string Plate, bool AssignedToMe);
+
+/// <param name="IsMe">The driver linked to the signed-in user, who may close it.</param>
+public sealed record TodoDriverResponse(Guid Id, string Name, bool IsMe);
 
 public sealed record TodoPersonResponse(Guid Id, string DisplayName);
 
@@ -57,7 +63,7 @@ public sealed record ListTodosRequest
 /// <param name="RowVersion">The version read; a stale one gets 409.</param>
 public sealed record CloseTodoRequest(uint? RowVersion);
 
-/// <summary>The to-dos of the vehicles the caller may see (specs/roles-and-permissions.md, 3.6). Implemented in Infrastructure.</summary>
+/// <summary>The to-dos of the vehicles and licences the caller may see (specs/roles-and-permissions.md, 3.6). Implemented in Infrastructure.</summary>
 public interface ITodos
 {
     /// <summary>One page of the to-dos the caller sees, and how many match in all.</summary>
@@ -65,7 +71,7 @@ public interface ITodos
 
     /// <summary>A person closes an open to-do as done or dismissed, and gets it back.</summary>
     /// <exception cref="NotFoundException">No such to-do the caller sees.</exception>
-    /// <exception cref="ForbiddenException">It is of a vehicle not assigned to a caller who does not edit vehicles.</exception>
+    /// <exception cref="ForbiddenException">It is of a vehicle not assigned to a caller who does not edit vehicles, or of another driver's licence and they do not edit drivers.</exception>
     /// <exception cref="ConflictException">It changed since the version read, or is no longer open.</exception>
     Task<TodoResponse> CloseAsync(Guid id, TodoStatus status, uint rowVersion, CancellationToken cancellationToken);
 }

@@ -36,11 +36,20 @@ public sealed class Driver : Entity, ITenantOwned
 
     public DriverStatus Status { get; private set; }
 
+    /// <summary>
+    /// The day the driver's licence expires, as they or whoever manages drivers entered it; null when not given. Nothing
+    /// else of the licence is stored (specs/vehicles.md, "Driver licences and their reminder").
+    /// </summary>
+    public DateOnly? LicenceExpiresOn { get; private set; }
+
     /// <exception cref="ArgumentException">The name is empty, too long or not plain text.</exception>
     public void Rename(string name) => Name = ValidName(name);
 
     /// <summary>Links the driver to a user, or with null unlinks them. Whether the user is free is the caller's check.</summary>
     public void LinkTo(Guid? userId) => UserId = userId;
+
+    /// <summary>Any date, also a past one, since it is what the card says; null clears it.</summary>
+    public void SetLicence(DateOnly? expiresOn) => LicenceExpiresOn = expiresOn;
 
     /// <summary>The caller ends the driver's open assignments in the same transaction.</summary>
     public void Archive() => Status = DriverStatus.Archived;

@@ -12,12 +12,14 @@ import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { useLoad } from '@/shared/composables/useLoad'
 
-import { getDriver, restoreDriver } from '../api/drivers'
+import { getDriver, restoreDriver, setDriverLicence } from '../api/drivers'
 import ArchiveDriverDialog from '../components/ArchiveDriverDialog.vue'
 import AssignDrawer from '../components/AssignDrawer.vue'
 import AssignmentList from '../components/AssignmentList.vue'
 import DriverFormDrawer from '../components/DriverFormDrawer.vue'
 import EndAssignmentDialog from '../components/EndAssignmentDialog.vue'
+import LicenceDate from '../components/LicenceDate.vue'
+import LicenceFormDrawer from '../components/LicenceFormDrawer.vue'
 import { driverWriteError, isStale } from '../errors'
 import type { DriverDetail, VehicleAssignment } from '../types'
 
@@ -39,9 +41,15 @@ const canAssign = computed(
 const editing = ref(false)
 const assigning = ref(false)
 const archiving = ref(false)
+const editingLicence = ref(false)
 const ending = ref<VehicleAssignment | null>(null)
 function saved(changed: DriverDetail) {
   driver.value = changed
+}
+
+async function storeLicence(expiresOn: string | null) {
+  const { id, rowVersion } = driver.value! // The form is there only with a driver.
+  saved(await setDriverLicence(id, expiresOn, rowVersion))
 }
 
 // Nothing else changes with it, so it is not confirmed first.
@@ -113,6 +121,21 @@ async function restore() {
             <dd data-test="linked-user">{{ driver.user?.displayName ?? t('drivers.noUser') }}</dd>
             <dt>{{ t('drivers.columns.vehicles') }}</dt>
             <dd>{{ driver.currentVehicleCount }}</dd>
+            <template v-if="driver.licence">
+              <dt>{{ t('drivers.licence.expiresOn') }}</dt>
+              <dd class="licence">
+                <LicenceDate :licence="driver.licence" />
+                <NButton
+                  v-if="active && auth.hasPermission('driver:write')"
+                  size="small"
+                  data-test="edit-licence"
+                  @click="editingLicence = true"
+                  >{{
+                    t(driver.licence.expiresOn ? 'drivers.licence.update' : 'drivers.licence.add')
+                  }}</NButton
+                >
+              </dd>
+            </template>
           </dl>
         </NCard>
         <NCard :title="t('drivers.detail.vehicles')" size="small">
@@ -143,7 +166,14 @@ async function restore() {
       <AssignDrawer
         v-model:show="assigning"
         :driver-id="driver.id"
+        :licence="driver.licence"
         @saved="reload"
+        @stale="reload"
+      />
+      <LicenceFormDrawer
+        v-model:show="editingLicence"
+        :expires-on="driver.licence?.expiresOn ?? null"
+        :store="storeLicence"
         @stale="reload"
       />
       <EndAssignmentDialog v-model:assignment="ending" @saved="reload" @stale="reload" />
@@ -192,6 +222,13 @@ dt,
 dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.licence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
 }
 
 .none {

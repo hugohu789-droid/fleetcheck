@@ -183,6 +183,11 @@ export default {
       all: 'All to-dos',
       none: 'No open to-dos.',
     },
+    driverLicences: {
+      title: 'Driver licences',
+      overdue: 'Expired',
+      dueSoon: 'Due soon',
+    },
   },
   todos: {
     title: 'To-dos',
@@ -195,7 +200,7 @@ export default {
     },
     columns: {
       title: 'To-do',
-      vehicle: 'Vehicle',
+      vehicle: 'Vehicle or driver',
       dueDate: 'Due',
       priority: 'Priority',
       actions: 'Actions',
@@ -214,6 +219,7 @@ export default {
     done: 'Done',
     dismiss: 'Dismiss',
     notYours: 'Vehicle not assigned to you',
+    notYourLicence: "Another driver's licence",
     markedDone: 'Marked done.',
     dismissed: 'Dismissed.',
     changed:
@@ -510,6 +516,39 @@ export default {
       name: 'Name',
       vehicles: 'Current vehicles',
       user: 'User',
+      licence: 'Licence expires',
+    },
+    licence: {
+      title: 'Driver licence',
+      expiresOn: 'Licence expires',
+      statuses: {
+        none: 'Not given',
+        ok: 'OK',
+        renewable: 'Can be renewed',
+        due_soon: 'Due soon',
+        overdue: 'Expired',
+      },
+      filter: 'Licence',
+      filters: {
+        overdue: 'Licence expired',
+        due_soon: 'Licence due soon',
+        renewable: 'Licence can be renewed',
+        ok: 'Licence OK',
+        none: 'Licence not given',
+      },
+      why: 'FleetCheck reminds you before it expires. Only the date is kept, not the licence number.',
+      hint: 'The earliest expiry date of the classes used for work. On a New Zealand licence they are in the table on the back of the card. Do not enter the licence number anywhere.',
+      add: 'Add the date',
+      update: 'Update the date',
+      formTitle: 'Licence expiry date',
+      mineDueSoon: 'Your driver licence expires on {date}.',
+      mineExpired: 'Licence expired: must not drive. Your driver licence expired on {date}.',
+      mustNotDrive: '{name}: Licence expired: must not drive.',
+      expiredChoice: '{name} (licence expired)',
+      assignExpired:
+        'The licence expired on {date}, so no vehicle can be assigned. Update the date once it is renewed.',
+      assignDueSoon: 'The licence expires on {date}.',
+      assignNone: 'No licence date was given, so FleetCheck cannot say whether it is valid.',
     },
     form: {
       add: 'Add driver',

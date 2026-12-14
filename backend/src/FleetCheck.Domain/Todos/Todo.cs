@@ -27,6 +27,7 @@ public enum TodoSource
     Manual,
     FailedInspection,
     Service,
+    DriverLicence,
 }
 
 /// <summary>
@@ -40,7 +41,8 @@ public enum TodoSource
 /// new limit gets a new to-do and the same limit does not (specs/todos.md, Demo v1, decided while building task 4).
 /// One from a failed inspection (<see cref="FailedInspectionTodos"/>) belongs to its vehicle and obligation, stands beside
 /// the due item's own, and has the day of the inspection as its due date. One of the next service
-/// (<see cref="ServiceTodos"/>) belongs to its vehicle alone, and keeps both limits the service entry gave.
+/// (<see cref="ServiceTodos"/>) belongs to its vehicle alone, and keeps both limits the service entry gave. One of a licence
+/// (<see cref="LicenceTodos"/>) belongs to a driver, and is the only one with no vehicle.
 /// </remarks>
 public sealed class Todo : Entity, ITenantOwned
 {
@@ -77,6 +79,18 @@ public sealed class Todo : Entity, ITenantOwned
             NextServiceDate = next.Date,
         };
 
+    /// <summary>The to-do of a driver's licence, which is about no vehicle.</summary>
+    internal static Todo ForLicence(Guid driverId, string title, TodoPriority priority, DateOnly expiresOn) =>
+        new()
+        {
+            DriverId = driverId,
+            Source = TodoSource.DriverLicence,
+            Status = TodoStatus.Open,
+            Title = title,
+            Priority = priority,
+            DueDate = expiresOn,
+        };
+
     // For EF Core, which sets the stored values.
     private Todo()
     {
@@ -85,9 +99,13 @@ public sealed class Todo : Entity, ITenantOwned
 
     public Guid TenantId { get; private set; }
 
-    public Guid VehicleId { get; private set; }
+    /// <summary>Null for a driver's licence only.</summary>
+    public Guid? VehicleId { get; private set; }
 
-    /// <summary>The obligation of the due item or the failed inspection; null for a service.</summary>
+    /// <summary>Set for a driver's licence only.</summary>
+    public Guid? DriverId { get; private set; }
+
+    /// <summary>The obligation of the due item or the failed inspection; null for a service and a licence.</summary>
     public ObligationCode? ObligationCode { get; private set; }
 
     public TodoSource Source { get; private set; }

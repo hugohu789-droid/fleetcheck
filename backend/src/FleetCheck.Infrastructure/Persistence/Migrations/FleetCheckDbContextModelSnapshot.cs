@@ -1712,6 +1712,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateOnly?>("LicenceExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("licence_expires_on");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2624,6 +2628,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
@@ -2679,7 +2687,7 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
-                    b.Property<Guid>("VehicleId")
+                    b.Property<Guid?>("VehicleId")
                         .HasColumnType("uuid")
                         .HasColumnName("vehicle_id");
 
@@ -2689,8 +2697,16 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "CompletedBy")
                         .HasDatabaseName("ix_todo_tenant_id_completed_by");
 
+                    b.HasIndex("TenantId", "DriverId")
+                        .HasDatabaseName("ix_todo_tenant_id_driver_id");
+
                     b.HasIndex("TenantId", "VehicleId")
                         .HasDatabaseName("ix_todo_tenant_id_vehicle_id");
+
+                    b.HasIndex("TenantId", "DriverId", "Source")
+                        .IsUnique()
+                        .HasDatabaseName("ux_todo_tenant_id_driver_id_source_open_driver_licence")
+                        .HasFilter("status = 'Open' AND source = 'DriverLicence'");
 
                     b.HasIndex("TenantId", "Status", "DueDate")
                         .HasDatabaseName("ix_todo_tenant_id_status_due_date");
@@ -2711,11 +2727,13 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_todo_priority", "priority IN ('High', 'Normal', 'Low')");
 
-                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual', 'FailedInspection', 'Service')");
+                            t.HasCheckConstraint("ck_todo_source", "source IN ('DueItem', 'Manual', 'FailedInspection', 'Service', 'DriverLicence')");
 
                             t.HasCheckConstraint("ck_todo_source_obligation_code", "obligation_code IS NOT NULL OR source NOT IN ('DueItem', 'FailedInspection')");
 
                             t.HasCheckConstraint("ck_todo_status", "status IN ('Open', 'Done', 'Dismissed')");
+
+                            t.HasCheckConstraint("ck_todo_vehicle_or_driver", "CASE WHEN source = 'DriverLicence' THEN driver_id IS NOT NULL AND vehicle_id IS NULL ELSE vehicle_id IS NOT NULL AND driver_id IS NULL END");
                         });
                 });
 
@@ -3664,12 +3682,18 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_todo_app_user_tenant_id_completed_by");
 
+                    b.HasOne("FleetCheck.Domain.Drivers.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DriverId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_todo_driver_tenant_id_driver_id");
+
                     b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "VehicleId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_todo_vehicle_tenant_id_vehicle_id");
                 });
 

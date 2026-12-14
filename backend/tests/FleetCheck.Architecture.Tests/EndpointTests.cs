@@ -15,6 +15,8 @@ public class EndpointTests
         ["AuthController.Me"] = "Every signed-in user loads their own account and permissions to build the app (I1, login and access token).",
         ["AuthController.Logout"] = "Every signed-in user ends their own session; it revokes only their own refresh token (FR-A3).",
         ["AuthController.ChangePassword"] = "Every signed-in account changes its own password; the account comes from the access token, never the request (FR-A3).",
+        ["MyLicenceController.Get"] = "A driver reads their own licence date; the driver is the one linked to the token's user (specs/vehicles.md, driver licences).",
+        ["MyLicenceController.Set"] = "A driver changes their own licence date, and no other's; found as for Get (specs/vehicles.md, driver licences).",
         ["PermissionsController.List"] = "The permission catalogue, the same for everyone and no organisation's data; the role editor draws it (specs/roles-and-permissions.md, 3.4).",
     };
 

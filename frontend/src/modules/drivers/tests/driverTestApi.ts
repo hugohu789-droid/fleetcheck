@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw'
 
 import { today } from '@/shared/utils/dates'
 
-import type { DriverDetail, VehicleAssignment } from '../types'
+import type { DriverDetail, MyLicence, VehicleAssignment } from '../types'
 
 // Answers shaped as the real API's (docs/frontend.md, Tests), from a few drivers kept in memory, so the pages can be
 // driven end to end. Not a mock-mode handler: screens built against the real API have none.
@@ -19,7 +19,7 @@ export function assignment(
   return {
     id: id(n),
     vehicle: { id: id(500), plate },
-    driver,
+    driver: { licenceExpired: false, ...driver },
     startDate,
     endDate,
     assignedBy: { id: id(100), displayName: 'Olivia Admin' },
@@ -30,9 +30,21 @@ export function assignment(
   }
 }
 
+/** The status is the API's to say; a test that needs another one gives it. */
+export const licence = (expiresOn: string | null, status = expiresOn ? 'ok' : 'none') => ({
+  expiresOn,
+  status,
+})
+
 function seed(): DriverDetail[] {
   const mia = { id: id(1), name: 'Mia Tane' }
-  const rest = { status: 'active', user: null, currentVehicleCount: 0, rowVersion: 3 }
+  const rest = {
+    status: 'active',
+    user: null,
+    currentVehicleCount: 0,
+    licence: null,
+    rowVersion: 3,
+  }
   return [
     {
       ...rest,
@@ -55,6 +67,8 @@ export const api = {
   queries: [] as Record<string, string>[],
   /** What GET /api/vehicles/{id}/assignments answers, and how often it was asked. */
   vehicleAssignments: [] as VehicleAssignment[],
+  /** The signed-in user's own licence; null for a user with no driver. */
+  myLicence: null as MyLicence | null,
   historyReads: 0,
   /** An answer for a write to this path instead of the fake's own. */
   replies: new Map<string, Response>(),
@@ -68,6 +82,7 @@ export function resetApi() {
     sent: [],
     queries: [],
     vehicleAssignments: [],
+    myLicence: null,
     historyReads: 0,
     replies: new Map(),
     hold: undefined,
@@ -125,6 +140,7 @@ export const driverHandlers = [
       status: 'active',
       user: null,
       currentVehicleCount: 0,
+      licence: null,
       rowVersion: 1,
       assignments: [],
     }
@@ -139,6 +155,19 @@ export const driverHandlers = [
     const { body, reply } = await record(request)
     const user = body.userId ? { id: String(body.userId), displayName: 'Linked User' } : null
     return reply ?? change(params.id, { user })
+  }),
+  http.put('/api/drivers/:id/licence', async ({ request, params }) => {
+    const { body, reply } = await record(request)
+    return reply ?? change(params.id, { licence: licence(body.expiresOn as string | null) })
+  }),
+  http.get('/api/auth/me/licence', () =>
+    api.myLicence ? HttpResponse.json(api.myLicence) : missing(),
+  ),
+  http.put('/api/auth/me/licence', async ({ request }) => {
+    const { body, reply } = await record(request)
+    if (reply) return reply
+    api.myLicence = { ...licence(body.expiresOn as string | null), rowVersion: 5 }
+    return HttpResponse.json(api.myLicence)
   }),
   http.post('/api/drivers/:id/:action', async ({ request, params }) => {
     const { reply } = await record(request)

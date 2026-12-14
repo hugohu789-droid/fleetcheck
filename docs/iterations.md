@@ -33,7 +33,7 @@ Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their remi
 
 - [ ] 1. Known issues, one PR per group: what a user can meet (#133), then logs and races, then missing tests and wording.
 - [x] 2. Vehicle photos, in the local deployment only: on the Add vehicle form, the list and the vehicle page (Nginx and a migration: Hugo merges).
-- [ ] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
+- [x] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
 
 ## Demo v1 (done)
 

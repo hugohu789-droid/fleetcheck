@@ -257,12 +257,20 @@ internal sealed class VehicleQueries(
     // The drivers assigned to each vehicle now, by name.
     private async Task<ILookup<Guid, AssignedDriverResponse>> DriversOfAsync(List<Guid> vehicleIds, CancellationToken cancellationToken)
     {
+        var licences = visible.DriversWithVisibleLicence;
+        var today = await OrganisationDate.TodayAsync(db, currentTenant, businessDate, cancellationToken);
         var assigned = await visible.Assignments.AsNoTracking()
             .Where(a => a.EndDate == null && vehicleIds.Contains(a.VehicleId))
-            .Join(db.Set<Driver>(), a => a.DriverId, d => d.Id, (a, d) => new { a.VehicleId, d.Id, d.Name })
+            .Join(db.Set<Driver>(), a => a.DriverId, d => d.Id, (a, d) => new
+            {
+                a.VehicleId,
+                d.Id,
+                d.Name,
+                LicenceExpired = licences.Any(l => l.Id == d.Id && l.LicenceExpiresOn < today),
+            })
             .OrderBy(d => d.Name).ThenBy(d => d.Id)
             .ToListAsync(cancellationToken);
-        return assigned.ToLookup(a => a.VehicleId, a => new AssignedDriverResponse(a.Id, a.Name));
+        return assigned.ToLookup(a => a.VehicleId, a => new AssignedDriverResponse(a.Id, a.Name, a.LicenceExpired));
     }
 
     /// <summary>
