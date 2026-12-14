@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using FleetCheck.Integration.Tests.Auth;
+using FleetCheck.Integration.Tests.Files;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 
@@ -22,6 +23,8 @@ public sealed partial class ErrorKeyTests(PostgresFixture postgres) : IClassFixt
     // These must be among the keys the test sees, so a walker that misses fields cannot pass with fewer.
     private static readonly string[] _mustSee = ["email", "password", "currentPassword", "newPassword", "displayName", "rowVersion", "page", "pageSize"];
 
+    private readonly FileTestData _files = new(); // Files on: the file endpoints answer 404 without it.
+
     private ApiFactory _factory = null!; // Set in InitializeAsync, which xUnit runs before each test.
     private TestServer _server = null!; // As above.
     private AuthTestData _data = null!; // As above.
@@ -29,14 +32,18 @@ public sealed partial class ErrorKeyTests(PostgresFixture postgres) : IClassFixt
     public async Task InitializeAsync()
     {
         // Its own factory, so its own rate limiters: no other test's attempts count here.
-        _factory = new ApiFactory(postgres.ConnectionString);
+        _factory = new ApiFactory(postgres.ConnectionString, settings: _files.Settings);
         _server = _factory.Server;
         _data = await AuthTestData.CreateAsync(_factory, postgres.ConnectionString);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    public void Dispose() => _factory.Dispose();
+    public void Dispose()
+    {
+        _factory.Dispose();
+        _files.Dispose();
+    }
 
     [Fact]
     public async Task EveryErrorKeyIsTheFieldsPublishedCamelCasePath()
