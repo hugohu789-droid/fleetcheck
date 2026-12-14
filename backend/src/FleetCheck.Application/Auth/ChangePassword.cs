@@ -58,8 +58,15 @@ public sealed class ChangePassword(
 
             // Before the current password is checked, not only inside ChangePassword below: a demo account's
             // password is public, and its answer must not depend on the password sent.
-            refused = account.IsDemo ? SecurityEventReason.DemoAccount : null;
-            DemoAccountRules.EnsureMayChangePassword(account);
+            try
+            {
+                DemoAccountRules.EnsureMayChangePassword(account);
+            }
+            catch (DemoAccountRestrictedException)
+            {
+                refused = SecurityEventReason.DemoAccount;
+                throw;
+            }
 
             if (!passwords.Verify(account.PasswordHash, request.CurrentPassword))
             {

@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Net;
 using System.Text.Json;
 using FleetCheck.Api.Auth;
@@ -8,7 +7,6 @@ using FleetCheck.Integration.Tests.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using static FleetCheck.Integration.Tests.Auth.ChangePasswordCalls;
 using static FleetCheck.Integration.Tests.Logs.SignInRequests;
@@ -288,6 +286,42 @@ public sealed class SecurityLogPasswordAndSignOutTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, await SignInStatusAsync(_client, _data.OrgAdminA, AuthTestData.Password));
     }
 
+    [Fact]
+    public async Task WhenTheFirstRateLimitRowCannotBeSavedTheNextRefusalIsRecorded()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.OrgAdminA);
+        var userAgent = SecurityLogRows.NewUserAgent();
+        for (var i = 0; i < ChangePasswordRateLimiter.PerAccount; i++)
+        {
+            await ChangeAsync(token, Body(newPassword: "short"), userAgent);
+        }
+
+        _failingInsert.Armed = true;
+        Assert.Equal(StatusCodes.Status500InternalServerError, (await ChangeAsync(token, Body(), userAgent)).Status);
+        _failingInsert.Armed = false;
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await ChangeAsync(token, Body(), userAgent)).Status);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await ChangeAsync(token, Body(), userAgent)).Status);
+
+        Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent), r => r.Reason == "RateLimited");
+    }
+
+    [Fact]
+    public async Task TheSuperAdminsRefusalsByTheRequestChecksAndTheRateLimitAreInThePlatformLog()
+    {
+        var token = await AuthTestData.SignInAsync(_client, _data.SuperAdmin);
+        var userAgent = SecurityLogRows.NewUserAgent();
+        for (var i = 0; i < ChangePasswordRateLimiter.PerAccount; i++)
+        {
+            Assert.Equal(StatusCodes.Status400BadRequest, (await ChangeAsync(token, Body(newPassword: "short"), userAgent)).Status);
+        }
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, (await ChangeAsync(token, Body(), userAgent)).Status);
+
+        var rows = await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent);
+        Assert.Equal([.. Enumerable.Repeat("InvalidRequest", ChangePasswordRateLimiter.PerAccount), "RateLimited"], rows.Select(r => r.Reason));
+        Assert.All(rows, r => Assert.Equal(("platform_security_log", (Guid?)null, _data.SuperAdmin.Id), (r.Table, r.TenantId, r.UserId)));
+    }
+
     [Theory]
     [MemberData(nameof(SecurityLogSignInTests.HostileUserAgents), MemberType = typeof(SecurityLogSignInTests))]
     public async Task AHostileUserAgentIsStoredCleanedAndTheRightPasswordStillChanges(string sent, string? stored)
@@ -338,21 +372,4 @@ public sealed class SecurityLogPasswordAndSignOutTests(PostgresFixture postgres)
 
     private Task<(int Status, string Body)> LogoutAsync(string accessToken, string? refreshToken, string? userAgent, IPAddress? peer = null, string? forwardedFor = Client) =>
         PostAsync(_server, "/api/auth/logout", "", userAgent, peer, forwardedFor, accessToken, refreshToken);
-
-    // Fails, while armed, any command that inserts a security log row: as a database error at that INSERT would.
-    private sealed class FailingLogInsert : DbCommandInterceptor
-    {
-        private volatile bool _armed;
-
-        public bool Armed
-        {
-            get => _armed;
-            set => _armed = value;
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
-            _armed && command.CommandText.Contains("INSERT INTO security_log", StringComparison.Ordinal)
-                ? throw new InvalidOperationException("The test failed the security log insert.")
-                : ValueTask.FromResult(result);
-    }
 }

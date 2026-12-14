@@ -24,7 +24,8 @@ internal sealed class BannedCallRule : ICustomRule
     private readonly SortedSet<string> _violations = new(StringComparer.Ordinal);
 
     /// <param name="banned">Methods to ban, as (declaring type full name, IL method name).
-    /// Property getters use their IL name, for example <c>get_Now</c>. All overloads match.</param>
+    /// Property getters use their IL name, for example <c>get_Now</c>, constructors <c>.ctor</c>, and a generic type
+    /// its name without arguments, for example <c>DbSet`1</c>. All overloads match.</param>
     /// <param name="isAllowedOwner">Optional exception: calls are allowed inside these source types.</param>
     public BannedCallRule(
         IEnumerable<(string DeclaringType, string Method)> banned,
@@ -52,7 +53,7 @@ internal sealed class BannedCallRule : ICustomRule
             {
                 if (_callOpCodes.Contains(instruction.OpCode.Code)
                     && instruction.Operand is MethodReference called
-                    && _banned.Contains((called.DeclaringType.FullName, called.Name)))
+                    && _banned.Contains((called.DeclaringType.GetElementType().FullName, called.Name)))
                 {
                     _violations.Add($"{owner.FullName}.{method.Name} calls {called.DeclaringType.FullName}.{called.Name}");
                     meets = false;

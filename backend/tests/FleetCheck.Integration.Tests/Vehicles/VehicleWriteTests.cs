@@ -7,6 +7,7 @@ using FleetCheck.Integration.Tests.Auth;
 using FleetCheck.Integration.Tests.Users;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Vehicles;
 
@@ -461,22 +462,29 @@ public sealed class VehicleWriteTests(PostgresFixture postgres) : IClassFixture<
     [Fact]
     public async Task TwoReadingsAtOnceAreBothCheckedAgainstTheLatest()
     {
-        // The vehicle row is locked while a reading is checked and added, so the second sees the first: whatever
-        // the order, the higher reading after the lower one is taken and the lower after the higher is refused.
+        // The vehicle row is locked while a reading is checked and added, so the second sees the first. The test holds
+        // that lock until both requests wait for it, the higher reading first; PostgreSQL lets them go in that order.
         var id = await VehicleTestData.AddVehicleAsync(_factory, _data.TenantA, "ODO5");
+        await using var holder = new NpgsqlConnection(postgres.ConnectionString);
+        await holder.OpenAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await using (var lockRow = new NpgsqlCommand("SELECT id FROM vehicle WHERE id = @id FOR UPDATE", holder, transaction))
+        {
+            lockRow.Parameters.AddWithValue("id", id);
+            await lockRow.ExecuteScalarAsync();
+        }
 
-        var low = PostAsync($"/api/vehicles/{id}/odometer-readings", new JsonObject { ["readingKm"] = 1_000 });
         var high = PostAsync($"/api/vehicles/{id}/odometer-readings", new JsonObject { ["readingKm"] = 2_000 });
-        using var lowResponse = await low;
+        await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, "FROM vehicle WHERE id");
+        var low = PostAsync($"/api/vehicles/{id}/odometer-readings", new JsonObject { ["readingKm"] = 1_000 });
+        await TestDatabases.WaitForLockWaitsAsync(postgres.ConnectionString, "FROM vehicle WHERE id", count: 2);
+        await transaction.CommitAsync();
         using var highResponse = await high;
+        using var lowResponse = await low;
 
         Assert.Equal(HttpStatusCode.Created, highResponse.StatusCode);
-        var readings = (await VehicleTestData.LoadAsync(_factory, _data.TenantA, id)).Readings;
-        Assert.Equal(lowResponse.StatusCode == HttpStatusCode.Created ? 2 : 1, readings);
-        if (lowResponse.StatusCode != HttpStatusCode.Created)
-        {
-            await AssertFieldErrorAsync(lowResponse, "readingKm");
-        }
+        await AssertFieldErrorAsync(lowResponse, "readingKm");
+        Assert.Equal(1, (await VehicleTestData.LoadAsync(_factory, _data.TenantA, id)).Readings);
     }
 
     [Theory]

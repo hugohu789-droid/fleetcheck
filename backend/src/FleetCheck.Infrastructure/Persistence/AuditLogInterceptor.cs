@@ -39,8 +39,8 @@ public static class AuditPolicy
 /// right only while they change nothing but fields the audit leaves out (tenant_id, the audit columns); an
 /// interceptor added later that set a recorded field would not have that change recorded.</para>
 /// <para>Old values are the change tracker's original values. They are the stored ones for an entity loaded from
-/// the database, which CLAUDE.md requires before a change; an entity attached with Attach or Update carries the
-/// original values its caller supplied.</para>
+/// the database, which CLAUDE.md requires before a change; an entity attached with Attach or Update would
+/// carry the original values its caller supplied, so Architecture.Tests (AuditLogTests) refuses both.</para>
 /// <para>A save can fail after the rows are added: a later interceptor refuses it (not reported to
 /// SaveChangesFailed), the database refuses it, or it is canceled. The rows then stay Added in the tracker, and a
 /// later save on the same context, perhaps in another organisation's scope, would write them. So every save

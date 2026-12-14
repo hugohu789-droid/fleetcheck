@@ -29,19 +29,19 @@ public sealed class LoginRateLimiter : IDisposable
     public static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
 
     /// <summary>The limits of SPEC FR-A1, in one-minute windows.</summary>
-    public LoginRateLimiter() : this(OneMinute)
+    public LoginRateLimiter(TimeProvider time) : this(OneMinute, time)
     {
     }
 
     /// <summary>Another window length, for tests only: the built-in limiter takes no clock, so a test that
     /// shows a window ending uses a short one.</summary>
-    public LoginRateLimiter(TimeSpan window)
+    public LoginRateLimiter(TimeSpan window, TimeProvider? time = null)
     {
         Window = window;
         // One limiter per partition, created on first use; the built-in partitioned limiter drops idle ones.
         _perIp = PartitionedRateLimiter.Create<string, string>(ip => FixedWindow(ip, PerIp));
         _perIpAndEmail = PartitionedRateLimiter.Create<string, string>(key => FixedWindow(key, PerIpAndEmail));
-        _refusals = new RateLimitRefusals(window);
+        _refusals = new RateLimitRefusals(window, time ?? TimeProvider.System);
     }
 
     public TimeSpan Window { get; }
@@ -68,7 +68,7 @@ public sealed class LoginRateLimiter : IDisposable
             {
                 if (!lease.IsAcquired)
                 {
-                    return RateLimitDecision.Refused(lease, _refusals.Refused("login-ip:" + ip));
+                    return RateLimitDecision.Refused(lease, _refusals, "login-ip:" + ip);
                 }
 
                 _refusals.Granted("login-ip:" + ip);
@@ -78,7 +78,7 @@ public sealed class LoginRateLimiter : IDisposable
             {
                 if (!lease.IsAcquired)
                 {
-                    return RateLimitDecision.Refused(lease, _refusals.Refused("login-ip-email:" + ipAndEmail));
+                    return RateLimitDecision.Refused(lease, _refusals, "login-ip-email:" + ipAndEmail);
                 }
 
                 _refusals.Granted("login-ip-email:" + ipAndEmail);
@@ -86,6 +86,18 @@ public sealed class LoginRateLimiter : IDisposable
         }
 
         return RateLimitDecision.Allowed;
+    }
+
+    /// <summary>The security log could not save this refusal's row: the window's next refusal is recorded instead.</summary>
+    public void NotRecorded(RateLimitDecision refusal)
+    {
+        if (refusal.RefusedKey is { } key)
+        {
+            lock (_gate)
+            {
+                _refusals.NotRecorded(key);
+            }
+        }
     }
 
     public void Dispose()
@@ -149,7 +161,15 @@ internal sealed partial class LoginRateLimitFilter(
         LogRefused(logger, retryAfter);
         if (decision.IsFirstRefusalInWindow)
         {
-            await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.SignInRefused, SecurityEventReason.RateLimited, UserId: null, TenantId: null));
+            try
+            {
+                await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.SignInRefused, SecurityEventReason.RateLimited, UserId: null, TenantId: null));
+            }
+            catch
+            {
+                limiter.NotRecorded(decision);
+                throw;
+            }
         }
 
         await TooManyRequests.WriteAsync(context, problemDetails, "Too many sign-in attempts.", retryAfter);

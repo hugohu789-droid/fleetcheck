@@ -22,12 +22,12 @@ public sealed class ChangePasswordRateLimiter : IDisposable
     public static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
 
     /// <summary>The limit of SPEC FR-A3, in one-minute windows.</summary>
-    public ChangePasswordRateLimiter() : this(OneMinute)
+    public ChangePasswordRateLimiter(TimeProvider time) : this(OneMinute, time)
     {
     }
 
     /// <summary>Another window length, for tests only: the built-in limiter takes no clock.</summary>
-    public ChangePasswordRateLimiter(TimeSpan window)
+    public ChangePasswordRateLimiter(TimeSpan window, TimeProvider? time = null)
     {
         Window = window;
         // One limiter per account, created on first use and dropped when idle. Only signed-in accounts make
@@ -40,7 +40,7 @@ public sealed class ChangePasswordRateLimiter : IDisposable
                 QueueLimit = 0,
                 AutoReplenishment = true,
             }));
-        _refusals = new RateLimitRefusals(window);
+        _refusals = new RateLimitRefusals(window, time ?? TimeProvider.System);
     }
 
     public TimeSpan Window { get; }
@@ -63,11 +63,23 @@ public sealed class ChangePasswordRateLimiter : IDisposable
             using var lease = _limiter.AttemptAcquire(key);
             if (!lease.IsAcquired)
             {
-                return RateLimitDecision.Refused(lease, _refusals.Refused("change-password:" + key));
+                return RateLimitDecision.Refused(lease, _refusals, "change-password:" + key);
             }
 
             _refusals.Granted("change-password:" + key);
             return RateLimitDecision.Allowed;
+        }
+    }
+
+    /// <summary>The security log could not save this refusal's row: the window's next refusal is recorded instead.</summary>
+    public void NotRecorded(RateLimitDecision refusal)
+    {
+        if (refusal.RefusedKey is { } key)
+        {
+            lock (_gate)
+            {
+                _refusals.NotRecorded(key);
+            }
         }
     }
 
@@ -114,7 +126,15 @@ internal sealed partial class ChangePasswordRateLimitFilter(
         LogRefused(logger, userId, retryAfter);
         if (decision.IsFirstRefusalInWindow)
         {
-            await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.PasswordChangeRefused, SecurityEventReason.RateLimited, userId, tenantId));
+            try
+            {
+                await securityLog.RecordAsync(new SecurityEvent(SecurityEventType.PasswordChangeRefused, SecurityEventReason.RateLimited, userId, tenantId));
+            }
+            catch
+            {
+                limiter.NotRecorded(decision);
+                throw;
+            }
         }
 
         await TooManyRequests.WriteAsync(context, problemDetails, "Too many password change attempts.", retryAfter);
