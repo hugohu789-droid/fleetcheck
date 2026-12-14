@@ -12,7 +12,6 @@ import DemoBanner from '@/shared/components/DemoBanner.vue'
 import costsShot from '../assets/costs-phone.jpg'
 import dashboardShot from '../assets/dashboard.jpg'
 import vehicleShot from '../assets/vehicle.jpg'
-import InterestForm from '../components/InterestForm.vue'
 
 // The public page for someone who has not signed in. It claims only what the app does today; the pictures are of the
 // real app on demo data (specs/landing.md says how to take them again).
@@ -28,12 +27,8 @@ const features = [
   { key: 'why', image: vehicleShot, width: 1280, height: 800 },
   { key: 'costs', image: costsShot, width: 390, height: 780 },
 ] as const
-const steps = ['vehicles', 'records', 'todos'] as const
+const steps = ['manager', 'driver', 'rental'] as const
 const questions = ['live', 'legal', 'email', 'phone', 'data', 'price'] as const
-
-function toInterest() {
-  document.getElementById('interest')?.scrollIntoView()
-}
 </script>
 
 <template>
@@ -53,7 +48,7 @@ function toInterest() {
 
     <main>
       <section class="hero">
-        <p class="status" data-test="early-access">{{ t('landing.earlyAccess') }}</p>
+        <p class="status" data-test="edition">{{ t('landing.edition') }}</p>
         <h1>{{ t('landing.title') }}</h1>
         <p class="lead">{{ t('landing.lead') }}</p>
         <div class="buttons">
@@ -74,11 +69,30 @@ function toInterest() {
               {{ t('landing.tryDemo') }}
             </NButton>
           </RouterLink>
-          <NButton size="large" data-test="register-interest" @click="toInterest">
-            {{ t('landing.registerInterest') }}
+          <NButton
+            tag="a"
+            size="large"
+            :href="brand.sourceUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-test="view-source"
+          >
+            {{ t('landing.viewSource') }}
           </NButton>
         </div>
         <p v-if="demo.demoMode.value" class="secondary">{{ t('landing.demoNote') }}</p>
+      </section>
+
+      <section v-if="demo.demoMode.value" data-test="steps">
+        <h2>{{ t('landing.steps.title') }}</h2>
+        <p class="text">{{ t('landing.steps.lead') }}</p>
+        <ol class="cards">
+          <li v-for="(step, i) in steps" :key="step">
+            <NCard size="small" :title="`${i + 1}. ${t(`landing.steps.${step}.title`)}`">
+              {{ t(`landing.steps.${step}.text`) }}
+            </NCard>
+          </li>
+        </ol>
       </section>
 
       <section>
@@ -111,21 +125,9 @@ function toInterest() {
       </section>
 
       <section>
-        <h2>{{ t('landing.steps.title') }}</h2>
-        <ol class="cards">
-          <li v-for="(step, i) in steps" :key="step">
-            <NCard size="small" :title="`${i + 1}. ${t(`landing.steps.${step}.title`)}`">
-              {{ t(`landing.steps.${step}.text`) }}
-            </NCard>
-          </li>
-        </ol>
-      </section>
-
-      <section>
         <h2>{{ t('landing.use.title') }}</h2>
         <p class="text">{{ t('landing.use.personal') }}</p>
         <p class="text">{{ t('landing.use.organisation') }}</p>
-        <p class="text">{{ t('landing.use.hosting') }}</p>
       </section>
 
       <section>
@@ -134,11 +136,6 @@ function toInterest() {
           <summary>{{ t(`landing.faq.${question}.q`) }}</summary>
           <p class="text">{{ t(`landing.faq.${question}.a`) }}</p>
         </details>
-      </section>
-
-      <section id="interest">
-        <h2>{{ t('landing.interest.title') }}</h2>
-        <InterestForm />
       </section>
     </main>
 
@@ -170,6 +167,9 @@ function toInterest() {
           data-test="third-party"
           >{{ t('landing.footer.thirdParty') }}</a
         >
+        <a :href="`mailto:${brand.contactEmail}`" data-test="contact">{{
+          t('landing.footer.contact')
+        }}</a>
       </p>
     </footer>
   </div>
@@ -309,7 +309,7 @@ p {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 12px;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }

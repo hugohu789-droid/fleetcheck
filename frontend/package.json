@@ -19,6 +19,7 @@
     "test": "vitest run",
     "api:types": "openapi-typescript ../backend/openapi.json -o src/shared/api/schema.d.ts",
     "screenshots": "playwright test",
+    "pictures": "node e2e/pictures.mjs",
     "e2e": "playwright test --config playwright.e2e.config.ts"
   },
   "dependencies": {

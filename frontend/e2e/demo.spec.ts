@@ -129,6 +129,7 @@ test('a driver adds fuel to their own vehicle, and the manager sees it in the to
   await expect(at(page, 'sidebar')).not.toContainText('Users')
   await page.goto('/users')
   await expect(at(page, 'forbidden')).toBeVisible()
+  await expect(at(page, 'demo-banner')).toBeInViewport()
   await page.goto('/vehicles')
   await expect(page.locator('tbody .plate-link')).toHaveText(['KFT202'])
   await page.getByRole('link', { name: 'KFT202' }).click()
@@ -148,6 +149,33 @@ test('a driver adds fuel to their own vehicle, and the manager sees it in the to
   await expect(at(page, 'log-total')).toBeVisible()
   expect(await total()).toBeCloseTo(before + 83.25, 2)
   await expect(page.locator('tbody')).toContainText('Jack Driver')
+})
+
+test('changing organisation leaves nothing of the first one behind', async ({ page }) => {
+  const plates = () => page.locator('tbody .plate-link').allTextContents()
+  await signInAs(page, 'Olivia Admin')
+  await page.goto('/vehicles')
+  await expect(page.locator('tbody .plate-link').first()).toBeVisible()
+  const kauri = await plates()
+  await page.getByRole('link', { name: 'KFT215' }).click()
+  await expect(at(page, 'page-title')).toHaveText('KFT215')
+  const vanPage = page.url()
+  await signOut(page)
+
+  await signInAs(page, 'Bella Admin')
+  await page.locator('[data-test="sidebar"] a[href="/vehicles"]').click()
+  await expect(page.getByRole('link', { name: 'HBR520' })).toBeVisible()
+  expect((await plates()).filter((plate) => kauri.includes(plate))).toEqual([])
+  // Even the exact address of the other organisation's van shows nothing of it.
+  await page.goto(vanPage)
+  await expect(at(page, 'sidebar')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('body')).not.toContainText('KFT215')
+  // Nor does going back through what the browser remembers, after signing out.
+  await signOut(page)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/(login|welcome)/)
+  await expect(page.locator('body')).not.toContainText('HBR520')
 })
 
 test.describe('on a phone, 360 px wide', () => {
@@ -194,11 +222,34 @@ test.describe('on a phone, 360 px wide', () => {
     await expect(at(page, 'data-card').first()).toBeVisible()
     await expectNoOverflow(page, 'to-dos')
   })
+
+  test('a driver adds a repair to their vehicle, and finds it again', async ({ page }) => {
+    await signInAs(page, 'Jack Driver')
+    await page.goto('/vehicles')
+    await page.getByRole('link', { name: 'KFT202' }).click()
+    await at(page, 'add-entry').click()
+    const drawer = page.locator('.n-drawer')
+    await choose(page, at(drawer, 'entry-type'), 'Repair')
+    await at(drawer, 'entry-title').locator('input').fill('Puncture repair')
+    await at(drawer, 'entry-amount').locator('input').fill('47.15')
+    await expectNoOverflow(page, 'cost form')
+    // With a keyboard over half of the screen, the button can still be reached.
+    await page.setViewportSize({ width: 360, height: 400 })
+    await at(drawer, 'submit').scrollIntoViewIfNeeded()
+    await expect(at(drawer, 'submit')).toBeInViewport()
+    await at(drawer, 'submit').click()
+    await expect(drawer).toHaveCount(0)
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.reload()
+    await expect(at(page, 'vehicle-log')).toContainText('47.15')
+    await expectNoOverflow(page, 'vehicle page with a log')
+  })
 })
 
-test('main pages fit 360, 768 and 1440 px, light and dark', async ({ page }) => {
+test('main pages fit 360 to 1920 px, light and dark', async ({ page }) => {
+  test.slow()
   const paths = ['/', '/vehicles', '/todos', '/costs', '/maintenance', '/drivers', '/users']
-  const widths = [360, 768, 1440]
+  const widths = [360, 390, 768, 1024, 1440, 1920]
   for (const width of widths) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/welcome')

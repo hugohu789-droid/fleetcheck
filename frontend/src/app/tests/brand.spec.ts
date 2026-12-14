@@ -41,5 +41,6 @@ describe('the brand', () => {
     expect(short.text()).toBe('')
     expect(short.attributes()).toMatchObject({ role: 'img', 'aria-label': brand.name })
     expect(mount(BrandMark, { global }).text()).toBe(brand.name)
+    expect(short.find('img').attributes()).toMatchObject({ src: '/favicon.svg', alt: '' })
   })
 })

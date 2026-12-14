@@ -2,4 +2,4 @@
 export const defaultName = 'OdoKoru'
 export const defaultContactEmail = 'hugo.hu.789@gmail.com'
 
-export const tagline = 'Vehicle reminders and records for small New Zealand fleets.'
+export const tagline = 'Simple fleet management for New Zealand businesses.'

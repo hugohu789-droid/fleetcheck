@@ -1,7 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { HttpResponse, http } from 'msw'
 import { setupServer } from 'msw/node'
-import { NSelect } from 'naive-ui'
 import { createPinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -41,15 +40,16 @@ async function open() {
 const at = (test: string) => `[data-test="${test}"]`
 
 describe('the public page', () => {
-  it('leads to the demo and to the form, says it is a shared demo, and links to the public source', async () => {
+  it('leads to the demo with a path to follow, says it is a shared demo, and links to the public source', async () => {
     const { wrapper } = await open()
 
-    expect(wrapper.find('h1').text()).toBe(
-      'Vehicle reminders and records for small New Zealand fleets.',
-    )
+    expect(wrapper.find('h1').text()).toBe('Simple fleet management for New Zealand businesses.')
     expect(wrapper.find(at('try-demo')).text()).toBe('Try the demo')
     expect(wrapper.find(at('try-demo')).attributes('href')).toBe('/login')
-    expect(wrapper.find(at('register-interest')).text()).toBe('Register interest')
+    for (const person of ['Olivia', 'Jack', 'Bella'])
+      expect(wrapper.find(at('steps')).text()).toContain(person)
+    expect(wrapper.find(at('view-source')).attributes('href')).toBe(brand.sourceUrl)
+    expect(wrapper.find(at('contact')).attributes('href')).toBe(`mailto:${brand.contactEmail}`)
     expect(wrapper.find(at('demo-banner')).text()).toContain(
       'Shared demo. Use sample data only. Changes may be reset.',
     )
@@ -80,48 +80,7 @@ describe('the public page', () => {
     const { wrapper } = await open()
     await vi.waitFor(() => expect(wrapper.find(at('try-demo')).exists()).toBe(false))
     expect(wrapper.find(at('demo-banner')).exists()).toBe(false)
+    expect(wrapper.find(at('steps')).exists()).toBe(false)
     expect(wrapper.find(at('to-sign-in')).attributes('href')).toBe('/login')
-  })
-})
-
-describe('registering interest', () => {
-  it('asks for what is missing, and writes no message', async () => {
-    const { wrapper } = await open()
-    await wrapper.find(`${at('interest-form')} form`).trigger('submit')
-    await vi.waitFor(() => expect(wrapper.find(at('interest-form')).text()).toContain('Required.'))
-    expect(wrapper.find(at('interest-draft')).exists()).toBe(false)
-  })
-
-  it('writes a message to copy, says it is not sent yet, and leaves sending to the visitor’s e-mail app', async () => {
-    const { wrapper, router } = await open()
-    await wrapper.find(`${at('interest-organisation')} input`).setValue('Sample Couriers')
-    await wrapper.find(`${at('interest-email')} input`).setValue('sam@example.com')
-    const selects = wrapper.find(at('interest-form')).findAllComponents(NSelect)
-    selects[0]!.vm.$emit('update:value', '5-10')
-    selects[1]!.vm.$emit('update:value', 'spreadsheet')
-    await wrapper.find(`${at('interest-form')} form`).trigger('submit')
-
-    await vi.waitFor(() => expect(wrapper.find(at('interest-text')).exists()).toBe(true))
-    expect(wrapper.find(at('interest-text')).text()).toBe(
-      [
-        `Interest in ${brand.name} Early Access`,
-        '',
-        'Organisation: Sample Couriers',
-        'Work email: sam@example.com',
-        'Number of vehicles: 5 to 10',
-        'How you keep track now: Spreadsheet',
-      ].join('\n'),
-    )
-    expect(wrapper.find(at('interest-draft')).text()).toContain('Not sent yet')
-    const mail = new URL(wrapper.find(at('interest-mail')).attributes('href')!)
-    expect(mail.protocol + mail.pathname).toBe(`mailto:${brand.contactEmail}`)
-    expect(mail.searchParams.get('subject')).toBe(`Interest in ${brand.name} Early Access`)
-    expect(mail.searchParams.get('body')).toMatch(/^Organisation: Sample Couriers\r\nWork email: /)
-
-    // Nothing left the page: no call, nothing in the address or in the browser's storage.
-    expect(calls).toEqual(['GET /api/auth/demo-accounts'])
-    expect(router.currentRoute.value.fullPath).toBe('/welcome')
-    const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })
-    expect(stored).not.toContain('sam@example.com')
   })
 })

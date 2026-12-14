@@ -86,11 +86,11 @@ export default {
     nav: 'Account',
     signIn: 'Sign in',
     openApp: 'Open the app',
-    earlyAccess: 'Early Access: still being built',
+    edition: 'Public Edition: a personal portfolio project with a shared demo',
     title: brand.tagline,
     lead: 'WoF, CoF, registration and road user charges for every vehicle in one list, with what is due next and why.',
     tryDemo: 'Try the demo',
-    registerInterest: 'Register interest',
+    viewSource: 'View the source',
     demoNote:
       'No account needed. The demo sleeps when nobody is using it, so the first page can take up to 20 seconds.',
     problem: {
@@ -117,18 +117,19 @@ export default {
       },
     },
     steps: {
-      title: 'How it works',
-      vehicles: {
-        title: 'Add your vehicles',
-        text: 'Plate, type, weight and use. That decides which rules apply.',
+      title: 'Try it in two minutes',
+      lead: 'Pick a person on the sign-in page. One click signs you in, and each person sees only what their role allows.',
+      manager: {
+        title: 'Olivia, who runs a freight fleet',
+        text: 'Open the overdue count, then the van behind it. Add a new WoF record: the item, the dashboard and the to-do follow.',
       },
-      records: {
-        title: 'Add the latest records',
-        text: 'The dates on your WoF, CoF and registration, the end of your RUC licence, and an odometer reading.',
+      driver: {
+        title: 'Jack, who drives one of the vehicles',
+        text: 'Only that vehicle is in the list. Add a fuel entry, then sign in as Olivia and find it in the costs and the total.',
       },
-      todos: {
-        title: 'Work through the list',
-        text: 'To-dos appear before something falls due, and close when you add the new record.',
+      rental: {
+        title: 'Bella, who runs a rental company',
+        text: 'Another organisation, with its own vehicles only. Rentals need a CoF instead of a WoF, and some pay road user charges by distance.',
       },
     },
     use: {
@@ -136,9 +137,7 @@ export default {
       personal:
         'To look around, use the shared demo with sample data. The source code is public to read.',
       organisation:
-        'To use it in an organisation, a charity or a school included, ask for written permission first. Permission and any service are separate things.',
-      hosting:
-        'Hosting and support by us would be optional. Nothing is on sale yet: register interest, and tell us what you would need.',
+        'To use it in an organisation, a charity or a school included, ask for written permission first.',
     },
     faq: {
       title: 'Questions',
@@ -164,54 +163,18 @@ export default {
       },
       price: {
         q: 'What does it cost?',
-        a: 'There is no price yet. The demo is free to try.',
+        a: 'The demo is free to visit. The software is not on sale as a service.',
       },
-    },
-    interest: {
-      title: 'Register interest',
-      purpose:
-        'Tell us about your fleet if you would like to try Early Access. We ask only for what we need to reply to you. Please leave out vehicle, driver and licence details.',
-      organisation: 'Organisation',
-      email: 'Work email',
-      vehicles: 'Number of vehicles',
-      method: 'How you keep track now',
-      methodOptional: 'How you keep track now (optional)',
-      choose: 'Choose one',
-      required: 'Required.',
-      emailInvalid: 'Enter an email address.',
-      ranges: {
-        '1-4': '1 to 4',
-        '5-10': '5 to 10',
-        '11-20': '11 to 20',
-        '21-30': '21 to 30',
-        '31+': '31 or more',
-      },
-      methods: {
-        spreadsheet: 'Spreadsheet',
-        paper: 'Paper or whiteboard',
-        calendar: 'Calendar',
-        software: 'Other software',
-        none: 'Nothing yet',
-      },
-      prepare: 'Prepare my message',
-      privacy:
-        'This page sends and keeps nothing. We use the message you e-mail us only to reply to you; to have it deleted, write to {email}.',
-      notSentTitle: 'Not sent yet',
-      notSent:
-        'Open it in your e-mail app and press Send there, or copy it and send it to {email}.',
-      openMail: 'Open in my e-mail app',
-      draftSubject: 'Interest in {name} Early Access',
-      copy: 'Copy',
-      copied: 'Copied',
     },
     footer: {
-      about: `${brand.name} is an independent project from New Zealand.`,
+      about: `${brand.name} Public Edition is a personal project from New Zealand.`,
       licence:
         'Source available, not open source. Free for personal learning, non-commercial research and evaluation; any other use needs written permission first.',
       licenceLink: 'Licence',
       organisations: 'Use in an organisation',
       thirdParty: 'Third-party licences',
       source: 'Source code on GitHub',
+      contact: 'Contact',
     },
   },
   auth: {
