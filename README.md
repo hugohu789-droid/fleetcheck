@@ -183,7 +183,7 @@ The first request after a quiet period is slow: both Container Apps and Neon sta
 
 ## Licence and contributions
 
-The source code is public to read. **No licence has been published yet, so all rights are reserved**: GitHub's terms let you view and fork it on GitHub, and nothing here gives further permission. To use it in an organisation, ask for written permission first.
+The source code is public to read. **No licence has been published yet, so all rights are reserved**: GitHub's terms let you view and fork it on GitHub, and nothing here gives further permission. To use it in an organisation, ask for written permission first: hugo.hu.789@gmail.com.
 
 Outside code contributions are not accepted yet, as their terms are not settled. Reports of bugs are welcome as GitHub issues; please put no personal or fleet data in them.
 

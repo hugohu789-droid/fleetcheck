@@ -41,6 +41,7 @@ const vehicle = () => ({
   complianceStatus: 'ok',
   notRoadLegal: false,
   nextDue: null,
+  nextDueDistance: null,
   assignedDrivers: [],
   assignedToMe,
   vin: null,

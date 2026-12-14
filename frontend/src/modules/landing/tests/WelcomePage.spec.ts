@@ -83,7 +83,7 @@ describe('registering interest', () => {
     expect(wrapper.find(at('interest-draft')).exists()).toBe(false)
   })
 
-  it('writes a message to copy, says it was not sent, and sends nothing', async () => {
+  it('writes a message to copy, says it is not sent yet, and leaves sending to the visitor’s e-mail app', async () => {
     const { wrapper, router } = await open()
     await wrapper.find(`${at('interest-organisation')} input`).setValue('Sample Couriers')
     await wrapper.find(`${at('interest-email')} input`).setValue('sam@example.com')
@@ -103,8 +103,11 @@ describe('registering interest', () => {
         'How you keep track now: Spreadsheet',
       ].join('\n'),
     )
-    expect(wrapper.find(at('interest-draft')).text()).toContain('Not sent')
-    expect(wrapper.find(at('interest-send')).attributes('disabled')).toBeDefined()
+    expect(wrapper.find(at('interest-draft')).text()).toContain('Not sent yet')
+    const mail = new URL(wrapper.find(at('interest-mail')).attributes('href')!)
+    expect(mail.protocol + mail.pathname).toBe('mailto:hugo.hu.789@gmail.com')
+    expect(mail.searchParams.get('subject')).toBe('Interest in OdoKoru Early Access')
+    expect(mail.searchParams.get('body')).toMatch(/^Organisation: Sample Couriers\r\nWork email: /)
 
     // Nothing left the page: no call, nothing in the address or in the browser's storage.
     expect(calls).toEqual(['GET /api/auth/demo-accounts'])

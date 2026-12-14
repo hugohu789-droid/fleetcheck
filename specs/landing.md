@@ -10,13 +10,13 @@ It has: the problem; three things the app does today, each with a picture of the
 
 **Pictures** (`frontend/src/modules/landing/assets`): the dashboard and the overdue van at 1280 x 800, the costs page at 390 x 780, light theme, on a local stack with fresh demo data. Take them again when one of these pages changes visibly.
 
-**Registering interest.** Organisation, work email, number of vehicles (a range) and, optional, how they keep track now, with a note on why we ask. No address has been approved to receive this, so nothing is sent: "Prepare my message" writes the text in the page for the visitor to copy, says "Not sent", and Send is disabled. The answers stay in the page: no API call, browser storage, address or log has them.
+**Registering interest.** Organisation, work email, number of vehicles (a range) and, optional, how they keep track now, with a note on why we ask. "Prepare my message" writes the text in the page and says "Not sent yet". The visitor then opens it in their own e-mail app, addressed to the project's contact address, and presses Send there, or copies it (Hugo, 2026-12-14). The page never says that something was sent, as it cannot know. The answers stay in the page: no API call, browser storage, address of ours or log has them.
 
-Before Send can be switched on, these are needed: an inbox or form service that Hugo has approved, who reads it and how soon they answer, how long the details are kept and how someone has them deleted (a privacy note), and protection against spam. Messages must never go into the demo database or GitHub issues.
+The address is `contactEmail` in `frontend/src/shared/brand.ts`. It is public on the page. The page promises two things, which whoever reads that inbox keeps: the message is used only to reply, and it is deleted when its sender asks. Messages must never go into the demo database or GitHub issues. A form that sends by itself would also need a service Hugo has approved and protection against spam.
 
 **Acceptance criteria**
 1. A visitor at `/` gets the page, at once, also while the API is asleep; a link to a page inside still leads through sign-in to that page.
 2. Without demo mode there is no demo button and no banner.
-3. A form with something missing writes no message. A complete one writes exactly what was entered, says it was not sent, and makes no call and stores nothing.
+3. A form with something missing writes no message. A complete one writes exactly what was entered, says it is not sent yet, opens the visitor's e-mail app with it, and makes no call and stores nothing.
 4. The page names no price and claims no licence, approval or connection with an agency.
 5. It fits 360, 768 and 1440 px and works from the keyboard.

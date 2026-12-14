@@ -24,4 +24,6 @@ ENV API_UPSTREAM=http://api:8080
 # By default no one: 192.0.2.1 is a documentation address (RFC 5737), never a real peer. Azure sets it
 # to 0.0.0.0/0 (infra/main.bicep).
 ENV TRUSTED_PROXY=192.0.2.1/32
+# The largest upload of a receipt or photo, with its form (nginx/default.conf.template). Azure sets a lower one (infra/main.bicep).
+ENV UPLOAD_LIMIT=11m
 EXPOSE 8080

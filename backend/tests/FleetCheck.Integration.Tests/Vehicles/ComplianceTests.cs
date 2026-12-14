@@ -215,6 +215,29 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task TheListGivesTheDistanceLeftBesideTheNextDueDate()
+    {
+        var vehicle = await CreateAsync("KMS1");
+        await AddRecordAsync(vehicle.Id, "rego", "2026-06-01", "2027-06-01", null, null);
+        async Task<VehicleSummaryResponse> SummaryAsync() => Assert.Single((await ListAsync("search=KMS1")).Items);
+        Assert.Null((await SummaryAsync()).NextDueDistance);
+
+        // A licence end and no reading: the end is known, what is left is not.
+        await AddRecordAsync(vehicle.Id, "ruc", "2026-06-01", null, 96_000, null);
+        Assert.Equal((96_000, (int?)null), ((await SummaryAsync()).NextDueDistance!.DueOdometerKm, (await SummaryAsync()).NextDueDistance!.KmLeft));
+
+        // From the latest reading, not the first; below zero once past the end. The date stays beside it.
+        await AddReadingAsync(vehicle.Id, 90_000);
+        await AddReadingAsync(vehicle.Id, 95_350);
+        var summary = await SummaryAsync();
+        Assert.Equal(new NextDueDistanceResponse("Road user charges", "due_soon", 96_000, 650), summary.NextDueDistance);
+        Assert.Equal(new DateOnly(2027, 6, 1), summary.NextDue!.DueDate);
+
+        await AddReadingAsync(vehicle.Id, 96_120);
+        Assert.Equal(new NextDueDistanceResponse("Road user charges", "overdue", 96_000, -120), (await SummaryAsync()).NextDueDistance);
+    }
+
+    [Fact]
     public async Task TheDailyRecalculationMovesStatusesOnAsDaysPass()
     {
         var vehicle = await CreateAsync("DAY1");

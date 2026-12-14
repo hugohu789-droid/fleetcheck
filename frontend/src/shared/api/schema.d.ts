@@ -5695,6 +5695,14 @@ export interface components {
             /** Format: uint32 */
             rowVersion: number | string;
         };
+        NextDueDistanceResponse: {
+            obligationName: string;
+            status: string;
+            /** Format: int32 */
+            dueOdometerKm: number | string;
+            /** Format: int32 */
+            kmLeft: null | number | string;
+        };
         NextDueResponse: {
             obligationName: string;
             status: string;
@@ -6132,6 +6140,7 @@ export interface components {
             complianceStatus: string;
             notRoadLegal: boolean;
             nextDue: null | components["schemas"]["NextDueResponse"];
+            nextDueDistance: null | components["schemas"]["NextDueDistanceResponse"];
             assignedDrivers: components["schemas"]["AssignedDriverResponse"][];
             assignedToMe: boolean;
             /** Format: uuid */

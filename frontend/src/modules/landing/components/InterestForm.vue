@@ -14,10 +14,12 @@ import {
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { brand } from '@/shared/brand'
+
 import { currentMethods, interestDraft, vehicleRanges, type Interest } from '../interest'
 
-// Early Access interest. No address has been approved to receive it (specs/landing.md), so this writes
-// the visitor's message for them to copy, says that nothing was sent, and has no working Send button.
+// Early Access interest (specs/landing.md): writes the visitor's message, which they send from their own e-mail app or
+// copy. This page sends and stores nothing, so it never says that something was sent.
 const { t } = useI18n()
 
 const formRef = ref<FormInst | null>(null)
@@ -52,6 +54,12 @@ async function prepare() {
   }
   draft.value = interestDraft(t, form)
 }
+
+// The draft's first line is the subject; the two lines after it start the message.
+const mailto = computed(() => {
+  const [subject = '', , ...body] = draft.value.split('\n')
+  return `mailto:${brand.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.join('\r\n'))}`
+})
 
 const { copy, copied, isSupported } = useClipboard({ source: draft, legacy: true })
 const copyLabel = computed(() =>
@@ -102,18 +110,22 @@ const copyLabel = computed(() =>
         <NButton type="primary" attr-type="submit" data-test="interest-prepare">
           {{ t('landing.interest.prepare') }}
         </NButton>
-        <NButton disabled data-test="interest-send">{{ t('landing.interest.send') }}</NButton>
       </div>
-      <p class="purpose">{{ t('landing.interest.notOpen') }}</p>
+      <p class="purpose">{{ t('landing.interest.privacy', { email: brand.contactEmail }) }}</p>
     </NForm>
     <div v-if="draft" class="draft" role="status" data-test="interest-draft">
       <NAlert type="warning" :title="t('landing.interest.notSentTitle')">
-        {{ t('landing.interest.notSent') }}
+        {{ t('landing.interest.notSent', { email: brand.contactEmail }) }}
       </NAlert>
       <pre data-test="interest-text">{{ draft }}</pre>
-      <NButton v-if="isSupported" data-test="interest-copy" @click="copy()">{{
-        copyLabel
-      }}</NButton>
+      <div class="buttons">
+        <NButton tag="a" type="primary" :href="mailto" data-test="interest-mail">{{
+          t('landing.interest.openMail')
+        }}</NButton>
+        <NButton v-if="isSupported" data-test="interest-copy" @click="copy()">{{
+          copyLabel
+        }}</NButton>
+      </div>
     </div>
   </NCard>
 </template>

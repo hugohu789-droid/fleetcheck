@@ -194,11 +194,12 @@ export default {
         none: 'Nothing yet',
       },
       prepare: 'Prepare my message',
-      send: 'Send',
-      notOpen:
-        'Sending is not open yet. You can prepare your message here; it stays in this page and goes nowhere.',
-      notSentTitle: 'Not sent',
-      notSent: 'Nobody has received this. Copy it if you want to keep it.',
+      privacy:
+        'This page sends and keeps nothing. We use the message you e-mail us only to reply to you; to have it deleted, write to {email}.',
+      notSentTitle: 'Not sent yet',
+      notSent:
+        'Open it in your e-mail app and press Send there, or copy it and send it to {email}.',
+      openMail: 'Open in my e-mail app',
       draftSubject: 'Interest in {name} Early Access',
       copy: 'Copy',
       copied: 'Copied',
@@ -931,6 +932,8 @@ export default {
     notRoadLegal: 'Not road legal',
     nextDueNone: 'Nothing due',
     nextDueAt: '{name}: {when}',
+    kmLeft: '{km} left',
+    kmPast: '{km} past the end',
     km: '{value} km',
     makeModelYear: '{make} {model} ({year})',
     obligations: {

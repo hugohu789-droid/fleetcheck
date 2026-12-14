@@ -92,6 +92,34 @@ describe('vehicles list (specs/vehicles.md, Demo v1, part 1)', () => {
     expect(queries[0]!.get('sort')).toBe('plate')
   })
 
+  it.each([
+    [650, 'Road user charges: 650 km left'],
+    [0, 'Road user charges: 0 km past the end'],
+    [-120, 'Road user charges: 120 km past the end'],
+    [null, 'Road user charges: 412,000 km'],
+  ])('shows the distance item under the next due date (%s km left)', async (kmLeft, text) => {
+    const nextDueDistance = {
+      obligationName: 'Road user charges',
+      status: 'due_soon',
+      dueOdometerKm: 412000,
+      kmLeft,
+    }
+    const nextDue = {
+      obligationName: 'Certificate of Fitness',
+      status: 'ok',
+      dueDate: '2027-04-13',
+      dueOdometerKm: null,
+    }
+    answer = [summary({ nextDue, nextDueDistance })]
+    const { wrapper } = await open('/vehicles')
+    expect(wrapper.text()).toContain('Certificate of Fitness: 13 Apr 2027')
+    expect(wrapper.find('[data-test="next-due-distance"]').text()).toBe(text)
+
+    answer = [summary({ nextDueDistance })]
+    const { wrapper: alone } = await open('/vehicles')
+    expect(alone.text()).not.toContain('Nothing due')
+  })
+
   it('sends the filters, the sort and the page from the URL', async () => {
     await open(
       '/vehicles?operationalStatus=archived&complianceStatus=due_soon&notRoadLegal=true&sort=-nextDueDate&page=2',

@@ -141,7 +141,7 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 - **Who may open it:** on a compliance record, everyone who sees the vehicle, so the form says not to add a photo that shows a price they should not see. On an entry, whoever sees the entry.
 - **Order of writing:** the file first, then the row. If the row fails the file is deleted again. A file whose row is there but which is missing on disk is 404, and logged.
 - **Optional:** with files on, the lists mark an entry that has an amount and no file "No receipt". With files off, they do not.
-- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 11 MB for the upload paths only (the 10 MB above, and the form around the file); the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
+- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised for the upload paths only: to 11 MB (the 10 MB above, and the form around the file) on a local stack, and to 1,300 KB on the live site, which takes pictures of at most 1 MB (Hugo, 2026-12-14; `UPLOAD_LIMIT`). An organisation's limit above 1 MB has no effect there until that is raised too; the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
 - **Keeping them:** the files live in the Docker volume `files`. `docker compose down` keeps it; `docker compose down -v` deletes it together with the database. The README says so.
 - The demo reseed deletes the files of the two shared test organisations with their entries.
 

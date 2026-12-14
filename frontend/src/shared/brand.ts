@@ -6,5 +6,6 @@
 export const brand = {
   name: 'OdoKoru',
   tagline: 'Vehicle reminders and records for small New Zealand fleets.',
+  contactEmail: 'hugo.hu.789@gmail.com',
   sourceUrl: 'https://github.com/hugohu789-droid/fleetcheck',
 } as const

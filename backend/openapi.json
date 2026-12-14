@@ -7925,6 +7925,40 @@
           }
         }
       },
+      "NextDueDistanceResponse": {
+        "required": [
+          "obligationName",
+          "status",
+          "dueOdometerKm",
+          "kmLeft"
+        ],
+        "type": "object",
+        "properties": {
+          "obligationName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "dueOdometerKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kmLeft": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "NextDueResponse": {
         "required": [
           "obligationName",
@@ -9882,6 +9916,7 @@
           "complianceStatus",
           "notRoadLegal",
           "nextDue",
+          "nextDueDistance",
           "assignedDrivers",
           "assignedToMe",
           "mainPhotoId"
@@ -9928,6 +9963,16 @@
               },
               {
                 "$ref": "#/components/schemas/NextDueResponse"
+              }
+            ]
+          },
+          "nextDueDistance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NextDueDistanceResponse"
               }
             ]
           },
