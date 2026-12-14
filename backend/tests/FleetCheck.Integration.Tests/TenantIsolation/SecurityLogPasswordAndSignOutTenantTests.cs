@@ -52,17 +52,18 @@ public sealed class SecurityLogPasswordAndSignOutTenantTests(PostgresFixture pos
     }
 
     [Theory]
-    [InlineData(AuthTestData.Password, "PasswordChanged", null)]
-    [InlineData("Not-the-password-9", "PasswordChangeRefused", "WrongCurrentPassword")]
-    public async Task APasswordChangeWithBsCookieAndIdsIsRecordedOnlyInAsLog(string currentPassword, string expectedEvent, string? reason)
+    [InlineData(AuthTestData.Password, 204, "PasswordChanged", null)]
+    [InlineData("Not-the-password-9", 400, "PasswordChangeRefused", "WrongCurrentPassword")]
+    public async Task APasswordChangeWithBsCookieAndIdsIsRecordedOnlyInAsLog(string currentPassword, int expectedStatus, string expectedEvent, string? reason)
     {
         var a = await RefreshCookie.SignInAsync(_client, _data.OrgAdminA);
         var b = await RefreshCookie.SignInAsync(_client, _data.OrgAdminB);
         var userAgent = SecurityLogRows.NewUserAgent();
         var body = JsonSerializer.Serialize(new { currentPassword, newPassword = NewPassword, userId = _data.OrgAdminB.Id, tenantId = _data.TenantB }, JsonSerializerOptions.Web);
 
-        await PostAsync(_server, $"/api/auth/change-password?tenantId={_data.TenantB}&userId={_data.OrgAdminB.Id}", body, userAgent, accessToken: a.AccessToken, refreshToken: b.RefreshToken);
+        var (status, _) = await PostAsync(_server, $"/api/auth/change-password?tenantId={_data.TenantB}&userId={_data.OrgAdminB.Id}", body, userAgent, accessToken: a.AccessToken, refreshToken: b.RefreshToken);
 
+        Assert.Equal(expectedStatus, status);
         var row = Assert.Single(await SecurityLogRows.WithUserAgentAsync(postgres.ConnectionString, userAgent));
         Assert.Equal(("security_log", _data.TenantA, _data.OrgAdminA.Id), (row.Table, row.TenantId, row.UserId));
         Assert.Equal((expectedEvent, reason), (row.Event, row.Reason));
