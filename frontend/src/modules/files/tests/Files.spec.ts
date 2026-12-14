@@ -15,12 +15,11 @@ import {
 
 import { handlers } from '@/mocks/handlers'
 import { uninstallAuth } from '@/shared/api/http'
+import { fakePicture } from '@/shared/testing/fakeCanvas'
 import { resetMedia } from '@/shared/testing/matchMedia'
 import { openAppAs } from '@/shared/testing/openApp'
 
 import type { StoredFile } from '../types'
-
-import { fakePicture } from './fakeCanvas'
 
 // Receipts and photos on the pages (specs/maintenance-and-usage.md, "Vehicle log", task 3), against answers shaped as
 // the real API's.
@@ -105,6 +104,7 @@ const vehicle = () => ({
   myAssignmentId: null,
   nextServiceDate: null,
   nextServiceKm: null,
+  photos: [],
   rowVersion: 7,
 })
 

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { NButton, NPopconfirm, NSpin } from 'naive-ui'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { openFile } from '../api/files'
+import { usePicture } from '../composables/usePicture'
 import type { StoredFile } from '../types'
 
 // One photo: read when shown, opened large in its own tab.
@@ -11,21 +10,7 @@ const props = defineProps<{ file: StoredFile; canRemove: boolean; removing: bool
 defineEmits<{ remove: [] }>()
 const { t } = useI18n()
 
-const url = ref<string | null>(null)
-const failed = ref(false)
-let gone = false
-onMounted(async () => {
-  try {
-    const picture = await openFile(props.file.id)
-    if (!gone) url.value = URL.createObjectURL(picture)
-  } catch {
-    failed.value = true
-  }
-})
-onBeforeUnmount(() => {
-  gone = true
-  if (url.value) URL.revokeObjectURL(url.value)
-})
+const { url, failed } = usePicture(() => props.file.id)
 </script>
 
 <template>

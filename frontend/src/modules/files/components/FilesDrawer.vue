@@ -8,13 +8,20 @@ import { errorStatus, fieldErrors } from '@/shared/api/errors'
 import FormDrawer from '@/shared/components/FormDrawer.vue'
 
 import { addFile, removeFile } from '../api/files'
-import { jpegName, PhotoError, pictureTypes, shrinkPhoto } from '../photo'
+import {
+  formatSize,
+  jpegName,
+  makeThumbnail,
+  PhotoError,
+  pictureTypes,
+  shrinkPhoto,
+} from '../photo'
 import { maxFiles, type FilesOwner, type StoredFile } from '../types'
 
 import FilePreview from './FilePreview.vue'
 
 // The receipts and photos of a log entry or a compliance record (specs/maintenance-and-usage.md, "Vehicle log",
-// task 3). Open while there is an owner.
+// task 3), or the photos of a vehicle (specs/vehicles.md, "Vehicle photos"). Open while there is an owner.
 const owner = defineModel<FilesOwner | null>('owner', { required: true })
 // `changed`: the photos the owner has now. `stale`: the list shows something gone or past the time to change it.
 const emit = defineEmits<{ changed: [id: string, files: StoredFile[]]; stale: [] }>()
@@ -32,12 +39,15 @@ const show = computed({
 // Kept while the drawer closes, so it does not change under the user's eyes.
 const shown = ref<FilesOwner | null>(null)
 const error = ref<string | null>(null)
+// What the photo just added was made smaller to.
+const sent = ref<string | null>(null)
 const busy = ref<'adding' | string | null>(null) // `adding`, or the ID of the photo being removed.
 const input = ref<HTMLInputElement | null>(null)
 watch(owner, (opened) => {
   if (!opened) return
   shown.value = { ...opened }
   error.value = null
+  sent.value = null
   busy.value = null
 })
 
@@ -47,6 +57,7 @@ async function write(name: string, action: (of: FilesOwner) => Promise<StoredFil
   if (!of || busy.value) return
   busy.value = name
   error.value = null
+  sent.value = null
   try {
     of.files = await action(of)
     emit('changed', of.id, of.files)
@@ -65,7 +76,11 @@ async function add(event: Event) {
   if (!file) return
   await write('adding', async (of) => {
     const photo = await shrinkPhoto(file, limitMb.value * 1024 * 1024)
-    return [...of.files, await addFile(of, photo, jpegName(file.name))]
+    const thumbnail = of.kind === 'vehicle' ? await makeThumbnail(photo) : undefined
+    const added = await addFile(of, photo, jpegName(file.name), thumbnail)
+    if (shown.value === of)
+      sent.value = t('files.sent', { from: formatSize(file.size), to: formatSize(photo.size) })
+    return [...of.files, added]
   })
 }
 
@@ -96,6 +111,7 @@ function message(e: unknown): string {
   <FormDrawer v-model:show="show" :title="t('files.title', { name: shown?.name ?? '' })">
     <template v-if="shown">
       <NAlert v-if="error" type="error" class="error" data-test="files-error">{{ error }}</NAlert>
+      <p v-if="sent" class="note" role="status" data-test="files-sent">{{ sent }}</p>
       <p v-if="shown.files.length === 0" class="note" data-test="no-files">
         {{ t('files.none') }}
       </p>
@@ -109,13 +125,21 @@ function message(e: unknown): string {
           @remove="remove(file)"
         />
       </ul>
-      <template v-if="shown.canChange">
+      <p v-if="shown.canChange && shown.noNew" class="note" data-test="files-no-new">
+        {{ t('files.archived') }}
+      </p>
+      <template v-else-if="shown.canChange">
         <p v-if="shown.files.length >= maxFiles" class="note" data-test="files-full">
           {{ t('files.full', { max: maxFiles }) }}
         </p>
         <template v-else>
           <p class="note" data-test="files-hint">
-            {{ t('files.hint', { limit: limitMb, max: maxFiles }) }}
+            {{
+              t(shown.kind === 'vehicle' ? 'files.vehicleHint' : 'files.hint', {
+                limit: limitMb,
+                max: maxFiles,
+              })
+            }}
           </p>
           <p v-if="shown.kind === 'record'" class="note" data-test="files-price-note">
             {{ t('files.priceNote') }}

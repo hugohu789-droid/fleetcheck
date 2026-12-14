@@ -87,6 +87,10 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
                     b.HasKey("Id")
                         .HasName("pk_attachment");
 
@@ -96,9 +100,12 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "LogEntryId")
                         .HasDatabaseName("ix_attachment_tenant_id_log_entry_id");
 
+                    b.HasIndex("TenantId", "VehicleId")
+                        .HasDatabaseName("ix_attachment_tenant_id_vehicle_id");
+
                     b.ToTable("attachment", null, t =>
                         {
-                            t.HasCheckConstraint("ck_attachment_owner", "num_nonnulls(log_entry_id, compliance_record_id) = 1");
+                            t.HasCheckConstraint("ck_attachment_owner", "num_nonnulls(log_entry_id, compliance_record_id, vehicle_id) = 1");
 
                             t.HasCheckConstraint("ck_attachment_size", "size > 0");
 
@@ -3440,6 +3447,13 @@ namespace FleetCheck.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_attachment_log_entry_tenant_id_log_entry_id");
+
+                    b.HasOne("FleetCheck.Domain.Vehicles.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachment_vehicle_tenant_id_vehicle_id");
                 });
 
             modelBuilder.Entity("FleetCheck.Domain.Authorization.OrganisationRole", b =>

@@ -1,6 +1,7 @@
 using FleetCheck.Application.Authorization;
 using FleetCheck.Application.Common;
 using FleetCheck.Application.Drivers;
+using FleetCheck.Application.Files;
 using FleetCheck.Application.LogEntries;
 using FleetCheck.Application.Vehicles;
 using FleetCheck.Domain.Attachments;
@@ -30,7 +31,8 @@ internal sealed class VehicleQueries(
     VisibleVehicles visible,
     ICurrentUser currentUser,
     ICurrentTenant currentTenant,
-    IBusinessDate businessDate) : IVehicles
+    IBusinessDate businessDate,
+    IFileStore fileStore) : IVehicles
 {
     // The latest readings shown on the vehicle page (specs/vehicles.md, Demo v1, part 1).
     private const int _readingsShown = 20;
@@ -125,6 +127,7 @@ internal sealed class VehicleQueries(
         var pageItems = await items.Where(d => ids.Contains(d.VehicleId)).ToListAsync(cancellationToken);
         var drivers = await DriversOfAsync(ids, cancellationToken);
         var assignedToMe = await mine.Where(a => ids.Contains(a.VehicleId)).Select(a => a.VehicleId).ToListAsync(cancellationToken);
+        var photos = await PhotosOfAsync(ids, cancellationToken);
         var summaries = rows
             .Select(v => new VehicleSummaryResponse(
                 v.Id,
@@ -138,7 +141,8 @@ internal sealed class VehicleQueries(
                 v.NotRoadLegal,
                 NextDue(pageItems.Where(d => d.VehicleId == v.Id)),
                 drivers[v.Id].ToList(),
-                assignedToMe.Contains(v.Id)))
+                assignedToMe.Contains(v.Id),
+                photos[v.Id].FirstOrDefault()?.Id))
             .ToList();
         return (summaries, total);
     }
@@ -194,6 +198,7 @@ internal sealed class VehicleQueries(
         dueItems = dueItems.OrderBy(d => DisplayOrder(d.ObligationCode)).ToList();
 
         var drivers = await DriversOfAsync([id], cancellationToken);
+        var photos = await PhotosOfAsync([id], cancellationToken);
 
         // At most one: a user is linked to one driver, who has one open assignment of a vehicle.
         var myAssignmentId = await visible.AssignedToMe.Where(a => a.VehicleId == id).Select(a => (Guid?)a.Id).SingleOrDefaultAsync(cancellationToken);
@@ -233,7 +238,20 @@ internal sealed class VehicleQueries(
             myAssignmentId,
             nextService?.Date,
             nextService?.Km,
+            photos[id].ToList(),
             vehicle.RowVersion);
+    }
+
+    // Each vehicle's own photos, oldest first (UUID v7 keys are time-ordered): the first is the main one.
+    private async Task<ILookup<Guid, FileResponse>> PhotosOfAsync(List<Guid> vehicleIds, CancellationToken cancellationToken)
+    {
+        var photos = fileStore.IsEnabled
+            ? await visible.Attachments.AsNoTracking()
+                .Where(a => a.VehicleId != null && vehicleIds.Contains(a.VehicleId.Value))
+                .OrderBy(a => a.Id)
+                .ToListAsync(cancellationToken)
+            : []; // None could be opened.
+        return photos.ToLookup(a => a.VehicleId!.Value, a => a.ToResponse()); // Not null: filtered above.
     }
 
     // The drivers assigned to each vehicle now, by name.

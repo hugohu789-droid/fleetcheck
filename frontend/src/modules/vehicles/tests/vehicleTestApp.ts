@@ -63,6 +63,7 @@ export function summary(
     nextDue: null,
     assignedDrivers: [],
     assignedToMe: false,
+    mainPhotoId: null,
     ...overrides,
   }
 }
@@ -143,6 +144,7 @@ export function vehicle(
     myAssignmentId: null,
     nextServiceDate: null,
     nextServiceKm: null,
+    photos: [],
     rowVersion: 7,
     ...overrides,
   }

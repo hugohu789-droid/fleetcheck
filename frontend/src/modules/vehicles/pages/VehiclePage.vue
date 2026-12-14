@@ -76,8 +76,19 @@ function openFiles(record: ComplianceRecord) {
     canChange: canAddRecords.value,
   }
 }
+function openPhotos(of: Vehicle) {
+  filesOf.value = {
+    kind: 'vehicle',
+    id: of.id,
+    name: of.plate,
+    files: of.photos,
+    canChange: canEdit.value,
+    noNew: of.operationalStatus === 'archived',
+  }
+}
 function filesChanged(id: string, files: StoredFile[]) {
-  if (vehicle.value)
+  if (vehicle.value?.id === id) vehicle.value = { ...vehicle.value, photos: files }
+  else if (vehicle.value)
     vehicle.value = { ...vehicle.value, records: withFiles(vehicle.value.records, id, files) }
 }
 function saved(changed: Vehicle) {
@@ -151,7 +162,11 @@ const subtitle = computed(() =>
       @retry="reload"
     >
       <div v-if="vehicle" class="sections" data-test="vehicle-detail">
-        <VehicleDetailsCard :vehicle="vehicle" />
+        <VehicleDetailsCard
+          :vehicle="vehicle"
+          :can-edit="canEdit"
+          @change-photos="openPhotos(vehicle)"
+        />
         <VehicleDriversCard :vehicle="vehicle" @changed="reload" @returned="returned" />
         <VehicleLogCard v-if="canReadLog" :key="logVersion" :vehicle="vehicle" @changed="reload" />
         <VehicleHistoryCards
