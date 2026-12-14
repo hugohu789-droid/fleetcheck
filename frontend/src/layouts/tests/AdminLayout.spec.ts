@@ -94,6 +94,25 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(wrapper.find('[data-test="sidebar"]').text()).toContain('Overview')
     })
 
+    it('marks an entry whose page is not built yet, and no other', async () => {
+      const { wrapper } = await mountApp()
+      const row = (path: string) =>
+        wrapper.find(`[data-test="sidebar"] a[href="${path}"]`).element.closest('.n-menu-item')!
+      expect(row('/announcements').textContent).toContain('Planned')
+      expect(row('/vehicles').textContent).not.toContain('Planned')
+    })
+
+    it('shows the demo banner above the page on a shared demo only', async () => {
+      const { wrapper, pinia } = await mountApp()
+      const banner = () => wrapper.find('[data-test="demo-banner"]')
+      expect(banner().text()).toBe('Shared demo. Use sample data only. Changes may be reset.')
+
+      const auth = useAuthStore(pinia)
+      auth.user = { ...auth.user!, demoMode: false }
+      await flushPromises()
+      expect(banner().exists()).toBe(false)
+    })
+
     it('shows the dial while collapsed, with the app name from i18n read out', async () => {
       const { wrapper, i18n } = await mountApp()
       await wrapper.find('[data-test="collapse"]').trigger('click')

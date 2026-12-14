@@ -80,7 +80,7 @@ describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
     expect(brand.findAll('[data-test="brand-line"]').map((line) => line.text())).toEqual([
       'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
       'Warns you before anything falls due.',
-      'Shows where every vehicle is, live, from its telematics.',
+      'Keeps records, costs and drivers together for each vehicle.',
     ])
   })
 

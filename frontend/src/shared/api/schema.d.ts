@@ -5889,6 +5889,7 @@ export interface components {
             /** Format: int32 */
             maxFileSizeMb: null | number | string;
             timeZone: null | string;
+            demoMode: boolean;
         };
         /** Format: binary */
         Stream: string;

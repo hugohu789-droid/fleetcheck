@@ -40,13 +40,35 @@ describe('route guard (SPEC 6.3)', () => {
     expect(router.currentRoute.value.query.redirect).toBe('/vehicles?page=2')
   })
 
-  it('sends a visitor opening the site root to the login page with no redirect', async () => {
+  it('shows a visitor opening the site root the public page', async () => {
     const router = setup()
+
+    await router.push('/')
+
+    expect(router.currentRoute.value.name).toBe('welcome')
+  })
+
+  it('sends a session that has ended to the login page, also on the way to the site root', async () => {
+    let signedIn = true
+    const router = setup({ isSignedIn: () => signedIn, permissions: ['dashboard:read'] })
+    await router.push('/profile')
+    signedIn = false
 
     await router.push('/')
 
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBeUndefined()
+  })
+
+  it('does not keep a visitor at the site root waiting while the API wakes, but does for a page', async () => {
+    const router = setup({ restored: () => new Promise(() => {}) })
+
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('welcome')
+
+    const page = router.push('/vehicles').then(() => 'opened')
+    const later = new Promise((resolve) => setTimeout(() => resolve('waiting'), 2_000))
+    expect(await Promise.race([page, later])).toBe('waiting')
   })
 
   it('sends a signed-in user without the permission to /403', async () => {

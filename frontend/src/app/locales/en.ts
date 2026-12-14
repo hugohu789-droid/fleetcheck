@@ -61,6 +61,8 @@ export default {
     openMenu: 'Open menu',
     collapseMenu: 'Collapse menu',
     expandMenu: 'Expand menu',
+    // Beside a menu entry whose page is not built yet.
+    planned: 'Planned',
     // The context pill for the Super Admin, who belongs to no organisation.
     platform: 'Platform',
     theme: {
@@ -73,6 +75,140 @@ export default {
     demo: 'Demo',
     signOut: 'Sign out',
     signOutFailed: `Sign-out could not reach ${brand.name}, so you are still signed in. Please try again.`,
+  },
+  // The wording is fixed (specs/demo-data.md, "Limits of the public demo").
+  demoBanner: {
+    text: 'Shared demo. Use sample data only. Changes may be reset.',
+    detail: 'Other visitors can see what you add.',
+  },
+  // The public page. Only what the app does today, and no price or date (specs/landing.md).
+  landing: {
+    nav: 'Account',
+    signIn: 'Sign in',
+    openApp: 'Open the app',
+    earlyAccess: 'Early Access: still being built',
+    title: brand.tagline,
+    lead: 'WoF, CoF, registration and road user charges for every vehicle in one list, with what is due next and why.',
+    tryDemo: 'Try the demo',
+    registerInterest: 'Register interest',
+    demoNote:
+      'No account needed. The demo sleeps when nobody is using it, so the first page can take up to 20 seconds.',
+    problem: {
+      title: 'One missed date takes a vehicle off the road',
+      text: 'With five or thirty vehicles, the dates sit in a spreadsheet, a glovebox and somebody’s memory. Rentals need a CoF where other cars need a WoF, and road user charges run out by distance, not by date. It is easy to miss one.',
+    },
+    features: {
+      title: 'What it does today',
+      pictures: 'Pictures of the app with made-up vehicles.',
+      due: {
+        title: 'See what is due',
+        text: 'The dashboard counts the vehicles that are overdue, due soon or missing information, and lists the next 30 days. Every count opens the vehicles behind it.',
+        alt: 'The dashboard of a made-up freight company: counts of overdue and due soon vehicles, and the next 30 days.',
+      },
+      why: {
+        title: 'Know why',
+        text: 'Each vehicle shows the rule that applies, the record it comes from and a link to the source. For road user charges it shows the kilometres left and the date of the reading they are counted from.',
+        alt: 'The page of a van whose WoF has run out, with the date, the reason, the source and a button to add a record.',
+      },
+      costs: {
+        title: 'Record costs as they happen',
+        text: 'A driver sees only the vehicles assigned to them, and can add fuel or a repair from a phone. The manager sees every entry and the total.',
+        alt: 'The costs page on a phone, with the total and the latest fuel entries.',
+      },
+    },
+    steps: {
+      title: 'How it works',
+      vehicles: {
+        title: 'Add your vehicles',
+        text: 'Plate, type, weight and use. That decides which rules apply.',
+      },
+      records: {
+        title: 'Add the latest records',
+        text: 'The dates on your WoF, CoF and registration, the end of your RUC licence, and an odometer reading.',
+      },
+      todos: {
+        title: 'Work through the list',
+        text: 'To-dos appear before something falls due, and close when you add the new record.',
+      },
+    },
+    use: {
+      title: 'Using it',
+      personal:
+        'To look around, use the shared demo with sample data. The source code is public to read.',
+      organisation:
+        'To use it in an organisation, a charity or a school included, ask for written permission first. Permission and any service are separate things.',
+      hosting:
+        'Hosting and support by us would be optional. Nothing is on sale yet: register interest, and tell us what you would need.',
+    },
+    faq: {
+      title: 'Questions',
+      live: {
+        q: 'Does it track where vehicles are?',
+        a: 'No. Distances come from the odometer readings people enter, and the app shows the date of the reading it used.',
+      },
+      legal: {
+        q: 'Does it tell me that a vehicle is legal to drive?',
+        a: 'No. Reminders come from the records you enter. They do not replace an inspection or a check with the responsible agency. This is an independent product, not connected with or endorsed by NZTA.',
+      },
+      email: {
+        q: 'Does it send e-mail reminders?',
+        a: 'Not yet. Reminders are to-dos inside the app.',
+      },
+      phone: {
+        q: 'Does it work on a phone?',
+        a: 'Yes, in the browser. There is nothing to install.',
+      },
+      data: {
+        q: 'Can I put my own vehicles in the demo?',
+        a: 'Please do not. The demo is shared: other visitors can see what you add, and it may be reset at any time. Photos cannot be added there.',
+      },
+      price: {
+        q: 'What does it cost?',
+        a: 'There is no price yet. The demo is free to try.',
+      },
+    },
+    interest: {
+      title: 'Register interest',
+      purpose:
+        'Tell us about your fleet if you would like to try Early Access. We ask only for what we need to reply to you. Please leave out vehicle, driver and licence details.',
+      organisation: 'Organisation',
+      email: 'Work email',
+      vehicles: 'Number of vehicles',
+      method: 'How you keep track now',
+      methodOptional: 'How you keep track now (optional)',
+      choose: 'Choose one',
+      required: 'Required.',
+      emailInvalid: 'Enter an email address.',
+      ranges: {
+        '1-4': '1 to 4',
+        '5-10': '5 to 10',
+        '11-20': '11 to 20',
+        '21-30': '21 to 30',
+        '31+': '31 or more',
+      },
+      methods: {
+        spreadsheet: 'Spreadsheet',
+        paper: 'Paper or whiteboard',
+        calendar: 'Calendar',
+        software: 'Other software',
+        none: 'Nothing yet',
+      },
+      prepare: 'Prepare my message',
+      send: 'Send',
+      notOpen:
+        'Sending is not open yet. You can prepare your message here; it stays in this page and goes nowhere.',
+      notSentTitle: 'Not sent',
+      notSent: 'Nobody has received this. Copy it if you want to keep it.',
+      draftSubject: 'Interest in {name} Early Access',
+      copy: 'Copy',
+      copied: 'Copied',
+    },
+    footer: {
+      about: `${brand.name} is a working name for an independent project from New Zealand.`,
+      licence:
+        'The source code is public to read. No licence has been published yet, so all rights are reserved.',
+      source: 'Source code on GitHub',
+    },
   },
   auth: {
     login: {
@@ -95,7 +231,7 @@ export default {
     brand: {
       rules: 'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
       warnings: 'Warns you before anything falls due.',
-      live: 'Shows where every vehicle is, live, from its telematics.',
+      records: 'Keeps records, costs and drivers together for each vehicle.',
     },
     demo: {
       title: 'Demo accounts',
@@ -920,6 +1056,12 @@ export default {
       },
       due: {
         source: 'Source, checked {date}',
+        left: '{km} left, counted from the reading of {date}.',
+        past: '{km} past the end, by the reading of {date}.',
+        oldReading: 'That reading is {days} days old. Add a new one to see what is left now.',
+        addRecord: 'Add {record} record',
+        basis:
+          'Reminders come from the records entered here. They do not confirm that a vehicle may be driven: check with the responsible agency.',
       },
     },
   },

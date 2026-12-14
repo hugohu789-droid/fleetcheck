@@ -76,7 +76,7 @@ Rules from SPEC that the look must keep: `needs_review` is red on the vehicle li
 
 - **Sidebar**: 240 px wide, collapsible to 64 px (icons only, label in a tooltip). At the top, the OdoKoru name and a small context pill: the organisation name for organisation users, "Platform" for the Super Admin. The grouped menu (section 5) scrolls; the collapse button sits at the bottom.
 - **Header**, 56 px high:
-  - Left: the menu button (below 1024 px only), then a breadcrumb from the current route (group, then page).
+  - Left: the menu button (below 1024 px only), then a breadcrumb from the current route (group, then page; not shown below 768 px, where the page title is right under it).
   - Right, in this order:
     1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Shared" tag when the signed-in account is a shared account (FR-A4; `isDemo` on the signed-in user until the user management task renames it `isShared`).
     2. Theme menu: Light, Dark, System (the store already supports all three; the current two-way switch is replaced).

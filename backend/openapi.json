@@ -8726,7 +8726,8 @@
           "driver",
           "filesEnabled",
           "maxFileSizeMb",
-          "timeZone"
+          "timeZone",
+          "demoMode"
         ],
         "type": "object",
         "properties": {
@@ -8794,6 +8795,9 @@
               "null",
               "string"
             ]
+          },
+          "demoMode": {
+            "type": "boolean"
           }
         }
       },

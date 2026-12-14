@@ -1,27 +1,28 @@
 # OdoKoru
 
-OdoKoru is a multi-tenant fleet compliance web app. It works out which compliance rules (WoF, CoF, registration, RUC, the NSW safety check, licences) apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due.
+**Vehicle reminders and records for small New Zealand fleets.** OdoKoru works out which rules apply to each vehicle (WoF, CoF, registration, road user charges), shows what is due next and why, and keeps records, costs and drivers together.
 
-It is an independent portfolio project, built to show how I work with AI coding agents on a real stack. It is not a commercial fleet system.
+**Status: Early Access, still being built.** The demo below works today. It is not ready for real fleet data, and nothing is on sale. Reminders come from the records entered; they do not confirm that a vehicle may be driven. OdoKoru is a working name for an independent project, not connected with or endorsed by NZTA. The code and its addresses still use the earlier name, FleetCheck.
 
-How I work with AI coding agents: [docs/how-i-work-with-agents.md](docs/how-i-work-with-agents.md)
+It is also a record of how I work with AI coding agents on a real stack: [docs/how-i-work-with-agents.md](docs/how-i-work-with-agents.md).
 
 ## Try it
 
-Open **https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io** and pick a demo account on the sign-in page: one click signs you in.
+Open **https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io**, choose **Try the demo** and pick an account: one click signs you in. The demo sleeps when nobody is using it, so the first request may take up to 20 seconds while it wakes up.
 
-The demo sleeps when nobody is using it, so the first request may take up to 20 seconds while it wakes up.
+**Please use sample data only.** The demo is shared: other visitors can see what you add, and it may be reset at any time. Photos cannot be added there, and it sends no e-mail ([`specs/demo-data.md`](specs/demo-data.md), "Limits of the public demo").
 
 | Account | Email | Role | Organisation |
 |---|---|---|---|
 | Olivia Admin | `orgadmin.a@demo.fleetcheck.test` | Organisation Admin | Kauri Freight |
 | Oscar User | `orguser.a@demo.fleetcheck.test` | Organisation User | Kauri Freight |
+| Jack Driver | `driver.a@demo.fleetcheck.test` | Driver | Kauri Freight |
 | Bella Admin | `orgadmin.b@demo.fleetcheck.test` | Organisation Admin | Harbour Rentals |
 | Ben User | `orguser.b@demo.fleetcheck.test` | Organisation User | Harbour Rentals |
 
-All four use the password `FleetCheck-demo-2026`. It is public on purpose: these accounts exist only in the demo (FR-A4). The Super Admin is FleetAdmin, created from secrets (see Deployment); no Super Admin has a public password. Each role sees its own menu (SPEC 3.3); pages not built yet say "Coming soon".
+All five use the password `FleetCheck-demo-2026`. It is public on purpose: these accounts exist only in the demo (FR-A4). The Super Admin is FleetAdmin, created from secrets (see Deployment); no Super Admin has a public password. Each role sees its own menu (SPEC 3.3); menu entries marked "Planned" are not built yet.
 
-**Status:** Demo v1 (target 17 December 2026). Built so far: sign-in, roles and tenant isolation, vehicles with their records and readings (list, page, add and edit), and the compliance engine (each vehicle's due items, compliance status and not road legal). Next: the dashboard and to-dos on real data. See [`docs/iterations.md`](docs/iterations.md).
+Built so far: sign-in, organisations, users and roles, vehicles with records, readings and photos (photos on a local stack only), drivers and their licences, to-dos, the dashboard, costs and maintenance entries, and security logs. Not built: e-mail reminders, import and export, announcements, usage, reports and telematics. See [`docs/iterations.md`](docs/iterations.md).
 
 ## What the demo shows
 
@@ -36,6 +37,7 @@ Each organisation has a small fleet whose dates are counted from the day it was 
 3. On the Vehicles list, filter by not road legal and by due soon, and sort by next due date.
 4. Back on KFT215, add a new WoF record: the item turns OK, the vehicle's status changes and its to-do closes.
 5. Sign in as Bella Admin (Harbour Rentals): the rental cars show a CoF instead of a WoF, the EV shows RUC by distance, and the Sydney cars show registration only.
+6. Sign in as Jack Driver: only KFT202, the vehicle assigned to them, is listed. Add a fuel entry there; as Olivia Admin, find it on the Costs page and in the total.
 
 The demo data is shared. What you change lasts while you use the site; the next time it wakes up after a quiet spell, each organisation you changed gets its demo data back.
 
@@ -92,13 +94,13 @@ ConnectionStrings__Default="Host=localhost;Port=5432;Database=fleetcheck;Usernam
 
 In PowerShell, set the variable first: `$env:ConnectionStrings__Default = "Host=localhost;..."`.
 
-Demo mode is off by default (`Demo:Enabled` in `appsettings.json`), so this API has no accounts to sign in with. To seed the four demo accounts, also set `Demo__Enabled=true`. Docker Compose and the live demo turn it on.
+Demo mode is off by default (`Demo:Enabled` in `appsettings.json`), so this API has no accounts to sign in with. To seed the five demo accounts, also set `Demo__Enabled=true`. Docker Compose and the live demo turn it on.
 
 Access tokens need no signing key in Development, here or in Docker Compose: the API makes a random one when it starts, so access tokens stop working when it restarts (the refresh token, stored in the database, gets a new one). In any other environment the API does not start without `Jwt__SigningKey` (base64, at least 32 bytes).
 
 Sign-in (`POST /api/auth/login`) returns a 15-minute access token and sets a 7-day refresh token in the `__Secure-fleetcheck-refresh` cookie (HttpOnly, Secure, SameSite=Strict, path `/api/auth`). `POST /api/auth/refresh` swaps it for a new access token and a new refresh token; a refresh token used twice ends that sign-in's whole token family. A sign-in lasts at most 30 days, however often it is refreshed; after that refresh returns 401 and the user signs in again. `POST /api/auth/logout` revokes it. Only a hash of each refresh token is stored. Chrome and Firefox treat `http://localhost` as secure, so the Secure cookie works there in Docker Compose; other browsers may not.
 
-Demo mode (`Demo__Enabled`: off in `appsettings.json`, on in `compose.yaml` and the live demo's Container Apps settings in `infra/main.bicep`) writes two demo organisations, each with an Org Admin and an Org User, when the API starts, unless they are already there. It also writes each organisation's demo vehicles, with their records and readings, when it has none written by the seed, has fewer of them than the current demo set (an older version), or the last seed is more than 7 days old; that replaces all of the organisation's vehicles, including any a visitor added. All four share one public password, and `GET /api/auth/demo-accounts` lists them for the login page; both are in `backend/src/FleetCheck.Application/Demo/DemoAccounts.cs`. Their credentials are public, so demo accounts cannot change their password or delete organisations or users. Without the setting, nothing is written and the endpoint returns 404. Earlier versions also seeded a public Super Admin, `superadmin@demo.fleetcheck.test`: at every start, whatever the setting, the API disables it and revokes its refresh tokens once another active Super Admin (FleetAdmin) exists, and never deletes it (SPEC FR-A4). Running the API with `dotnet run` uses `appsettings.Development.json`, which leaves demo mode off; set `Demo__Enabled=true` to try the demo accounts there.
+Demo mode (`Demo__Enabled`: off in `appsettings.json`, on in `compose.yaml` and the live demo's Container Apps settings in `infra/main.bicep`) writes two demo organisations, each with an Org Admin and an Org User, and a Driver in Kauri Freight, when the API starts, unless they are already there. It also writes each organisation's demo vehicles, with their records and readings, when it has none written by the seed, has fewer of them than the current demo set (an older version), or the last seed is more than 7 days old; that replaces all of the organisation's vehicles, including any a visitor added. All five share one public password, and `GET /api/auth/demo-accounts` lists them for the login page; both are in `backend/src/FleetCheck.Application/Demo/DemoAccounts.cs`. Their credentials are public, so demo accounts cannot change their password or delete organisations or users. Without the setting, nothing is written and the endpoint returns 404. Earlier versions also seeded a public Super Admin, `superadmin@demo.fleetcheck.test`: at every start, whatever the setting, the API disables it and revokes its refresh tokens once another active Super Admin (FleetAdmin) exists, and never deletes it (SPEC FR-A4). Running the API with `dotnet run` uses `appsettings.Development.json`, which leaves demo mode off; set `Demo__Enabled=true` to try the demo accounts there.
 
 Once a day the API deletes refresh token rows 30 days after they expired or were revoked: each organisation's rows inside that organisation's tenant scope, then the Super Admin's. It runs when the API starts and every 24 hours after; with scale to zero it runs at least on each start. `Jobs__Enabled=false` switches background jobs off (the integration tests do, except the one that tests the job).
 
@@ -121,6 +123,13 @@ dotnet test backend/FleetCheck.sln     # unit, architecture and integration test
 cd frontend
 npm run lint && npm run type-check
 npm run test
+```
+
+The demo walkthrough, in a browser on the real app (not in CI; `docker compose up` first, then wait until the sign-in page lists the accounts):
+
+```bash
+cd frontend
+npm run e2e                # E2E_BASE_URL=http://localhost:<port> for another port
 ```
 
 The pull-request pipeline ([`.github/workflows/pr.yml`](.github/workflows/pr.yml)) has four jobs: `backend` (lint, build, tests), `frontend` (lint, API types, type check, tests, build), `images` (builds both images, starts the stack and smoke-tests it through Nginx) and `infra` (compiles the Bicep).
@@ -171,6 +180,12 @@ The first request after a quiet period is slow: both Container Apps and Neon sta
 | [`CLAUDE.md`](CLAUDE.md) | How the AI agents work in this repository |
 | [`docs/iterations.md`](docs/iterations.md) | Current iteration and its tasks |
 | [`docs/agent-log.md`](docs/agent-log.md) | Mistakes the agents made, how they were caught, and the guard added |
+
+## Licence and contributions
+
+The source code is public to read. **No licence has been published yet, so all rights are reserved**: GitHub's terms let you view and fork it on GitHub, and nothing here gives further permission. To use it in an organisation, ask for written permission first.
+
+Outside code contributions are not accepted yet, as their terms are not settled. Reports of bugs are welcome as GitHub issues; please put no personal or fleet data in them.
 
 ## Working with AI agents
 

@@ -5,7 +5,7 @@ import BrandMark from '@/shared/components/BrandMark.vue'
 
 // docs/design-system.md 7.1: the name and three short lines on what it does.
 const { t } = useI18n()
-const lines = ['rules', 'warnings', 'live'] as const
+const lines = ['rules', 'warnings', 'records'] as const
 </script>
 
 <template>

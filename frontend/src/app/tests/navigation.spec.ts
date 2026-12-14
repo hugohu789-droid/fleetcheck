@@ -126,7 +126,7 @@ describe('navigation', () => {
         return HttpResponse.json({ status: 401 }, { status: 401 })
       }),
     )
-    const { wrapper, router } = await openApp('/')
+    const { wrapper, router } = await openApp('/vehicles')
 
     expect(wrapper.find('[data-test="starting"]').text()).toContain('20 seconds')
 

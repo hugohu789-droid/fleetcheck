@@ -17,6 +17,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { errorStatus, problemCode } from '@/shared/api/errors'
 import { useForm } from '@/shared/composables/useForm'
+import DemoBanner from '@/shared/components/DemoBanner.vue'
 import { safeRedirect } from '@/shared/utils/redirect'
 
 import type { DemoAccount, LoginRequest } from '../api/auth'
@@ -117,74 +118,90 @@ onMounted(loadDemoAccounts)
 </script>
 
 <template>
-  <div class="sign-in" :class="{ wide }" data-test="sign-in-page">
-    <BrandPanel v-if="wide" />
-    <NCard :title="t('auth.login.title')" data-test="login-form">
-      <NAlert v-if="demo.demoMode.value" type="info" class="wake-up" data-test="wake-up-note">
-        {{ t('auth.login.wakeUp') }}
-      </NAlert>
-      <NForm ref="formRef" :model="form" :rules="rules" @submit.prevent="submitForm">
-        <NFormItem
-          :label="t('auth.login.email')"
-          path="email"
-          :validation-status="fieldErrors.email ? 'error' : undefined"
-          :feedback="fieldErrors.email"
-          data-test="email-item"
-        >
-          <NInput
-            v-model:value="form.email"
-            :input-props="{ type: 'email', autocomplete: 'username', name: 'email' }"
-            data-test="email"
-          />
-        </NFormItem>
-        <NFormItem
-          :label="t('auth.login.password')"
-          path="password"
-          :validation-status="fieldErrors.password ? 'error' : undefined"
-          :feedback="fieldErrors.password"
-          data-test="password-item"
-        >
-          <NInput
-            v-model:value="form.password"
-            type="password"
-            show-password-on="click"
-            :input-props="{ autocomplete: 'current-password', name: 'password' }"
-            data-test="password"
-          />
-        </NFormItem>
-        <NAlert v-if="formError" type="error" class="error" data-test="login-error">
-          {{ formError }}
+  <div class="page">
+    <DemoBanner v-if="demo.demoMode.value" detail />
+    <div class="sign-in" :class="{ wide }" data-test="sign-in-page">
+      <BrandPanel v-if="wide" />
+      <NCard :title="t('auth.login.title')" data-test="login-form">
+        <NAlert v-if="demo.demoMode.value" type="info" class="wake-up" data-test="wake-up-note">
+          {{ t('auth.login.wakeUp') }}
         </NAlert>
-        <NButton
-          type="primary"
-          attr-type="submit"
-          block
-          :loading="signingIn && signingInEmail === null"
-          :disabled="signingIn"
-          data-test="sign-in"
-        >
-          {{ t('auth.login.signIn') }}
-        </NButton>
-      </NForm>
-      <template v-if="demo.demoMode.value">
-        <NDivider />
-        <DemoAccountList
-          :accounts="demo.accounts.value"
-          :loading="demo.loading.value"
-          :failed="demo.failed.value"
-          :selected-email="form.email"
-          :signing-in-email="signingInEmail"
-          :busy="signingIn"
-          @sign-in="signInAs"
-          @retry="loadDemoAccounts"
-        />
-      </template>
-    </NCard>
-    <BrandPanel v-if="!wide" />
+        <NForm ref="formRef" :model="form" :rules="rules" @submit.prevent="submitForm">
+          <NFormItem
+            :label="t('auth.login.email')"
+            path="email"
+            :validation-status="fieldErrors.email ? 'error' : undefined"
+            :feedback="fieldErrors.email"
+            data-test="email-item"
+          >
+            <NInput
+              v-model:value="form.email"
+              :input-props="{ type: 'email', autocomplete: 'username', name: 'email' }"
+              data-test="email"
+            />
+          </NFormItem>
+          <NFormItem
+            :label="t('auth.login.password')"
+            path="password"
+            :validation-status="fieldErrors.password ? 'error' : undefined"
+            :feedback="fieldErrors.password"
+            data-test="password-item"
+          >
+            <NInput
+              v-model:value="form.password"
+              type="password"
+              show-password-on="click"
+              :input-props="{ autocomplete: 'current-password', name: 'password' }"
+              data-test="password"
+            />
+          </NFormItem>
+          <NAlert v-if="formError" type="error" class="error" data-test="login-error">
+            {{ formError }}
+          </NAlert>
+          <NButton
+            type="primary"
+            attr-type="submit"
+            block
+            :loading="signingIn && signingInEmail === null"
+            :disabled="signingIn"
+            data-test="sign-in"
+          >
+            {{ t('auth.login.signIn') }}
+          </NButton>
+        </NForm>
+        <template v-if="demo.demoMode.value">
+          <NDivider />
+          <DemoAccountList
+            :accounts="demo.accounts.value"
+            :loading="demo.loading.value"
+            :failed="demo.failed.value"
+            :selected-email="form.email"
+            :signing-in-email="signingInEmail"
+            :busy="signingIn"
+            @sign-in="signInAs"
+            @retry="loadDemoAccounts"
+          />
+        </template>
+      </NCard>
+      <BrandPanel v-if="!wide" />
+    </div>
   </div>
 </template>
 
 <style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.page > .demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 .sign-in {
   display: grid;
   grid-template-columns: minmax(0, 440px);

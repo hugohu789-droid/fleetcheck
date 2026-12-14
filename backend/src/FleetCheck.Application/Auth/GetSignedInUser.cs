@@ -1,4 +1,5 @@
 using FleetCheck.Application.Common;
+using FleetCheck.Application.Demo;
 using FleetCheck.Application.Files;
 
 namespace FleetCheck.Application.Auth;
@@ -7,7 +8,7 @@ namespace FleetCheck.Application.Auth;
 /// Use case for <c>GET /api/auth/me</c>: the signed-in user and their current roles and permissions,
 /// read from the database rather than from the token, so a change since sign-in shows.
 /// </summary>
-public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant currentTenant, IUserAccounts accounts, IFileStore files)
+public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant currentTenant, IUserAccounts accounts, IFileStore files, DemoOptions demo)
 {
     /// <exception cref="AuthenticationFailedException">The token's user is not found in the token's organisation, or is disabled.</exception>
     public async Task<SignedInUserResponse> ExecuteAsync(CancellationToken cancellationToken)
@@ -38,6 +39,7 @@ public sealed class GetSignedInUser(ICurrentUser currentUser, ICurrentTenant cur
             await accounts.FindDriverAsync(userId, tenantId, cancellationToken),
             files.IsEnabled,
             account.MaxFileSizeMb,
-            account.TimeZone);
+            account.TimeZone,
+            demo.Enabled);
     }
 }

@@ -7,8 +7,7 @@ import { formatMoney } from '@/modules/logEntries'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDate, formatDateTime } from '@/shared/utils/dates'
 
-import { formatDue, formatKm } from '../format'
-import { complianceStatusType } from '../status'
+import { formatKm } from '../format'
 import type { ComplianceRecord, Vehicle } from '../types'
 
 // `canAddRecords`: also adds and removes the records' photos.
@@ -30,34 +29,6 @@ const place = (record: ComplianceRecord) =>
 </script>
 
 <template>
-  <NCard :title="t('vehicles.detail.sections.dueItems')" size="small">
-    <p v-if="vehicle.dueItems.length === 0" class="none" data-test="no-due-items">
-      {{ t('vehicles.detail.noDueItems') }}
-    </p>
-    <ul v-else class="list" data-test="due-items">
-      <!-- Each limit on its own: a date or a reading, never compared with each other (FR-C3a). -->
-      <li v-for="item in vehicle.dueItems" :key="item.id" class="item" data-test="due-item">
-        <div class="line">
-          <strong>{{ item.obligationName }}</strong>
-          <StatusTag
-            :label="t(`vehicles.complianceStatuses.${item.status}`)"
-            :type="complianceStatusType[item.status] ?? 'default'"
-          />
-          <span class="num">{{ formatDue(t, item) }}</span>
-        </div>
-        <p class="secondary">{{ item.reason }}</p>
-        <a
-          :href="item.rule.sourceUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          data-test="due-source"
-        >
-          {{ t('vehicles.detail.due.source', { date: formatDate(item.rule.sourceCheckedOn) }) }}
-        </a>
-      </li>
-    </ul>
-  </NCard>
-
   <NCard :title="t('vehicles.detail.sections.records')" size="small">
     <p v-if="vehicle.records.length === 0" class="none" data-test="no-records">
       {{ t('vehicles.detail.noRecords') }}

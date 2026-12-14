@@ -26,3 +26,8 @@ h1 {
 .n-modal.dialog {
   width: min(480px, calc(100vw - 32px));
 }
+
+/* A plain link in the theme's colour: the browser's own blue is hard to read on a dark page. */
+:where(a) {
+  color: var(--fc-primary);
+}

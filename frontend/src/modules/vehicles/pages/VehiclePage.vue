@@ -15,6 +15,7 @@ import PageState from '@/shared/components/PageState.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { formatDate } from '@/shared/utils/dates'
 
+import DueItemsCard from '../components/DueItemsCard.vue'
 import ReadingFormDrawer from '../components/ReadingFormDrawer.vue'
 import RecordCostDrawer from '../components/RecordCostDrawer.vue'
 import RecordFormDrawer from '../components/RecordFormDrawer.vue'
@@ -50,6 +51,12 @@ const canReadLog = computed(
 // page shows at once (a new record or reading at the top of its history).
 const editing = ref(false)
 const addingRecord = ref(false)
+// The record a due item asks for; null when the form was opened from the top of the page.
+const recordWanted = ref<string | null>(null)
+function addRecord(obligationCode: string | null) {
+  recordWanted.value = obligationCode
+  addingRecord.value = true
+}
 const addingReading = ref(false)
 const addingCostTo = ref<ComplianceRecord | null>(null)
 // A cost added to a record is a new log entry: the Log card starts again with it.
@@ -135,7 +142,7 @@ const subtitle = computed(() =>
             t('vehicles.write.edit')
           }}</NButton>
           <template v-if="canAddRecords">
-            <NButton data-test="add-record" @click="addingRecord = true">{{
+            <NButton data-test="add-record" @click="addRecord(null)">{{
               t('vehicles.write.addRecord')
             }}</NButton>
             <NButton data-test="add-reading" @click="addingReading = true">{{
@@ -162,6 +169,12 @@ const subtitle = computed(() =>
       @retry="reload"
     >
       <div v-if="vehicle" class="sections" data-test="vehicle-detail">
+        <DueItemsCard
+          :vehicle="vehicle"
+          :can-add-records="canAddRecords"
+          @add-record="addRecord"
+          @add-reading="addingReading = true"
+        />
         <VehicleDetailsCard
           :vehicle="vehicle"
           :can-edit="canEdit"
@@ -180,7 +193,12 @@ const subtitle = computed(() =>
 
     <template v-if="vehicle">
       <VehicleFormDrawer v-model:show="editing" :vehicle="vehicle" @saved="saved" @stale="reload" />
-      <RecordFormDrawer v-model:show="addingRecord" :vehicle="vehicle" @saved="saved" />
+      <RecordFormDrawer
+        v-model:show="addingRecord"
+        :vehicle="vehicle"
+        :obligation-code="recordWanted"
+        @saved="saved"
+      />
       <RecordCostDrawer
         v-model:record="addingCostTo"
         :vehicle="vehicle"
