@@ -308,7 +308,10 @@ public sealed class SecurityLogSignInFilterTests(PostgresFixture postgres) : ICl
         while (!limiter.Acquire(client, email).IsAllowed)
         {
             Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The limiter never allowed a request again.");
-            await Task.Delay(TimeSpan.FromMilliseconds(300));
+
+            // Each try also takes one of the IP's 30 permits, whose window is renewed on its own and may be a moment
+            // later than this one: so few tries that two fills and the waiting between them stay within the 30.
+            await Task.Delay(TimeSpan.FromSeconds(1));
         }
 
         for (var i = 1; i < LoginRateLimiter.PerIpAndEmail; i++)
