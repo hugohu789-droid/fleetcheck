@@ -9,7 +9,7 @@ export interface Interest {
 export const vehicleRanges = ['1-4', '5-10', '11-20', '21-30', '31+'] as const
 export const currentMethods = ['spreadsheet', 'paper', 'calendar', 'software', 'none'] as const
 
-/** The text a visitor copies. `labels` are the translated words of the choices. */
+/** The text a visitor sends or copies: what they entered, in the words `t` gives. */
 export function interestDraft(
   t: (key: string, values?: Record<string, unknown>) => string,
   interest: Interest,

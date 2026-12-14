@@ -72,7 +72,7 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
         // Expired yesterday: overdue, and registration makes the vehicle not road legal (FR-V7).
         var rego = Assert.Single(vehicle.DueItems, d => d.ObligationCode == "rego");
         Assert.Equal(("overdue", new DateOnly(2026, 12, 11), (string?)null), (rego.Status, rego.DueDate, rego.MissingFact));
-        Assert.Equal("Registration expires on 11 December 2026 (Registration record L-1, issued 10 January 2026).", rego.Reason);
+        Assert.Equal("Registration expired on 11 December 2026 (Registration record L-1, issued 10 January 2026).", rego.Reason);
         Assert.Equal(("overdue", true), (vehicle.ComplianceStatus, vehicle.NotRoadLegal));
         Assert.Equal(new NextDueResponse("Registration", "overdue", new DateOnly(2026, 12, 11), null), vehicle.NextDue);
 

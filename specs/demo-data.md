@@ -9,7 +9,7 @@ Part of the product spec (index: `SPEC.md`). Proposed 2026-12-10, for Hugo's rev
 - **Kauri Freight** (NZ freight, about 8 vehicles): two heavy diesel trucks (CoF and RUC; one RUC due soon by distance), a diesel ute (all OK), a van whose WoF is overdue (not road legal), a car whose registration is due in about two weeks, an EV first registered after 1 November 2026 with no WoF record (due date from first registration), a vehicle with no registration record (missing data), and one archived vehicle.
 - **Harbour Rentals** (NZ rentals and a Sydney branch, about 7 vehicles): light rental cars on CoF A (one due soon), a rental EV with RUC, two `AU-NSW` vehicles (registration, one due soon), and one `off_road` vehicle.
 - **Drivers** (`specs/vehicles.md`, "Drivers and assignments"): Kauri Freight has four and Harbour Rentals three, with current and ended assignments. The shared Organisation User of each is linked to one, so signed in as them the "Assigned to me" filter shows a vehicle they can add records to. They are written again with the vehicles.
-- **Costs:** Kauri Freight's trucks, ute and van have a few fuel and service entries, so the costs page and its total say something. Kauri Freight also has a fifth shared account, Jack Driver (role Driver), linked to the driver of KFT202: signed in as them, that is the only vehicle in the list. A demo database from before this account gets it at the next start.
+- **Costs:** Kauri Freight's trucks, ute and van have a few fuel and service entries, so the costs page and its total say something; a Harbour Rentals van and car have one each. Kauri Freight also has a fifth shared account, Jack Driver (role Driver), linked to the driver of KFT202: signed in as them, that is the only vehicle in the list. A demo database from before this account gets it at the next start.
 - Each vehicle has a record history of two or three records per obligation and a handful of odometer readings, so the vehicle page shows real history. Plates, makes and models are realistic but invented.
 
 Changes a visitor makes, the walkthrough's own included (step 4's WoF record), stay until the next reseed (Hugo, 2026-12-11, #113), which is now the next start after the visit (Data, above).
@@ -23,9 +23,9 @@ Changes a visitor makes, the walkthrough's own included (step 4's WoF record), s
 6. Sign in as Jack Driver: only KFT202 is listed. Add a fuel entry there. Signed in as Kauri Freight's Org Admin again, the entry is on the Costs page and in its total.
 
 **Limits of the public demo.** Anyone can sign in, so the demo holds sample data only. The server keeps these limits; the pages only explain them.
-- **Banner.** Every page of a demo shows "Shared demo. Use sample data only. Changes may be reset.", before and after sign-in, and it cannot be closed; before sign-in it adds that other visitors can see what is added. Before sign-in the pages know from `GET /api/auth/demo-accounts`, after it from `demoMode` of `GET /api/auth/me`.
+- **Banner.** Every page of a demo shows "Shared demo. Use sample data only. Changes may be reset.", before and after sign-in, and it cannot be closed; before sign-in it adds that other visitors can see what is added. The "not allowed" and "not found" pages, which show no data, leave it out. Before sign-in the pages know from `GET /api/auth/demo-accounts`, after it from `demoMode` of `GET /api/auth/me`.
 - **No uploads.** Demo mode switches receipts and photos off whatever `Files:Path` says, except in Development (Docker Compose), where the visitor is the developer.
-- **Nothing leaves.** The app has no code that sends e-mail, messages or any other call to another host; a test in `Architecture.Tests` keeps it so. A new user gets a temporary password on the screen, not an invitation.
+- **Nothing leaves.** The app has no code that sends e-mail, messages or any other call to another host; a test in `Architecture.Tests` refuses .NET's own mail, HTTP and socket clients in our code. A package that calls out by itself would not be seen by it, so a new package is checked for that. A new user gets a temporary password on the screen, not an invitation.
 - **Off means off.** Without `Demo:Enabled` nothing is seeded or written again, the list of accounts answers 404 and no page shows a demo button. Accounts seeded earlier are not removed, and their password is public: never switch demo mode off on a database that had it on and then put real data there. Start real use on a new database.
 - **Reset.** Writing the data again touches the two demo organisations only, found by their shared accounts.
 
@@ -39,4 +39,4 @@ Changes a visitor makes, the walkthrough's own included (step 4's WoF record), s
 3. The walkthrough works on the live site after deploy.
 4. With demo mode on outside Development, a photo cannot be added even where `Files:Path` is set.
 5. With demo mode off, the demo accounts are not created and not listed; with it on, writing the demo data again leaves every other organisation as it was.
-6. The banner is on the public page, the sign-in page and every page after sign-in, and on none of them without demo mode.
+6. The banner is on the public page, the sign-in page and every page after sign-in that shows data, and on none of them without demo mode.

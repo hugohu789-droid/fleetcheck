@@ -112,7 +112,7 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
           status: 'overdue',
           dueDate: '2026-12-02',
           dueOdometerKm: null,
-          reason: 'CoF expires on 2 December 2026 (CoF record COF-20431, issued 2 June 2026).',
+          reason: 'CoF expired on 2 December 2026 (CoF record COF-20431, issued 2 June 2026).',
           missingFact: null,
           rule: rule(
             'nz.cof',

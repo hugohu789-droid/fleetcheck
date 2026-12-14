@@ -52,7 +52,7 @@ export const limits = {
   maxReadingKm: 2_000_000,
 } as const
 
-/** A reading older than this is called old beside a distance limit. Our own choice, not a rule: five readings a month apart are usual. */
+/** A reading older than this is called old beside a distance limit. Our own choice, not a rule (Hugo, 2026-12-14): five readings a month apart are usual. */
 export const oldReadingDays = 30
 
 export const complianceStatuses = ['ok', 'due_soon', 'overdue', 'unknown'] as const

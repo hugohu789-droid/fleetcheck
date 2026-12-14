@@ -48,6 +48,17 @@ public class ComplianceEngineTests
         Assert.Equal("WoF expires on 1 June 2027 (WoF record W-9, issued 1 June 2026).", wof.Reason);
     }
 
+    [Theory]
+    [InlineData(0, "expires")] // The expiry day itself is still valid.
+    [InlineData(-1, "expired")]
+    public void TheReasonSaysExpiredFromTheDayAfterTheExpiry(int daysFromToday, string verb)
+    {
+        var expiry = _today.AddDays(daysFromToday);
+        var wof = Item(Evaluate(_car, Wof(expiry.AddYears(-1), expiry, "W-9")), ObligationCode.Wof);
+
+        Assert.StartsWith($"WoF {verb} on ", wof.Reason, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AFailedWofLeavesTheEarlierPrintedExpiryAsItStands()
     {

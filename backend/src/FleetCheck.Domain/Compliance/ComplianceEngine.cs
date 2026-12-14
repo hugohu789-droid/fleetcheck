@@ -227,12 +227,15 @@ public static class ComplianceEngine
         }
 
         // FR-C4a: the printed expiry is the due date until a newer record replaces it; never recalculated.
+        // The expiry day itself is still valid, so only the day after says "expired".
+        var status = DateStatus(expiry, today);
+        var verb = status == DueItemStatus.Overdue ? "expired" : "expires";
         return new DueItemResult(
             rule,
-            DateStatus(expiry, today),
+            status,
             expiry,
             null,
-            $"{rule.ShortName} expires on {Format(expiry)} ({RecordName(rule, record)}, issued {Format(record.IssuedOn)}).",
+            $"{rule.ShortName} {verb} on {Format(expiry)} ({RecordName(rule, record)}, issued {Format(record.IssuedOn)}).",
             null);
     }
 

@@ -76,7 +76,7 @@ test('a new WoF record settles the overdue van everywhere, and nothing else', as
   await page.getByRole('link', { name: van }).click()
   const wof = at(page, 'due-item').filter({ hasText: 'Warrant of Fitness' })
   await expect(wof).toContainText('Overdue')
-  await expect(wof).toContainText(/WoF expired on|WoF expires on/)
+  await expect(wof).toContainText('WoF expired on')
   await expect(at(wof, 'due-source')).toHaveAttribute('href', /nzta\.govt\.nz/)
 
   await at(wof, 'due-add-record').click()

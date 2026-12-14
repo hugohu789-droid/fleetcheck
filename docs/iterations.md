@@ -35,6 +35,11 @@ Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their remi
 - [x] 2. Vehicle photos, in the local deployment only: on the Add vehicle form, the list and the vehicle page (Nginx and a migration: Hugo merges).
 - [x] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
 
+## Phase 1 release of the public demo (asked for by Hugo, 2026-12-14)
+
+- [x] 1. A public page with an interest form, a working product name set in one place, the limits of the shared demo, and a shared Driver account. Specs: `specs/landing.md`, `specs/demo-data.md`; names: `docs/phase-1/rename-map.md` (infrastructure and Nginx: Hugo merges).
+- [x] 2. With it, from walking through the demo: the distance left in the vehicle list and on the due items, with the age of the reading and a button to add what is missing; "Planned" beside menu entries not built yet; no breadcrumb on phones; no $0.00 total while a list loads; ended assignments may overlap.
+
 ## Demo v1 (done)
 
 Goal: an Org Admin signs in on the live site, sees vehicles with their WoF, CoF, RUC and registration status, sees what is due soon on the dashboard and to-dos, and opens a vehicle to see its dates and history. Nothing else until that works on the live site.
@@ -84,9 +89,11 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Task 2: the last-Org-Admin and self-change rules live in Application and Infrastructure (`UserUpdates`, `DisableUser`, `ResetUserPassword`), not in Domain: the last-admin count needs a query. Move them behind a Domain service if another write needs them.
 - #138 round 1: `docs/backend.md`, "Exception: signed-in only", lists three endpoints as today's, but the allow-list in `EndpointTests` has more (the roles' permission list, and `GET` and `PUT /api/auth/me/licence`). Say only that the list in `EndpointTests` holds them, in the weekly rules PR.
 
+### Demo
+- #140 round 1: until the API first answers, the public page and the sign-in page take the demo to be on, so a deployment without demo mode would show the banner and "Try the demo" for up to 20 seconds, and for as long as the API fails. No deployment is without demo mode today. Fix it before the first one: show them only once the list of accounts has come, with neutral words while waiting.
+
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.
-- Phase 1: a due item past its date still reads "WoF expires on 5 December 2026"; it should say "expired". The text is the rule's, stored with the item, so it needs a recalculation when changed.
 - #112 round 1: while the first version with due items deploys, the old revision still takes writes and does not recalculate, so a vehicle it creates has no due items (listed as `ok`) and a record it adds leaves them stale until the next daily run, up to about a day. Recalculate once all traffic is on the new revision (for example a run triggered after the revision switch), with a test of a vehicle written without due items.
 - #112 round 1: `docs/backend.md` lists the health check and the two FR-A4 start-up steps as the only places that catch database errors; `ComplianceRecalculation.RunDailyAsync` (like `RefreshTokenCleanup`) catches and logs them per organisation. Add the background jobs to that list in the weekly rule-change PR.
 

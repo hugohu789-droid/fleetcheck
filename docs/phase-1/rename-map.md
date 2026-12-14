@@ -13,6 +13,8 @@ What carries the new name, what keeps the old one, and why. Phase 1 changes name
 | 3 | In documents the name stands in `README.md`, the title of `SPEC.md`, `specs/overview.md` (Decisions) and this file |
 | 4 | Run `npm run test` and `npm run e2e` with `VITE_BRAND_NAME` set |
 
+A name with `<`, `&`, `"`, `{`, `@` or `|` would need escaping first: these mean something in HTML or in the texts.
+
 The pictures on the public page show the icon and not the name, so they stay. A name chosen but not yet public is never written in this repository, its issues or its commits: it would be open to anyone to register first.
 
 ## 1. Names people see: changed

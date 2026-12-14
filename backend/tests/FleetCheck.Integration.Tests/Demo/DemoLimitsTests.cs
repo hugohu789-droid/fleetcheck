@@ -3,8 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FleetCheck.Application.Auth;
+using FleetCheck.Application.Common;
 using FleetCheck.Application.Demo;
 using FleetCheck.Infrastructure.Persistence;
+using FleetCheck.Infrastructure.Roles;
 using FleetCheck.Integration.Tests.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -103,7 +105,10 @@ public sealed class DemoLimitsTests(PostgresFixture postgres) : IClassFixture<Po
     [Fact]
     public async Task ADatabaseSeededBeforeTheDriverExistedGetsThatAccountInItsOrganisationOnly()
     {
+        // A customer organisation, older than the demo ones so that it is read first, with its own copy of the Driver role
+        // and a user who is no demo account: the account with the public password must never be written there.
         var database = await NewDatabaseAsync();
+        var customer = await AddCustomerAsync(database);
         await using (new ApiFactory(database, demoEnabled: true).Started())
         {
         }
@@ -124,6 +129,34 @@ public sealed class DemoLimitsTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(
             DemoAccounts.OrganisationA,
             await ScalarAsync(database, $"SELECT string_agg(t.name, ',') FROM app_user u JOIN tenant t ON t.id = u.tenant_id WHERE u.email = '{_driverEmail}'"));
+        Assert.Equal("fleet@customer.example.com", await ScalarAsync(database, $"SELECT string_agg(email, ',') FROM app_user WHERE tenant_id = '{customer}'"));
+    }
+
+    [Fact]
+    public async Task AVisitorsUserWithTheDriversEmailIsLeftAloneAndNotLinked()
+    {
+        // Before the account existed, a visitor could give a user of theirs this email. The start keeps that user as it
+        // is, and the demo driver stays without a user.
+        var database = await NewDatabaseAsync();
+        await using (new ApiFactory(database, demoEnabled: true).Started())
+        {
+        }
+
+        await ExecuteAsync(
+            database,
+            $"""
+            UPDATE app_user SET is_demo = false, display_name = 'A visitor' WHERE email = '{_driverEmail}';
+            UPDATE vehicle SET created_at = created_at - interval '30 days';
+            """);
+
+        await using (new ApiFactory(database, demoEnabled: true).Started())
+        {
+        }
+
+        Assert.Equal("A visitor", await ScalarAsync(database, $"SELECT string_agg(display_name, ',') FROM app_user WHERE email = '{_driverEmail}'"));
+        Assert.Equal("0", await ScalarAsync(database, $"SELECT count(*)::text FROM driver d JOIN app_user u ON u.id = d.user_id WHERE u.email = '{_driverEmail}'"));
+        // The vehicles were written again, so the link was looked for.
+        Assert.Equal("0", await ScalarAsync(database, "SELECT count(*)::text FROM vehicle WHERE created_at < now() - interval '20 days'"));
     }
 
     [Fact]
@@ -195,6 +228,28 @@ public sealed class DemoLimitsTests(PostgresFixture postgres) : IClassFixture<Po
         await using var scope = factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>().Database.MigrateAsync();
         return builder.ConnectionString;
+    }
+
+    private static async Task<Guid> AddCustomerAsync(string database)
+    {
+        var tenant = Guid.CreateVersion7();
+        await ExecuteAsync(
+            database,
+            $"""
+            INSERT INTO tenant (id, name, created_at, updated_at) VALUES ('{tenant}', 'Customer Ltd', now(), now());
+            INSERT INTO app_user (id, tenant_id, email, display_name, password_hash, status, is_demo, created_at, updated_at)
+            VALUES ('{Guid.CreateVersion7()}', '{tenant}', 'fleet@customer.example.com', 'Customer Admin', 'hash', 'Active', false, now(), now());
+            """);
+        await using var factory = new ApiFactory(database);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FleetCheckDbContext>();
+        using (TenantScope.For(tenant))
+        {
+            await db.CopyRoleTemplatesAsync(CancellationToken.None);
+            await db.SaveChangesAsync();
+        }
+
+        return tenant;
     }
 
     private static async Task<string?> ScalarAsync(string database, string sql)

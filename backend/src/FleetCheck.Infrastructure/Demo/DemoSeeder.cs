@@ -376,8 +376,8 @@ internal sealed partial class DemoSeeder(
             var driver = new Driver(seed.Name);
             if (seed.UserEmail is not null)
             {
-                // Null, so not linked, when the Super Admin has changed the shared account's email.
-                driver.LinkTo(await db.Set<AppUser>().Where(u => u.Email == seed.UserEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken));
+                // Null, so not linked, when the Super Admin has changed the shared account's email, or a visitor's own user has it.
+                driver.LinkTo(await db.Set<AppUser>().Where(u => u.IsDemo && u.Email == seed.UserEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken));
             }
 
             if (seed.LicenceExpiresInDays is { } days)
@@ -429,7 +429,7 @@ internal sealed partial class DemoSeeder(
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: already there")]
     private static partial void LogAlreadySeeded(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo data not written: {Count} demo email(s) already belong to platform users")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo data not written: {Count} demo email(s) already belong to another user")]
     private static partial void LogEmailTaken(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Demo data: no connection string; nothing written")]

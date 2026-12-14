@@ -236,7 +236,7 @@ Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A drive
 
 **Grounds**, read 2026-12-14:
 - **New Zealand:** a person may not drive on a road without an appropriate current driver licence (Land Transport Act 1998, s 5(1)(a)). That section is about the driver. The business has its own duty to keep workers and others safe, so far as is reasonably practicable, with safe systems of work (Health and Safety at Work Act 2015, s 36).
-- **New South Wales:** nobody may drive unlicensed, nor "employ or permit" someone unlicensed to drive (Road Transport Act 2013, s 53(1)). Read on a law firm's page, since the official site could not be opened: check it there before the rule's source is written in the code.
+- **New South Wales:** nobody may drive unlicensed, nor "employ or permit" someone unlicensed to drive (Road Transport Act 2013, s 53(1)). Checked by Hugo, 2026-12-14, in the consolidated Act on AustLII.
 - The app says that the licence date has passed; it gives no legal advice. None of these laws says that software must block an assignment: that is the product's choice.
 
 **Shown:** a "Licence" column on the Drivers list and a line on the driver page; a card "Driver licences" on the dashboard (expired, due soon), opening the Drivers list with that filter; and for the driver, a line at the top of their own dashboard from `due_soon`, with a link to update the date.

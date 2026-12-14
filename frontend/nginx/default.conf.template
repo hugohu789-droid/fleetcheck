@@ -63,8 +63,8 @@ server {
     }
 
     # Receipts and photos: the only API calls larger than Nginx's 1 MB. 10 MB is the most an organisation can be given
-    # (specs/maintenance-and-usage.md, "Vehicle log", task 3; specs/vehicles.md, "Vehicle photos"); the rest is the form around the file. The live site takes 1 MB pictures
-    # (${UPLOAD_LIMIT} there, infra/main.bicep). Otherwise as /api/ below.
+    # (specs/maintenance-and-usage.md, "Vehicle log", task 3; specs/vehicles.md, "Vehicle photos"); the rest is the form around the file. On Azure the limit fits 1 MB
+    # pictures (infra/main.bicep), though the public demo there takes none. Otherwise as /api/ below.
     location ~ ^/api/(log-entries|compliance-records|vehicles)/[^/]+/files$ {
         client_max_body_size ${UPLOAD_LIMIT};
         proxy_pass ${API_UPSTREAM};
