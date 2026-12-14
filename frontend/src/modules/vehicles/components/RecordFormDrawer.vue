@@ -40,7 +40,8 @@ import RecordCostFields from './RecordCostFields.vue'
 // An inspection can be recorded as failed, and says where and at what reading it was done
 // (specs/maintenance-and-usage.md, "Vehicle log", task 1).
 // Records are only added: a wrong one is corrected by adding a newer one.
-const props = defineProps<{ vehicle: Vehicle }>()
+/** `obligationCode`: the record to start with, when a due item asks for it. */
+const props = defineProps<{ vehicle: Vehicle; obligationCode?: string | null }>()
 const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ saved: [vehicle: Vehicle] }>()
 
@@ -92,7 +93,7 @@ const inspectionFailed = computed(() => inspection.value && form.result === 'fai
 
 watch(show, (open) => {
   if (!open) return
-  Object.assign(form, blank())
+  Object.assign(form, blank(), { obligationCode: props.obligationCode ?? null })
   clearErrors()
   formRef.value?.restoreValidation()
 })

@@ -185,6 +185,12 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'TRUSTED_PROXY'
               value: '0.0.0.0/0'
             }
+            {
+              // For when uploads are switched on here; the public demo takes none. Pictures of at most 1 MB (Hugo, 2026-12-14): 1 MB, the 200 KB small picture sent with
+              // it and the form around both. An organisation's own limit above 1 MB has no effect here.
+              name: 'UPLOAD_LIMIT'
+              value: '1300k'
+            }
           ]
         }
       ]

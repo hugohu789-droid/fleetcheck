@@ -15,7 +15,7 @@ import { RouterView, useRouter } from 'vue-router'
 import { palettes, themeCssVars, themeOverrides, useThemeStore } from '@/app/theme'
 
 const theme = useThemeStore()
-// Naive UI's light theme is the default (null); the FleetCheck palette is laid over either one.
+// Naive UI's light theme is the default (null); our palette is laid over either one.
 const naiveTheme = computed(() => (theme.isDark ? darkTheme : null))
 const palette = computed(() => (theme.isDark ? palettes.dark : palettes.light))
 const overrides = computed(() => themeOverrides(palette.value, theme.isDark))
@@ -30,7 +30,7 @@ watchEffect(() => {
   root.style.colorScheme = theme.isDark ? 'dark' : 'light'
 })
 
-// The first page behind sign-in waits for the session restore (app/guard.ts), which can take 20 seconds
+// The first page behind sign-in waits for the session restore (app/guard.ts), which can take 30 seconds
 // while the demo wakes. Until the first navigation ends, say so instead of showing a blank page.
 const { t } = useI18n()
 const started = ref(false)

@@ -1,6 +1,6 @@
 # Vehicles and drivers
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.5 Vehicles and drivers
 - FR-V0 **Asset types**: every asset is a `vehicle` (road vehicle), `trailer` or `plant` (non-road equipment such as excavators, forklifts, generators). Plant is tracked mainly by engine hours rather than kilometres; its obligations (servicing, equipment certificates) can be hours-based or date-based. The asset type decides which fields and rules apply.
@@ -17,7 +17,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - **Driver** (`driver`, tenant-owned): `name` (required), `user_id` (null, or a user of the same organisation, loaded through the tenant filter; unique within the organisation, so a user is linked to at most one driver), `status` (`active`, `archived`).
   - **Vehicle assignment** (`vehicle_assignment`, tenant-owned): vehicle, driver, start date, end date (null while current). A vehicle can have more than one current driver, for example for shifts. The history is kept; nothing is deleted.
   - **Assigning** needs `vehicle:assign` (3.4): creating and ending assignments, from the vehicle page or the driver page. **Linking** a driver to a user, and unlinking them, needs `user:write` as well as `driver:write`, because a link gives the user access to vehicles.
-  - **Start date:** today or earlier (to record history), never in the future. The same driver and vehicle cannot have two open assignments at once (409).
+  - **Start date:** today or earlier (to record history), never in the future. The same driver and vehicle cannot have two open assignments at once (409). Ended ones may overlap each other and the open one (Hugo, 2026-12-14): the history is what people entered, and nothing is counted from it.
   - **End date:** today unless another date is given; not before the start date, and not in the future. An assignment is current while it has no end date, so ending it takes effect at once, whatever the date. "Today" is in the organisation's time zone.
   - **Archiving a driver** ends their open assignments on that date. An archived driver cannot get a new assignment. The link to their user stays, but gives no vehicles; it still counts as that user's one link, so linking the user to another driver means unlinking this one first. Restoring a driver does not restore their old assignments.
   - **Archiving a vehicle** ends its open assignments on that date. An archived vehicle cannot be assigned.
@@ -47,7 +47,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
 | `GET /api/vehicles` | `page`, `pageSize`, `search` (plate, make or model), `assetType`, `operationalStatus`, `complianceStatus`, `reviewStatus`, `notRoadLegal` (`true`), `assignedToMe` (`true`), `sort` (`plate`, `nextDueDate`, `complianceStatus`; default `plate`) | List of vehicle summaries |
 | `GET /api/vehicles/{id}` | | Vehicle |
 
-- **Vehicle summary:** `id`, `plate`, `assetType` (`vehicle`, `trailer`, `plant`), `make`, `model`, `year`, `jurisdictionCode`, `className`, `operationalStatus` (`in_service`, `off_road`, `archived`), `complianceStatus` (`ok`, `due_soon`, `overdue`, `unknown`), `reviewStatus` (`clear`, `needs_review`), `notRoadLegal` (FR-V7, worked out by the server), `nextDue` (the due item that falls due first: `obligationName`, `status`, `dueDate`, `dueOdometerKm`; or null), `assignedDrivers` (`[{ id, name }]`, the drivers currently assigned; shown to everyone who can see the vehicle, FR-V4), `assignedToMe` (true when one of them is the driver linked to the signed-in user, 3.4).
+- **Vehicle summary:** `id`, `plate`, `assetType` (`vehicle`, `trailer`, `plant`), `make`, `model`, `year`, `jurisdictionCode`, `className`, `operationalStatus` (`in_service`, `off_road`, `archived`), `complianceStatus` (`ok`, `due_soon`, `overdue`, `unknown`), `reviewStatus` (`clear`, `needs_review`), `notRoadLegal` (FR-V7, worked out by the server), `nextDue` (the due item that falls due first: `obligationName`, `status`, `dueDate`, `dueOdometerKm`; or null), `nextDueDistance` (list only: the due item with the lowest end reading: `obligationName`, `status`, `dueOdometerKm`, `kmLeft` from the latest reading, negative when past it and null with none; or null. The list shows it under the next due date, as neither says which comes first, FR-C3a; Hugo, 2026-12-14), `assignedDrivers` (`[{ id, name }]`, the drivers currently assigned; shown to everyone who can see the vehicle, FR-V4), `assignedToMe` (true when one of them is the driver linked to the signed-in user, 3.4).
 - **Vehicle:** the summary's fields, and `vin`, `use` (`private`, `rental`, `commercial`), `gvmKg`, `fuelType`, `firstRegisteredNz`, `firstRegisteredAnywhere`, `odometer` (`{ readingKm, source, recordedAt }` or null; `source` is `manual`, `telematics` or `import`, FR-G5), `extraAttributes` (an object, 8.4), `dueItems`, `rowVersion`.
 - **Due item:** `id`, `obligationCode`, `obligationName`, `status` (`overdue`, `due_soon`, `ok`, `not_applicable`, `missing_data`), `dueDate`, `dueOdometerKm`, `dueEngineHours` (each null when the item has no such limit; never combined, FR-C3a), `reason` (plain language), `missingFact` (the fact to enter, for `missing_data`; otherwise null), `rule` (`{ code, version, sourceUrl, sourceCheckedOn }`), `provisional` (true while the vehicle needs review, FR-C6).
 - `nextDueDate` sorts by the summary's `nextDue.dueDate`, with vehicles that have none last.
@@ -77,7 +77,7 @@ Proposed 2026-12-10, for Hugo's review. Where this part differs from the text ab
 - **Summary:** `id`, `plate`, `make`, `model`, `year`, `jurisdictionCode`, `operationalStatus`, `complianceStatus`, `notRoadLegal`, `nextDue` (as 7.2 above, or null). Archived vehicles are left out unless `operationalStatus=archived` is asked for.
 - **Vehicle:** the summary's fields, and `vin`, `use`, `gvmKg`, `fuelType`, `firstRegisteredNz`, `firstRegisteredAnywhere`, `odometer` (latest reading or null), `dueItems` (7.2 above), `records` (newest `issuedOn` first), `odometerReadings` (newest first, at most 20), `rowVersion`.
 - Until task 3 builds the engine, `complianceStatus` is `unknown`, `nextDue` null, `notRoadLegal` false and `dueItems` empty.
-- **Screens:** the Vehicles page (the existing menu entry): `DataTable` with search, filters, sort and status tags, each plate a link. The vehicle page: plate, make, model and year in the header with the status tags; cards for details, due items, compliance records (history) and odometer readings.
+- **Screens:** the Vehicles page (the existing menu entry): `DataTable` with search, filters, sort and status tags, each plate a link. The vehicle page: plate, make, model and year in the header with the status tags; cards for due items (first), details, compliance records (history) and odometer readings. A due item counted in distance says how much is left and from which day's reading; when that reading is more than 30 days old it says so and offers to add one (30 days is our own choice, not a rule). An item that is overdue, due soon or missing data has a button that opens the form for what it needs. The card says that reminders come from the records entered and do not confirm that a vehicle may be driven.
 - A few vehicles are seeded in each shared test organisation so the pages show data; the full set comes with task 5.
 
 **Acceptance criteria**
@@ -177,7 +177,7 @@ Asked for by Hugo, 2026-12-14; for Hugo's review. It builds on receipts and phot
 - **A new vehicle's photos** are sent after the vehicle is saved, one by one. If one fails the vehicle stays, and the page says which photo was not added and opens the vehicle, where it can be added again.
 - **An archived vehicle** keeps its photos; none can be added (400 on `file`).
 - **Database:** `attachment` gets `vehicle_id` (nullable, composite foreign key with `tenant_id`). Its check becomes "exactly one of the three owners". No existing row changes.
-- **Deployment:** Nginx allows 11 MB on this upload path too, so Hugo merges the PR. The demo reseed deletes the photos of the shared test organisations with their vehicles.
+- **Deployment:** Nginx allows the same upload size on this path too (`specs/maintenance-and-usage.md`), so Hugo merges the PR. The demo reseed deletes the photos of the shared test organisations with their vehicles.
 
 **Acceptance criteria**
 1. Locally, a 7 MB photo chosen in the Add vehicle form arrives under the organisation's limit, shows in the list and on the vehicle page, opens large on a click, and is still there after a restart.
@@ -191,7 +191,7 @@ Asked for by Hugo, 2026-12-14; for Hugo's review. It builds on receipts and phot
 
 ## Driver licences and their reminder (FR-V4)
 
-Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A driver adds the expiry date of their own licence; FleetCheck then warns before it expires, and an expired licence stops new assignments. It works on the live site too.
+Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A driver adds the expiry date of their own licence; the app then warns before it expires, and an expired licence stops new assignments. It works on the live site too.
 
 **What is stored** (Hugo): one optional date on the driver, `licenceExpiresOn`. A New Zealand card has an expiry date for each class and endorsement, in the table on its back (NZTA, "Your driver licence explained"), so the form asks for "the earliest expiry date of the classes you use for work".
 - No licence number: NZTA tells drivers not to give it out without a genuine reason ("Keeping your driver licence details safe"), and the reminder does not need it. No class and no photo of the card either.
@@ -228,7 +228,7 @@ Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A drive
 **An expired licence stops new assignments** (Hugo)
 - Assigning a vehicle to a driver whose licence is `overdue` today is 400 on `driverId`: "This driver's licence expired on 5 February 2027. Update the date once it is renewed." The form shows such a driver greyed out, with the reason. Nobody can pass over it: whoever may assign may also enter the new date.
 - **Within 60 days** the form warns, and the vehicle can be assigned.
-- **No date given:** the form says so, and the vehicle can be assigned. FleetCheck cannot say a licence is expired that it knows nothing about, and no fleet would be able to assign anything on the first day.
+- **No date given:** the form says so, and the vehicle can be assigned. The app cannot say a licence is expired that it knows nothing about, and no fleet would be able to assign anything on the first day.
 - **A vehicle the driver already has** is not taken away: the assignment says who has the vehicle, which stays true until they return it. The to-do becomes high priority, and the driver's dashboard and the vehicle page say: "Licence expired: must not drive."
 - The check reads the date inside the assignment's transaction, under the driver's row lock, so a date changed at the same moment counts.
 - Someone who may assign but not see licences gets the refusal without the date: "This driver's licence has expired."
@@ -236,8 +236,8 @@ Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A drive
 
 **Grounds**, read 2026-12-14:
 - **New Zealand:** a person may not drive on a road without an appropriate current driver licence (Land Transport Act 1998, s 5(1)(a)). That section is about the driver. The business has its own duty to keep workers and others safe, so far as is reasonably practicable, with safe systems of work (Health and Safety at Work Act 2015, s 36).
-- **New South Wales:** nobody may drive unlicensed, nor "employ or permit" someone unlicensed to drive (Road Transport Act 2013, s 53(1)). Read on a law firm's page, since the official site could not be opened: check it there before the rule's source is written in the code.
-- FleetCheck says that the licence date has passed; it gives no legal advice. None of these laws says that software must block an assignment: that is the product's choice.
+- **New South Wales:** nobody may drive unlicensed, nor "employ or permit" someone unlicensed to drive (Road Transport Act 2013, s 53(1)). Checked by Hugo, 2026-12-14, in the consolidated Act on AustLII.
+- The app says that the licence date has passed; it gives no legal advice. None of these laws says that software must block an assignment: that is the product's choice.
 
 **Shown:** a "Licence" column on the Drivers list and a line on the driver page; a card "Driver licences" on the dashboard (expired, due soon), opening the Drivers list with that filter; and for the driver, a line at the top of their own dashboard from `due_soon`, with a link to update the date.
 

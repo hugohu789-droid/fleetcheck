@@ -32,12 +32,12 @@ namespace FleetCheck.Infrastructure.Demo;
 /// whole seed is there. Organisation users are tenant-owned, so each organisation is read inside its own tenant
 /// scope, with the filter on, and the read gives only whether such a row exists (as FleetAdminCreator).
 /// No platform user is seeded (FR-A4): earlier versions seeded a public Super Admin, which
-/// DemoSuperAdminRetirement now disables; on a database that has it, the four accounts are there too, so this skips.
+/// DemoSuperAdminRetirement now disables; on a database that has it, demo accounts are there too, so this skips.
 /// </para>
 /// <para>
 /// Emails are unique across both user tables (SPEC 3.2). Among organisation users the unique index on
 /// lower(email) covers every organisation, so a second replica seeding at the same moment fails the save and
-/// rolls the whole seed back. The four emails are checked against platform_user first.
+/// rolls the whole seed back. The emails are checked against platform_user first.
 /// </para>
 /// <para>
 /// The vehicles come after, in a separate transaction per demo organisation, at every start that finds them missing,
@@ -73,6 +73,7 @@ internal sealed partial class DemoSeeder(
         try
         {
             await SeedOrSkipAsync(cancellationToken);
+            await AddMissingAccountsAsync(cancellationToken);
             await FillOrganisationDetailsAsync(cancellationToken);
             await SeedVehiclesAsync(cancellationToken);
         }
@@ -130,6 +131,57 @@ internal sealed partial class DemoSeeder(
 
         await transaction.CommitAsync(cancellationToken);
         LogSeeded(logger, DemoAccounts.All.Count);
+    }
+
+    // A demo account added to the list after a database was seeded (the Driver), written into its organisation, found by
+    // the other demo accounts in it as SeedVehiclesAsync finds it. Skipped when the email is taken, or when the
+    // organisation has no copy of the role's template. Never touches an account that is there.
+    private async Task AddMissingAccountsAsync(CancellationToken cancellationToken)
+    {
+        var tenantIds = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(cancellationToken);
+        foreach (var organisation in DemoAccounts.All.GroupBy(a => a.Organisation))
+        {
+            var emails = organisation.Select(a => a.Email).ToList();
+            foreach (var tenantId in tenantIds)
+            {
+                List<string> present;
+                using (TenantScope.For(tenantId))
+                {
+                    present = await db.Set<AppUser>().Where(u => u.IsDemo && emails.Contains(u.Email)).Select(u => u.Email).ToListAsync(cancellationToken);
+                }
+
+                if (present.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var account in organisation.Where(a => !present.Contains(a.Email)))
+                {
+                    if (await AnyOrganisationUserHasAsync([account.Email], cancellationToken)
+                        || await db.Set<PlatformUser>().AnyAsync(u => u.Email == account.Email, cancellationToken))
+                    {
+                        LogEmailTaken(logger, 1);
+                        continue;
+                    }
+
+                    using (TenantScope.For(tenantId))
+                    {
+                        var role = await db.Set<OrganisationRole>().SingleOrDefaultAsync(r => r.Code == account.RoleCode, cancellationToken);
+                        if (role is null)
+                        {
+                            continue;
+                        }
+
+                        var user = new AppUser(account.Email, account.DisplayName, hashing.Hash(DemoAccounts.Password), isDemo: true);
+                        db.Add(user);
+                        db.Add(new UserRole(user.Id, role));
+                        await db.SaveChangesAsync(cancellationToken);
+                    }
+
+                    LogSeeded(logger, 1);
+                }
+            }
+        }
     }
 
     // The vehicles of each demo organisation (DemoVehicles, specs/demo-data.md), with dates counted from the
@@ -294,6 +346,11 @@ internal sealed partial class DemoSeeder(
             }
         }
 
+        foreach (var entry in DemoLogEntries.For(organisation, businessDate.Today, seeds.ToDictionary(s => s.Vehicle.Plate, s => s.Vehicle.Id)))
+        {
+            db.Add(entry);
+        }
+
         await AddDriversAsync(organisation, seeds.ToDictionary(s => s.Vehicle.Plate, s => s.Vehicle.Id), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -319,8 +376,8 @@ internal sealed partial class DemoSeeder(
             var driver = new Driver(seed.Name);
             if (seed.UserEmail is not null)
             {
-                // Null, so not linked, when the Super Admin has changed the shared account's email.
-                driver.LinkTo(await db.Set<AppUser>().Where(u => u.Email == seed.UserEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken));
+                // Null, so not linked, when the Super Admin has changed the shared account's email, or a visitor's own user has it.
+                driver.LinkTo(await db.Set<AppUser>().Where(u => u.IsDemo && u.Email == seed.UserEmail).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(cancellationToken));
             }
 
             if (seed.LicenceExpiresInDays is { } days)
@@ -372,7 +429,7 @@ internal sealed partial class DemoSeeder(
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo data: already there")]
     private static partial void LogAlreadySeeded(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo data not written: {Count} demo email(s) already belong to platform users")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo data not written: {Count} demo email(s) already belong to another user")]
     private static partial void LogEmailTaken(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Demo data: no connection string; nothing written")]

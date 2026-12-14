@@ -89,6 +89,7 @@ const vehicle = () => ({
   reviewStatus: 'none',
   notRoadLegal: false,
   nextDue: null,
+  nextDueDistance: null,
   assignedDrivers: [],
   assignedToMe: false,
   vin: null,

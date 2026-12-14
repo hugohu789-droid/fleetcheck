@@ -1,15 +1,17 @@
-# FleetCheck design system
+# Design system
 
-How FleetCheck looks: theme, typography, layout, menu and the core screens. It sits next to `docs/frontend.md`, which says how front-end code is written; where the two overlap, `frontend.md` wins. `SPEC.md` decides what is built and when.
+How the app looks: theme, typography, layout, menu and the core screens. It sits next to `docs/frontend.md`, which says how front-end code is written; where the two overlap, `frontend.md` wins. `SPEC.md` decides what is built and when.
 
 Each section says when it applies:
 
 - **Now**: built in the design PRs listed in section 9.
 - **With its task**: a reference for a later task in `docs/iterations.md`. Build it as part of that task, not before (`CLAUDE.md`: nothing beyond the task).
 
+The product is named on screen from one file, `frontend/src/shared/brand.ts`, which also holds the tagline, the contact address and the source link; a build can set another name (`docs/phase-1/rename-map.md`); texts use it through vue-i18n, never the name itself. The wordmark is `BrandMark.vue`: the logo's mark (`frontend/public/favicon.svg`, also the browser icon) and the name as text. Logo files: `docs/brand/`. Technical names stay `fleetcheck` ([rename map](phase-1/rename-map.md)).
+
 ## 1. Direction (now)
 
-FleetCheck is used by fleet managers in logistics, construction, trades and rental. Its job is to warn them before a missed date becomes a fine or takes a vehicle off the road. So:
+The app is used by fleet managers in logistics, construction, trades and rental. Its job is to warn them before a missed date becomes a fine or takes a vehicle off the road. So:
 
 - **Calm surfaces, loud statuses.** Neutral slate and white (light) or charcoal (dark) for everything structural. Strong colour is kept for compliance status, rule conflicts and live vehicle state, so a problem stands out in about a second.
 - **Dense on desktop, simple on a phone.** Tables and filters on desktop; cards and full-width drawers on a phone, for people entering an odometer reading in a yard.
@@ -72,9 +74,9 @@ Rules from SPEC that the look must keep: `needs_review` is red on the vehicle li
 
 ### 4.1 AdminLayout (`src/layouts/AdminLayout.vue`)
 
-- **Sidebar**: 240 px wide, collapsible to 64 px (icons only, label in a tooltip). At the top, the FleetCheck name and a small context pill: the organisation name for organisation users, "Platform" for the Super Admin. The grouped menu (section 5) scrolls; the collapse button sits at the bottom.
+- **Sidebar**: 240 px wide, collapsible to 64 px (icons only, label in a tooltip). At the top, the product name and a small context pill: the organisation name for organisation users, "Platform" for the Super Admin. The grouped menu (section 5) scrolls; the collapse button sits at the bottom.
 - **Header**, 56 px high:
-  - Left: the menu button (below 1024 px only), then a breadcrumb from the current route (group, then page).
+  - Left: the menu button (below 1024 px only), then a breadcrumb from the current route (group, then page; not shown below 768 px, where the page title is right under it).
   - Right, in this order:
     1. Mode badge: the existing amber "Mock data" tag in mock mode; a quiet "Shared" tag when the signed-in account is a shared account (FR-A4; `isDemo` on the signed-in user until the user management task renames it `isShared`).
     2. Theme menu: Light, Dark, System (the store already supports all three; the current two-way switch is replaced).
@@ -141,7 +143,7 @@ Created by the first task that needs them, as `frontend.md` says, following SPEC
 
 `BlankLayout`, `src/modules/auth/pages/LoginPage.vue` and `components/DemoAccountList.vue`:
 
-- From 1024 px: two columns. Left, a brand panel: the FleetCheck name and three short lines on what it does (i18n). Right, the sign-in form. Below 1024 px: one column, form first.
+- From 1024 px: two columns. Left, a brand panel: the product name and three short lines on what it does (i18n). Right, the sign-in form. Below 1024 px: one column, form first.
 - Demo accounts (when `GET /api/auth/demo-accounts` returns them): grouped by `organisation` (Kauri Freight, Harbour Rentals), as one-click cards. Only shared accounts are listed: the Super Admin, FleetAdmin, is never listed and has no public password (FR-A4), so there is no "Platform" group. The Org Admin of organisation A stays pre-selected (SPEC 2.2).
 - The existing wake-up note stays, as an info alert.
 

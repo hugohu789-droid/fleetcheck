@@ -1,6 +1,6 @@
 # To-dos and reminders
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.8 To-dos and reminders
 - FR-R1 To-dos are created automatically from due items (`due_soon`, `overdue`) and from platform events (subscription expiring), and can also be created by hand.

@@ -9,6 +9,10 @@ RUN npm ci
 COPY . .
 # Type check, then a normal (non-mock) build. It has MSW and its worker only while the live mock list
 # (src/mocks/live/list.ts) has entries, answering just those (SPEC 6.3).
+# The product's name and contact address, when they differ from src/shared/brandDefaults.ts:
+# docker build --build-arg VITE_BRAND_NAME="New Name" frontend
+ARG VITE_BRAND_NAME=""
+ARG VITE_CONTACT_EMAIL=""
 RUN npm run build
 
 # ---- runtime ----
@@ -24,4 +28,6 @@ ENV API_UPSTREAM=http://api:8080
 # By default no one: 192.0.2.1 is a documentation address (RFC 5737), never a real peer. Azure sets it
 # to 0.0.0.0/0 (infra/main.bicep).
 ENV TRUSTED_PROXY=192.0.2.1/32
+# The largest upload of a receipt or photo, with its form (nginx/default.conf.template). Azure sets a lower one (infra/main.bicep).
+ENV UPLOAD_LIMIT=11m
 EXPOSE 8080

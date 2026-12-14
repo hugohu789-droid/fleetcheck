@@ -72,7 +72,7 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
         // Expired yesterday: overdue, and registration makes the vehicle not road legal (FR-V7).
         var rego = Assert.Single(vehicle.DueItems, d => d.ObligationCode == "rego");
         Assert.Equal(("overdue", new DateOnly(2026, 12, 11), (string?)null), (rego.Status, rego.DueDate, rego.MissingFact));
-        Assert.Equal("Registration expires on 11 December 2026 (Registration record L-1, issued 10 January 2026).", rego.Reason);
+        Assert.Equal("Registration expired on 11 December 2026 (Registration record L-1, issued 10 January 2026).", rego.Reason);
         Assert.Equal(("overdue", true), (vehicle.ComplianceStatus, vehicle.NotRoadLegal));
         Assert.Equal(new NextDueResponse("Registration", "overdue", new DateOnly(2026, 12, 11), null), vehicle.NextDue);
 
@@ -212,6 +212,29 @@ public sealed class ComplianceTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(("overdue", true), (summary.ComplianceStatus, summary.NotRoadLegal));
         Assert.Equal(new NextDueResponse("Registration", "overdue", new DateOnly(2026, 12, 1), null), summary.NextDue);
         Assert.NotEqual(Guid.Empty, none.Id);
+    }
+
+    [Fact]
+    public async Task TheListGivesTheDistanceLeftBesideTheNextDueDate()
+    {
+        var vehicle = await CreateAsync("KMS1");
+        await AddRecordAsync(vehicle.Id, "rego", "2026-06-01", "2027-06-01", null, null);
+        async Task<VehicleSummaryResponse> SummaryAsync() => Assert.Single((await ListAsync("search=KMS1")).Items);
+        Assert.Null((await SummaryAsync()).NextDueDistance);
+
+        // A licence end and no reading: the end is known, what is left is not.
+        await AddRecordAsync(vehicle.Id, "ruc", "2026-06-01", null, 96_000, null);
+        Assert.Equal((96_000, (int?)null), ((await SummaryAsync()).NextDueDistance!.DueOdometerKm, (await SummaryAsync()).NextDueDistance!.KmLeft));
+
+        // From the latest reading, not the first; below zero once past the end. The date stays beside it.
+        await AddReadingAsync(vehicle.Id, 90_000);
+        await AddReadingAsync(vehicle.Id, 95_350);
+        var summary = await SummaryAsync();
+        Assert.Equal(new NextDueDistanceResponse("Road user charges", "due_soon", 96_000, 650), summary.NextDueDistance);
+        Assert.Equal(new DateOnly(2027, 6, 1), summary.NextDue!.DueDate);
+
+        await AddReadingAsync(vehicle.Id, 96_120);
+        Assert.Equal(new NextDueDistanceResponse("Road user charges", "overdue", 96_000, -120), (await SummaryAsync()).NextDueDistance);
     }
 
     [Fact]

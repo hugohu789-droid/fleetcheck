@@ -30,13 +30,20 @@ const menuOptions = computed<MenuOption[]>(() => {
     label: t(group.labelKey),
     entries: group.entries.map((entry) => {
       const name = () => t(entry.labelKey)
+      // A page that is not built yet says so before it is opened (app/menu.ts, component).
+      const extra = entry.component ? undefined : () => t('layout.planned')
       return props.collapsed
         ? {
             key: entry.key,
             icon: () => link(entry.key, { 'aria-label': name() }, () => icon(entry.icon)),
             label: name,
           }
-        : { key: entry.key, icon: () => icon(entry.icon), label: () => link(entry.key, {}, name) }
+        : {
+            key: entry.key,
+            icon: () => icon(entry.icon),
+            label: () => link(entry.key, {}, name),
+            extra,
+          }
     }),
   }))
   // Naive UI shows the collapsed tooltip only for top-level entries, not for entries in a group, and
@@ -80,12 +87,22 @@ async function onSelect(key: string) {
     :collapsed="collapsed"
     :collapsed-width="64"
     :collapsed-icon-size="20"
+    :indent="16"
     @click.capture="onClickCapture"
     @update:value="onSelect"
   />
 </template>
 
 <style scoped>
+/* Room for the longest name with "Planned" beside it. */
+.nav:not(.n-menu--collapsed) :deep(.n-menu-item-content) {
+  padding-right: 8px;
+}
+
+.nav :deep(.n-menu-item-content-header__extra) {
+  font-size: 11px;
+}
+
 /* Naive UI removes the outline from links in the menu; the keyboard needs to see where it is (NFR-4). */
 /* Collapsed, the icon is the link: it keeps the icon's colour (active, hover) and size, not a link's. */
 .nav :deep(.n-menu-item-content__icon a) {

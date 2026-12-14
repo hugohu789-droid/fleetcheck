@@ -316,6 +316,7 @@ const screenVehicle = {
   reviewStatus: 'none',
   notRoadLegal: false,
   nextDue: null,
+  nextDueDistance: null,
   assignedDrivers: [screenAssignments[0]!.driver],
   assignedToMe: true,
   mainPhotoId: null,

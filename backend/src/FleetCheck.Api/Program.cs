@@ -70,7 +70,12 @@ builder.Services.AddHostedService<RefreshTokenCleanupJob>();
 builder.Services.AddHostedService<ComplianceRecalculationJob>();
 
 // Receipts and photos: off without a folder; a folder that cannot be written to stops the API (FilesOptions.Validator).
-builder.Services.AddOptions<FilesOptions>().BindConfiguration(FilesOptions.Section).ValidateOnStart();
+// Also off on a public demo whatever the folder: anyone can sign in there, so it takes no one's real photos
+// (specs/demo-data.md, Limits of the public demo). Docker Compose runs as Development, where they stay on.
+builder.Services.AddOptions<FilesOptions>().BindConfiguration(FilesOptions.Section)
+    .PostConfigure<IOptions<DemoOptions>, IHostEnvironment>((files, demo, environment) =>
+        files.Path = demo.Value.Enabled && !environment.IsDevelopment() ? null : files.Path)
+    .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<FilesOptions>, FilesOptions.Validator>();
 
 // FleetAdmin, the Super Admin (FR-A4), created at start-up from two secrets; registered before demo mode so it

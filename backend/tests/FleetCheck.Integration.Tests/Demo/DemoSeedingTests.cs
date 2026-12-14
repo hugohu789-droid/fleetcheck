@@ -15,10 +15,10 @@ namespace FleetCheck.Integration.Tests.Demo;
 
 /// <summary>
 /// Demo organisations and accounts (FR-A4): with demo mode on, the API writes organisations A and B with an
-/// Org Admin and an Org User each, all flagged is_demo, at start-up, and no platform user (the Super Admin is
+/// Org Admin and an Org User each, and a Driver in A, all flagged is_demo, at start-up, and no platform user (the Super Admin is
 /// FleetAdmin, from secrets); each signs in with the public demo password and has its role. A second start writes
 /// nothing more, also on a database the old version seeded with its public Super Admin, and the seed is all or
-/// nothing. GET /api/auth/demo-accounts lists the four accounts in demo mode only. Each test runs on a
+/// nothing. GET /api/auth/demo-accounts lists the accounts in demo mode only. Each test runs on a
 /// database of its own, migrated first, because the demo emails are fixed.
 /// </summary>
 public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
@@ -26,7 +26,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     private static readonly DemoAccount[] _organisationAccounts = [.. DemoAccounts.All];
 
     [Fact]
-    public async Task DemoModeWritesTwoOrganisationsWithAnAdminAndAUserEachAndNoPlatformUser()
+    public async Task DemoModeWritesTwoOrganisationsWithTheirAccountsAndNoPlatformUser()
     {
         var database = await NewDatabaseAsync();
 
@@ -40,12 +40,12 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             Assert.Equal(_organisationAccounts.Single(a => a.Email == (string)user[0]).Organisation, (string)user[2]);
         }
 
-        // One organisation each for A and B, so A's two users share a tenant and B's are in another.
+        // One organisation each for A and B, so A's users share a tenant and B's are in another.
         Assert.Equal(2, users.Select(u => (Guid)u[3]).Distinct().Count());
         Assert.Equal(new[] { DemoAccounts.OrganisationA, DemoAccounts.OrganisationB }.Order(), (await QueryAsync(database, "SELECT name FROM tenant ORDER BY name")).Select(r => (string)r[0]));
 
         // FR-A4: no platform user is seeded with a password.
-        Assert.Equal(4, DemoAccounts.All.Count);
+        Assert.Equal(5, DemoAccounts.All.Count);
         Assert.Equal(0L, await CountAsync(database, "platform_user"));
     }
 
@@ -122,7 +122,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Contains("Demo data: already there", logs.Messages);
         Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Warning && e.Category.Contains("Demo", StringComparison.Ordinal));
         Assert.Equal(2L, await CountAsync(database, "tenant"));
-        Assert.Equal(4L, await CountAsync(database, "app_user"));
+        Assert.Equal((long)DemoAccounts.All.Count, await CountAsync(database, "app_user"));
         Assert.Equal(0L, await CountAsync(database, "platform_user"));
     }
 
@@ -153,7 +153,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(first, (await QueryAsync(database, perOrganisation)).Select(r => ((string)r[0], (long)r[1])));
 
         // The live site's database was seeded before vehicles existed: its organisations get them at the next start.
-        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM todo; DELETE FROM driver; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM compliance_record; DELETE FROM vehicle;");
+        await ExecuteAsync(database, "DELETE FROM vehicle_assignment; DELETE FROM todo; DELETE FROM driver; DELETE FROM due_item; DELETE FROM odometer_reading; DELETE FROM log_entry; DELETE FROM compliance_record; DELETE FROM vehicle;");
         await using (await StartAsync(database, demoEnabled: true))
         {
         }
@@ -187,7 +187,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Contains("Demo data: already there", logs.Messages);
         Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Warning && e.Category.Contains("Demo", StringComparison.Ordinal));
         Assert.Equal(2L, await CountAsync(database, "tenant"));
-        Assert.Equal(4L, await CountAsync(database, "app_user"));
+        Assert.Equal((long)DemoAccounts.All.Count, await CountAsync(database, "app_user"));
         Assert.Equal(1L, await CountAsync(database, "platform_user"));
     }
 
@@ -249,7 +249,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
-    public async Task TheLoginPageListsTheFourDemoAccountsWithThePublicPassword()
+    public async Task TheLoginPageListsTheDemoAccountsWithThePublicPassword()
     {
         var database = await NewDatabaseAsync();
         await using var factory = await StartAsync(database, demoEnabled: true);
@@ -262,9 +262,9 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(DemoAccounts.All.Select(a => a.Email), accounts.Select(a => a.Email));
         Assert.All(accounts, a => Assert.Equal(DemoAccounts.Password, a.Password));
         Assert.Equal(
-            ["Organisation Admin", "Organisation User", "Organisation Admin", "Organisation User"],
+            ["Organisation Admin", "Organisation User", "Driver", "Organisation Admin", "Organisation User"],
             accounts.Select(a => a.Role));
-        Assert.Equal([DemoAccounts.OrganisationA, DemoAccounts.OrganisationA, DemoAccounts.OrganisationB, DemoAccounts.OrganisationB], accounts.Select(a => a.Organisation));
+        Assert.Equal([DemoAccounts.OrganisationA, DemoAccounts.OrganisationA, DemoAccounts.OrganisationA, DemoAccounts.OrganisationB, DemoAccounts.OrganisationB], accounts.Select(a => a.Organisation));
     }
 
     [Fact]
@@ -735,7 +735,7 @@ public sealed class DemoSeedingTests(PostgresFixture postgres) : IClassFixture<P
             JOIN vehicle v ON v.id = a.vehicle_id
             GROUP BY u.email ORDER BY u.email
             """);
-        Assert.Equal([("orguser.a@demo.fleetcheck.test", "KFT215"), ("orguser.b@demo.fleetcheck.test", "HBR410")], linked.Select(r => ((string)r[0], (string)r[1])));
+        Assert.Equal([("driver.a@demo.fleetcheck.test", "KFT202"), ("orguser.a@demo.fleetcheck.test", "KFT215"), ("orguser.b@demo.fleetcheck.test", "HBR410")], linked.Select(r => ((string)r[0], (string)r[1])));
         var perOrganisation = await QueryAsync(
             database,
             "SELECT count(DISTINCT d.id), count(*) FILTER (WHERE a.end_date IS NULL), count(a.end_date) FROM driver d JOIN vehicle_assignment a ON a.driver_id = d.id JOIN tenant t ON t.id = d.tenant_id GROUP BY t.name ORDER BY t.name DESC");

@@ -61,6 +61,7 @@ export function summary(
     complianceStatus: 'unknown',
     notRoadLegal: false,
     nextDue: null,
+    nextDueDistance: null,
     assignedDrivers: [],
     assignedToMe: false,
     mainPhotoId: null,

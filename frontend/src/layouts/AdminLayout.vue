@@ -19,6 +19,8 @@ import { RouterView, useRoute } from 'vue-router'
 
 import { menu, menuGroups } from '@/app/menu'
 import { useAuthStore } from '@/modules/auth'
+import BrandMark from '@/shared/components/BrandMark.vue'
+import DemoBanner from '@/shared/components/DemoBanner.vue'
 import { useMock } from '@/shared/config'
 import AppSidebar from './components/AppSidebar.vue'
 import NavMenu from './components/NavMenu.vue'
@@ -57,65 +59,89 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
 </script>
 
 <template>
-  <NLayout has-sider position="absolute">
-    <AppSidebar v-if="!compact" v-model:collapsed="collapsed" :context="context" />
-    <NDrawer v-else v-model:show="drawerOpen" placement="left" :width="280">
-      <NDrawerContent>
-        <template #header>
-          <div class="drawer-brand">
-            <span class="name">{{ t('app.name') }}</span>
-            <NTag v-if="context" size="small" round data-test="context">{{ context }}</NTag>
-          </div>
-        </template>
-        <NavMenu @navigate="drawerOpen = false" />
-      </NDrawerContent>
-    </NDrawer>
+  <div class="shell">
+    <DemoBanner v-if="auth.user?.demoMode" />
+    <div class="body">
+      <NLayout has-sider position="absolute">
+        <AppSidebar v-if="!compact" v-model:collapsed="collapsed" :context="context" />
+        <NDrawer v-else v-model:show="drawerOpen" placement="left" :width="280">
+          <NDrawerContent>
+            <template #header>
+              <div class="drawer-brand">
+                <span class="name"><BrandMark /></span>
+                <NTag v-if="context" size="small" round data-test="context">{{ context }}</NTag>
+              </div>
+            </template>
+            <NavMenu @navigate="drawerOpen = false" />
+          </NDrawerContent>
+        </NDrawer>
 
-    <NLayout :native-scrollbar="true">
-      <NLayoutHeader bordered class="header" data-test="header">
-        <NButton
-          v-if="compact"
-          quaternary
-          class="fixed"
-          :aria-label="t('layout.openMenu')"
-          data-test="open-menu"
-          @click="drawerOpen = true"
-        >
-          <template #icon>
-            <NIcon><MenuIcon /></NIcon>
-          </template>
-        </NButton>
-        <NBreadcrumb class="breadcrumb" data-test="breadcrumb">
-          <NBreadcrumbItem v-for="(item, i) in breadcrumb" :key="i" :clickable="false">
-            {{ item }}
-          </NBreadcrumbItem>
-        </NBreadcrumb>
-        <span class="spacer" />
-        <NTag
-          v-if="modeBadge === 'mock'"
-          type="warning"
-          size="small"
-          class="fixed"
-          data-test="mock-badge"
-        >
-          {{ t('layout.mockData') }}
-        </NTag>
-        <NTag v-else-if="modeBadge === 'demo'" size="small" class="fixed" data-test="demo-badge">
-          {{ t('layout.demo') }}
-        </NTag>
-        <ThemeMenu />
-        <UserMenu :show-role="!phone" />
-      </NLayoutHeader>
-      <NLayoutContent>
-        <main class="content" :class="{ phone }">
-          <RouterView />
-        </main>
-      </NLayoutContent>
-    </NLayout>
-  </NLayout>
+        <NLayout :native-scrollbar="true">
+          <NLayoutHeader bordered class="header" data-test="header">
+            <NButton
+              v-if="compact"
+              quaternary
+              class="fixed"
+              :aria-label="t('layout.openMenu')"
+              data-test="open-menu"
+              @click="drawerOpen = true"
+            >
+              <template #icon>
+                <NIcon><MenuIcon /></NIcon>
+              </template>
+            </NButton>
+            <NBreadcrumb class="breadcrumb" data-test="breadcrumb">
+              <NBreadcrumbItem v-for="(item, i) in breadcrumb" :key="i" :clickable="false">
+                {{ item }}
+              </NBreadcrumbItem>
+            </NBreadcrumb>
+            <span class="spacer" />
+            <NTag
+              v-if="modeBadge === 'mock'"
+              type="warning"
+              size="small"
+              class="fixed"
+              data-test="mock-badge"
+            >
+              {{ t('layout.mockData') }}
+            </NTag>
+            <NTag
+              v-else-if="modeBadge === 'demo'"
+              size="small"
+              class="fixed"
+              data-test="demo-badge"
+            >
+              {{ t('layout.demo') }}
+            </NTag>
+            <ThemeMenu />
+            <UserMenu :show-role="!phone" />
+          </NLayoutHeader>
+          <NLayoutContent>
+            <main class="content" :class="{ phone }">
+              <RouterView />
+            </main>
+          </NLayoutContent>
+        </NLayout>
+      </NLayout>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+/* The demo banner above, always in view; the page scrolls in the rest. */
+.shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
 .drawer-brand {
   display: flex;
   flex-direction: column;
@@ -155,6 +181,13 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* On a phone there is no room for it, and the page's title is right below. */
+@media (max-width: 767px) {
+  .breadcrumb {
+    display: none;
+  }
 }
 
 .spacer {

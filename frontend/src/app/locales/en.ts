@@ -1,8 +1,10 @@
 // English UI text. Every string shown to users comes from here through vue-i18n (NFR-9),
 // so another language is a new file with the same keys.
+import { brand } from '@/shared/brand'
+
 export default {
   app: {
-    name: 'FleetCheck',
+    name: brand.name,
     // Named where nobody signed in did it: the demo data, an import.
     system: 'System',
   },
@@ -37,7 +39,7 @@ export default {
   pages: {
     comingSoon: {
       title: 'Coming soon',
-      body: 'This part of FleetCheck is not built yet.',
+      body: `This part of ${brand.name} is not built yet.`,
       planned: 'Planned for {release}, iteration {iteration}.',
       releases: {
         demo: 'the demo release',
@@ -59,6 +61,8 @@ export default {
     openMenu: 'Open menu',
     collapseMenu: 'Collapse menu',
     expandMenu: 'Expand menu',
+    // Beside a menu entry whose page is not built yet.
+    planned: 'Planned',
     // The context pill for the Super Admin, who belongs to no organisation.
     platform: 'Platform',
     theme: {
@@ -70,12 +74,112 @@ export default {
     mockData: 'Mock data',
     demo: 'Demo',
     signOut: 'Sign out',
-    signOutFailed:
-      'Sign-out could not reach FleetCheck, so you are still signed in. Please try again.',
+    signOutFailed: `Sign-out could not reach ${brand.name}, so you are still signed in. Please try again.`,
+  },
+  // The wording is fixed (specs/demo-data.md, "Limits of the public demo").
+  demoBanner: {
+    text: 'Shared demo. Use sample data only. Changes may be reset.',
+    detail: 'Other visitors can see what you add.',
+  },
+  // The public page. Only what the app does today, and no price or date (specs/landing.md).
+  landing: {
+    nav: 'Account',
+    signIn: 'Sign in',
+    openApp: 'Open the app',
+    edition: 'Public Edition: a personal portfolio project with a shared demo',
+    title: brand.tagline,
+    lead: 'WoF, CoF, registration and road user charges for every vehicle in one list, with what is due next and why.',
+    tryDemo: 'Try the demo',
+    viewSource: 'View the source',
+    demoNote:
+      'No account needed. The demo sleeps when nobody is using it, so signing in can take about 30 seconds the first time.',
+    problem: {
+      title: 'One missed date takes a vehicle off the road',
+      text: 'With five or thirty vehicles, the dates sit in a spreadsheet, a glovebox and somebody’s memory. Rentals need a CoF where other cars need a WoF, and road user charges run out by distance, not by date. It is easy to miss one.',
+    },
+    features: {
+      title: 'What it does today',
+      pictures: 'Pictures of the app with made-up vehicles.',
+      due: {
+        title: 'See what is due',
+        text: 'The dashboard counts the vehicles that are overdue, due soon or missing information, and lists the next 30 days. Every count opens the vehicles behind it.',
+        alt: 'The dashboard of a made-up freight company: counts of overdue and due soon vehicles, and the next 30 days.',
+      },
+      why: {
+        title: 'Know why',
+        text: 'Each vehicle shows the rule that applies, the record it comes from and a link to the source. For road user charges it shows the kilometres left and the date of the reading they are counted from.',
+        alt: 'The page of a van whose WoF has run out, with the date, the reason, the source and a button to add a record.',
+      },
+      costs: {
+        title: 'Record costs as they happen',
+        text: 'A driver sees only the vehicles assigned to them, and can add fuel or a repair from a phone. The manager sees every entry and the total.',
+        alt: 'The costs page on a phone, with the total and the latest fuel entries.',
+      },
+    },
+    steps: {
+      title: 'Try it in two minutes',
+      lead: 'Pick a person on the sign-in page. One click signs you in, and each person sees only what their role allows.',
+      manager: {
+        title: 'Olivia, who runs a freight fleet',
+        text: 'Open the overdue count, then the van behind it. Add a new WoF record: the item, the dashboard and the to-do follow.',
+      },
+      driver: {
+        title: 'Jack, who drives one of the vehicles',
+        text: 'Only that vehicle is in the list. Add a fuel entry, then sign in as Olivia and find it in the costs and the total.',
+      },
+      rental: {
+        title: 'Bella, who runs a rental company',
+        text: 'Another organisation, with its own vehicles only. Rentals need a CoF instead of a WoF, and some pay road user charges by distance.',
+      },
+    },
+    use: {
+      title: 'Using it',
+      personal:
+        'To look around, use the shared demo with sample data. The source code is public to read.',
+      organisation:
+        'To use it in an organisation, a charity or a school included, ask for written permission first.',
+    },
+    faq: {
+      title: 'Questions',
+      live: {
+        q: 'Does it track where vehicles are?',
+        a: 'No. Distances come from the odometer readings people enter, and the app shows the date of the reading it used.',
+      },
+      legal: {
+        q: 'Does it tell me that a vehicle is legal to drive?',
+        a: 'No. Reminders come from the records you enter. They do not replace an inspection or a check with the responsible agency. This is an independent product, not connected with or endorsed by NZTA.',
+      },
+      email: {
+        q: 'Does it send e-mail reminders?',
+        a: 'Not yet. Reminders are to-dos inside the app.',
+      },
+      phone: {
+        q: 'Does it work on a phone?',
+        a: 'Yes, in the browser. There is nothing to install.',
+      },
+      data: {
+        q: 'Can I put my own vehicles in the demo?',
+        a: 'Please do not. The demo is shared: other visitors can see what you add, and it may be reset at any time. Photos cannot be added there.',
+      },
+      price: {
+        q: 'What does it cost?',
+        a: 'The demo is free to visit. The software is not on sale as a service.',
+      },
+    },
+    footer: {
+      about: `${brand.name} Public Edition is a personal project from New Zealand.`,
+      licence:
+        'Source available, not open source. Free for personal learning, non-commercial research and evaluation; any other use needs written permission first.',
+      licenceLink: 'Licence',
+      organisations: 'Use in an organisation',
+      thirdParty: 'Third-party licences',
+      source: 'Source code on GitHub',
+      contact: 'Contact',
+    },
   },
   auth: {
     login: {
-      title: 'Sign in to FleetCheck',
+      title: `Sign in to ${brand.name}`,
       email: 'Email',
       password: 'Password',
       signIn: 'Sign in',
@@ -83,19 +187,18 @@ export default {
       passwordRequired: 'Enter your password.',
       tooLong: 'At most {max} characters.',
       wakeUp:
-        'This demo sleeps when nobody is using it. The first request may take up to 20 seconds while it wakes up.',
+        'This demo sleeps when nobody is using it. The first request may take about 30 seconds while it wakes up.',
       wrongCredentials: 'The email or password is not correct.',
       tooManyAttempts: 'Too many sign-in attempts. Please wait a minute and try again.',
-      organisationSuspended:
-        "Your organisation's access has been suspended. Contact FleetCheck support.",
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      organisationSuspended: `Your organisation's access has been suspended. Contact ${brand.name} support.`,
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'Something went wrong. Please try again in a moment.',
     },
-    // docs/design-system.md 7.1: three short lines on what FleetCheck does, beside the sign-in form.
+    // docs/design-system.md 7.1: three short lines on what the app does, beside the sign-in form.
     brand: {
       rules: 'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
       warnings: 'Warns you before anything falls due.',
-      live: 'Shows where every vehicle is, live, from its telematics.',
+      records: 'Keeps records, costs and drivers together for each vehicle.',
     },
     demo: {
       title: 'Demo accounts',
@@ -137,14 +240,14 @@ export default {
       shared: 'This is a shared demo account, so its password cannot be changed.',
       refused: 'The password of this account cannot be changed.',
       tooManyAttempts: 'Too many attempts. Please wait a minute and try again.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The password could not be changed. Please try again in a moment.',
       changed: 'Password changed. Your other sessions are signed out.',
       temporary: 'You signed in with a temporary password. Choose your own password to continue.',
     },
   },
   home: {
-    title: 'Welcome to FleetCheck',
+    title: `Welcome to ${brand.name}`,
     intro: 'Fleet compliance, worked out for every vehicle.',
     health: {
       title: 'System status',
@@ -191,8 +294,7 @@ export default {
   },
   todos: {
     title: 'To-dos',
-    subtitle:
-      'What needs doing before something falls due. FleetCheck adds and closes them as records come in.',
+    subtitle: `What needs doing before something falls due. ${brand.name} adds and closes them as records come in.`,
     tabs: {
       open: 'Open',
       done: 'Done',
@@ -226,11 +328,11 @@ export default {
       'This to-do changed or was closed since the list was loaded. The list has been refreshed.',
     closeFailed: 'The to-do could not be closed. Please try again.',
     completedBy: '{date} by {who}',
-    system: 'FleetCheck',
+    system: brand.name,
   },
   common: {
     loadFailed: 'This could not be loaded.',
-    loadFailedHint: 'FleetCheck could not be reached, or something went wrong. Please try again.',
+    loadFailedHint: `${brand.name} could not be reached, or something went wrong. Please try again.`,
     retry: 'Try again',
     search: 'Search',
     all: 'All',
@@ -324,9 +426,9 @@ export default {
         'Someone else changed this user. It has been read again: check it and try once more.',
       lastAdmin: 'The organisation must keep at least one active Organisation Admin.',
       self: 'You cannot disable your own account or reset your own password here. Change your password on your profile page.',
-      shared: 'This is a shared account: only FleetCheck support can change it.',
+      shared: `This is a shared account: only ${brand.name} support can change it.`,
       notFound: 'This user is no longer there. The list has been read again.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The change could not be saved. Please try again.',
     },
   },
@@ -387,7 +489,7 @@ export default {
       protected: 'The Organisation Admin role cannot be disabled.',
       locked: 'This role cannot be changed by this account.',
       notFound: 'This role is no longer there.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The change could not be saved. Please try again.',
     },
   },
@@ -480,7 +582,7 @@ export default {
       rowChanged: 'Someone else changed this organisation. It has been read again; try once more.',
       forbidden: 'You cannot change organisations.',
       notFound: 'This organisation no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The change could not be saved. Please try again.',
     },
     status: {
@@ -536,7 +638,7 @@ export default {
         ok: 'Licence OK',
         none: 'Licence not given',
       },
-      why: 'FleetCheck reminds you before it expires. Only the date is kept, not the licence number.',
+      why: `${brand.name} reminds you before it expires. Only the date is kept, not the licence number.`,
       hint: 'The earliest expiry date of the classes used for work. On a New Zealand licence they are in the table on the back of the card. Do not enter the licence number anywhere.',
       add: 'Add the date',
       update: 'Update the date',
@@ -548,7 +650,7 @@ export default {
       assignExpired:
         'The licence expired on {date}, so no vehicle can be assigned. Update the date once it is renewed.',
       assignDueSoon: 'The licence expires on {date}.',
-      assignNone: 'No licence date was given, so FleetCheck cannot say whether it is valid.',
+      assignNone: `No licence date was given, so ${brand.name} cannot say whether it is valid.`,
     },
     form: {
       add: 'Add driver',
@@ -614,7 +716,7 @@ export default {
       alreadyAssigned: 'This driver already has this vehicle.',
       forbidden: 'You cannot make this change.',
       notFound: 'This no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
     },
   },
@@ -653,7 +755,7 @@ export default {
       tooLarge: 'This photo is over {limit} MB, even made smaller. Try another one.',
       forbidden: 'You can no longer change these photos.',
       notFound: 'This photo, or what it belongs to, no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
     },
   },
@@ -736,8 +838,7 @@ export default {
       chargingPlace: 'Charged at',
       nextServiceDate: 'Next service date',
       nextServiceKm: 'Next service reading (km)',
-      nextServiceHint:
-        'FleetCheck adds a to-do 30 days before the date, or 1,000 km before the reading.',
+      nextServiceHint: `${brand.name} adds a to-do 30 days before the date, or 1,000 km before the reading.`,
       add: 'Add',
       save: 'Save',
       cancel: 'Cancel',
@@ -760,7 +861,7 @@ export default {
       forbidden:
         'You cannot make this change. Without the right to edit vehicles you can change only your own entries, within 7 days.',
       notFound: 'This entry or vehicle no longer exists, or is no longer assigned to you.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
     },
   },
@@ -797,6 +898,8 @@ export default {
     notRoadLegal: 'Not road legal',
     nextDueNone: 'Nothing due',
     nextDueAt: '{name}: {when}',
+    kmLeft: '{km} left',
+    kmPast: '{km} past the end',
     km: '{value} km',
     makeModelYear: '{make} {model} ({year})',
     obligations: {
@@ -873,7 +976,7 @@ export default {
         'Someone else changed this vehicle since you opened it. The page now shows their change; try again.',
       forbidden: 'You cannot make this change.',
       notFound: 'This vehicle no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
       changeStatus: 'Change status',
       statusTo: {
@@ -922,6 +1025,12 @@ export default {
       },
       due: {
         source: 'Source, checked {date}',
+        left: '{km} left, counted from the reading of {date}.',
+        past: '{km} past the end, by the reading of {date}.',
+        oldReading: 'That reading is {days} days old. Add a new one to see what is left now.',
+        addRecord: 'Add {record} record',
+        basis:
+          'Reminders come from the records entered here. They do not confirm that a vehicle may be driven: check with the responsible agency.',
       },
     },
   },

@@ -1,6 +1,6 @@
-# FleetCheck: System Specification (index)
+# OdoKoru: System Specification (index)
 
-FleetCheck is a multi-tenant fleet compliance platform. It works out which compliance rules apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due. It is an independent portfolio project modelled on the problem BONNET describes, built on .NET, Vue 3 and PostgreSQL to show how I work with AI coding agents. It is not a commercial fleet system and is not presented as one.
+A multi-tenant fleet compliance platform. It works out which compliance rules apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due. It is an independent portfolio project modelled on the problem BONNET describes, built on .NET, Vue 3 and PostgreSQL to show how I work with AI coding agents. It is not a commercial fleet system and is not presented as one.
 
 The spec is split into one short file per feature under `specs/` (Hugo, 2026-12-10), so an agent reads only what its task needs. Section numbers and requirement IDs are unchanged, so "SPEC 7.1" or "FR-C4a" still names the same text; this table says which file holds it.
 
@@ -18,6 +18,7 @@ The spec is split into one short file per feature under `specs/` (Hugo, 2026-12-
 | 4.6 Compliance engine; 9 Rule packs (9.0 NZ, 9.1 NSW) | [specs/compliance-engine.md](specs/compliance-engine.md) (Demo v1) |
 | 4.7 Dashboards; 7.2 dashboard contract | [specs/dashboard.md](specs/dashboard.md) (Demo v1) |
 | 4.8 To-dos; 7.2 to-dos contract | [specs/todos.md](specs/todos.md) (Demo v1) |
+| Public page | [specs/landing.md](specs/landing.md) |
 | Demo data and README for Demo v1 | [specs/demo-data.md](specs/demo-data.md) (Demo v1) |
 | 4.9 Maintenance, costs and usage | [specs/maintenance-and-usage.md](specs/maintenance-and-usage.md) |
 | 4.10 Telematics | [specs/telematics.md](specs/telematics.md) |

@@ -1,6 +1,6 @@
 # Maintenance, costs and usage history (later)
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.9 Maintenance, costs and usage history
 Org Admins can manage these for all vehicles; Org Users for their assigned vehicles, through the driver linked to them (3.4; they can edit and delete only their own entries, within 7 days).
@@ -41,7 +41,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 - `placeName` (at most 100) and `placeAddress` (at most 200): who did the inspection, and where.
 - `odometerKm`: the reading on the paper. With an `issuedOn` of today it is also added as a reading, under the rule of FR-V3a; with an earlier date it stays on the record only.
 
-**A failed inspection** is never the "latest record" of `specs/compliance-engine.md`: it changes no due item, due date or status, since the earlier record's printed expiry still stands as printed (FR-C4a). FleetCheck says nothing about whether the vehicle may be driven meanwhile; a rule about that needs a cited source first.
+**A failed inspection** is never the "latest record" of `specs/compliance-engine.md`: it changes no due item, due date or status, since the earlier record's printed expiry still stands as printed (FR-C4a). The app says nothing about whether the vehicle may be driven meanwhile; a rule about that needs a cited source first.
 - It makes one open to-do of high priority, source `failed_inspection`: "WoF failed on 12 December 2026 for ABC123". Another failure of the same obligation updates that to-do. It stands beside the due item's own to-do, if there is one: that one says the certificate runs out, this one that the vehicle needs fixing.
 - A passed record for the same obligation, issued on or after that day, closes it. Closed by hand, it stays closed until a failure is entered after that, also one of the same day or an earlier one. Archiving the vehicle dismisses it.
 
@@ -141,7 +141,7 @@ One button on the vehicle page, **Add entry**. The type is chosen first and deci
 - **Who may open it:** on a compliance record, everyone who sees the vehicle, so the form says not to add a photo that shows a price they should not see. On an entry, whoever sees the entry.
 - **Order of writing:** the file first, then the row. If the row fails the file is deleted again. A file whose row is there but which is missing on disk is 404, and logged.
 - **Optional:** with files on, the lists mark an entry that has an amount and no file "No receipt". With files off, they do not.
-- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised to 11 MB for the upload paths only (the 10 MB above, and the form around the file); the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
+- **Deployment:** Nginx accepts 1 MB by default, so the limit is raised for the upload paths only: to 11 MB (the 10 MB above, and the form around the file) on a local stack, and to 1,300 KB on the live site, for pictures of at most 1 MB once uploads are switched on there (Hugo, 2026-12-14; `UPLOAD_LIMIT`); the public demo takes none. An organisation's limit above 1 MB has no effect there until that is raised too; the API image runs without root, so the folder is made in the image with the right owner. `compose.yaml`, the Dockerfile and Nginx change, so Hugo merges that PR.
 - **Keeping them:** the files live in the Docker volume `files`. `docker compose down` keeps it; `docker compose down -v` deletes it together with the database. The README says so.
 - The demo reseed deletes the files of the two shared test organisations with their entries.
 

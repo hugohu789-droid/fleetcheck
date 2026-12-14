@@ -89,6 +89,8 @@ describe('navigation', () => {
 
     expect(router.currentRoute.value.name).toBe('forbidden')
     expect(wrapper.find('[data-test="forbidden"]').text()).toContain('No access')
+    // Still a shared demo, also on a page without the menu (specs/demo-data.md).
+    expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(true)
   })
 
   it('a password change the API asks for mid-session opens the profile page (FR-A1)', async () => {
@@ -126,9 +128,9 @@ describe('navigation', () => {
         return HttpResponse.json({ status: 401 }, { status: 401 })
       }),
     )
-    const { wrapper, router } = await openApp('/')
+    const { wrapper, router } = await openApp('/vehicles')
 
-    expect(wrapper.find('[data-test="starting"]').text()).toContain('20 seconds')
+    expect(wrapper.find('[data-test="starting"]').text()).toContain('30 seconds')
 
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
     await flushPromises()

@@ -9,6 +9,7 @@ namespace FleetCheck.Application.Vehicles;
 /// <param name="ComplianceStatus"><c>ok</c>, <c>due_soon</c>, <c>overdue</c> or <c>unknown</c>.</param>
 /// <param name="NotRoadLegal">An overdue registration, WoF or CoF (FR-V7).</param>
 /// <param name="NextDue">The due item that falls due first, or null.</param>
+/// <param name="NextDueDistance">The due item with the lowest end reading, or null: beside the date, never compared with it (FR-C3a).</param>
 /// <param name="AssignedDrivers">The drivers assigned now, by name (FR-V4).</param>
 /// <param name="AssignedToMe">One of them is the driver linked to the signed-in user.</param>
 /// <param name="MainPhotoId">The file of its oldest photo; null with none, and where files are off.</param>
@@ -23,6 +24,7 @@ public sealed record VehicleSummaryResponse(
     string ComplianceStatus,
     bool NotRoadLegal,
     NextDueResponse? NextDue,
+    NextDueDistanceResponse? NextDueDistance,
     IReadOnlyList<AssignedDriverResponse> AssignedDrivers,
     bool AssignedToMe,
     Guid? MainPhotoId);
@@ -30,6 +32,10 @@ public sealed record VehicleSummaryResponse(
 /// <summary>The due item that falls due first (specs/vehicles.md, 7.2).</summary>
 /// <param name="Status"><c>overdue</c>, <c>due_soon</c>, <c>ok</c> or <c>missing_data</c>.</param>
 public sealed record NextDueResponse(string ObligationName, string Status, DateOnly? DueDate, int? DueOdometerKm);
+
+/// <summary>The due item whose distance runs out first (specs/vehicles.md, 7.2).</summary>
+/// <param name="KmLeft">To the end, from the latest reading; negative when past it, null with no reading.</param>
+public sealed record NextDueDistanceResponse(string ObligationName, string Status, int DueOdometerKm, int? KmLeft);
 
 /// <summary>One vehicle with its facts, due items and history (specs/vehicles.md, Demo v1, part 1).</summary>
 /// <param name="Use"><c>private</c>, <c>rental</c> or <c>commercial</c>.</param>

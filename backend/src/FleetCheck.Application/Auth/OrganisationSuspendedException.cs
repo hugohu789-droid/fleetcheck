@@ -6,4 +6,4 @@ namespace FleetCheck.Application.Auth;
 /// Thrown only after the password is checked, so the status is never told to someone without it.
 /// </summary>
 public sealed class OrganisationSuspendedException()
-    : Exception("Your organisation's access has been suspended. Contact FleetCheck support.");
+    : Exception("Your organisation's access has been suspended. Contact support.");

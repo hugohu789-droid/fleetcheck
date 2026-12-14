@@ -21,7 +21,8 @@ public enum LicenceStatus
 /// </summary>
 /// <remarks>
 /// That an expired licence stops new assignments is this product's choice, made so that nobody is given a vehicle they may
-/// not drive: the Land Transport Act 1998 (New Zealand), s 5(1)(a), requires a driver to hold a current licence.
+/// not drive: the Land Transport Act 1998 (New Zealand), s 5(1)(a), requires a driver to hold a current licence, and the
+/// Road Transport Act 2013 (New South Wales), s 53(1), forbids driving unlicensed and employing or permitting it.
 /// The two limits are settings of the product, not legal rules. From 6 months before, a New Zealand or New South Wales
 /// licence can be renewed without losing time; 60 days leaves room for the weeks a new card takes.
 /// </remarks>

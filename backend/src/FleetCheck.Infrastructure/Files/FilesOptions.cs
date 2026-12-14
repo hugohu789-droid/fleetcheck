@@ -4,7 +4,7 @@ namespace FleetCheck.Infrastructure.Files;
 
 /// <summary>
 /// Where receipts and photos are kept, section <c>Files</c> (specs/maintenance-and-usage.md, "Vehicle log", task 3):
-/// <c>Files__Path</c> in compose.yaml. Not set, as on the live site, files are off.
+/// <c>Files__Path</c> in compose.yaml. Not set, as on the live site, files are off; a public demo clears it (Program.cs).
 /// </summary>
 public sealed class FilesOptions
 {

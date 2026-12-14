@@ -94,15 +94,36 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(wrapper.find('[data-test="sidebar"]').text()).toContain('Overview')
     })
 
-    it('shows the app initial from i18n, not a hard-coded letter, while collapsed', async () => {
+    it('marks an entry whose page is not built yet, and no other', async () => {
+      const { wrapper } = await mountApp()
+      const row = (path: string) =>
+        wrapper.find(`[data-test="sidebar"] a[href="${path}"]`).element.closest('.n-menu-item')!
+      expect(row('/announcements').textContent).toContain('Planned')
+      expect(row('/vehicles').textContent).not.toContain('Planned')
+    })
+
+    it('shows the demo banner above the page on a shared demo only', async () => {
+      const { wrapper, pinia } = await mountApp()
+      const banner = () => wrapper.find('[data-test="demo-banner"]')
+      expect(banner().text()).toBe('Shared demo. Use sample data only. Changes may be reset.')
+
+      const auth = useAuthStore(pinia)
+      auth.user = { ...auth.user!, demoMode: false }
+      await flushPromises()
+      expect(banner().exists()).toBe(false)
+    })
+
+    it('shows the dial while collapsed, with the app name from i18n read out', async () => {
       const { wrapper, i18n } = await mountApp()
       await wrapper.find('[data-test="collapse"]').trigger('click')
-      expect(wrapper.find('[data-test="brand"]').text()).toBe('F')
+      const mark = () => wrapper.find('[data-test="brand"] [role="img"]')
+      expect(wrapper.find('[data-test="brand"]').text()).toBe('')
+      expect(mark().attributes('aria-label')).toBe(i18n.global.t('app.name'))
 
-      // Another name (a translation, say) gives another initial.
+      // Another name (a translation, say) is read out instead.
       i18n.global.mergeLocaleMessage('en', { app: { name: 'Waka' } })
       await flushPromises()
-      expect(wrapper.find('[data-test="brand"]').text()).toBe('W')
+      expect(mark().attributes('aria-label')).toBe('Waka')
     })
 
     it('names each entry in a tooltip while collapsed, and opens it from its icon (section 4.1)', async () => {

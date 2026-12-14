@@ -11,20 +11,28 @@ export interface RouteAccess {
   mustChangePassword(): boolean
 }
 
+const arrivalWaitMs = 1_500
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 /**
  * SPEC 6.3: a page needs a signed-in user with its permissions (allows in menu.ts); otherwise the login page (with the
- * page to come back to) or /403. This only decides what the UI shows; the API checks every request.
+ * page to come back to), the public page for the site's own address, or /403. This only decides what the UI shows; the API checks every request.
  */
 export function installRouteGuard(router: Router, access: RouteAccess) {
-  return router.beforeEach(async (to) => {
+  return router.beforeEach(async (to, from) => {
     if (to.meta.public) {
       // A signed-in user has nothing to do on the login page. Not waiting for the restore here: the
       // login page must show at once, with its wake-up note, while the API wakes.
       return to.name === 'login' && access.isSignedIn() ? { name: 'dashboard' } : true
     }
     // After a reload the session comes back from the cookie; until then nobody is signed in yet.
-    await access.restored()
+    // Someone opening the site's own address, rather than moving within the app (as when a session has just ended).
+    // A visitor gets the public page there, and must not wait 30 seconds for it while the API wakes: a session
+    // that takes longer than this to come back gets that page too, with a button into the app.
+    const arriving = to.path === '/' && from.matched.length === 0
+    await (arriving ? Promise.race([access.restored(), wait(arrivalWaitMs)]) : access.restored())
     if (!access.isSignedIn()) {
+      if (arriving) return { name: 'welcome' }
       return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
     }
     // FR-A1: until the temporary password is changed, the API refuses every page's data, so the profile page,

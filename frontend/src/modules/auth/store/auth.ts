@@ -58,7 +58,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Signs in; throws the API error (401 wrong credentials, 400 invalid input) for the page to show. */
   async function login(request: LoginRequest) {
-    // A restore still running (the API can take 20 seconds to wake) would finish after this sign-in and
+    // A restore still running (the API can take 30 seconds to wake) would finish after this sign-in and
     // replace it: its 401 would sign the visitor out, or its token, for the cookie's earlier account,
     // would replace this one. So the sign-in waits for it, then replaces whatever it found. The same
     // holds for a refresh already running when the sign-in starts, such as one a 401 started (it ends in

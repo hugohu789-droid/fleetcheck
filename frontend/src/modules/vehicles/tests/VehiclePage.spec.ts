@@ -8,6 +8,8 @@ import { uninstallAuth } from '@/shared/api/http'
 import { emptyLog } from '@/shared/testing/emptyLog'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 
+import type { Vehicle } from '../types'
+
 import { openAsOrgAdmin, vehicle, vehicleId } from './vehicleTestApp'
 
 let answer = vehicle()
@@ -110,7 +112,7 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
           status: 'overdue',
           dueDate: '2026-12-02',
           dueOdometerKm: null,
-          reason: 'CoF expires on 2 December 2026 (CoF record COF-20431, issued 2 June 2026).',
+          reason: 'CoF expired on 2 December 2026 (CoF record COF-20431, issued 2 June 2026).',
           missingFact: null,
           rule: rule(
             'nz.cof',
@@ -164,6 +166,84 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
     )
     expect(source.attributes('rel')).toBe('noopener noreferrer')
     expect(source.text()).toBe('Source, checked 12 Dec 2026')
+  })
+
+  describe('what a due item says about distance and the next step', () => {
+    const due = (overrides: Partial<Vehicle['dueItems'][number]>): Vehicle['dueItems'][number] => ({
+      id: '01937000-0000-7000-8000-0000000000d2',
+      obligationCode: 'ruc',
+      obligationName: 'Road user charges',
+      status: 'due_soon',
+      dueDate: null,
+      dueOdometerKm: 412000,
+      reason: 'RUC licence ends at 412,000 km.',
+      missingFact: null,
+      rule: {
+        code: 'nz.ruc',
+        version: 1,
+        sourceUrl: 'https://x.test',
+        sourceCheckedOn: '2026-12-12',
+      },
+      ...overrides,
+    })
+    const reading = (readingKm: number, daysAgo: number) => ({
+      ...vehicle().odometer!,
+      readingKm,
+      recordedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    })
+    const item = async () => (await open()).wrapper.find('[data-test="due-item"]')
+    const has = (found: Awaited<ReturnType<typeof item>>, test: string) =>
+      found.find(`[data-test="${test}"]`).exists()
+
+    it.each([
+      [411_350, '650 km left, counted from the reading of '],
+      [412_000, '0 km past the end, by the reading of '],
+      [412_120, '120 km past the end, by the reading of '],
+    ])('counts from the latest reading, %i km, and names its date', async (km, text) => {
+      answer = vehicle({ dueItems: [due({})], odometer: reading(km, 2) })
+      const found = await item()
+      expect(found.find('[data-test="due-distance"]').text()).toContain(text)
+      expect(found.find('[data-test="due-distance"]').text()).toMatch(/\d{4}\.$/)
+      expect(has(found, 'due-old-reading')).toBe(false)
+    })
+
+    it.each([
+      [30, false],
+      [31, true],
+    ])('a reading %i days old is called old: %s', async (days, old) => {
+      answer = vehicle({ dueItems: [due({ status: 'ok' })], odometer: reading(400_000, days) })
+      const found = await item()
+      expect(has(found, 'due-old-reading')).toBe(old)
+      expect(has(found, 'due-add-reading')).toBe(old)
+    })
+
+    it('asks for a reading when there is none, not for another licence', async () => {
+      answer = vehicle({ dueItems: [due({ status: 'missing_data' })], odometer: null })
+      const found = await item()
+      expect(has(found, 'due-distance')).toBe(false)
+      expect(has(found, 'due-add-reading')).toBe(true)
+      expect(has(found, 'due-add-record')).toBe(false)
+    })
+
+    it('opens the record form with the record the item asks for', async () => {
+      answer = vehicle({
+        dueItems: [due({ obligationCode: 'wof', status: 'overdue', dueOdometerKm: null })],
+      })
+      const { wrapper } = await open()
+      const button = wrapper.find('[data-test="due-add-record"]')
+      expect(button.text()).toBe('Add WoF record')
+      await button.trigger('click')
+      await vi.waitFor(() =>
+        expect(document.querySelector('.n-drawer .n-base-selection')?.textContent).toContain('WoF'),
+      )
+    })
+
+    it('says that reminders do not confirm a vehicle may be driven', async () => {
+      const { wrapper } = await open()
+      expect(wrapper.find('[data-test="due-basis"]').text()).toContain(
+        'do not confirm that a vehicle may be driven',
+      )
+    })
   })
 
   it('shows a not-road-legal vehicle in red', async () => {

@@ -1,6 +1,6 @@
 # Compliance engine and rule packs
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.6 Compliance engine
 - FR-C1 For each vehicle, pick the rule pack for its jurisdiction (state first, then country) and evaluate each rule that is in effect on the evaluation date.
@@ -94,12 +94,13 @@ Proposed 2026-12-10, for Hugo's review. Task 3. Where this part differs from the
 - `ok`: otherwise.
 - **Vehicle compliance status:** the worst due item wins, in this order: `overdue`, `due_soon`, `unknown` (any `missing_data`), `ok`. A vehicle with no due items is `ok`.
 - **Not road legal** (FR-V7): an overdue `rego`, `wof` or `cof`.
-- **Reason:** one plain-language English sentence naming the rule, the date or reading and its source, for example "WoF expires on 2 March 2027 (WoF record 123456, issued 2 March 2026)". Translating reasons comes later.
+- **Reason:** one plain-language English sentence naming the rule, the date or reading and its source, for example "WoF expires on 2 March 2027 (WoF record 123456, issued 2 March 2026)"; from the day after the date it says "expired on" (Hugo, 2026-12-14). Translating reasons comes later.
 
 **Storage and recalculation** (FR-C5). Due items are stored in `due_item` (tenant-owned), so lists can filter and sort in the database. A vehicle's due items are recalculated in the same transaction when the vehicle is created or edited, or a record or reading is added. A daily background job recalculates every vehicle of every organisation, each inside `TenantScope.For` that organisation, so statuses move as days pass. The engine itself is pure Domain code: facts, records, latest reading and today in; due items out.
 
 Decided while building task 3:
 - **Next due** (`nextDue` on the list and the vehicle): the due item with the earliest `dueDate`; of two on the same day, the worse status. An item with no due date (a RUC licence, or missing data) is never the next due, since a distance is never compared with a date (FR-C3a); its status still counts towards the vehicle's.
+- **An old reading:** beside a distance limit, the vehicle page says how old the latest reading is once it is more than 30 days old, and offers to add one. The status does not change. The 30 days are the product's choice, not a legal rule (Hugo, 2026-12-14).
 - **RUC with an end reading but no odometer reading** keeps `dueOdometerKm` as its limit while its status is `missing_data`.
 - **A WoF with no record** for a vehicle first registered (here or overseas) before 2026-11-01, or with no first registration date, is `missing_data`.
 - **Sources** were read on 2026-12-11. Two pages differed from the first version of the table and Hugo decided (2026-12-11): the new-vehicle WoF counts from the first registration anywhere, and RUC follows NZTA's About RUC (the table above). What the fuel types cannot express is on the known-issues list.

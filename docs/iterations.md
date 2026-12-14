@@ -35,6 +35,13 @@ Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their remi
 - [x] 2. Vehicle photos, in the local deployment only: on the Add vehicle form, the list and the vehicle page (Nginx and a migration: Hugo merges).
 - [x] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
 
+## Phase 1 release of the public demo (asked for by Hugo, 2026-12-14)
+
+- [x] 1. A public page with an interest form, a working product name set in one place, the limits of the shared demo, and a shared Driver account. Specs: `specs/landing.md`, `specs/demo-data.md`; names: `docs/phase-1/rename-map.md` (infrastructure and Nginx: Hugo merges).
+- [x] 2. With it, from walking through the demo: the distance left in the vehicle list and on the due items, with the age of the reading and a button to add what is missing; "Planned" beside menu entries not built yet; no breadcrumb on phones; no $0.00 total while a list loads; ended assignments may overlap.
+- [x] 3. The source available licence, with how to ask for permission, contribution and security notes, and the third-party licences in both images (Dockerfile: Hugo merges).
+- [x] 4. Public Edition v1.0.0: the logo and tagline, the public page without a form for registering interest, a path through the demo, the banner on error pages, pictures from a script, `README.md` rewritten with its details in `docs/running.md`, `docs/architecture.md`, `CHANGELOG.md`. From here the public edition is feature-frozen: fixes only.
+
 ## Demo v1 (done)
 
 Goal: an Org Admin signs in on the live site, sees vehicles with their WoF, CoF, RUC and registration status, sees what is due soon on the dashboard and to-dos, and opens a vehicle to see its dates and history. Nothing else until that works on the live site.
@@ -59,6 +66,7 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 
 - From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it, and its costs and maintenance permissions; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
 - From the known-issues fixes: `specs/maintenance-and-usage.md` (Vehicle log, task 1): a failed inspection's to-do is dismissed when the vehicle then needs the other inspection instead (WoF or CoF), and one entered for an inspection the vehicle no longer needs makes none. `GET /api/auth/me` gives `timeZone`, the organisation's (null for a platform user), for "today" and event times on the pages: `specs/auth.md`.
+- From the licence: `docs/backend.md`: a new or updated package also changes `backend/THIRD_PARTY_NOTICES.md`. The front end's list is written by the build; `THIRD_PARTY_NOTICES.md` in the root holds a copy for readers of the source.
 - From the exact times: `docs/frontend.md`, Dates: event times are shown to the second (`14 Dec 2026, 9:05:07 am`), and where a page names who did something, it shows when too.
 
 ## Later (frozen)
@@ -83,6 +91,9 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.
 - Task 2: the last-Org-Admin and self-change rules live in Application and Infrastructure (`UserUpdates`, `DisableUser`, `ResetUserPassword`), not in Domain: the last-admin count needs a query. Move them behind a Domain service if another write needs them.
 - #138 round 1: `docs/backend.md`, "Exception: signed-in only", lists three endpoints as today's, but the allow-list in `EndpointTests` has more (the roles' permission list, and `GET` and `PUT /api/auth/me/licence`). Say only that the list in `EndpointTests` holds them, in the weekly rules PR.
+
+### Demo
+- #140 round 1: until the API first answers, the public page and the sign-in page take the demo to be on, so a deployment without demo mode would show the banner and "Try the demo" for about 30 seconds, and for as long as the API fails. No deployment is without demo mode today. Fix it before the first one: show them only once the list of accounts has come, with neutral words while waiting.
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.

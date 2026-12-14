@@ -128,6 +128,13 @@ internal sealed class VehicleQueries(
         var drivers = await DriversOfAsync(ids, cancellationToken);
         var assignedToMe = await mine.Where(a => ids.Contains(a.VehicleId)).Select(a => a.VehicleId).ToListAsync(cancellationToken);
         var photos = await PhotosOfAsync(ids, cancellationToken);
+
+        // The latest reading of each, chosen as FindAsync orders them.
+        var latestKm = await visible.Readings.AsNoTracking()
+            .Where(r => ids.Contains(r.VehicleId))
+            .GroupBy(r => r.VehicleId)
+            .Select(g => g.OrderByDescending(r => r.RecordedAt).ThenByDescending(r => r.Id).First())
+            .ToDictionaryAsync(r => r.VehicleId, r => (int?)r.ReadingKm, cancellationToken);
         var summaries = rows
             .Select(v => new VehicleSummaryResponse(
                 v.Id,
@@ -140,6 +147,7 @@ internal sealed class VehicleQueries(
                 ApiCodes.Of(Status(v.Rank)),
                 v.NotRoadLegal,
                 NextDue(pageItems.Where(d => d.VehicleId == v.Id)),
+                NextDueDistance(pageItems.Where(d => d.VehicleId == v.Id), latestKm.GetValueOrDefault(v.Id)),
                 drivers[v.Id].ToList(),
                 assignedToMe.Contains(v.Id),
                 photos[v.Id].FirstOrDefault()?.Id))
@@ -285,6 +293,18 @@ internal sealed class VehicleQueries(
             .ThenByDescending(d => Rank(d.Status))
             .ThenBy(d => DisplayOrder(d.ObligationCode))
             .Select(d => new NextDueResponse(Rule(d).ObligationName, ApiCodes.Of(d.Status), d.DueDate, d.DueOdometerKm))
+            .FirstOrDefault();
+
+    /// <summary>
+    /// The due item whose end reading comes first (Hugo, 2026-12-14). Shown beside the next due date, since neither says
+    /// which of the two comes first (FR-C3a).
+    /// </summary>
+    private static NextDueDistanceResponse? NextDueDistance(IEnumerable<DueItem> items, int? latestKm) =>
+        items
+            .Where(d => d.DueOdometerKm is not null)
+            .OrderBy(d => d.DueOdometerKm)
+            .ThenBy(d => DisplayOrder(d.ObligationCode))
+            .Select(d => new NextDueDistanceResponse(Rule(d).ObligationName, ApiCodes.Of(d.Status), d.DueOdometerKm!.Value, d.DueOdometerKm - latestKm)) // Not null: filtered above.
             .FirstOrDefault();
 
     private static DueItemResponse ToResponse(DueItem d)

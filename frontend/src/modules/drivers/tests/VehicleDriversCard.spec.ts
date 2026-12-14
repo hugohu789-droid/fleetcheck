@@ -31,6 +31,7 @@ function resetVehicle() {
     reviewStatus: 'none',
     notRoadLegal: false,
     nextDue: null,
+    nextDueDistance: null,
     assignedDrivers: [mia],
     assignedToMe: false,
     mainPhotoId: null,

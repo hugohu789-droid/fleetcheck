@@ -1,6 +1,6 @@
 # How I work with AI coding agents
 
-FleetCheck is a personal portfolio project, still in development. I am building it with Claude Code. I write the specification and the rules, the agent writes most of the code, and I decide what gets merged. This page explains how that works, how I check the agent's output, and what I have changed after things went wrong.
+This is a personal portfolio project, still in development. I am building it with Claude Code. I write the specification and the rules, the agent writes most of the code, and I decide what gets merged. This page explains how that works, how I check the agent's output, and what I have changed after things went wrong.
 
 ## What I ask the agent to do
 
@@ -38,6 +38,16 @@ On 6 December I changed the rules ([PR #54](https://github.com/hugohu789-droid/f
 - after three rounds with a blocking finding left, the agent stops and asks me.
 
 It is too early to say how well this works. I now record the review rounds for every pull request in [`docs/iterations.md`](iterations.md), so the numbers will show it.
+
+## More cases, from the log
+
+Each is recorded in [`docs/agent-log.md`](agent-log.md), with its pull request.
+
+| What the agent got wrong | How it was found | What stops it now |
+|---|---|---|
+| Two pull requests, each green alone, broke `main` together: one deleted a demo organisation's vehicles, the other added to-dos that refer to vehicles ([#113](https://github.com/hugohu789-droid/fleetcheck/pull/113), [#115](https://github.com/hugohu789-droid/fleetcheck/pull/115)) | The checks that run again after a merge. They also stopped the deploy | The demo reseed tests fail when a new table refers to vehicles ([#116](https://github.com/hugohu789-droid/fleetcheck/pull/116)) |
+| A new Org Admin kept full access on a temporary password that the Super Admin had seen. The agent had noted the gap as a known issue instead of asking ([#121](https://github.com/hugohu789-droid/fleetcheck/pull/121)) | The separate reviewer agent, as a must-fix | I chose to have it built in the same pull request. The API now refuses such an account everywhere but the pages that let it change its password, with tests |
+| A vehicle sent without a year answered with a server error, because a condition switched off the "required" check before it | A test that leaves out each field in turn, before the pull request was opened | The same test |
 
 ## What I would do differently
 

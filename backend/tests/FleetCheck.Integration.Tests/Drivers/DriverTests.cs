@@ -176,7 +176,7 @@ public sealed class DriverTests(PostgresFixture postgres) : IClassFixture<Postgr
         using var twice = await _admin.PostAsync($"/api/vehicle-assignments/{assignment.Id}/end", new { });
         await DriverCalls.AssertProblemTypeAsync(twice, HttpStatusCode.Conflict, _rowChanged);
 
-        // Ended, so the same driver can have the vehicle again; a second driver at the same time too. Current ones first.
+        // Ended, so the same driver can have the vehicle again, also for a time that overlaps the ended one (Hugo, 2026-12-14); a second driver at the same time too. Current ones first.
         var current = await _admin.AssignAsync(vehicle, driver.Id, _today.AddDays(-20));
         var other = await _admin.AssignAsync(vehicle, (await _admin.AddAsync("Another")).Id);
         Assert.Equal([other.Id, current.Id, assignment.Id], (await HistoryAsync(vehicle)).Select(a => a.Id));

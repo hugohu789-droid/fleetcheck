@@ -107,7 +107,8 @@ const columns = computed<DataColumn<LogEntry>[]>(() => [
       :empty-icon="menu === 'costs' ? Receipt : Wrench"
       @retry="table.reload"
     >
-      <p class="total" data-test="log-total">
+      <!-- Not before the first answer: a total of $0.00 under the spinner would be read as the real one. -->
+      <p v-if="table.total.value > 0" class="total" data-test="log-total">
         {{
           t('logEntries.total', {
             amount: formatMoney(table.totalAmount.value, table.currency.value),

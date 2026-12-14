@@ -36,6 +36,7 @@ function blankPage(path: string, name: string, component: RouteRecordRaw['compon
 
 export const routes: RouteRecordRaw[] = [
   blankPage('/login', 'login', () => import('@/modules/auth/pages/LoginPage.vue')),
+  blankPage('/welcome', 'welcome', () => import('@/modules/landing/pages/WelcomePage.vue')),
   blankPage('/403', 'forbidden', () => import('./pages/ForbiddenPage.vue')),
   {
     // The menu's pages (SPEC 3.3), one route per menu entry and the profile, checked by the guard

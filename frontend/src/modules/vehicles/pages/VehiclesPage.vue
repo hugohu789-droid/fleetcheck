@@ -16,7 +16,7 @@ import StatusTag from '@/shared/components/StatusTag.vue'
 import { getVehicle } from '../api/vehicles'
 import VehicleFormDrawer from '../components/VehicleFormDrawer.vue'
 import { useVehicles } from '../composables/useVehicles'
-import { formatDue } from '../format'
+import { formatDue, formatKm } from '../format'
 import { complianceStatusType, operationalStatusType } from '../status'
 import {
   complianceStatuses,
@@ -155,18 +155,31 @@ const columns = computed<DataColumn<VehicleSummary>[]>(() => [
     title: t('vehicles.columns.nextDue'),
     sortField: 'nextDueDate',
     render: (v) =>
-      h(
-        'span',
-        { class: 'num' },
+      h('div', { class: 'num' }, [
         v.nextDue
           ? t('vehicles.nextDueAt', {
               name: v.nextDue.obligationName,
               when: formatDue(t, v.nextDue),
             })
-          : t('vehicles.nextDueNone'),
-      ),
+          : v.nextDueDistance
+            ? null
+            : t('vehicles.nextDueNone'),
+        // Beside the date: which of the two comes first is not known (FR-C3a).
+        v.nextDueDistance
+          ? h('div', { 'data-test': 'next-due-distance' }, distanceLeft(v.nextDueDistance))
+          : null,
+      ]),
   },
 ])
+
+function distanceLeft(due: NonNullable<VehicleSummary['nextDueDistance']>) {
+  const km = due.kmLeft === null ? null : Number(due.kmLeft)
+  const when =
+    km === null
+      ? formatKm(t, due.dueOdometerKm)
+      : t(km > 0 ? 'vehicles.kmLeft' : 'vehicles.kmPast', { km: formatKm(t, Math.abs(km)) })
+  return t('vehicles.nextDueAt', { name: due.obligationName, when })
+}
 </script>
 
 <template>

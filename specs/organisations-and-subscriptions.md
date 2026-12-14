@@ -1,6 +1,6 @@
 # Organisations, subscriptions and payments (organisations: current task 1; subscriptions and payments: frozen)
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.2 Organisations and subscriptions (Super Admin)
 - FR-T1 Create, edit, suspend, cancel and reactivate organisations.
@@ -38,7 +38,7 @@ Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement 
   - The reason is kept on the organisation (`status_reason`), so the audit log records it with the status change; the audit log itself has no reason field.
   - The code is given by a database sequence (`FC-0001`, four digits and more), so two organisations created at once never share one; the two shared test organisations got theirs when the column was added.
   - The temporary password is 16 letters and digits that cannot be misread for one another (no 0/O, 1/l/I), from a cryptographic random source, and appears in the 201 answer only.
-  - Sign-in with the right password for a user of a suspended or cancelled organisation is 403 with problem type `urn:fleetcheck:problem:organisation-suspended` and the security log reason `OrganisationInactive`; the sign-in page says "Your organisation's access has been suspended. Contact FleetCheck support." Refresh is 401 and revokes the user's refresh tokens, as for a disabled account.
+  - Sign-in with the right password for a user of a suspended or cancelled organisation is 403 with problem type `urn:fleetcheck:problem:organisation-suspended` and the security log reason `OrganisationInactive`; the sign-in page says "Your organisation's access has been suspended. Contact (product name) support." Refresh is 401 and revokes the user's refresh tokens, as for a disabled account.
   - The organisations written before these fields existed keep them empty in the database; the API answers them as null and every edit sets them. The demo seeder fills in the two shared test organisations' details once, at start, while their legal name is empty (invented details, emails on the test domain), and never changes them after.
   - The list's active user count reads every organisation's users through `PlatformQuery` (SPEC 7.1 rule 2), with its reason logged.
   - The first Org Admin's "must change password" (FR-A1) is enforced in this task: any other endpoint is 403 with problem type `urn:fleetcheck:problem:password-change-required`, `GET /api/auth/me` returns `mustChangePassword`, and the front end keeps the account on the profile page, with the change-password form open, until it is changed. Only organisation users carry the mark so far; platform users get it with the user management task.

@@ -4,7 +4,8 @@ namespace FleetCheck.Infrastructure.Demo;
 
 /// <summary>
 /// The drivers of the two shared test organisations and the vehicles they have and had (specs/demo-data.md, Data). In
-/// each, one is linked to the shared Organisation User, so a visitor sees what an assigned vehicle changes; one
+/// each, one is linked to the shared Organisation User, so a visitor sees what an assigned vehicle changes, and in Kauri
+/// Freight one to the shared Driver, who sees only that vehicle; one
 /// has a licence due soon and one an expired licence. Names are
 /// made up; days are counted back from the day of the seed.
 /// </summary>
@@ -24,7 +25,7 @@ internal static class DemoDrivers
         [
             new("Oscar User", "orguser.a@demo.fleetcheck.test", [new("KFT215", 120), new("KFT202", 200, 121)]),
             new("Mia Tane", null, [new("KFT101", 300)], LicenceExpiresInDays: 30),
-            new("Jack Wilson", null, [new("KFT202", 120), new("KFT215", 400, 121)]),
+            new("Jack Driver", "driver.a@demo.fleetcheck.test", [new("KFT202", 120), new("KFT215", 400, 121)], LicenceExpiresInDays: 400),
             new("Ruby Singh", null, [new("KFT404", 30)], LicenceExpiresInDays: -12),
         ],
         DemoAccounts.OrganisationB =>
