@@ -7,7 +7,7 @@ import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, mockSuperAdmin, mockUser } from '@/mocks/auth'
 
 // The mock users carry each role's permissions as SystemRoles.cs grants them (mocks/auth.ts). The Super Admin
-// is FleetAdmin, not a shared account (FR-A4).
+// is the mock-only one (SPEC 6.3), not a shared account (FR-A4).
 function groupsFor(role: string) {
   const account = mockDemoAccounts.find((a) => a.role === role)
   const permissions = new Set((account ? mockUser(account) : mockSuperAdmin).permissions)

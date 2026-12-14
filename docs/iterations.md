@@ -31,7 +31,7 @@ Exit check: on the live site, a driver adds a fuel entry and a failed WoF, the F
 
 Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their reminder". In this order:
 
-- [ ] 1. Known issues, one PR per group: what a user can meet (#133), then logs and races, then missing tests and wording.
+- [x] 1. Known issues, one PR per group: what a user can meet (#133), then logs and races, then missing tests and wording.
 - [x] 2. Vehicle photos, in the local deployment only: on the Add vehicle form, the list and the vehicle page (Nginx and a migration: Hugo merges).
 - [ ] 3. Driver licences: a driver adds their own, with a to-do before it expires, and no new vehicle once it has; also on the live site (migration: Hugo merges).
 
@@ -79,73 +79,20 @@ Logged, not fixed (`docs/process.md`, Bug triage): bugs a visitor cannot hit by 
 - Task 4: a change to a role's permissions is in the audit log, one row per permission given or taken, but not in the security log as a permission change (specs/system-logs.md). Add it when the security log is next changed.
 - Task 4: `user_role.role_id` is still written for the copies of templates, so that the previous version works while a new one deploys. Drop it in a later migration.
 - Task 4: a visitor of a shared test organisation can add any number of roles, the list is not paged, and the demo reseed does not remove them. Consider a limit, or a clean-up in the reseed.
-- Task 3: `LoginPage.spec.ts` failed five tests on 2026-12-13, right after the back-end tests on a busy machine, then passed alone and in a full run: its `vi.waitFor` calls have the default limit of 1 second. `navigation.spec.ts` ("a password change the API asks for mid-session") failed once, probably the same way, with the back-end tests running beside it. Give them a longer limit, as the test apps have since vehicle log 3 (`pageLoad` in `openApp.ts`).
 - Task 1: a refresh refused because the organisation is suspended or cancelled is not written to the security log; specs/system-logs.md (FR-L2) lists it as an event. Only sign-in refusals have a reason today; add a refresh-refused event with its reason when the security log is next changed.
 - Task 1: a status change still racing a refresh after three revoke attempts answers 409 and rolls back (`OrganisationUpdates.RevokeSessionsAsync`), but no test covers that path: the race cannot be forced reliably.
 - Task 2: the last-Org-Admin and self-change rules live in Application and Infrastructure (`UserUpdates`, `DisableUser`, `ResetUserPassword`), not in Domain: the last-admin count needs a query. Move them behind a Domain service if another write needs them.
-- Task 2: `AppUser.Rename` is only used by tests now (`UpdateProfile` replaced it in the API); remove it, and its tests, when `AppUser` is next changed.
 
 ### Compliance engine
 - Task 3 (NZTA, About RUC, checked 2026-12-11): plug-in petrol hybrids pay RUC at a lower rate, but `fuelType` has one `hybrid` for plug-in and other hybrids, so a light hybrid gets no RUC item; light vehicles on another fuel not taxed at source (other than petrol, CNG or LPG) also pay RUC, but `other` cannot say which. Split the fuel types when the vehicle form is next changed.
 - #112 round 1: while the first version with due items deploys, the old revision still takes writes and does not recalculate, so a vehicle it creates has no due items (listed as `ok`) and a record it adds leaves them stale until the next daily run, up to about a day. Recalculate once all traffic is on the new revision (for example a run triggered after the revision switch), with a test of a vehicle written without due items.
 - #112 round 1: `docs/backend.md` lists the health check and the two FR-A4 start-up steps as the only places that catch database errors; `ComplianceRecalculation.RunDailyAsync` (like `RefreshTokenCleanup`) catches and logs them per organisation. Add the background jobs to that list in the weekly rule-change PR.
 
-### Users
-- #66 design round 1: `GET /api/users` has no test for a non-numeric page (`page=abc`) or one out of `int` range (`page=99999999999`), which model binding refuses before the validator; add both, with the field key the answer names.
-- #67 design round 1: no test renames a user to the same name (also with spaces around it) with the current version, checking 200, the same `rowVersion` and no new audit row.
-- #67 design round 1: no test sends a 200-character name with spaces around it, so a validator that checked the raw length would pass every test; add one, checking the stored name is the 200 characters.
-- #67 design round 1: no Domain test for `AppUser.Rename`: it trims, and refuses null, empty, white space only and 201 characters.
-- #67 design round 1 and round 1: no test sends a malformed `rowVersion` (`-1`, `"abc"`, `4294967296`, or a number as a string such as `"5"`), which model binding refuses before the validator; add 400 tests naming the field key, and decide whether the contract should accept a version sent as a string (it is published as `integer | string`).
-
-### Profile
-- #84 round 1: `useChangePassword` has no unit test of its own (`docs/frontend.md`, Tests: every composable), such as `saving` back to false after a failure; and no test shows that Escape and the close button close `FormDrawer`, as its comment says.
-
 ### Requests and error keys
 - No NUL in request strings (found while checking #74; decided by Hugo, 2026-12-08; SPEC 7, `docs/backend.md`): `POST /api/auth/login` with the JSON escape for NUL in the email answers 500, because PostgreSQL refuses it in the lookup. One guard where requests are read refuses NUL in every string, passwords included, with 400 and the field named; the field checks of #72 stay as defence in depth. Tests: NUL sent to every string the API description lists gets 400, never 500; an architecture test for the request types the guard does not see. Design review first (authentication); the design is on draft #75, after design round 1. Parked by Hugo, 2026-12-08: a visitor cannot type NUL in the UI.
-- #77 round 1: `ErrorKeyTests` checks only that each key is shaped like a camelCase path, not that it is one of the operation's published fields (`request` or `query.page` would pass), and it passes for an operation that never answers 400 (a later Super Admin route, or a route parameter other than `{id}`); assert each key is a published field of the operation, and fail when an operation with fields never answers 400 with `errors`, or narrow its comments and the one in `PublishedErrorKeys.cs`.
-
-### Mock mode and live mocking
-- #90 round 1 (bug, not fix-now: the list is empty and no built endpoint has such a sibling): the tests match a list entry by segment, a parameter never matching a fixed segment, but MSW at runtime lets `/api/users/:id` answer `/api/users/me` too, so a built, unlisted endpoint with a fixed segment beside a listed `{id}` endpoint would be mocked live. Fail the list check against `backend/openapi.json` when a listed parameter pattern would match a built, unlisted endpoint.
-- #90 round 1: none of `main.ts`'s three start-up branches is tested (mock mode, live mocks, remove the worker); swapping them or dropping `removeMockWorker` leaves every test green. Move the choice into a small exported function and test it under each flag.
-- #90 round 1: `listProblems` checks only that a whole resource's `notFinished` is not empty; an endpoint named there but missing from its `endpoints` is not caught. Require every `notFinished` entry that parses as "METHOD /path" to be in `endpoints`.
-- #94 round 1: no test shows that `main.ts` uses `startLiveMocksOrContinue` (going back to `await startLiveMocks()` passes every test); with the #90 round 1 item above, test the start-up choice as one exported function.
-- #95 round 1: no test covers the default time limit (`liveStartTimeoutMs`) that `main.ts` uses; test the no-argument call with fake timers. The test also switches fake timers off only on its last line; use `afterEach` or `try/finally`.
-
-### Shared list components
-- #100 round 1: the only test that sorts from the keyboard is in the screenshot suite, which CI does not run; add a Vitest check that the sort button takes focus and that Enter or Space on it sorts.
-- #100 round 1: `OrganisationsPage.spec.ts` "one sort per click" cannot see two sorts (both calls send the same value), so removing `stopPropagation` passes; check that `update:sort` is emitted once per click.
-
-### Organisation page
-- #101 round 1: "works at 360 px: one column of fields" checks only that a field is shown; assert the column count at 360 px and from 768 px.
-- #101 round 1: `useOrganisation` has no unit test (`docs/frontend.md`, Tests: every composable), and its "only the latest answer" guard is untested; add one where an earlier, slower answer arrives after a later one.
-
-### Front-end tests
-- #131's first CI run: all 543 tests passed, and the run failed on "window is not defined" from `RolePages.spec.ts`. Naive UI's message hides itself with a timer it does not clear on unmount (`MessageEnvironment.js`), so a file that ends within 3 seconds of a message can end after its window is gone. Close the open messages after each test in `shared/testing/setup.ts`.
-- #96 round 1: the long-name screenshot check runs only in the local screenshot suite, not in CI, and drives "Mock Super Admin", which overflowed the base by only about 15 to 20 px; drive a name that clearly cannot fit and assert the ellipsis (`scrollWidth > clientWidth` on the name).
-- #98 round 1: `dates.spec.ts` says "the same day whatever the browser time zone" but never sets one, so dropping `timeZone: 'UTC'` from `formatDate` passes in UTC and in UTC+13; run the case in a zone west of UTC.
-- #98 round 1: no test shows the sample-data banner hidden when none of the page's endpoints is listed (`shown` always true passes every test); add a component test with an unlisted endpoint.
-- `AdminLayout.spec.ts`, "names each entry in a tooltip while collapsed": took 1.7 s against `vi.waitFor`'s 1 s default once, in a full run right after the back-end tests (seen while checking #97), and passed on every rerun; like the `navigation.spec.ts` item below, find why it is slow then rather than raise the timeout.
-- `frontend/src/app/tests/navigation.spec.ts`, "a visitor opening a page signs in and lands on that page": its `vi.waitFor` timed out once in a full run right after the back-end tests (seen while checking #54), and passed on every rerun. Find why it is slow under load; do not raise the timeout without a reason.
-- #77 round 1: `LoginPage.spec.ts` (line 194) and `useForm.spec.ts` (lines 29, 41, 56) still give server errors under the old PascalCase keys (`Email`, `Organisation`, `Other`), passing only because `useForm` matches keys without case; use the published camelCase keys.
 
 ### Comment and doc wording (docs and comments only)
-- #55 round 1: the #54 entry in `docs/agent-log.md` gives "the agent now runs the checks from the worktree it pushes from" as its guard, which is a promise, not a test, rule or `CLAUDE.md` line; say that no guard was added, or propose a `CLAUDE.md` line.
-- #58 round 1: `SigningKeyTests` says a process still running after a minute "has started", but nothing checks that it started; say "did not exit within a minute".
-- #59 round 1: the comments on the log tables' user columns (`Domain/Logs/SecurityLog.cs`, `SecurityLogConfigurations.cs`) cite "docs/database.md, the user on a log row", which `main` did not have when they were reviewed (#60 added it afterwards); check the citation matches the merged exception's wording.
-- #59 round 1: `Login.cs` and `SecurityLogSignInTests` say every sign-in refusal writes a row, which holds only once the filter's refusals are recorded (PR B of the security log); say which refusals each records.
-- #69 round 1: `DemoAccountRules.EnsureOrganisationMayChange` (and the class summary) says only the Super Admin may change a shared account "through its own platform path, which does not call this rule", but no platform path exists and `AppUser.Rename` calls the rule unconditionally; say what the code does today.
-- #69 round 2: the XML doc on `UserUpdateTests.AnOrgAdminCannotRenameASharedAccount` says the email sent is ignored, but the test sees only refused (403) requests, where nothing is saved; say what it shows (the email guard is in `ASharedOrgAdminMayStillRenameANonSharedUser`).
-- #77 round 1: `useForm.ts` (line 7) says keys are matched without case "since the API names them as its C# properties"; since #77 the API publishes camelCase keys. Update the reason, or drop the case-insensitive match.
-- #77 round 1: the XML doc on `CamelCaseQueryParameters` says "the validation error keys stay as they are"; since #77 they are `page` and `pageSize`.
-- #77 round 1: `mvc.ImplementationType!` in `PublishedErrorKeys.cs` and two `GetString()!` in `ApiOperations.cs` use the null-forgiving operator with no comment saying why the value cannot be null (`docs/backend.md`, Nullability).
 - #79 round 1: the comment on the deploy step "Check the FleetAdmin secrets" (`.github/workflows/main.yml`) says it does the same checks as `FleetAdminOptions.Validator`, but it counts the email in code points, not UTF-16 units, and Python's white space and lower-casing differ from .NET's for a few characters; count in UTF-16 units, or say "the same checks for ordinary values" (Hugo merges: workflow).
-- #83 round 1: the #82 entry in `docs/agent-log.md` says "one condition" of the "another Super Admin" check has no test, where #82 round 1 named two (the role join and `u.Id != account.Id`), and leaves out the design-round slips (race tests that did not wait on the lock, the wrong row-version claim) and the iterations line for the mock-only Super Admin that #82 did not write.
 - #86 design round 1: SPEC 7.2 lists no `page`/`pageSize` and no order for the Org Admin's `GET /api/subscription/history` and `/payments`, where the platform versions have both (newest first) and `docs/backend.md` pages every list; add them (Hugo merges: SPEC).
-- #87 round 1: the #86 entry in `docs/agent-log.md` leaves out two doc slips (round 1: no paging or order on the Org Admin's `/api/subscription/history` and `/payments`; round 2: 7180d12 made every `/status` change revoke the refresh tokens, fixed in ca42f59), and its "Fix:" line says every round 1 should-fix is on a task line, where the paging wording is on this list.
 - #88 design round 2: SPEC 6.3 (No stale entry) says "when an API task builds an endpoint, the test fails until the list is updated", which does not hold for a resource listed whole: its endpoints are already listed, and only its API task takes it off (Hugo merges: SPEC). Limit the sentence to endpoints not listed whole, or have the test fail once every endpoint the "not finished" entry still names is in `backend/openapi.json`.
-- #89 round 1: the #88 entry in `docs/agent-log.md` says "Hugo agreed to fold round 1's should-fixes in", where only the wording and test-rule ones were folded in (the problem `type` placement was not); say so.
-- #92 round 1: `menu.spec.ts` (line 10) and `AdminLayout.spec.ts` (line 24) still call `mockSuperAdmin` "FleetAdmin"; it is the mock-only Super Admin of SPEC 6.3. `ProfilePage.spec.ts` (line 295) says "every mock account is shared", no longer true. `setup.ts` (line 19) names `liveBuild.spec.ts` only; the bundle test (`liveBundle.spec.ts`) runs in the node environment too.
-- #93 round 1: the #91 entry in `docs/agent-log.md` leaves out the `provisional` slip (SPEC 7.2 against FR-C6) and its "Fix:" line does not say where that bug was placed; and the #89 to #92 entries are not newest first (they should run #91, #90, #92, #89).
-- #95 round 1: `startLiveMocksOrContinue`'s comment says the listed calls then reach the server, but the time limit only stops the wait: a worker that activates after it starts answering mid-session. Say so, or ignore a start that finishes after the limit.
-- #99 round 1: in `docs/agent-log.md`, the "Live mock start guard" entry covers #94 and #95 where each PR gets its own entry; and the #93 entry's "Fix:" says "this PR" for the move #99 made.
 - #79 round 1: `CLAUDE.md` (Tenant isolation) lists "the start-up check that no organisation user has FleetAdmin's email" as a `PlatformQuery` use, but `FleetAdminCreator` checks each organisation inside `TenantScope.For` instead; propose dropping that parenthetical (Hugo changes `CLAUDE.md`).

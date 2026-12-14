@@ -98,6 +98,8 @@ public sealed class UserReadTests(PostgresFixture postgres) : IClassFixture<Post
 
     [Theory]
     [InlineData("page=0&pageSize=20", "page")]
+    [InlineData("page=abc&pageSize=20", "page")] // Does not bind, so refused before the validator.
+    [InlineData("page=99999999999&pageSize=20", "page")] // As above: more than an int.
     [InlineData("page=1&pageSize=0", "pageSize")]
     [InlineData("page=1&pageSize=101", "pageSize")]
     [InlineData("page=2147483647&pageSize=100", "page")] // (page - 1) * pageSize overflows the row count to skip.
