@@ -40,6 +40,9 @@ public sealed class VehicleLogTests(PostgresFixture postgres) : IClassFixture<Po
         _yesterday = _factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().AddDays(-1);
     }
 
+    // The API's clock.
+    private DateTimeOffset Now() => _factory.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+
     public Task DisposeAsync() => Task.CompletedTask;
 
     public void Dispose()
@@ -56,7 +59,9 @@ public sealed class VehicleLogTests(PostgresFixture postgres) : IClassFixture<Po
             id, ObligationCode.Wof, new DateOnly(2025, 12, 1), new DateOnly(2026, 6, 1), null, null, null));
         await VehicleTestData.AddReadingAsync(_factory, _data.TenantA, id, 100, _yesterday);
         await _admin.AssignAsync(id, _miaDriver.Id);
+        var before = Now();
         await AddRecordAsync(_driver, id, new { obligationCode = "wof", issuedOn = "2026-06-01", expiryDate = "2027-06-01" });
+        var after = Now();
         await _admin.ReadAsync<VehicleResponse>($"/api/vehicles/{id}/odometer-readings", HttpMethod.Post, new { readingKm = 200 });
 
         // As the driver sees it, who may not read the organisation's users.
@@ -64,6 +69,7 @@ public sealed class VehicleLogTests(PostgresFixture postgres) : IClassFixture<Po
 
         var mia = new PersonResponse(_mia.Id, "Mia Tane");
         Assert.Equal([mia, null], vehicle.Records.Select(r => r.AddedBy));
+        AssertBetween(before, vehicle.Records[0].AddedAt, after); // When it was entered, not its issue date.
         Assert.Equal([_data.OrgAdminA.Id, null], vehicle.OdometerReadings.Select(r => r.AddedBy?.Id));
     }
 
@@ -74,8 +80,11 @@ public sealed class VehicleLogTests(PostgresFixture postgres) : IClassFixture<Po
     {
         var id = await AddVehicleAsync("RET1");
         await VehicleTestData.AddReadingAsync(_factory, _data.TenantA, id, 1_500, _yesterday);
+        var before = Now();
         var assigned = await _admin.AssignAsync(id, _miaDriver.Id, _today.AddDays(-3));
-        Assert.Equal((_data.OrgAdminA.Id, null), (assigned.AssignedBy?.Id, assigned.EndedBy));
+        var between = Now();
+        Assert.Equal((_data.OrgAdminA.Id, null, null), (assigned.AssignedBy?.Id, assigned.EndedBy, assigned.EndedAt));
+        AssertBetween(before, assigned.AssignedAt, between); // When it was entered, though it started three days earlier.
         Assert.Equal(assigned.Id, (await _driver.ReadAsync<VehicleResponse>($"/api/vehicles/{id}")).MyAssignmentId);
 
         Assert.Equal(HttpStatusCode.NoContent, await ReturnAsync(_driver, assigned.Id, readingKm));
@@ -83,12 +92,18 @@ public sealed class VehicleLogTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(HttpStatusCode.NotFound, await _driver.StatusAsync(HttpMethod.Get, $"/api/vehicles/{id}"));
         var history = Assert.Single(await _admin.ReadAsync<List<VehicleAssignmentResponse>>($"/api/vehicles/{id}/assignments"));
         Assert.Equal((_today, _data.OrgAdminA.Id, new PersonResponse(_mia.Id, "Mia Tane")), (history.EndDate, history.AssignedBy!.Id, history.EndedBy));
+        Assert.Equal(assigned.AssignedAt, history.AssignedAt);
+        AssertBetween(between, history.EndedAt!.Value, Now());
         Assert.Equal(history, (await _admin.DriverAsync(_miaDriver.Id)).Assignments.Single());
         var vehicle = await _admin.ReadAsync<VehicleResponse>($"/api/vehicles/{id}");
         Assert.Equal(readingKm is null ? 1 : 2, vehicle.OdometerReadings.Count);
         Assert.Equal((1_500, readingKm is null ? null : _mia.Id), (vehicle.Odometer!.ReadingKm, vehicle.Odometer.AddedBy?.Id));
         Assert.Null(vehicle.MyAssignmentId);
     }
+
+    // The database keeps microseconds, so a stored time can be a little before the moment it was taken.
+    private static void AssertBetween(DateTimeOffset from, DateTimeOffset time, DateTimeOffset to) =>
+        Assert.InRange(time, from.AddMilliseconds(-1), to.AddMilliseconds(1));
 
     [Fact]
     public async Task AReturnIsRefusedForAnotherDriverTwiceAndWithALowerReading()

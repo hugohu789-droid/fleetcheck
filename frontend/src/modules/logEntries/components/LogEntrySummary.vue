@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useAuthStore } from '@/modules/auth'
 import StatusTag from '@/shared/components/StatusTag.vue'
-import { formatDate } from '@/shared/utils/dates'
+import { formatDate, formatDateTime } from '@/shared/utils/dates'
 
 import { formatNumber } from '../format'
 import type { LogEntry } from '../types'
@@ -40,7 +40,10 @@ const people = computed(() => {
   return [
     e.supplier,
     e.paymentMethod === 'personal' && t('logEntries.paidPersonally'),
-    t('logEntries.addedBy', { name: e.addedBy?.displayName ?? t('app.system') }),
+    t('logEntries.addedBy', {
+      name: e.addedBy?.displayName ?? t('app.system'),
+      time: formatDateTime(e.addedAt),
+    }),
   ].filter(Boolean)
 })
 </script>

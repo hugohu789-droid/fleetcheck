@@ -67,7 +67,7 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
     const readings = wrapper.findAll('[data-test="reading"]').map((r) => r.text())
     // 22:30 UTC on 1 December is 11:30 am on 2 December in Auckland (NZDT, UTC+13).
     expect(readings[0]).toContain('409,350 km')
-    expect(readings[0]).toContain('2 Dec 2026')
+    expect(readings[0]).toContain('2 Dec 2026, 11:30:09 am')
     expect(readings[0]).toContain('Entered')
     expect(readings[1]).toContain('Imported')
   })
@@ -78,10 +78,10 @@ describe('vehicle page (specs/vehicles.md, Demo v1, part 1)', () => {
       '[data-test="vehicle-detail"]',
     )
     expect(wrapper.findAll('[data-test="added-by"]').map((e) => e.text())).toEqual([
-      'Added by Oscar User',
-      'Added by System',
-      'Added by Olivia Admin',
-      'Added by System',
+      'Added by Oscar User, 2 Jun 2026, 2:15:30 pm',
+      'Added by System, 1 Mar 2026, 2:00:00 pm',
+      'Added by Olivia Admin, 2 Dec 2026, 11:30:09 am',
+      'Added by System, 1 Nov 2026, 2:00:00 pm',
     ])
   })
 

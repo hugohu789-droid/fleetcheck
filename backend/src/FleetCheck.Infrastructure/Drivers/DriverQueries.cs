@@ -81,9 +81,11 @@ internal sealed class DriverQueries(FleetCheckDbContext db, VisibleVehicles visi
                 x.Assignment.EndDate,
                 users.Where(u => u.Id == EF.Property<Guid?>(x.Assignment, AuditColumns.CreatedBy))
                     .Select(u => new PersonResponse(u.Id, u.DisplayName)).SingleOrDefault(),
-                // Ending is the only change ever made to an assignment, so whoever changed it last ended it.
+                EF.Property<DateTimeOffset>(x.Assignment, AuditColumns.CreatedAt),
+                // Ending is the only change ever made to an assignment, so whoever changed it last ended it, then.
                 users.Where(u => x.Assignment.EndDate != null && u.Id == EF.Property<Guid?>(x.Assignment, AuditColumns.UpdatedBy))
-                    .Select(u => new PersonResponse(u.Id, u.DisplayName)).SingleOrDefault()))
+                    .Select(u => new PersonResponse(u.Id, u.DisplayName)).SingleOrDefault(),
+                x.Assignment.EndDate != null ? EF.Property<DateTimeOffset>(x.Assignment, AuditColumns.UpdatedAt) : null))
             .ToListAsync(cancellationToken);
     }
 

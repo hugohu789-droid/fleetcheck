@@ -131,7 +131,7 @@ Approved by Hugo, 2026-12-13. The rules are FR-V4 above; this part adds the API,
 | `POST /api/vehicle-assignments` | `vehicle:assign` | `vehicleId`, `driverId`, `startDate` (default today) | 201: Assignment |
 | `POST /api/vehicle-assignments/{id}/end` | `vehicle:assign` | `endDate` (default today) | Assignment |
 
-- **Driver:** `id`, `name`, `status`, `user` (`{ id, displayName }` or null), `currentVehicleCount`, `rowVersion`. **Assignment:** `id`, `vehicle` (`{ id, plate }`), `driver` (`{ id, name }`), `startDate`, `endDate`.
+- **Driver:** `id`, `name`, `status`, `user` (`{ id, displayName }` or null), `currentVehicleCount`, `rowVersion`. **Assignment:** `id`, `vehicle` (`{ id, plate }`), `driver` (`{ id, name }`), `startDate`, `endDate`; who assigned and ended it, and when, are in `specs/maintenance-and-usage.md`, task 1.
 - The vehicle list and page get `assignedDrivers` and `assignedToMe`, and the list the `assignedToMe` filter (4.5, read, above). Past drivers are only in the assignments, which need `driver:read`.
 - `GET /api/auth/me` gets `driver` (`{ id, name }` or null), the driver linked to the signed-in user.
 - **Errors:** another organisation's vehicle, driver or assignment is 404; another organisation's user is 400 on `userId`, the same as one that does not exist. A user already linked to another driver is 400 on `userId`. A second open assignment, and ending one that has ended, are 409. A date outside the rules of FR-V4 is 400 on its field. Assigning an archived driver or vehicle is 400 on `driverId` or `vehicleId`.

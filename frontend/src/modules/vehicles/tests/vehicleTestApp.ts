@@ -71,7 +71,7 @@ const latest = {
   id: 'r2',
   readingKm: 409350,
   source: 'manual',
-  recordedAt: '2026-12-01T22:30:00Z',
+  recordedAt: '2026-12-01T22:30:09Z',
   addedBy: { id: 'u2', displayName: 'Olivia Admin' },
 }
 
@@ -103,6 +103,7 @@ export function vehicle(
         placeAddress: null,
         odometerKm: null,
         addedBy: { id: 'u1', displayName: 'Oscar User' },
+        addedAt: '2026-06-02T02:15:30Z',
         amount: null,
         currency: null,
         canAddCost: false,
@@ -122,6 +123,7 @@ export function vehicle(
         placeAddress: null,
         odometerKm: null,
         addedBy: null,
+        addedAt: '2026-03-01T01:00:00Z',
         amount: null,
         currency: null,
         canAddCost: false,

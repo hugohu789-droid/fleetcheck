@@ -27,6 +27,7 @@ export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
     title: null,
     obligationCode: null,
     addedBy: { id: 'u1', displayName: 'Oscar User' },
+    addedAt: '2026-12-11T20:05:07Z',
     canChange: true,
     files: [],
     rowVersion: 5,

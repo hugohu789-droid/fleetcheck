@@ -96,9 +96,9 @@ describe("a vehicle's drivers", () => {
       `/drivers/${jack.id}`,
     ])
     const texts = wrapper.findAll('[data-test="assignment"]').map((a) => a.text())
-    expect(texts[0]).toContain('Assigned by Olivia Admin')
+    expect(texts[0]).toContain('Assigned by Olivia Admin, 3 Nov 2026, 9:05:07 am')
     expect(texts[0]).not.toContain('Ended by')
-    expect(texts[1]).toContain('Ended by Oscar User')
+    expect(texts[1]).toContain('Ended by Oscar User, 30 Nov 2026, 4:30:45 pm')
   })
 
   it('names the system for an assignment nobody signed in made or ended', async () => {
@@ -112,8 +112,12 @@ describe("a vehicle's drivers", () => {
     ]
     const { wrapper } = await opened
     await vi.waitFor(() => expect(wrapper.findAll('[data-test="assignment"]')).toHaveLength(1))
-    expect(wrapper.find('[data-test="assigned-by"]').text()).toBe('Assigned by System')
-    expect(wrapper.find('[data-test="ended-by"]').text()).toBe('Ended by System')
+    expect(wrapper.find('[data-test="assigned-by"]').text()).toBe(
+      'Assigned by System, 3 Nov 2026, 9:05:07 am',
+    )
+    expect(wrapper.find('[data-test="ended-by"]').text()).toBe(
+      'Ended by System, 30 Nov 2026, 4:30:45 pm',
+    )
   })
 
   it('shows only the current names without driver:read, and never asks for the history', async () => {

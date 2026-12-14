@@ -25,7 +25,9 @@ public sealed record DriverUserResponse(Guid Id, string DisplayName);
 /// <summary>A driver assigned to a vehicle.</summary>
 /// <param name="EndDate">Null while current.</param>
 /// <param name="AssignedBy">Null when the system did (demo data).</param>
+/// <param name="AssignedAt">When it was entered, UTC; later than <paramref name="StartDate"/> when entered afterwards.</param>
 /// <param name="EndedBy">Who ended or returned it, or archived its vehicle or driver; null while current, and when the system did.</param>
+/// <param name="EndedAt">When that was done, UTC; null while current.</param>
 public sealed record VehicleAssignmentResponse(
     Guid Id,
     AssignedVehicleResponse Vehicle,
@@ -33,7 +35,9 @@ public sealed record VehicleAssignmentResponse(
     DateOnly StartDate,
     DateOnly? EndDate,
     PersonResponse? AssignedBy,
-    PersonResponse? EndedBy);
+    DateTimeOffset AssignedAt,
+    PersonResponse? EndedBy,
+    DateTimeOffset? EndedAt);
 
 public sealed record AssignedVehicleResponse(Guid Id, string Plate);
 

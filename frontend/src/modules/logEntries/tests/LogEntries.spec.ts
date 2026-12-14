@@ -169,11 +169,13 @@ describe('the log of a vehicle', () => {
     const [fuel, record, service] = all('entry').map((e) => e.textContent)
     for (const text of ['Fuel', '$90.50', '40.123 L · Full tank', '409,350 km', '10 Dec 2026'])
       expect(fuel).toContain(text)
-    expect(fuel).toContain('BP Albany · Paid personally · Added by Oscar User')
+    expect(fuel).toContain(
+      'BP Albany · Paid personally · Added by Oscar User, 12 Dec 2026, 9:05:07 am',
+    )
     expect(record).toContain('WoF record')
     expect(service).toContain('Oil and filters')
     expect(service).toContain('Next service 120,000 km')
-    expect(service).toContain('Added by System')
+    expect(service).toContain('Added by System, 12 Dec 2026, 9:05:07 am')
     expect(find('log-total')?.textContent).toContain('$160.50')
     // The record's entry may not be changed by this user, as the API says.
     expect(all('edit-entry')).toHaveLength(2)

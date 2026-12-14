@@ -20,8 +20,11 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 /** The name, or "System" for what nobody signed in added: the demo data, an import. */
-const addedBy = (entry: Pick<ComplianceRecord, 'addedBy'>) =>
-  t('vehicles.detail.addedBy', { name: entry.addedBy?.displayName ?? t('app.system') })
+const addedBy = (person: ComplianceRecord['addedBy'], at: string) =>
+  t('vehicles.detail.addedBy', {
+    name: person?.displayName ?? t('app.system'),
+    time: formatDateTime(at),
+  })
 const place = (record: ComplianceRecord) =>
   [record.placeName, record.placeAddress].filter(Boolean).join(', ')
 </script>
@@ -104,7 +107,9 @@ const place = (record: ComplianceRecord) =>
           {{ place(record) }}
         </p>
         <p v-if="record.notes" class="notes">{{ record.notes }}</p>
-        <p class="secondary by" data-test="added-by">{{ addedBy(record) }}</p>
+        <p class="secondary by" data-test="added-by">
+          {{ addedBy(record.addedBy, record.addedAt) }}
+        </p>
         <div class="buttons">
           <NButton
             v-if="record.canAddCost"
@@ -136,9 +141,10 @@ const place = (record: ComplianceRecord) =>
         data-test="reading"
       >
         <strong class="num">{{ formatKm(t, reading.readingKm) }}</strong>
-        <span class="num secondary">{{ formatDateTime(reading.recordedAt) }}</span>
         <span class="secondary">{{ t(`vehicles.readingSources.${reading.source}`) }}</span>
-        <span class="secondary by" data-test="added-by">{{ addedBy(reading) }}</span>
+        <span class="secondary by" data-test="added-by">{{
+          addedBy(reading.addedBy, reading.recordedAt)
+        }}</span>
       </li>
     </ul>
   </NCard>
