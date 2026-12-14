@@ -47,6 +47,8 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_USE_MOCK': JSON.stringify(useMock ? 'true' : 'false'),
       'import.meta.env.VITE_LIVE_MOCKS': JSON.stringify(liveMocks ? 'true' : 'false'),
     },
+    // The licences of the packages in the bundle, fonts and icons included, served beside the app: they ask for it.
+    build: { license: { fileName: 'third-party-licences.txt' } },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -183,9 +183,12 @@ The first request after a quiet period is slow: both Container Apps and Neon sta
 
 ## Licence and contributions
 
-The source code is public to read. **No licence has been published yet, so all rights are reserved**: GitHub's terms let you view and fork it on GitHub, and nothing here gives further permission. To use it in an organisation, ask for written permission first: hugo.hu.789@gmail.com.
+**Source available, not open source.** Copyright (c) 2026 Hugo Hu. The [LICENSE](LICENSE) decides; in short:
 
-Outside code contributions are not accepted yet, as their terms are not settled. Reports of bugs are welcome as GitHub issues; please put no personal or fleet data in them.
+- **Free:** your own learning, non-commercial research, and evaluation (recruitment or technical) with made-up data. Anyone may visit the public demo.
+- **Written permission first:** everything else, including any real use in an organisation, charities included, commercial use, and training AI models. [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md) says how to ask.
+
+Third-party parts keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Reports of bugs are welcome as GitHub issues, without personal or fleet data; please ask before writing code ([CONTRIBUTING.md](CONTRIBUTING.md)). Report a security problem privately ([SECURITY.md](SECURITY.md)).
 
 ## Working with AI agents
 

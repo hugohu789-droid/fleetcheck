@@ -39,6 +39,7 @@ Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their remi
 
 - [x] 1. A public page with an interest form, a working product name set in one place, the limits of the shared demo, and a shared Driver account. Specs: `specs/landing.md`, `specs/demo-data.md`; names: `docs/phase-1/rename-map.md` (infrastructure and Nginx: Hugo merges).
 - [x] 2. With it, from walking through the demo: the distance left in the vehicle list and on the due items, with the age of the reading and a button to add what is missing; "Planned" beside menu entries not built yet; no breadcrumb on phones; no $0.00 total while a list loads; ended assignments may overlap.
+- [x] 3. The source available licence, with how to ask for permission, contribution and security notes, and the third-party licences in both images (Dockerfile: Hugo merges).
 
 ## Demo v1 (done)
 
@@ -64,6 +65,7 @@ Proposed changes to `CLAUDE.md`, `specs/` outside a feature's own spec, `.claude
 
 - From the vehicle log: `specs/roles-and-permissions.md` (3.4 and 3.6) lists `vehicle:return` and the Driver template's permissions with it, and its costs and maintenance permissions; `specs/todos.md` names the source `failed_inspection`; `docs/database.md`, the demo reseed exception, also names log entries, attachments and their files; `specs/backend-architecture.md` (7.1, Files): a file is sent through the API after the checks of its owner, with no link; `CLAUDE.md`, Goal now.
 - From the known-issues fixes: `specs/maintenance-and-usage.md` (Vehicle log, task 1): a failed inspection's to-do is dismissed when the vehicle then needs the other inspection instead (WoF or CoF), and one entered for an inspection the vehicle no longer needs makes none. `GET /api/auth/me` gives `timeZone`, the organisation's (null for a platform user), for "today" and event times on the pages: `specs/auth.md`.
+- From the licence: `docs/backend.md`: a new or updated package also changes `backend/THIRD_PARTY_NOTICES.md`. The front end's list is written by the build; `THIRD_PARTY_NOTICES.md` in the root holds a copy for readers of the source.
 - From the exact times: `docs/frontend.md`, Dates: event times are shown to the second (`14 Dec 2026, 9:05:07 am`), and where a page names who did something, it shows when too.
 
 ## Later (frozen)

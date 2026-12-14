@@ -207,7 +207,10 @@ export default {
     footer: {
       about: `${brand.name} is an independent project from New Zealand.`,
       licence:
-        'The source code is public to read. No licence has been published yet, so all rights are reserved.',
+        'Source available, not open source. Free for personal learning, non-commercial research and evaluation; any other use needs written permission first.',
+      licenceLink: 'Licence',
+      organisations: 'Use in an organisation',
+      thirdParty: 'Third-party licences',
       source: 'Source code on GitHub',
     },
   },

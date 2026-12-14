@@ -41,6 +41,7 @@ ENTRYPOINT ["./efbundle"]
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app .
+COPY THIRD_PARTY_NOTICES.md .
 # Owned by the user the API runs as, so it can write there, also when a volume is mounted over it (a new Docker volume
 # takes the owner of the folder it covers). Used only when Files__Path names it (compose.yaml), which the live demo does not.
 COPY --from=build --chown=$APP_UID:$APP_UID /files /files

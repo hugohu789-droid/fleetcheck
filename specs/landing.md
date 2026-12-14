@@ -18,5 +18,5 @@ The address is `contactEmail` in `frontend/src/shared/brand.ts`. It is public on
 1. A visitor at `/` gets the page, at once, also while the API is asleep; a link to a page inside still leads through sign-in to that page.
 2. Without demo mode there is no demo button and no banner.
 3. A form with something missing writes no message. A complete one writes exactly what was entered, says it is not sent yet, opens the visitor's e-mail app with it, and makes no call and stores nothing.
-4. The page names no price and claims no licence, approval or connection with an agency.
+4. The page names no price and claims no approval or connection with an agency. Its footer says "source available, not open source" and what is free, and links to the licence, how an organisation asks for permission, and the licences of third parties (Hugo, 2026-12-14).
 5. It fits 360, 768 and 1440 px and works from the keyboard.

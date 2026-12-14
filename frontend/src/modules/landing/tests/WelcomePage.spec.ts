@@ -59,11 +59,19 @@ describe('the public page', () => {
     )
   })
 
-  it('names no price and claims no licence or approval', async () => {
+  it('names no price and claims no approval, and says what the licence allows', async () => {
     const { wrapper } = await open()
     const text = wrapper.text()
-    expect(text).not.toMatch(/\$|free forever|open source|certified/i)
-    expect(text).toContain('No licence has been published yet')
+    expect(text).not.toMatch(/\$|free forever|(?<!not )open source|certified/i)
+    expect(text).toContain('Source available, not open source.')
+    expect(text).toContain('any other use needs written permission first')
+    expect(wrapper.find(at('licence')).attributes('href')).toBe(
+      `${brand.sourceUrl}/blob/main/LICENSE`,
+    )
+    expect(wrapper.find(at('organisations')).attributes('href')).toBe(
+      `${brand.sourceUrl}/blob/main/COMMERCIAL-LICENSING.md`,
+    )
+    expect(wrapper.find(at('third-party')).attributes('href')).toBe('/third-party-licences.txt')
     expect(text).toContain('not connected with or endorsed by NZTA')
   })
 

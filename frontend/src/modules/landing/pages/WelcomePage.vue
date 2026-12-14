@@ -145,10 +145,31 @@ function toInterest() {
     <footer class="secondary" data-test="footer">
       <p>{{ t('landing.footer.about') }}</p>
       <p>{{ t('landing.footer.licence') }}</p>
-      <p>
+      <p class="links">
         <a :href="brand.sourceUrl" target="_blank" rel="noopener noreferrer" data-test="source">{{
           t('landing.footer.source')
         }}</a>
+        <a
+          :href="`${brand.sourceUrl}/blob/main/LICENSE`"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="licence"
+          >{{ t('landing.footer.licenceLink') }}</a
+        >
+        <a
+          :href="`${brand.sourceUrl}/blob/main/COMMERCIAL-LICENSING.md`"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="organisations"
+          >{{ t('landing.footer.organisations') }}</a
+        >
+        <a
+          href="/third-party-licences.txt"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="third-party"
+          >{{ t('landing.footer.thirdParty') }}</a
+        >
       </p>
     </footer>
   </div>
@@ -313,5 +334,11 @@ footer {
   margin-top: 48px;
   padding-bottom: 32px;
   border-top: 1px solid var(--fc-border);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
 }
 </style>
