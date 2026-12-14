@@ -123,6 +123,21 @@ public sealed class VehiclePhotoTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task WhenTheRowCannotBeSavedBothFilesAreDeletedAgain()
+    {
+        await ExecuteAsync("ALTER TABLE attachment ADD CONSTRAINT ck_test CHECK (false) NOT VALID");
+        try
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, await StatusAsync(_admin));
+            Assert.Empty(_files.Kept);
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE attachment DROP CONSTRAINT ck_test");
+        }
+    }
+
+    [Fact]
     public async Task ASixthPhotoIsRefusedAlsoOfTwoAtOnceAndARecordsPicturesDoNotCount()
     {
         var record = (await _admin.ReadAsync<VehicleResponse>(

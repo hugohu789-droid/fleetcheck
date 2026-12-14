@@ -46,7 +46,7 @@ public class AttachmentTests
         Assert.Equal(type, Attachment.TypeOf(Convert.FromHexString(bytes)));
 
     [Fact]
-    public void ItBelongsToOneEntryOrOneRecord()
+    public void ItBelongsToExactlyOneEntryRecordOrVehicle()
     {
         Assert.Throws<ArgumentException>(() => new Attachment(null, null, null, "a.jpg", PictureType.Jpeg, 10));
         Assert.Throws<ArgumentException>(() => new Attachment(Guid.NewGuid(), Guid.NewGuid(), null, "a.jpg", PictureType.Jpeg, 10));

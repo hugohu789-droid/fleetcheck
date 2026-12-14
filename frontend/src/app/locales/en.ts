@@ -597,6 +597,7 @@ export default {
     tooMany: 'At most {max} photos: the others were left out.',
     leaveOut: 'Remove {name}',
     archived: 'This vehicle is archived. It keeps its photos and gets no new ones.',
+    numbered: 'photo {n} ({name})',
     notAdded: 'The vehicle was added, but not these photos: {names}. You can add them here.',
     manage: 'Add or remove photos',
     photoOf: 'Photo {number} of {name}',

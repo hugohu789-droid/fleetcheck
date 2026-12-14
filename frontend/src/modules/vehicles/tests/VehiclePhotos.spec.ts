@@ -30,6 +30,7 @@ let current = vehicle()
 let sent: string[] = []
 let opened: string[] = []
 let refused: number[] = [] // The uploads, counted from 1, that the API refuses.
+let waiting: Promise<void> | undefined // What an upload waits for before it is answered.
 let formFields: MockInstance<FormData['append']>
 
 const server = setupServer(
@@ -59,9 +60,10 @@ const server = setupServer(
       headers: { 'Content-Type': 'image/jpeg' },
     })
   }),
-  http.post('/api/vehicles/:id/files', ({ request }) => {
+  http.post('/api/vehicles/:id/files', async ({ request }) => {
     sent.push(new URL(request.url).pathname)
     const n = sent.filter((path) => path.endsWith('/files')).length
+    await waiting
     if (refused.includes(n)) return HttpResponse.json({ status: 500 }, { status: 500 })
     current = { ...current, photos: [...current.photos, photo(n)] }
     return HttpResponse.json(photo(n), { status: 201 })
@@ -78,6 +80,7 @@ beforeEach(() => {
   sent = []
   opened = []
   refused = []
+  waiting = undefined
   fakePicture(4000, 3000)
   formFields = vi.spyOn(FormData.prototype, 'append')
   // jsdom has neither.
@@ -292,8 +295,32 @@ describe('adding a vehicle with photos', () => {
     await vi.waitFor(() => expect(all('photo-thumb')).toHaveLength(2))
     await vi.waitFor(() => expect(opened).toHaveLength(3)) // The list's and these two.
     expect(document.body.textContent).toContain(
-      'The vehicle was added, but not these photos: b.jpg. You can add them here.',
+      'The vehicle was added, but not these photos: photo 2 (b.jpg). You can add them here.',
     )
+  })
+
+  it('stays open while the photos are on their way, so a failed one is still named', async () => {
+    refused = [1]
+    let answer = () => {}
+    waiting = new Promise((resolve) => (answer = resolve))
+    await openForm()
+    await choose('picker-input', [picture('a.jpg')])
+    await vi.waitFor(() => expect(all('chosen-photo')).toHaveLength(1))
+    const close = () => document.body.querySelector<HTMLElement>('.n-drawer-header__close')
+    expect(close()).not.toBeNull()
+    await click('submit')
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+
+    expect(close()).toBeNull()
+    await press('Escape')
+    document.body.querySelector<HTMLElement>('.n-drawer-mask')!.click()
+    await flushPromises()
+    expect(document.body.querySelector<HTMLElement>('.n-drawer')!.style.display).not.toBe('none')
+    expect(find('vehicle-detail')).toBeNull()
+
+    answer()
+    await vi.waitFor(() => expect(find('vehicle-detail')).not.toBeNull())
+    expect(document.body.textContent).toContain('not these photos: photo 1 (a.jpg).')
   })
 
   it('works as before where files are off, with nothing of photos on any page', async () => {

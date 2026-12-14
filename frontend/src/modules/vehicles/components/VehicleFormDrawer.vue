@@ -54,11 +54,12 @@ const { saving, run } = useVehicleWrite(async (id: string | null) => {
  */
 async function sendPhotos(vehicleId: string, chosen: ChosenPhoto[]): Promise<string[]> {
   const notAdded: string[] = []
-  for (const { photo, thumbnail, name } of chosen) {
+  for (const [i, { photo, thumbnail, name }] of chosen.entries()) {
     try {
       await addFile({ kind: 'vehicle', id: vehicleId }, photo, name, thumbnail)
     } catch {
-      notAdded.push(name)
+      // With its number: some phones give every photo the same name.
+      notAdded.push(t('files.numbered', { n: i + 1, name }))
     }
   }
   return notAdded
@@ -115,6 +116,7 @@ const item = (path: (typeof vehicleFormFields)[number]) => ({
   <FormDrawer
     v-model:show="show"
     :title="t(editing ? 'vehicles.write.editTitle' : 'vehicles.write.addTitle')"
+    :busy="saving"
   >
     <NForm ref="formRef" :model="form" :rules="rules" @submit.prevent="submit">
       <NAlert v-if="formError" type="error" class="error" data-test="form-error">{{
