@@ -100,6 +100,13 @@ server {
         include /etc/nginx/snippets/security-headers.conf;
     }
 
+    # Holds names and signs outside ASCII, and a text file says nothing about its own encoding.
+    location = /third-party-licences.txt {
+        charset utf-8;
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
     # SPA fallback: any other path that is not a file is a client-side route.
     location / {
         try_files $uri $uri/ /index.html;
