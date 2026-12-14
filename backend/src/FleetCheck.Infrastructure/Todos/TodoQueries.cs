@@ -81,9 +81,10 @@ internal sealed partial class TodoQueries(
             await db.LockDriverAsync(about.DriverId!.Value, cancellationToken); // A to-do has one or the other.
         }
 
-        // Asked again under the lock, which ending an assignment and archiving the vehicle take too: an assignment they
-        // ended meanwhile no longer counts. Archiving or unlinking the driver does not take it, so a close at the same
-        // moment may still go through; the next request sees the change.
+        // Asked again under the lock, so what changed while this waited counts. The vehicle's lock is taken by ending an
+        // assignment and archiving the vehicle too, but not by archiving or unlinking a driver: a vehicle's to-do closed
+        // at that moment may still go through, and the next request sees the change. A licence's to-do has the driver's
+        // row locked, which archiving and unlinking wait for.
         var todo = await visible.Todos.SingleOrDefaultAsync(t => t.Id == id, cancellationToken) ?? throw new NotFoundException("To-do", id);
         if (about.VehicleId is { } vehicleId)
         {

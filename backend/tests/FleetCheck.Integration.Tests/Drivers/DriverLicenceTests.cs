@@ -14,6 +14,7 @@ using FleetCheck.Integration.Tests.Todos;
 using FleetCheck.Integration.Tests.Users;
 using FleetCheck.Integration.Tests.Vehicles;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace FleetCheck.Integration.Tests.Drivers;
 
@@ -212,6 +213,44 @@ public sealed class DriverLicenceTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task WhoSeesAllLicencesButMayNotEditDriversClosesNoToDo()
+    {
+        var role = await _admin.ReadAsync<RoleResponse>(
+            "/api/roles", HttpMethod.Post, new { name = "Reader", vehicleScope = "all", permissions = _mayReadDrivers });
+        var user = await _admin.ReadAsync<UserResponse>($"/api/users/{_data.OrgUserA.Id}");
+        await _admin.ReadAsync<UserResponse>(
+            $"/api/users/{user.Id}", HttpMethod.Put, new { displayName = user.DisplayName, roles = new[] { role.Id }, rowVersion = user.RowVersion });
+        await SetAsync(_driver, new DateOnly(2027, 1, 1));
+        var reader = await AsAsync(_data.OrgUserA);
+        var todo = (await LicenceTodosAsync(reader)).Single();
+
+        Assert.Equal(HttpStatusCode.Forbidden, await CloseAsync(reader, todo, "done"));
+        Assert.Equal(HttpStatusCode.Forbidden, await CloseAsync(reader, todo, "dismiss"));
+
+        Assert.Equal(todo.Id, (await LicenceTodosAsync(_admin)).Single().Id);
+    }
+
+    [Fact]
+    public async Task TheStatusFollowsTheOrganisationsOwnDate()
+    {
+        // Already the 15th in Auckland, the day after the expiry; still the 14th in Sydney, the expiry day itself.
+        var other = await VehicleTestData.AddVehicleAsync(_factory, _data.TenantA, "LIC2");
+        (_today.Date, _today.InSydney) = (new DateOnly(2026, 12, 15), new DateOnly(2026, 12, 14));
+        await TestDatabases.ExecuteAsync(
+            postgres.ConnectionString, "UPDATE tenant SET time_zone = 'Australia/Sydney' WHERE id = @id", new NpgsqlParameter("id", _data.TenantA));
+
+        Assert.Equal("due_soon", (await SetMineAsync(new DateOnly(2026, 12, 14))).Status);
+        Assert.Equal("due_soon", (await _dana.ReadAsync<MyLicenceResponse>(_mine)).Status);
+        Assert.Equal("due_soon", (await _admin.DriverAsync(_driver)).Licence!.Status);
+        Assert.Equal(["Dana"], await NamesAsync("licenceStatus=due_soon"));
+        Assert.Equal(new DriverLicenceCountsResponse(0, 1), (await _admin.ReadAsync<DashboardResponse>("/api/dashboard")).DriverLicences);
+        Assert.False((await VehicleAsync(_admin)).AssignedDrivers.Single().LicenceExpired);
+        await OnDayAsync(_today.Date);
+        Assert.Equal("normal", (await LicenceTodosAsync(_admin)).Single().Priority);
+        await _admin.AssignAsync(other, _driver);
+    }
+
+    [Fact]
     public async Task WhoSeesDriversButOnlyTheirOwnVehiclesSeesNoOtherLicence()
     {
         var role = await _admin.ReadAsync<RoleResponse>(
@@ -221,12 +260,18 @@ public sealed class DriverLicenceTests(PostgresFixture postgres) : IClassFixture
         await _admin.ReadAsync<UserResponse>($"/api/users/{user.Id}", HttpMethod.Put, new { displayName = user.DisplayName, roles = new[] { role.Id }, rowVersion = user.RowVersion });
         await SetAsync(_driver, new DateOnly(2026, 12, 1));
         await SetAsync((await _admin.AddAsync("Aaron")).Id, new DateOnly(2030, 1, 1));
+        await SetAsync((await _admin.AddAsync("Zoe")).Id, new DateOnly(2035, 1, 1));
         var calls = await AsAsync(reader);
 
         Assert.All((await calls.ReadAsync<PagedResponse<DriverResponse>>("/api/drivers")).Items, d => Assert.Null(d.Licence));
         Assert.Null((await calls.DriverAsync(_driver)).Licence);
         Assert.Equal(0, (await calls.ReadAsync<PagedResponse<DriverResponse>>("/api/drivers?licenceStatus=overdue")).Total);
-        Assert.Equal(["Aaron", "Dana"], (await calls.ReadAsync<PagedResponse<DriverResponse>>("/api/drivers?sort=licenceExpiresOn")).Items.Select(d => d.Name)); // By name: the order says nothing.
+        foreach (var sort in new[] { "licenceExpiresOn", "-licenceExpiresOn" })
+        {
+            // By name both ways: the order says nothing.
+            Assert.Equal(["Aaron", "Dana", "Zoe"], (await calls.ReadAsync<PagedResponse<DriverResponse>>($"/api/drivers?sort={sort}")).Items.Select(d => d.Name));
+        }
+
         Assert.Empty(await LicenceTodosAsync(calls));
     }
 
