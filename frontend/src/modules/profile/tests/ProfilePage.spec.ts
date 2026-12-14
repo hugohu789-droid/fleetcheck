@@ -316,7 +316,7 @@ describe('Change password form (FR-A3, docs/frontend.md Forms)', () => {
     [403, 'The password of this account cannot be changed.'],
     [429, 'Too many attempts. Please wait a minute and try again.'],
     [500, 'The password could not be changed. Please try again in a moment.'],
-    [0, 'FleetCheck could not be reached. Please try again in a moment.'],
+    [0, 'OdoKoru could not be reached. Please try again in a moment.'],
   ])('shows a %i at the top of the form', async (status, message) => {
     // 0: no answer came at all.
     answerChangePassword(() =>

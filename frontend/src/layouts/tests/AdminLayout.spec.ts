@@ -94,15 +94,17 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(wrapper.find('[data-test="sidebar"]').text()).toContain('Overview')
     })
 
-    it('shows the app initial from i18n, not a hard-coded letter, while collapsed', async () => {
+    it('shows the dial while collapsed, with the app name from i18n read out', async () => {
       const { wrapper, i18n } = await mountApp()
       await wrapper.find('[data-test="collapse"]').trigger('click')
-      expect(wrapper.find('[data-test="brand"]').text()).toBe('F')
+      const mark = () => wrapper.find('[data-test="brand"] [role="img"]')
+      expect(wrapper.find('[data-test="brand"]').text()).toBe('')
+      expect(mark().attributes('aria-label')).toBe(i18n.global.t('app.name'))
 
-      // Another name (a translation, say) gives another initial.
+      // Another name (a translation, say) is read out instead.
       i18n.global.mergeLocaleMessage('en', { app: { name: 'Waka' } })
       await flushPromises()
-      expect(wrapper.find('[data-test="brand"]').text()).toBe('W')
+      expect(mark().attributes('aria-label')).toBe('Waka')
     })
 
     it('names each entry in a tooltip while collapsed, and opens it from its icon (section 4.1)', async () => {

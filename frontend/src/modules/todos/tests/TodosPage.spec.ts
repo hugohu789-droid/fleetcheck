@@ -171,7 +171,7 @@ describe('TodosPage (specs/todos.md, Demo v1)', () => {
     expect(last()).toMatchObject({ status: 'done' })
     const text = wrapper.find('[data-test="data-table"]').text()
     expect(text).toContain(`${formatDateTime('2026-12-12T01:00:00Z')} by Mere Tane`)
-    expect(text).toContain(`${formatDateTime('2026-12-11T01:00:00Z')} by FleetCheck`)
+    expect(text).toContain(`${formatDateTime('2026-12-11T01:00:00Z')} by OdoKoru`)
     expect(wrapper.find('[data-test="todo-done"]').exists()).toBe(false)
   })
 

@@ -19,6 +19,7 @@ import { RouterView, useRoute } from 'vue-router'
 
 import { menu, menuGroups } from '@/app/menu'
 import { useAuthStore } from '@/modules/auth'
+import BrandMark from '@/shared/components/BrandMark.vue'
 import { useMock } from '@/shared/config'
 import AppSidebar from './components/AppSidebar.vue'
 import NavMenu from './components/NavMenu.vue'
@@ -63,7 +64,7 @@ const modeBadge = computed(() => (useMock ? 'mock' : auth.user?.isDemo ? 'demo' 
       <NDrawerContent>
         <template #header>
           <div class="drawer-brand">
-            <span class="name">{{ t('app.name') }}</span>
+            <span class="name"><BrandMark /></span>
             <NTag v-if="context" size="small" round data-test="context">{{ context }}</NTag>
           </div>
         </template>

@@ -1,4 +1,4 @@
-/** Why a chosen file cannot be sent: not a picture FleetCheck takes, or too large even at the lowest quality. */
+/** Why a chosen file cannot be sent: not a picture the app takes, or too large even at the lowest quality. */
 export class PhotoError extends Error {
   constructor(readonly reason: 'notPicture' | 'tooLarge') {
     super(reason)

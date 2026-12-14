@@ -1,6 +1,6 @@
 # Testing, deployment and how the agents are kept on track
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ## 10. Testing
 

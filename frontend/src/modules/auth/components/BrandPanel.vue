@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-// docs/design-system.md 7.1: the FleetCheck name and three short lines on what it does.
+import BrandMark from '@/shared/components/BrandMark.vue'
+
+// docs/design-system.md 7.1: the name and three short lines on what it does.
 const { t } = useI18n()
 const lines = ['rules', 'warnings', 'live'] as const
 </script>
 
 <template>
   <section class="brand" data-test="brand-panel">
-    <p class="name" data-test="brand-name">{{ t('app.name') }}</p>
+    <p class="name" data-test="brand-name"><BrandMark :size="28" /></p>
     <ul class="lines">
       <li v-for="line in lines" :key="line" data-test="brand-line">
         {{ t(`auth.brand.${line}`) }}

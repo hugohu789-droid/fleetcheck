@@ -1,6 +1,6 @@
 # Vehicles and drivers
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.5 Vehicles and drivers
 - FR-V0 **Asset types**: every asset is a `vehicle` (road vehicle), `trailer` or `plant` (non-road equipment such as excavators, forklifts, generators). Plant is tracked mainly by engine hours rather than kilometres; its obligations (servicing, equipment certificates) can be hours-based or date-based. The asset type decides which fields and rules apply.
@@ -191,7 +191,7 @@ Asked for by Hugo, 2026-12-14; for Hugo's review. It builds on receipts and phot
 
 ## Driver licences and their reminder (FR-V4)
 
-Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A driver adds the expiry date of their own licence; FleetCheck then warns before it expires, and an expired licence stops new assignments. It works on the live site too.
+Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A driver adds the expiry date of their own licence; OdoKoru then warns before it expires, and an expired licence stops new assignments. It works on the live site too.
 
 **What is stored** (Hugo): one optional date on the driver, `licenceExpiresOn`. A New Zealand card has an expiry date for each class and endorsement, in the table on its back (NZTA, "Your driver licence explained"), so the form asks for "the earliest expiry date of the classes you use for work".
 - No licence number: NZTA tells drivers not to give it out without a genuine reason ("Keeping your driver licence details safe"), and the reminder does not need it. No class and no photo of the card either.
@@ -228,7 +228,7 @@ Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A drive
 **An expired licence stops new assignments** (Hugo)
 - Assigning a vehicle to a driver whose licence is `overdue` today is 400 on `driverId`: "This driver's licence expired on 5 February 2027. Update the date once it is renewed." The form shows such a driver greyed out, with the reason. Nobody can pass over it: whoever may assign may also enter the new date.
 - **Within 60 days** the form warns, and the vehicle can be assigned.
-- **No date given:** the form says so, and the vehicle can be assigned. FleetCheck cannot say a licence is expired that it knows nothing about, and no fleet would be able to assign anything on the first day.
+- **No date given:** the form says so, and the vehicle can be assigned. OdoKoru cannot say a licence is expired that it knows nothing about, and no fleet would be able to assign anything on the first day.
 - **A vehicle the driver already has** is not taken away: the assignment says who has the vehicle, which stays true until they return it. The to-do becomes high priority, and the driver's dashboard and the vehicle page say: "Licence expired: must not drive."
 - The check reads the date inside the assignment's transaction, under the driver's row lock, so a date changed at the same moment counts.
 - Someone who may assign but not see licences gets the refusal without the date: "This driver's licence has expired."
@@ -237,7 +237,7 @@ Asked for by Hugo, 2026-12-14; his decisions of the same day are marked. A drive
 **Grounds**, read 2026-12-14:
 - **New Zealand:** a person may not drive on a road without an appropriate current driver licence (Land Transport Act 1998, s 5(1)(a)). That section is about the driver. The business has its own duty to keep workers and others safe, so far as is reasonably practicable, with safe systems of work (Health and Safety at Work Act 2015, s 36).
 - **New South Wales:** nobody may drive unlicensed, nor "employ or permit" someone unlicensed to drive (Road Transport Act 2013, s 53(1)). Read on a law firm's page, since the official site could not be opened: check it there before the rule's source is written in the code.
-- FleetCheck says that the licence date has passed; it gives no legal advice. None of these laws says that software must block an assignment: that is the product's choice.
+- OdoKoru says that the licence date has passed; it gives no legal advice. None of these laws says that software must block an assignment: that is the product's choice.
 
 **Shown:** a "Licence" column on the Drivers list and a line on the driver page; a card "Driver licences" on the dashboard (expired, due soon), opening the Drivers list with that filter; and for the driver, a line at the top of their own dashboard from `due_soon`, with a link to update the date.
 

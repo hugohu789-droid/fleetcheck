@@ -2,9 +2,17 @@ import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
 import { msw } from 'msw/vite'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 import { listedEndpoints } from './src/mocks/live/list'
+import { brand } from './src/shared/brand'
+
+// The page's own title and description are there before any script runs, so the build writes them in.
+const brandInPage: Plugin = {
+  name: 'brand-in-page',
+  transformIndexHtml: (html) =>
+    html.replace(/%BRAND_NAME%/g, brand.name).replace(/%BRAND_TAGLINE%/g, brand.tagline),
+}
 
 export default defineConfig(({ mode }) => {
   // Mock mode (SPEC 6.3): `npm run dev:mock` (mode "mock") or VITE_USE_MOCK=true.
@@ -21,7 +29,7 @@ export default defineConfig(({ mode }) => {
     // In mock mode, and in a live build while the live mock list has entries, the MSW plugin serves the
     // service worker script (and emits it in the build). Otherwise it is not loaded, so the build
     // contains no worker and no MSW code.
-    plugins: [vue(), ...(useMock || liveMocks ? [msw({ mode: 'worker-only' })] : [])],
+    plugins: [vue(), brandInPage, ...(useMock || liveMocks ? [msw({ mode: 'worker-only' })] : [])],
     // Always defined, so the flag is a build-time constant and a normal build drops the mock code.
     // (.env.* files are git-ignored for secrets, so mock mode sets the flag here, not in .env.mock.)
     define: {

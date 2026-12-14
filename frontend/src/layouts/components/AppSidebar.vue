@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
 import { NButton, NIcon, NLayoutSider, NTag } from 'naive-ui'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import BrandMark from '@/shared/components/BrandMark.vue'
 
 import NavMenu from './NavMenu.vue'
 
@@ -11,8 +12,6 @@ defineProps<{ context: string }>()
 const collapsed = defineModel<boolean>('collapsed', { required: true })
 
 const { t } = useI18n()
-// Collapsed, only the app name's first letter fits.
-const brand = computed(() => (collapsed.value ? t('app.name').charAt(0) : t('app.name')))
 </script>
 
 <template>
@@ -26,7 +25,7 @@ const brand = computed(() => (collapsed.value ? t('app.name').charAt(0) : t('app
     data-test="sidebar"
   >
     <div class="brand">
-      <span class="name" data-test="brand">{{ brand }}</span>
+      <span class="name" data-test="brand"><BrandMark :short="collapsed" /></span>
       <NTag v-if="!collapsed && context" size="small" round data-test="context">
         {{ context }}
       </NTag>

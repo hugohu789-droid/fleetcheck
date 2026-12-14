@@ -1,6 +1,6 @@
-# FleetCheck
+# OdoKoru
 
-FleetCheck is a multi-tenant fleet compliance web app. It works out which compliance rules (WoF, CoF, registration, RUC, the NSW safety check, licences) apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due.
+OdoKoru is a multi-tenant fleet compliance web app. It works out which compliance rules (WoF, CoF, registration, RUC, the NSW safety check, licences) apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due.
 
 It is an independent portfolio project, built to show how I work with AI coding agents on a real stack. It is not a commercial fleet system.
 

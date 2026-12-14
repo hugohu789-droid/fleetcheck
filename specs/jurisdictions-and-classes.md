@@ -1,6 +1,6 @@
 # Jurisdictions and vehicle classes
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.4 Jurisdictions and vehicle classes
 - FR-J1 Jurisdictions form a tree: country, then state or region (e.g. `NZ`, `AU`, `AU-QLD`). Rules and classes can be set at either level. A state inherits its country's rules. A state rule replaces a country rule only when it says so explicitly (see FR-C6); being at a lower level is not enough.

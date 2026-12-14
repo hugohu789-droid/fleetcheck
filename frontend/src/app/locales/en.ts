@@ -1,8 +1,10 @@
 // English UI text. Every string shown to users comes from here through vue-i18n (NFR-9),
 // so another language is a new file with the same keys.
+import { brand } from '@/shared/brand'
+
 export default {
   app: {
-    name: 'FleetCheck',
+    name: brand.name,
     // Named where nobody signed in did it: the demo data, an import.
     system: 'System',
   },
@@ -37,7 +39,7 @@ export default {
   pages: {
     comingSoon: {
       title: 'Coming soon',
-      body: 'This part of FleetCheck is not built yet.',
+      body: `This part of ${brand.name} is not built yet.`,
       planned: 'Planned for {release}, iteration {iteration}.',
       releases: {
         demo: 'the demo release',
@@ -70,12 +72,11 @@ export default {
     mockData: 'Mock data',
     demo: 'Demo',
     signOut: 'Sign out',
-    signOutFailed:
-      'Sign-out could not reach FleetCheck, so you are still signed in. Please try again.',
+    signOutFailed: `Sign-out could not reach ${brand.name}, so you are still signed in. Please try again.`,
   },
   auth: {
     login: {
-      title: 'Sign in to FleetCheck',
+      title: `Sign in to ${brand.name}`,
       email: 'Email',
       password: 'Password',
       signIn: 'Sign in',
@@ -86,12 +87,11 @@ export default {
         'This demo sleeps when nobody is using it. The first request may take up to 20 seconds while it wakes up.',
       wrongCredentials: 'The email or password is not correct.',
       tooManyAttempts: 'Too many sign-in attempts. Please wait a minute and try again.',
-      organisationSuspended:
-        "Your organisation's access has been suspended. Contact FleetCheck support.",
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      organisationSuspended: `Your organisation's access has been suspended. Contact ${brand.name} support.`,
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'Something went wrong. Please try again in a moment.',
     },
-    // docs/design-system.md 7.1: three short lines on what FleetCheck does, beside the sign-in form.
+    // docs/design-system.md 7.1: three short lines on what the app does, beside the sign-in form.
     brand: {
       rules: 'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
       warnings: 'Warns you before anything falls due.',
@@ -137,14 +137,14 @@ export default {
       shared: 'This is a shared demo account, so its password cannot be changed.',
       refused: 'The password of this account cannot be changed.',
       tooManyAttempts: 'Too many attempts. Please wait a minute and try again.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The password could not be changed. Please try again in a moment.',
       changed: 'Password changed. Your other sessions are signed out.',
       temporary: 'You signed in with a temporary password. Choose your own password to continue.',
     },
   },
   home: {
-    title: 'Welcome to FleetCheck',
+    title: `Welcome to ${brand.name}`,
     intro: 'Fleet compliance, worked out for every vehicle.',
     health: {
       title: 'System status',
@@ -191,8 +191,7 @@ export default {
   },
   todos: {
     title: 'To-dos',
-    subtitle:
-      'What needs doing before something falls due. FleetCheck adds and closes them as records come in.',
+    subtitle: `What needs doing before something falls due. ${brand.name} adds and closes them as records come in.`,
     tabs: {
       open: 'Open',
       done: 'Done',
@@ -226,11 +225,11 @@ export default {
       'This to-do changed or was closed since the list was loaded. The list has been refreshed.',
     closeFailed: 'The to-do could not be closed. Please try again.',
     completedBy: '{date} by {who}',
-    system: 'FleetCheck',
+    system: brand.name,
   },
   common: {
     loadFailed: 'This could not be loaded.',
-    loadFailedHint: 'FleetCheck could not be reached, or something went wrong. Please try again.',
+    loadFailedHint: `${brand.name} could not be reached, or something went wrong. Please try again.`,
     retry: 'Try again',
     search: 'Search',
     all: 'All',
@@ -324,9 +323,9 @@ export default {
         'Someone else changed this user. It has been read again: check it and try once more.',
       lastAdmin: 'The organisation must keep at least one active Organisation Admin.',
       self: 'You cannot disable your own account or reset your own password here. Change your password on your profile page.',
-      shared: 'This is a shared account: only FleetCheck support can change it.',
+      shared: `This is a shared account: only ${brand.name} support can change it.`,
       notFound: 'This user is no longer there. The list has been read again.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The change could not be saved. Please try again.',
     },
   },
@@ -387,7 +386,7 @@ export default {
       protected: 'The Organisation Admin role cannot be disabled.',
       locked: 'This role cannot be changed by this account.',
       notFound: 'This role is no longer there.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The change could not be saved. Please try again.',
     },
   },
@@ -480,7 +479,7 @@ export default {
       rowChanged: 'Someone else changed this organisation. It has been read again; try once more.',
       forbidden: 'You cannot change organisations.',
       notFound: 'This organisation no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Please try again in a moment.',
+      unreachable: `${brand.name} could not be reached. Please try again in a moment.`,
       failed: 'The change could not be saved. Please try again.',
     },
     status: {
@@ -536,7 +535,7 @@ export default {
         ok: 'Licence OK',
         none: 'Licence not given',
       },
-      why: 'FleetCheck reminds you before it expires. Only the date is kept, not the licence number.',
+      why: `${brand.name} reminds you before it expires. Only the date is kept, not the licence number.`,
       hint: 'The earliest expiry date of the classes used for work. On a New Zealand licence they are in the table on the back of the card. Do not enter the licence number anywhere.',
       add: 'Add the date',
       update: 'Update the date',
@@ -548,7 +547,7 @@ export default {
       assignExpired:
         'The licence expired on {date}, so no vehicle can be assigned. Update the date once it is renewed.',
       assignDueSoon: 'The licence expires on {date}.',
-      assignNone: 'No licence date was given, so FleetCheck cannot say whether it is valid.',
+      assignNone: `No licence date was given, so ${brand.name} cannot say whether it is valid.`,
     },
     form: {
       add: 'Add driver',
@@ -614,7 +613,7 @@ export default {
       alreadyAssigned: 'This driver already has this vehicle.',
       forbidden: 'You cannot make this change.',
       notFound: 'This no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
     },
   },
@@ -653,7 +652,7 @@ export default {
       tooLarge: 'This photo is over {limit} MB, even made smaller. Try another one.',
       forbidden: 'You can no longer change these photos.',
       notFound: 'This photo, or what it belongs to, no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
     },
   },
@@ -736,8 +735,7 @@ export default {
       chargingPlace: 'Charged at',
       nextServiceDate: 'Next service date',
       nextServiceKm: 'Next service reading (km)',
-      nextServiceHint:
-        'FleetCheck adds a to-do 30 days before the date, or 1,000 km before the reading.',
+      nextServiceHint: `${brand.name} adds a to-do 30 days before the date, or 1,000 km before the reading.`,
       add: 'Add',
       save: 'Save',
       cancel: 'Cancel',
@@ -760,7 +758,7 @@ export default {
       forbidden:
         'You cannot make this change. Without the right to edit vehicles you can change only your own entries, within 7 days.',
       notFound: 'This entry or vehicle no longer exists, or is no longer assigned to you.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
     },
   },
@@ -873,7 +871,7 @@ export default {
         'Someone else changed this vehicle since you opened it. The page now shows their change; try again.',
       forbidden: 'You cannot make this change.',
       notFound: 'This vehicle no longer exists.',
-      unreachable: 'FleetCheck could not be reached. Check your connection and try again.',
+      unreachable: `${brand.name} could not be reached. Check your connection and try again.`,
       failed: 'The change could not be saved. Try again.',
       changeStatus: 'Change status',
       statusTo: {

@@ -1,6 +1,6 @@
 # How I work with AI coding agents
 
-FleetCheck is a personal portfolio project, still in development. I am building it with Claude Code. I write the specification and the rules, the agent writes most of the code, and I decide what gets merged. This page explains how that works, how I check the agent's output, and what I have changed after things went wrong.
+OdoKoru is a personal portfolio project, still in development. I am building it with Claude Code. I write the specification and the rules, the agent writes most of the code, and I decide what gets merged. This page explains how that works, how I check the agent's output, and what I have changed after things went wrong.
 
 ## What I ask the agent to do
 

@@ -1,6 +1,6 @@
 # Authentication (frozen until Demo v1 is live)
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.1 Authentication
 - FR-A1 Login with email and password; passwords hashed with ASP.NET Core Identity's hasher. The password is at most 256 characters; a longer one gets 400 with the field named, as does one containing NUL (section 7).

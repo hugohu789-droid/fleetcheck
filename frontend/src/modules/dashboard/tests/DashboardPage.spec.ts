@@ -212,6 +212,6 @@ describe('DashboardPage (specs/dashboard.md, Demo v1)', () => {
     const { wrapper } = await open('Super Admin')
 
     expect(wrapper.find('[data-test="dashboard-card-overdue"]').exists()).toBe(false)
-    expect(wrapper.find('main [data-test="page-title"]').text()).toBe('Welcome to FleetCheck')
+    expect(wrapper.find('main [data-test="page-title"]').text()).toBe('Welcome to OdoKoru')
   })
 })

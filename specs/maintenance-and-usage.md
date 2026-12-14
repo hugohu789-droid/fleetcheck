@@ -1,6 +1,6 @@
 # Maintenance, costs and usage history (later)
 
-Part of the FleetCheck spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.9 Maintenance, costs and usage history
 Org Admins can manage these for all vehicles; Org Users for their assigned vehicles, through the driver linked to them (3.4; they can edit and delete only their own entries, within 7 days).
@@ -41,7 +41,7 @@ What people do to and spend on a vehicle, who wrote it down, and the papers that
 - `placeName` (at most 100) and `placeAddress` (at most 200): who did the inspection, and where.
 - `odometerKm`: the reading on the paper. With an `issuedOn` of today it is also added as a reading, under the rule of FR-V3a; with an earlier date it stays on the record only.
 
-**A failed inspection** is never the "latest record" of `specs/compliance-engine.md`: it changes no due item, due date or status, since the earlier record's printed expiry still stands as printed (FR-C4a). FleetCheck says nothing about whether the vehicle may be driven meanwhile; a rule about that needs a cited source first.
+**A failed inspection** is never the "latest record" of `specs/compliance-engine.md`: it changes no due item, due date or status, since the earlier record's printed expiry still stands as printed (FR-C4a). OdoKoru says nothing about whether the vehicle may be driven meanwhile; a rule about that needs a cited source first.
 - It makes one open to-do of high priority, source `failed_inspection`: "WoF failed on 12 December 2026 for ABC123". Another failure of the same obligation updates that to-do. It stands beside the due item's own to-do, if there is one: that one says the certificate runs out, this one that the vehicle needs fixing.
 - A passed record for the same obligation, issued on or after that day, closes it. Closed by hand, it stays closed until a failure is entered after that, also one of the same day or an earlier one. Archiving the vehicle dismisses it.
 
