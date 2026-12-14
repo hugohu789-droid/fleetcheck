@@ -1,6 +1,6 @@
 # System logs
 
-Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.11 System logs
 - FR-L1 **Audit log**: every create, update and delete on business data records who, when, which entity, and the changed fields with old and new values. Written automatically by an EF Core interceptor, not by hand in each feature.

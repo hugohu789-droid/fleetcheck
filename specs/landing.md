@@ -1,6 +1,6 @@
 # Public page and registering interest
 
-Part of the OdoKoru spec (index: `SPEC.md`). Written 2026-12-14 for Hugo's review.
+Part of the product spec (index: `SPEC.md`). Written 2026-12-14 for Hugo's review.
 
 **Goal.** Someone who has never heard of the product sees what it does, tries the demo, and can say they are interested.
 
@@ -8,7 +8,7 @@ Part of the OdoKoru spec (index: `SPEC.md`). Written 2026-12-14 for Hugo's revie
 
 It has: the problem; three things the app does today, each with a picture of the real app on demo data; three steps; how it may be used; questions; the form. "Try the demo" shows only where demo mode is on. It names no price, date, customer or approval, and says that the app does not confirm that a vehicle may be driven. A claim is added only when the app does it.
 
-**Pictures** (`frontend/src/modules/landing/assets`): the dashboard and the overdue van at 1280 x 800, the costs page at 390 x 780, light theme, on a local stack with fresh demo data. Take them again when one of these pages changes visibly.
+**Pictures** (`frontend/src/modules/landing/assets`): the dashboard and the overdue van at 1280 x 800, the costs page at 390 x 780, light theme, the menu collapsed so that the product name is not in them, on a local stack with fresh demo data. Take them again when one of these pages changes visibly.
 
 **Registering interest.** Organisation, work email, number of vehicles (a range) and, optional, how they keep track now, with a note on why we ask. "Prepare my message" writes the text in the page and says "Not sent yet". The visitor then opens it in their own e-mail app, addressed to the project's contact address, and presses Send there, or copies it (Hugo, 2026-12-14). The page never says that something was sent, as it cannot know. The answers stay in the page: no API call, browser storage, address of ours or log has them.
 

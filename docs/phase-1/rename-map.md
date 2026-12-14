@@ -2,18 +2,29 @@
 
 What carries the new name, what keeps the old one, and why. Phase 1 changes names that people see. Technical names stay, because changing them breaks links, sessions or deployments for no gain to a user.
 
-**Status of the name.** OdoKoru is a working name. It is not registered, and no official check has been done (see "Name checks"). Nothing may say or suggest otherwise.
+**Status of the name.** OdoKoru is a working name, to be replaced before commercial release (Hugo, 2026-12-14). It is not registered, and no official check has been done (see "Name checks"). Nothing may say or suggest otherwise.
+
+## Changing the name
+
+| Step | What |
+|---|---|
+| 1 | Build with the new name: `docker build --build-arg VITE_BRAND_NAME="New Name" --build-arg VITE_CONTACT_EMAIL="hello@example.nz" frontend`, or the same variables with `npm run build`. Every text, the page title and the message of the interest form follow. No code changes |
+| 2 | To change it for every build, also edit `frontend/src/shared/brandDefaults.ts` |
+| 3 | In documents the name stands in `README.md`, the title of `SPEC.md`, `specs/overview.md` (Decisions) and this file |
+| 4 | Run `npm run test` and `npm run e2e` with `VITE_BRAND_NAME` set |
+
+The pictures on the public page show the icon and not the name, so they stay. A name chosen but not yet public is never written in this repository, its issues or its commits: it would be open to anyone to register first.
 
 ## 1. Names people see: changed
 
 | Where | Now from |
 |---|---|
-| Every text in the app: sign-in, sidebar, phone menu, errors, empty states, coming soon, hints | `frontend/src/shared/brand.ts`, through `app/locales/en.ts` |
-| Page title, description and application name | `brand.ts`, written into `index.html` by the build |
+| Every text in the app: sign-in, sidebar, phone menu, errors, empty states, coming soon, hints | `frontend/src/shared/brand.ts` (defaults in `brandDefaults.ts`), through `app/locales/en.ts` |
+| Page title, description and application name | the same name, written into `index.html` by the build |
 | Wordmark and its accessible name | `shared/components/BrandMark.vue` |
 | Browser icon | `frontend/public/favicon.svg`, drawn for this project |
 | The API's message for a suspended organisation | Names no product: "Contact support." |
-| README, `SPEC.md`, `specs/`, `docs/design-system.md`, `docs/how-i-work-with-agents.md` | The text itself |
+| README, `SPEC.md`, `specs/overview.md` | The text itself; other documents say "the app" |
 
 There are no e-mail templates and no exports yet, so nothing to change there.
 

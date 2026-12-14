@@ -15,6 +15,7 @@ import { handlers } from '@/mocks/handlers'
 import { useAuthStore } from '@/modules/auth'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
+import { brand } from '@/shared/brand'
 
 // The same MSW handlers as mock mode, so these tests also check that mock mode can sign in. The dashboard a
 // signed-in user lands on is built against the real API (Demo v1) and has no mock handler, so it is answered here.
@@ -75,9 +76,9 @@ describe('LoginPage layout (docs/design-system.md, section 7.1)', () => {
 
     expect(wrapper.find('[data-test="sign-in-page"]').classes()).toContain('wide')
     expect(parts()).toEqual(['brand-panel', 'login-form'])
-    const brand = wrapper.find('[data-test="brand-panel"]')
-    expect(brand.find('[data-test="brand-name"]').text()).toBe('OdoKoru')
-    expect(brand.findAll('[data-test="brand-line"]').map((line) => line.text())).toEqual([
+    const mark = wrapper.find('[data-test="brand-panel"]')
+    expect(mark.find('[data-test="brand-name"]').text()).toBe(brand.name)
+    expect(mark.findAll('[data-test="brand-line"]').map((line) => line.text())).toEqual([
       'Works out which rules apply to each vehicle: WoF, CoF, Rego, RUC and more.',
       'Warns you before anything falls due.',
       'Keeps records, costs and drivers together for each vehicle.',
@@ -305,7 +306,7 @@ describe('LoginPage', () => {
 
     await vi.waitFor(() =>
       expect(wrapper.find('[data-test="login-error"]').text()).toBe(
-        "Your organisation's access has been suspended. Contact OdoKoru support.",
+        `Your organisation's access has been suspended. Contact ${brand.name} support.`,
       ),
     )
     expect(router.currentRoute.value.name).toBe('login')
@@ -325,7 +326,7 @@ describe('LoginPage', () => {
     )
   })
 
-  it('says OdoKoru could not be reached when no answer comes', async () => {
+  it('says the app could not be reached when no answer comes', async () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.error()))
     const { wrapper } = await openLoginPage()
     await vi.waitFor(() => expect(inputValue(wrapper, 'email')).not.toBe(''))

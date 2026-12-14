@@ -9,6 +9,10 @@ RUN npm ci
 COPY . .
 # Type check, then a normal (non-mock) build. It has MSW and its worker only while the live mock list
 # (src/mocks/live/list.ts) has entries, answering just those (SPEC 6.3).
+# The product's name and contact address, when they differ from src/shared/brandDefaults.ts:
+# docker build --build-arg VITE_BRAND_NAME="New Name" frontend
+ARG VITE_BRAND_NAME=""
+ARG VITE_CONTACT_EMAIL=""
 RUN npm run build
 
 # ---- runtime ----

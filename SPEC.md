@@ -1,6 +1,6 @@
 # OdoKoru: System Specification (index)
 
-OdoKoru is a multi-tenant fleet compliance platform. It works out which compliance rules apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due. It is an independent portfolio project modelled on the problem BONNET describes, built on .NET, Vue 3 and PostgreSQL to show how I work with AI coding agents. It is not a commercial fleet system and is not presented as one.
+A multi-tenant fleet compliance platform. It works out which compliance rules apply to each vehicle, based on where it is registered, its class and a few other facts, and warns before anything falls due. It is an independent portfolio project modelled on the problem BONNET describes, built on .NET, Vue 3 and PostgreSQL to show how I work with AI coding agents. It is not a commercial fleet system and is not presented as one.
 
 The spec is split into one short file per feature under `specs/` (Hugo, 2026-12-10), so an agent reads only what its task needs. Section numbers and requirement IDs are unchanged, so "SPEC 7.1" or "FR-C4a" still names the same text; this table says which file holds it.
 

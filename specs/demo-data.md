@@ -1,6 +1,6 @@
 # Demo data and README (Demo v1)
 
-Part of the OdoKoru spec (index: `SPEC.md`). Proposed 2026-12-10, for Hugo's review. Task 5.
+Part of the product spec (index: `SPEC.md`). Proposed 2026-12-10, for Hugo's review. Task 5.
 
 **Goal.** On the live site, each shared test organisation (FR-A4) has vehicles and records that tell the demo story without any setup, and the README says how to see it.
 

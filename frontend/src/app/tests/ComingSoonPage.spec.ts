@@ -7,6 +7,7 @@ import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts, mockUser } from '@/mocks/auth'
 import { useAuthStore } from '@/modules/auth'
+import { brand } from '@/shared/brand'
 
 async function open(path: string) {
   const pinia = createPinia()
@@ -34,7 +35,7 @@ describe('Coming soon page (design-system section 6)', () => {
       const empty = wrapper.find('[data-test="coming-soon"]')
       expect(empty.find('[data-test="empty-title"]').text()).toBe('Coming soon')
       expect(empty.find('[data-test="empty-description"]').text()).toBe(
-        `This part of OdoKoru is not built yet. ${planned}`,
+        `This part of ${brand.name} is not built yet. ${planned}`,
       )
       expect(empty.findAll('.icon svg').map((svg) => svg.classes())).toEqual([
         expect.arrayContaining([icon]),
@@ -46,7 +47,7 @@ describe('Coming soon page (design-system section 6)', () => {
     const wrapper = await open('/telematics')
 
     expect(wrapper.find('[data-test="empty-description"]').text()).toBe(
-      'This part of OdoKoru is not built yet.',
+      `This part of ${brand.name} is not built yet.`,
     )
     expect(wrapper.find('[data-test="coming-soon"] .icon svg').classes()).toContain(
       'lucide-radio-tower',

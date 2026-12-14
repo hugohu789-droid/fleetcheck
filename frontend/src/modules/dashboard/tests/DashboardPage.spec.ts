@@ -8,6 +8,7 @@ import type { ApiSchema } from '@/shared/api/types'
 import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 import { openAppAs } from '@/shared/testing/openApp'
+import { brand } from '@/shared/brand'
 
 type Dashboard = ApiSchema<'DashboardResponse'>
 
@@ -212,6 +213,6 @@ describe('DashboardPage (specs/dashboard.md, Demo v1)', () => {
     const { wrapper } = await open('Super Admin')
 
     expect(wrapper.find('[data-test="dashboard-card-overdue"]').exists()).toBe(false)
-    expect(wrapper.find('main [data-test="page-title"]').text()).toBe('Welcome to OdoKoru')
+    expect(wrapper.find('main [data-test="page-title"]').text()).toBe(`Welcome to ${brand.name}`)
   })
 })

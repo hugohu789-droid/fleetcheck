@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { defaultName } from '../src/shared/brandDefaults'
+
 import { at, choose, day, expectNoOverflow, pickDay, signInAs, signOut } from './app'
 
 // The walkthrough of the README, on the real API. Run on demo data nobody has changed: restart the API first, which
@@ -22,7 +24,7 @@ test('the public page leads to the demo, and a deep link still asks to sign in',
 }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/welcome$/)
-  await expect(page).toHaveTitle('OdoKoru')
+  await expect(page).toHaveTitle(process.env.VITE_BRAND_NAME || defaultName)
   await expect(at(page, 'demo-banner')).toContainText(
     'Shared demo. Use sample data only. Changes may be reset.',
   )

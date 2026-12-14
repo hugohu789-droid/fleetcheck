@@ -1,6 +1,6 @@
 # Users (current: tasks 2, 3 and 5)
 
-Part of the OdoKoru spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
+Part of the product spec (index: `SPEC.md`). Section numbers and requirement IDs are kept from the single SPEC.md, so a reference such as "SPEC 7.1" or "FR-C4a" still points here.
 
 ### 4.3 Users (Super Admin, Org Admin)
 - FR-U1 Create, edit and disable users; assign roles; reset password. Users are disabled, never deleted.

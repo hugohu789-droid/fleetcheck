@@ -1,8 +1,8 @@
 # OdoKoru
 
-**Vehicle reminders and records for small New Zealand fleets.** OdoKoru works out which rules apply to each vehicle (WoF, CoF, registration, road user charges), shows what is due next and why, and keeps records, costs and drivers together.
+**Vehicle reminders and records for small New Zealand fleets.** It works out which rules apply to each vehicle (WoF, CoF, registration, road user charges), shows what is due next and why, and keeps records, costs and drivers together.
 
-**Status: Early Access, still being built.** The demo below works today. It is not ready for real fleet data, and nothing is on sale. Reminders come from the records entered; they do not confirm that a vehicle may be driven. OdoKoru is a working name for an independent project, not connected with or endorsed by NZTA. The code and its addresses still use the earlier name, FleetCheck.
+**Status: Early Access, still being built.** The demo below works today. It is not ready for real fleet data, and nothing is on sale. Reminders come from the records entered; they do not confirm that a vehicle may be driven. OdoKoru is a working name and will change before any commercial release. This is an independent project, not connected with or endorsed by NZTA. The code and its addresses still use the earlier name, FleetCheck.
 
 It is also a record of how I work with AI coding agents on a real stack: [docs/how-i-work-with-agents.md](docs/how-i-work-with-agents.md).
 

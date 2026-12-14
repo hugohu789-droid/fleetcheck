@@ -9,6 +9,7 @@ import { uninstallAuth } from '@/shared/api/http'
 import { resetMedia, setViewport } from '@/shared/testing/matchMedia'
 import { formatDateTime } from '@/shared/utils/dates'
 import { openAppAs } from '@/shared/testing/openApp'
+import { brand } from '@/shared/brand'
 
 type Todo = ApiSchema<'TodoResponse'>
 
@@ -171,7 +172,7 @@ describe('TodosPage (specs/todos.md, Demo v1)', () => {
     expect(last()).toMatchObject({ status: 'done' })
     const text = wrapper.find('[data-test="data-table"]').text()
     expect(text).toContain(`${formatDateTime('2026-12-12T01:00:00Z')} by Mere Tane`)
-    expect(text).toContain(`${formatDateTime('2026-12-11T01:00:00Z')} by OdoKoru`)
+    expect(text).toContain(`${formatDateTime('2026-12-11T01:00:00Z')} by ${brand.name}`)
     expect(wrapper.find('[data-test="todo-done"]').exists()).toBe(false)
   })
 

@@ -9,6 +9,7 @@ import App from '@/App.vue'
 import { createAppI18n } from '@/app/i18n'
 import { createAppRouter } from '@/app/router'
 import { mockDemoAccounts } from '@/mocks/auth'
+import { brand } from '@/shared/brand'
 
 // specs/landing.md. The API answers through MSW; any call but the list of demo accounts fails the test.
 const calls: string[] = []
@@ -95,7 +96,7 @@ describe('registering interest', () => {
     await vi.waitFor(() => expect(wrapper.find(at('interest-text')).exists()).toBe(true))
     expect(wrapper.find(at('interest-text')).text()).toBe(
       [
-        'Interest in OdoKoru Early Access',
+        `Interest in ${brand.name} Early Access`,
         '',
         'Organisation: Sample Couriers',
         'Work email: sam@example.com',
@@ -105,8 +106,8 @@ describe('registering interest', () => {
     )
     expect(wrapper.find(at('interest-draft')).text()).toContain('Not sent yet')
     const mail = new URL(wrapper.find(at('interest-mail')).attributes('href')!)
-    expect(mail.protocol + mail.pathname).toBe('mailto:hugo.hu.789@gmail.com')
-    expect(mail.searchParams.get('subject')).toBe('Interest in OdoKoru Early Access')
+    expect(mail.protocol + mail.pathname).toBe(`mailto:${brand.contactEmail}`)
+    expect(mail.searchParams.get('subject')).toBe(`Interest in ${brand.name} Early Access`)
     expect(mail.searchParams.get('body')).toMatch(/^Organisation: Sample Couriers\r\nWork email: /)
 
     // Nothing left the page: no call, nothing in the address or in the browser's storage.

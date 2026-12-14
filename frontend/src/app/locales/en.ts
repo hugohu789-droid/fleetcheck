@@ -205,7 +205,7 @@ export default {
       copied: 'Copied',
     },
     footer: {
-      about: `${brand.name} is a working name for an independent project from New Zealand.`,
+      about: `${brand.name} is an independent project from New Zealand.`,
       licence:
         'The source code is public to read. No licence has been published yet, so all rights are reserved.',
       source: 'Source code on GitHub',

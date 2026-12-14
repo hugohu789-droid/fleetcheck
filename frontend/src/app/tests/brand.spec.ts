@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createAppI18n } from '@/app/i18n'
 import en from '@/app/locales/en'
 import { brand } from '@/shared/brand'
+import { defaultName } from '@/shared/brandDefaults'
 import BrandMark from '@/shared/components/BrandMark.vue'
 
 function texts(node: unknown): string[] {
@@ -14,9 +15,9 @@ function texts(node: unknown): string[] {
 
 // docs/phase-1/rename-map.md: every name a person can see comes from shared/brand.ts.
 describe('the brand', () => {
-  it('is OdoKoru, spelt as decided', () => {
-    expect(brand.name).toBe('OdoKoru')
-    expect(en.app.name).toBe('OdoKoru')
+  it('is one name, the default unless the build gives another', () => {
+    expect(brand.name).toBe(process.env.VITE_BRAND_NAME || defaultName)
+    expect(en.app.name).toBe(brand.name)
   })
 
   it('leaves the former name in no text', () => {
@@ -38,7 +39,7 @@ describe('the brand', () => {
     const global = { plugins: [createAppI18n()] }
     const short = mount(BrandMark, { props: { short: true }, global })
     expect(short.text()).toBe('')
-    expect(short.attributes()).toMatchObject({ role: 'img', 'aria-label': 'OdoKoru' })
-    expect(mount(BrandMark, { global }).text()).toBe('OdoKoru')
+    expect(short.attributes()).toMatchObject({ role: 'img', 'aria-label': brand.name })
+    expect(mount(BrandMark, { global }).text()).toBe(brand.name)
   })
 })
