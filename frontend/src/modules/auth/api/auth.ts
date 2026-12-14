@@ -14,8 +14,10 @@ const wakeUpRetryDelay = 1_000
 
 /**
  * Repeats a call while Nginx answers 502: it wakes with the API but is ready first, and says so when nothing
- * listens behind it yet. The API has then not seen the call, so repeating a sign-in or a refresh is safe. Any
- * other answer is the API's own.
+ * listens behind it yet. The API has then not seen the call. A 502 can also mean, rarely, that the API stopped
+ * halfway through one: a repeated refresh then ends the session, as the next page load would have done, and a
+ * repeated sign-in starts a second session. No other status is repeated. A new attempt starts within the
+ * wake-up time, and may itself take that long.
  */
 async function whileWaking<T>(call: () => Promise<T>): Promise<T> {
   const giveUpAt = Date.now() + wakeUpTimeout

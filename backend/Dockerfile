@@ -11,7 +11,7 @@ COPY src/FleetCheck.Application/FleetCheck.Application.csproj src/FleetCheck.App
 COPY src/FleetCheck.Infrastructure/FleetCheck.Infrastructure.csproj src/FleetCheck.Infrastructure/
 COPY src/FleetCheck.Api/FleetCheck.Api.csproj src/FleetCheck.Api/
 # Compiled to machine code ahead of time (ReadyToRun), for this image's own processor: the demo starts from zero, and
-# compiling at start-up took about a third of the start.
+# otherwise spends part of each start compiling.
 RUN dotnet restore src/FleetCheck.Api/FleetCheck.Api.csproj --use-current-runtime -p:PublishReadyToRun=true
 
 COPY src/ src/

@@ -1,9 +1,9 @@
 # Front-end server and reverse proxy (SPEC 11.1).
 # ${API_UPSTREAM} is filled in at container start (see Dockerfile); other $variables are Nginx's.
 
-# Host sent to the API is the upstream's own name ($proxy_host), not the browser's: Azure Container
-# Apps routes traffic inside the environment by Host, so the browser's host would send the request
-# back to this app instead of the API. The original host goes in X-Forwarded-Host.
+# Host sent to the API is the upstream's own name ($proxy_host), not the browser's, so that the upstream may also
+# be an address that routes by Host, as another Azure Container App would. Today the API is called directly. The
+# original host goes in X-Forwarded-Host.
 
 # The client's address and scheme, decided here and passed to the API as one fresh value each, never
 # appended to what the client sent (the API trusts these headers only from this proxy:
