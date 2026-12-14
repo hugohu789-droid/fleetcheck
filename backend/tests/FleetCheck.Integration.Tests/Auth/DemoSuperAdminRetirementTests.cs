@@ -165,6 +165,7 @@ public sealed class DemoSuperAdminRetirementTests(PostgresFixture postgres) : IC
     [InlineData("postgres://")] // Not a valid URL.
     [InlineData("Nonsense=1")] // Not a keyword Npgsql knows.
     [InlineData("Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=2")] // Nothing listening.
+    [InlineData("Host=no-such-host.invalid;Database=none;Username=none;Timeout=2")] // A name that does not resolve.
     public async Task WithNoUsableDatabaseItIsLoggedAndTheApiStarts(string connectionString)
     {
         var logs = new CapturingLoggerProvider();
@@ -172,6 +173,17 @@ public sealed class DemoSuperAdminRetirementTests(PostgresFixture postgres) : IC
         await using var factory = Start(connectionString, [], logs);
 
         Assert.Contains(logs.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("Old Super Admin not retired: the database could not be reached", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AFaultInTheCodeStopsTheStart()
+    {
+        // Not taken for a database that is down. No other start-up step runs here: each needs a setting this start lacks.
+        await using var factory = new ApiFactory(
+            "Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=2",
+            services => services.AddScoped<FleetCheckDbContext>(_ => throw new NotSupportedException("A fault in the code.")));
+
+        Assert.Throws<NotSupportedException>(() => factory.Services);
     }
 
     [Fact]

@@ -48,8 +48,9 @@ internal sealed partial class DemoSuperAdminRetirement(
     public async Task RetireAsync(CancellationToken cancellationToken)
     {
         // The context's connection string is read and converted when it is created, and parsed when the connection
-        // opens: a missing or malformed one throws there, and an unreachable server fails the open. Only what those
-        // throw is caught, so a fault in the code still stops the start.
+        // opens: a missing or malformed one throws there, and an unreachable server fails the open. Only the types
+        // those throw are caught, so most faults in the code still stop the start. A service missing from the container
+        // does not: it throws InvalidOperationException, as a missing connection string does.
         FleetCheckDbContext db;
         try
         {

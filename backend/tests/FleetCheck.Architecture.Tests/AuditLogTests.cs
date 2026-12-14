@@ -2,7 +2,11 @@ using NetArchTest.Rules;
 
 namespace FleetCheck.Architecture.Tests;
 
-/// <summary>SPEC FR-L1: the audit log is written by its interceptor alone, and no save goes around it.</summary>
+/// <summary>
+/// SPEC FR-L1: the audit log is written by its interceptor alone, and no entity is saved with <c>Update</c> or
+/// <c>Attach</c>, which the interceptor would not see. Not checked: setting an entry's <c>State</c>, which does the same
+/// to an entity that was not loaded first.
+/// </summary>
 public class AuditLogTests
 {
     private const string _interceptor = "FleetCheck.Infrastructure.Persistence.AuditLogInterceptor";
@@ -38,6 +42,26 @@ public class AuditLogTests
         Assert.All(_rows, row => Assert.NotNull(Layers.Domain.GetType(row.Item1)));
         Assert.Equal(_context, typeof(Microsoft.EntityFrameworkCore.DbContext).FullName);
         Assert.Equal(_set, typeof(Microsoft.EntityFrameworkCore.DbSet<>).FullName);
+    }
+
+    [Fact]
+    public void TheRuleFindsACallOnAContextAndOnASet()
+    {
+        // A set is a generic type, whose name in the compiled code carries its argument.
+        var rule = new BannedCallRule(_unaudited);
+
+        Types.InAssembly(typeof(AuditLogTests).Assembly).Should().MeetCustomRule(rule).GetResult();
+
+        Assert.Contains(rule.Violations, v => v.Contains("OnAContext calls", StringComparison.Ordinal));
+        Assert.Contains(rule.Violations, v => v.Contains("OnASet calls", StringComparison.Ordinal));
+    }
+
+    // Never called: the calls the test above must find.
+    private static class Unaudited
+    {
+        public static void OnAContext(Microsoft.EntityFrameworkCore.DbContext db, object entity) => db.Update(entity);
+
+        public static void OnASet(Microsoft.EntityFrameworkCore.DbSet<object> set, object entity) => set.Attach(entity);
     }
 
     private static void AssertNone(BannedCallRule rule, string why)
