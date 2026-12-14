@@ -56,7 +56,7 @@ All use the password `FleetCheck-demo-2026`. It is public on purpose: these acco
 
 - Reminders come from the records people enter. They do not confirm that a vehicle may be driven.
 - The rules cover what [`specs/compliance-engine.md`](specs/compliance-engine.md) lists. Plug-in hybrids pay road user charges, but the app cannot tell them from other hybrids yet, so it shows none for them.
-- Both apps and the database stop when idle. While they sleep, no daily recalculation runs; it catches up at the next start.
+- The app and the database stop when idle. While they sleep, no daily recalculation runs; it catches up at the next start.
 - It is a demo, not a service for real fleet data. [Architecture](docs/architecture.md#what-this-is-not-ready-for) says what is missing for that.
 - Tested in Chromium, at 360 to 1920 px. Not tested in Safari or Firefox, on a real phone, or with a screen reader.
 

@@ -9,26 +9,21 @@ namespace FleetCheck.Api;
 /// </summary>
 /// <remarks>
 /// <para>
-/// In Azure the API has internal ingress only, so a request reaches it from Nginx, through the Container
-/// Apps environment's private network; in Docker Compose the API's port is not published, so only Nginx
+/// In Azure the API runs beside Nginx in one Container App and has no ingress, so a request reaches it only from
+/// Nginx, over the loopback address; in Docker Compose the API's port is not published, so only Nginx
 /// reaches it there too. Nginx is where the client is decided: it keeps only the address Azure's public
 /// ingress appended, drops what the client sent, and passes one X-Forwarded-For value
 /// (frontend/nginx/default.conf.template).
 /// </para>
 /// <para>
-/// The API therefore trusts the headers only from a private address. Azure does not document the
-/// addresses its ingress uses inside an environment, so every private range is listed, not one subnet.
-/// The internal ingress may append Nginx's own address, so up to two entries are read from the right;
-/// reading stops at the first address that is not private, so an address the client put in front of its
+/// The API therefore trusts the headers only from a private address: every private range is listed, as Docker picks
+/// its own subnets. Up to two entries are read from the right, so one more private proxy between Nginx and the
+/// API would still give the client's address; reading stops at the first address that is not private, so an address the client put in front of its
 /// own is never taken. A request from any other address keeps its own IP and scheme.
 /// </para>
 /// <para>
-/// Neither the client IP nor the scheme is yet checked through Azure's internal ingress between Nginx and
-/// the API, whose handling of these headers is not documented: it may overwrite X-Forwarded-Proto with the
-/// http of that hop, as the public ingress overwrites a client's, and if it replaced X-Forwarded-For or
-/// added more than one private entry, every client would look like one IP. The login rate limit
-/// (Auth/LoginRateLimit) reads the IP. By Hugo's decision (PR #50) it is deployed first and checked on the
-/// live site straight after, as the README describes; if the check fails, it is reverted.
+/// The login rate limit (Auth/LoginRateLimit) reads the IP: if every client looked like one, they would share its
+/// counters. So it is checked on the live site after each change to this path, as docs/running.md describes.
 /// </para>
 /// </remarks>
 internal static class ForwardedHeadersSetup

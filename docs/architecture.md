@@ -140,9 +140,11 @@ flowchart TB
   ghcr["ghcr.io<br/>public images"] --> rg
   subgraph rg["Resource group, Australia East"]
     subgraph env["Container Apps environment"]
-      web["fleetcheck-web<br/>public HTTPS, 0 to 1 replica"]
-      api["fleetcheck-api<br/>internal only, 0 to 1 replica"]
-      web --> api
+      subgraph app["fleetcheck-web, one app, 0 to 1 replica"]
+        web["web: Nginx<br/>public HTTPS"]
+        api["api: ASP.NET Core<br/>reached only by Nginx"]
+        web --> api
+      end
     end
     logs["Log Analytics<br/>daily cap"]
     env --> logs
@@ -150,7 +152,7 @@ flowchart TB
   api --> neon[("Neon PostgreSQL")]
 ```
 
-Secrets are Container Apps secrets, filled from GitHub. Both apps and the database stop when nobody uses them, which is why the first request is slow.
+Secrets are Container Apps secrets, filled from GitHub. The app and the database stop when nobody uses them, which is why the first request is slow. The two containers are one app so that they wake together; the page is ready first, and asks again until the API answers.
 
 ## Decisions and what they cost
 
@@ -159,7 +161,7 @@ Secrets are Container Apps secrets, filled from GitHub. Both apps and the databa
 | Keep organisations apart on a small budget | One database, with a filter, a write check and tests in CI | A fault in shared code could reach every organisation, so there are several layers. There is no separate backup for one organisation | `TenantIsolation/`, `QueryFilterTests`, `PlatformQueryCallerTests` |
 | Lists and the dashboard need the status of every vehicle | Store due items; recalculate with each write and once a day | Stored results can be stale: while the app sleeps no daily job runs, and it catches up at the next start | `ComplianceRecalculation`, `Integration.Tests/Vehicles` |
 | A stolen token should not last | Short access token in memory, refresh token in a cookie, replaced at each use | Signing out elsewhere takes up to 15 minutes to reach an access token. A reload needs one more call | `Integration.Tests/Auth` |
-| A demo that costs almost nothing | Scale to zero, one replica | A slow first request. The rate-limit counters are in memory and correct for one replica only | `infra/main.bicep`, `LoginRateLimit.cs` |
+| A demo that costs almost nothing | Scale to zero, one replica | A slow first request. A new version takes traffic when Nginx is ready, so for some seconds, or when the API cannot start, the page is there without the API. The rate-limit counters are in memory and correct for one replica only | `infra/main.bicep`, `LoginRateLimit.cs` |
 | Anyone may change the shared demo | Dates counted from today; changed demo data is written again at the next start | Visitors can see each other's changes until then | `DemoSeedingTests`, `DemoLimitsTests` |
 | No real photos on a public site | Files are off outside development when demo mode is on, on the server | The feature can be seen only on a local stack | `DemoLimitsTests` |
 | Front end and API drift apart | A committed OpenAPI file, with types generated from it | One extra command after an API change | `OpenApiSnapshotTests`, the `frontend` job |
