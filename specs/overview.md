@@ -48,7 +48,7 @@ Rule versioning and the jurisdiction tree are built in the demo release, because
 
 ## 14. Decisions made
 
-1. Product name: a working name, OdoKoru, until commercial release; it is set in one place (`docs/phase-1/rename-map.md`).
+1. Product name: OdoKoru (Hugo, 2026-12-14); trade mark and domain not checked yet; it is set in one place (`docs/phase-1/rename-map.md`).
 2. The roadmap includes New Zealand and one Australian state (New South Wales); the demo release has NSW registration and safety check only.
 3. Front end: static Vue build served by Nginx in Azure Container Apps, which also proxies `/api` to an internal-only back end.
 4. Org Admins edit vehicle facts; Org Users only add records to their assigned vehicles.

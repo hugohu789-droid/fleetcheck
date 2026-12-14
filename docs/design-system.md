@@ -7,7 +7,7 @@ Each section says when it applies:
 - **Now**: built in the design PRs listed in section 9.
 - **With its task**: a reference for a later task in `docs/iterations.md`. Build it as part of that task, not before (`CLAUDE.md`: nothing beyond the task).
 
-The product is named on screen from one file, `frontend/src/shared/brand.ts`, which also holds the tagline, the contact address and the source link; a build can set another name (`docs/phase-1/rename-map.md`); texts use it through vue-i18n, never the name itself. The wordmark is `BrandMark.vue`, a dial drawn for this project in the primary colour, followed by the name; `frontend/public/favicon.svg` is the same dial. Technical names stay `fleetcheck` ([rename map](phase-1/rename-map.md)).
+The product is named on screen from one file, `frontend/src/shared/brand.ts`, which also holds the tagline, the contact address and the source link; a build can set another name (`docs/phase-1/rename-map.md`); texts use it through vue-i18n, never the name itself. The wordmark is `BrandMark.vue`: the logo's mark (`frontend/public/favicon.svg`, also the browser icon) and the name as text. Logo files: `docs/brand/`. Technical names stay `fleetcheck` ([rename map](phase-1/rename-map.md)).
 
 ## 1. Direction (now)
 

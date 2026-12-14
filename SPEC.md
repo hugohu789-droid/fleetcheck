@@ -18,7 +18,7 @@ The spec is split into one short file per feature under `specs/` (Hugo, 2026-12-
 | 4.6 Compliance engine; 9 Rule packs (9.0 NZ, 9.1 NSW) | [specs/compliance-engine.md](specs/compliance-engine.md) (Demo v1) |
 | 4.7 Dashboards; 7.2 dashboard contract | [specs/dashboard.md](specs/dashboard.md) (Demo v1) |
 | 4.8 To-dos; 7.2 to-dos contract | [specs/todos.md](specs/todos.md) (Demo v1) |
-| Public page and registering interest | [specs/landing.md](specs/landing.md) |
+| Public page | [specs/landing.md](specs/landing.md) |
 | Demo data and README for Demo v1 | [specs/demo-data.md](specs/demo-data.md) (Demo v1) |
 | 4.9 Maintenance, costs and usage | [specs/maintenance-and-usage.md](specs/maintenance-and-usage.md) |
 | 4.10 Telematics | [specs/telematics.md](specs/telematics.md) |
