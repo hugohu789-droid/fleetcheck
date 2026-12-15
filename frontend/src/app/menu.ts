@@ -305,10 +305,16 @@ export function allows(permissions: PagePermissions, has: (code: string) => bool
   )
 }
 
-/** The groups this user sees, each with its visible entries; a group with none is left out. */
+/**
+ * The groups this user sees, each with its visible entries; a group with none is left out. An entry whose page is not
+ * built yet is left out too (Public Edition, feature-frozen): its route, its Coming soon page and its `planned` stay,
+ * for when it is built.
+ */
 export function visibleMenu(has: (code: string) => boolean) {
   return menuGroups.flatMap((group) => {
-    const entries = menu.filter((e) => e.group === group.key && allows(e.permissions, has))
+    const entries = menu.filter(
+      (e) => e.group === group.key && e.component !== undefined && allows(e.permissions, has),
+    )
     return entries.length > 0 ? [{ ...group, entries }] : []
   })
 }

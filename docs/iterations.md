@@ -42,6 +42,7 @@ Specs: `specs/vehicles.md`, "Vehicle photos" and "Driver licences and their remi
 - [x] 3. The source available licence, with how to ask for permission, contribution and security notes, and the third-party licences in both images (Dockerfile: Hugo merges).
 - [x] 4. Public Edition v1.0.0: the logo and tagline, the public page without a form for registering interest, a path through the demo, the banner on error pages, pictures from a script, `README.md` rewritten with its details in `docs/running.md`, `docs/architecture.md`, `CHANGELOG.md`. From here the public edition is feature-frozen: fixes only.
 - [x] 5. A shorter wake-up at no cost: Nginx and the API as two containers of one Container App, an API image compiled ahead of time, and a page that asks again while the API starts (`infra/`, Dockerfile: Hugo merges). After the deploy, Hugo deletes the old `fleetcheck-api` app (`docs/running.md`).
+- [x] 6. Release polish for v1.0.0 (Hugo, 2026-12-15): the menu leaves out the pages not built yet (their routes, Coming soon page and specs stay), the pictures on the public page taken again, and the CHANGELOG dated.
 
 ## Demo v1 (done)
 

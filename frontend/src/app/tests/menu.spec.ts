@@ -17,33 +17,51 @@ function groupsFor(role: string) {
   ])
 }
 
-// SPEC 3.3, one column per role, grouped as docs/design-system.md section 5 lays the sidebar out.
+// SPEC 3.3, one column per role, grouped as docs/design-system.md section 5 lays the sidebar out. Only pages that are
+// built: the Public Edition leaves the others out of the menu.
 describe('menu per role (SPEC 3.3, design-system section 5)', () => {
-  it('Super Admin: Overview, Compliance, Integrations and Administration', () => {
+  it('Super Admin: Overview and Administration', () => {
     expect(groupsFor('Super Admin')).toEqual([
-      ['overview', ['dashboard', 'todos', 'announcements']],
-      ['compliance', ['classes', 'rules', 'reports']],
-      ['integrations', ['telematics']],
-      ['administration', ['tenants', 'users', 'roles', 'logs', 'settings']],
+      ['overview', ['dashboard', 'todos']],
+      ['administration', ['tenants', 'users', 'roles']],
     ])
   })
 
-  it('Organisation Admin: all five groups, without Organisations', () => {
+  it('Organisation Admin: Overview, Fleet and Administration, without Organisations', () => {
     expect(groupsFor('Organisation Admin')).toEqual([
-      ['overview', ['dashboard', 'todos', 'announcements']],
-      ['fleet', ['vehicles', 'drivers', 'maintenance', 'costs', 'usage']],
-      ['compliance', ['classes', 'rules', 'reports']],
-      ['integrations', ['telematics']],
-      ['administration', ['users', 'roles', 'logs', 'settings']],
+      ['overview', ['dashboard', 'todos']],
+      ['fleet', ['vehicles', 'drivers', 'maintenance', 'costs']],
+      ['administration', ['users', 'roles']],
     ])
   })
 
-  it('Organisation User: Overview, Fleet and Compliance', () => {
+  it('Organisation User: Overview and Fleet', () => {
     expect(groupsFor('Organisation User')).toEqual([
-      ['overview', ['dashboard', 'todos', 'announcements']],
-      ['fleet', ['vehicles', 'maintenance', 'costs', 'usage']],
-      ['compliance', ['classes', 'rules', 'reports']],
+      ['overview', ['dashboard', 'todos']],
+      ['fleet', ['vehicles', 'maintenance', 'costs']],
     ])
+  })
+
+  it('leaves out exactly the pages not built yet, which keep their routes', () => {
+    const shown = new Set(visibleMenu(() => true).flatMap((g) => g.entries.map((e) => e.key)))
+    const hidden = menu.filter((e) => !shown.has(e.key)).map((e) => e.key)
+    expect(hidden).toEqual(menu.filter((e) => !e.component).map((e) => e.key))
+    expect(hidden).toEqual([
+      'announcements',
+      'usage',
+      'classes',
+      'rules',
+      'reports',
+      'telematics',
+      'logs',
+      'settings',
+    ])
+    const router = createAppRouter()
+    for (const key of hidden) {
+      expect(router.resolve({ name: key }).meta.planned).toEqual(
+        menu.find((e) => e.key === key)!.planned,
+      )
+    }
   })
 
   it('leaves out a group with no visible entry', () => {

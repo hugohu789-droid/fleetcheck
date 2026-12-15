@@ -713,12 +713,15 @@ for (const colorScheme of schemes) {
           await expect(page.locator('[data-test="context"]')).toBeVisible()
         }
 
-        // Through the menu, not page.goto: a reload ends the mock session, which lives in the page's memory.
-        // Usage is still planned (Release 2, I7).
-        await page.getByRole('menuitem', { name: 'Usage' }).click()
-        await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
-        // On a phone the menu drawer closes after the click; shoot once it has gone.
+        // Not page.goto: a reload ends the mock session, which lives in the page's memory. Usage is still planned
+        // (Release 2, I7) and so not in the menu; its address still opens the Coming soon page.
+        if (compact) await page.keyboard.press('Escape')
         await expect(page.locator('.n-drawer')).toHaveCount(0)
+        await page.evaluate(() => {
+          history.pushState({}, '', '/usage')
+          dispatchEvent(new PopStateEvent('popstate'))
+        })
+        await expect(page.locator('[data-test="coming-soon"]')).toBeVisible()
         await capture(page, `coming-soon-${suffix}`)
       })
 

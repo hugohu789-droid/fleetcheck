@@ -82,7 +82,8 @@ describe('route guard (SPEC 6.3)', () => {
 
   it.each([
     [['vehicle:read'], 'vehicles'],
-    [['role:read', 'usage:read'], 'usage'],
+    // Usage is not built, so not in the menu: the first entry shown is Roles.
+    [['role:read', 'usage:read'], 'roles'],
     // Costs and Maintenance need vehicle:read too, so these roles do not land on a page the API refuses.
     [['role:read', 'cost:read'], 'roles'],
     [['role:read', 'maintenance:read'], 'roles'],

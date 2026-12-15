@@ -94,12 +94,12 @@ describe('AdminLayout (docs/design-system.md, section 4)', () => {
       expect(wrapper.find('[data-test="sidebar"]').text()).toContain('Overview')
     })
 
-    it('marks an entry whose page is not built yet, and no other', async () => {
+    it('leaves out an entry whose page is not built yet', async () => {
       const { wrapper } = await mountApp()
-      const row = (path: string) =>
-        wrapper.find(`[data-test="sidebar"] a[href="${path}"]`).element.closest('.n-menu-item')!
-      expect(row('/announcements').textContent).toContain('Planned')
-      expect(row('/vehicles').textContent).not.toContain('Planned')
+      const link = (path: string) => wrapper.find(`[data-test="sidebar"] a[href="${path}"]`)
+      expect(link('/announcements').exists()).toBe(false)
+      expect(link('/vehicles').exists()).toBe(true)
+      expect(wrapper.find('[data-test="sidebar"]').text()).not.toContain('Planned')
     })
 
     it('shows the demo banner above the page on a shared demo only', async () => {
