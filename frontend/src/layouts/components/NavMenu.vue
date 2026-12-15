@@ -30,8 +30,6 @@ const menuOptions = computed<MenuOption[]>(() => {
     label: t(group.labelKey),
     entries: group.entries.map((entry) => {
       const name = () => t(entry.labelKey)
-      // A page that is not built yet says so before it is opened (app/menu.ts, component).
-      const extra = entry.component ? undefined : () => t('layout.planned')
       return props.collapsed
         ? {
             key: entry.key,
@@ -42,7 +40,6 @@ const menuOptions = computed<MenuOption[]>(() => {
             key: entry.key,
             icon: () => icon(entry.icon),
             label: () => link(entry.key, {}, name),
-            extra,
           }
     }),
   }))
@@ -94,7 +91,7 @@ async function onSelect(key: string) {
 </template>
 
 <style scoped>
-/* Room for the longest name with "Planned" beside it. */
+/* Room for the longest name. */
 .nav:not(.n-menu--collapsed) :deep(.n-menu-item-content) {
   padding-right: 8px;
 }

@@ -61,8 +61,6 @@ export default {
     openMenu: 'Open menu',
     collapseMenu: 'Collapse menu',
     expandMenu: 'Expand menu',
-    // Beside a menu entry whose page is not built yet.
-    planned: 'Planned',
     // The context pill for the Super Admin, who belongs to no organisation.
     platform: 'Platform',
     theme: {

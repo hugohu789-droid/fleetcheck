@@ -2,7 +2,7 @@
 
 Changes a user or a reader of the code would notice. Dates are the day of the release.
 
-## 1.0.0: Public Edition (not released yet)
+## 1.0.0: Public Edition (2026-12-15)
 
 The first version with a version number. Everything before it was released as it was merged.
 
@@ -19,6 +19,7 @@ The first version with a version number. Everything before it was released as it
 - A shared Driver account in the demo.
 - The vehicle list shows the kilometres left on road user charges beside the next date, and the vehicle page says which reading they are counted from.
 - The notice that the demo is shared stays on every page, error pages included.
+- The menu shows only the pages that are built. The planned ones (announcements, usage, vehicle classes, compliance rules, reports, telematics, logs and settings) are left out; their addresses still open a "Coming soon" page.
 - A source available licence, with notices for third-party software in the repository and in both images.
 
 ### Changed

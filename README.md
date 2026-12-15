@@ -50,7 +50,7 @@ All use the password `FleetCheck-demo-2026`. It is public on purpose: these acco
 
 **Built:** sign-in, organisations, users and custom roles, vehicles with their records, readings and photos, drivers and their licences, to-dos, the dashboard, maintenance and costs, and audit and security logs. Photos work on a local stack only.
 
-**Not built:** e-mail reminders, import and export, announcements, usage, reports, telematics and payments. Their menu entries say "Planned".
+**Not built:** e-mail reminders, import and export, announcements, usage, reports, telematics and payments. They are left out of the menu.
 
 **Limits**
 
