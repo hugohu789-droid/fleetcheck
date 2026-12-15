@@ -7,9 +7,11 @@
 
 A small fleet has to keep up with warrants (WoF), certificates (CoF), registration and road user charges, and each vehicle follows different rules. OdoKoru works out which rules apply to each vehicle, shows what is due next and why, and keeps the records, costs and drivers in one place.
 
-**[Try the demo](https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io)**: no account needed, choose **Try the demo** and sign in with one click. It sleeps when nobody is using it, so the first sign-in can take about 30 seconds.
+**[Try the demo](https://fleetcheck-web.livelyocean-6feb5e03.australiaeast.azurecontainerapps.io)**: no account needed, choose **Try the demo** and sign in with one click. It sleeps when nobody is using it, so the first visit usually waits about 20 seconds, now and then up to a minute.
 
-![The dashboard: how many vehicles are overdue, due soon or missing information, and what falls due in the next 30 days](frontend/src/modules/landing/assets/dashboard.jpg)
+A walk through the demo in 84 seconds, with captions and no sound:
+
+https://github.com/user-attachments/assets/addd5e3d-8c14-456f-b763-3fdee1680577
 
 | .NET 10, EF Core, PostgreSQL | Vue 3, TypeScript, Naive UI | Docker, Nginx, Azure, GitHub Actions |
 |---|---|---|
